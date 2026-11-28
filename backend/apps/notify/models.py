@@ -210,6 +210,9 @@ class MenyuXabari(models.Model):
     bot = models.CharField(max_length=20, blank=True)  # salonning o'z boti bo'lsa token raqam qismi; '' — asosiy bot
     xabar_id = models.BigIntegerField()
     yaratilgan = models.DateTimeField(auto_now_add=True)
+    # Xizmat javobi (/start javobi, «yozish rejimi tugadi»): pastki menyu (klaviatura) shu xabar bilan ketadi, shuning
+    # uchun u faqat keyingi xizmat javobi yuborilgach o'chiriladi — menyu yangi xabarga o'tgan bo'ladi
+    xizmat = models.BooleanField(default=False)
 
     class Meta:
         indexes = [models.Index(fields=['chat_id', 'bot'], name='menyu_xabari_chat')]

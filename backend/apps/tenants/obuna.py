@@ -67,7 +67,10 @@ def tolov_qabul(salon_id, oylar, kim, tolov_id=None, summa=None, manba=ObunaTolo
     if not s:
         raise ObunaXatosi('Salon topilmadi.')
     if tolov_id is None:
-        t = ObunaTolovi(salon=s, manba=manba)
+        # Rahbarning ochiq so'rovi bo'lsa — to'lov o'shanga yoziladi (cheki va kim bildirgani saqlanadi); aks holda
+        # so'rov egada «tekshirilishi kerak» bo'lib qolib ketardi va keyin ikkinchi marta qabul qilinishi mumkin edi
+        t = (ObunaTolovi.objects.select_for_update().filter(salon=s, holat=H.KUTILMOQDA).order_by('-id').first()
+             or ObunaTolovi(salon=s, manba=manba))
     else:
         t = ObunaTolovi.objects.select_for_update().filter(id=tolov_id, salon=s).first()
         if not t:

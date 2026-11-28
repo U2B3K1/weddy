@@ -170,7 +170,7 @@ Dars 3–6 daqiqa. Kod: K — kirish (hamma), S — sotuvchi, P — pul (kassa r
 | R10 | Pul topshirish va xarajat tasdig'i | Topshirishni qabul qildi, xarajatni tasdiqladi |
 | R11 | Sanoq | Sanoq natijasidagi yo'q libosni topdi |
 | R12 | Hisobotlar | Oy tushumi va foydasini aytdi; garov nega daromad emasligini tushuntirdi |
-| R13 | Bot rahbar uchun | «Bugun», «Qaror kutmoqda», «💳 To'lov»ni ishlatdi |
+| R13 | Bot rahbar uchun | «Kassa», xabar ostidagi qaror tugmasi, «💳 To'lov»ni ishlatdi |
 | R14 | Yordam va obuna | Texnik yordam ruxsatini berdi va bekor qildi; obuna muddatini topdi |
 
 **Ega o'zi sotuvchi bo'lgan salon:** K1–K4 → S1, S4, S8, S9 → P2, P3, P4, P6 → R1, R5, R12. Jami 16 dars, taxminan bir yarim soat.

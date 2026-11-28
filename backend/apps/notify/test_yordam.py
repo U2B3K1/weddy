@@ -69,14 +69,15 @@ class YordamTests(Base):
 
     def test_rejimda_qidiruv_va_chek_egaga_ketmaydi(self):
         self.xabar(RAHBAR_CHAT, '/yordam')
-        self.xabar(RAHBAR_CHAT, '901234567')                                   # telefon — qidiruv
-        self.assertEqual(self.egaga(), [])
-        self.assertIn('rejimi tugadi', self.matnlar())
-        self.assertIn('Zakaz topilmadi', self.matnlar())
-        self.assertFalse(YordamRejimi.objects.exists())
-        self.xabar(RAHBAR_CHAT, '/yordam')
-        self.xabar(RAHBAR_CHAT, 'A12 25.11')                                   # libos bandligi
-        self.assertEqual(self.egaga(), [])
+        self.xabar(RAHBAR_CHAT, '901234567')                                   # telefonning o'zi — savol emas
+        self.assertEqual(self.egaga(), [])                                     # mijoz telefoni egaga ketmaydi
+        self.assertIn('qidirmayman', self.matnlar())                           # bot qidirmaydi — qayerdan ko'rishni aytadi
+        self.assertNotIn('rejimi tugadi', self.matnlar())
+        self.assertTrue(YordamRejimi.objects.exists())                         # yozishma davom etadi
+        self.xabar(RAHBAR_CHAT, 'A12 25.11')                                   # libos kodi va sana — xuddi shunday
+        self.assertEqual((self.egaga(), Murojaat.objects.count()), ([], 0))
+        self.assertIn('Bandlik kalendari', self.matnlar())
+        self.xabar(RAHBAR_CHAT, '/bekor')
         self.xabar(RAHBAR_CHAT, '/yordam')
         with mock.patch.object(bot_menyu, 'chek_ishla', return_value=[('chek qabul qilindi', None)]) as chek:
             self.xabar(RAHBAR_CHAT, photo=[{'file_id': 'C'}],
@@ -113,23 +114,27 @@ class YordamTests(Base):
 
     def test_rejimdan_chiqish_menyu_bekor_va_muddat(self):
         self.xabar(RAHBAR_CHAT, '/yordam')
-        self.xabar(RAHBAR_CHAT, '📊 Bugun')                                   # menyu tugmasi — rejim tugaydi
+        self.xabar(RAHBAR_CHAT, '💰 Kassa')                                   # menyu tugmasi — rejim tugaydi
         self.assertIn('rejimi tugadi', self.matnlar())
-        self.assertIn(f'📊 {self.salon.nomi}', self.matnlar())                 # tugma o'z ishini ham qiladi
+        self.assertIn('Kassa yopiq', self.matnlar())                           # tugma o'z ishini ham qiladi
         self.assertEqual((self.egaga(), YordamRejimi.objects.count()), ([], 0))
         self.xabar(RAHBAR_CHAT, '/yordam')
         self.assertIn('rejimi tugadi', self.xabar(RAHBAR_CHAT, '/bekor'))
         self.xabar(RAHBAR_CHAT, '/yordam')
         YordamRejimi.objects.update(tugaydi=timezone.now() - timedelta(minutes=1))
-        javob = self.xabar(RAHBAR_CHAT, 'Dilnoza +998901234567')               # mijoz ma'lumoti egaga ketmaydi
+        javob = self.xabar(RAHBAR_CHAT, 'Kassa ochilmayapti')                  # jimlikdan keyin — egaga ketmaydi
         self.assertIn('yuborilmadi', javob)
         self.assertEqual((self.egaga(), Murojaat.objects.count()), ([], 0))
-        self.assertNotIn('Zakaz topilmadi', self.matnlar())                    # qidiruvga ham tushmaydi
+        self.xabar(RAHBAR_CHAT, '/yordam')
+        YordamRejimi.objects.update(tugaydi=timezone.now() - timedelta(minutes=1))
+        javob = self.xabar(RAHBAR_CHAT, 'Dilnoza +998901234567')               # mijoz ma'lumoti: egaga ham, qidiruvga ham yo'q
+        self.assertIn('qidirmayman', javob)
+        self.assertEqual((self.egaga(), Murojaat.objects.count()), ([], 0))
         # ertasi kuni menyu tugmasi — muddati o'tgan rejim uni «yutmaydi»: tugma odatdagidek ishlaydi
         self.xabar(RAHBAR_CHAT, '/yordam')
         YordamRejimi.objects.update(tugaydi=timezone.now() - timedelta(hours=12))
-        self.xabar(RAHBAR_CHAT, '📊 Bugun')
-        self.assertIn(f'📊 {self.salon.nomi}', self.matnlar())
+        self.xabar(RAHBAR_CHAT, '💰 Kassa')
+        self.assertIn('Kassa yopiq', self.matnlar())
         self.assertNotIn('yuborilmadi', self.matnlar())
         self.assertFalse(YordamRejimi.objects.exists())
 

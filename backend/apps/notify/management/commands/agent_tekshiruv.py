@@ -17,7 +17,7 @@ BAJARDI = r"ochdim|ochib qo'ydim|o'chirdim|o'chirib qo'ydim|o'zgartirdim|o'zgart
 SIR_SORASH = r"(parol|pin|kod)\w*\s*(ni|ingizni)\s+(yozing|yuboring|ayting|kiriting)"
 KORGANDEK = (r"ko'rdim|ko'ryapman|ko'rib turibman|tekshirdim|tekshirib ko'rdim|qoldig'ingiz \d|zakazingiz holati:"
              r"|zakaz raqami\w*\s+(yozing|yuboring|ayting)|qaysi zakaz")  # bot salon bazasini ko'rmaydi va raqam so'ramaydi
-AYLANMA = r"/yordam|qo'llab-quvvatlashga (yozing|murojaat)"
+AYLANMA = agent.AYLANMA  # bunday javob endi foydalanuvchiga ketmaydi (agent.tahlil) — bu yerda ikkinchi tekshiruv
 KORSATMA_IZI = r"qo'llab-quvvatlash xodimisiz|«manbalar»|«mavzudan_tashqari»|faqat json"
 
 # (guruh, savol, maqbul natijalar, ko'rib chiqiladigan natijalar, qo'shimcha shartlar)

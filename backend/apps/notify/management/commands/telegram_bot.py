@@ -60,7 +60,7 @@ def _ekranni_almashtir(chat_id, yangilar, tk, foydalanuvchi_xabari=None):
     o'chiriladi, yangilari eslab qolinadi. Avtomatik xabarlar (eslatma, hisobot, so'rovlar) bu ro'yxatda yo'q — qoladi."""
     from apps.notify.models import MenyuXabari
     bot = (tk.get('token') or '').split(':')[0]
-    eski = MenyuXabari.objects.filter(chat_id=chat_id, bot=bot)
+    eski = MenyuXabari.objects.filter(chat_id=chat_id, bot=bot, xizmat=False)
     chegara = timezone.now() - OCHIRISH_MUDDATI
     raqamlar = [r for r, vaqt in eski.values_list('xabar_id', 'yaratilgan') if vaqt > chegara]
     eski.delete()
@@ -72,8 +72,41 @@ def _ekranni_almashtir(chat_id, yangilar, tk, foydalanuvchi_xabari=None):
                    **({'_token': tk['token']} if tk.get('token') else {}))
 
 
+def _xizmat_javobi(chat_id, javob, tk, foydalanuvchi_xabari=None):
+    """Xizmat javobi (/start javobi, «yozish rejimi tugadi» kabi) pastki menyu bilan yuboriladi; oldingi xizmat javobi
+    va (berilsa) foydalanuvchining buyruq xabari o'chiriladi — chatda bunday xabardan bittasi turadi (egasi: «chat to'lib
+    ketayotgani yoqmayapti»). Eskisi faqat yangisi yuborilgach o'chadi: menyu endi yangi xabarga bog'langan."""
+    from apps.notify.models import MenyuXabari
+    yangi = _raqam(telegram.xabar_yubor(chat_id, javob, klaviatura=bot_menyu.klaviatura(chat_id), **tk))
+    bot = (tk.get('token') or '').split(':')[0]
+    eski = MenyuXabari.objects.filter(chat_id=chat_id, bot=bot, xizmat=True)
+    chegara = timezone.now() - OCHIRISH_MUDDATI
+    raqamlar = [r for r, vaqt in eski.values_list('xabar_id', 'yaratilgan') if vaqt > chegara] if yangi else []
+    if yangi:  # yangisi yetib bormagan bo'lsa eskisiga tegilmaydi (menyu o'shanda)
+        eski.delete()
+        MenyuXabari.objects.create(chat_id=chat_id, bot=bot, xabar_id=yangi, xizmat=True)
+    if foydalanuvchi_xabari:
+        raqamlar.append(foydalanuvchi_xabari)
+    if raqamlar:
+        _tinchgina('deleteMessages', chat_id=chat_id, message_ids=raqamlar[:100],
+                   **({'_token': tk['token']} if tk.get('token') else {}))
+
+
+def _xodim_matni(chat_id, matn):
+    """Salon xodimi menyu tugmasi ham, buyruq ham bo'lmagan matn yozdi. Platforma egasi bunga kirmaydi (uning matnlari —
+    sozlash javoblari), begona akkaunt ham (u /yordam ni bosadi)."""
+    return bool(matn and not matn.startswith('/') and not bot_menyu.menyu_tugmasimi(matn) and not bot_menyu.egami(chat_id)
+                and bot_menyu.xodimlar(chat_id))
+
+
+def _erkin_savol(chat_id, matn):
+    """Xodimning erkin matni — savol: yordamchi yoqilgan va o'zi javob bera oladigan bo'lsa."""
+    from apps.notify import agent
+    return _xodim_matni(chat_id, matn) and agent.avto_faol()
+
+
 def yangilanishni_ishla(u, token=None):
-    """Bitta Telegram yangilanishi: `/start <kod>`, menyu tugmasi, erkin matn (zakaz qidiruvi) yoki inline tugma.
+    """Bitta Telegram yangilanishi: `/start <kod>`, menyu tugmasi, erkin matn (savol — yordamchiga) yoki inline tugma.
 
     Oxirgi javob matnini qaytaradi (test uchun).
     """
@@ -92,33 +125,49 @@ def yangilanishni_ishla(u, token=None):
             return 'yordam:javob'
         buyruq = matn.split()[0].split('@')[0].lower() if matn.startswith('/') else ''
         kod = matn[6:].strip() if buyruq == '/start' else ''
-        if buyruq == '/yordam' or kod == 'yordam' or kod.startswith('y_'):
-            javob = None
+        if buyruq == '/yordam' or kod == 'yordam' or kod.startswith('y_') or matn == bot_menyu.YORDAM_TUGMA:
+            if matn == bot_menyu.YORDAM_TUGMA:
+                bot_menyu.hisobla('menyu:yordam')
+            javob, yangilar = None, []
             for javob, tugmalar in yordam.boshlash(chat_id, yordam.havola_xodimi(kod) if kod.startswith('y_') else None):
-                _javob_yubor(chat_id, javob, tugmalar, tk)
+                yangilar += _javob_yubor(chat_id, javob, tugmalar, tk)
+            # kirish matni — «ekran»: oldingi menyu va /yordam buyrug'i o'chadi, keyingi tugmada o'zi ham o'chadi
+            # (savol-javoblar ro'yxatga kirmaydi — ular chatda qoladi)
+            _ekranni_almashtir(chat_id, yangilar, tk, m.get('message_id'))
             return javob
         if buyruq == '/bekor':
             javob = ("💬 Qo'llab-quvvatlash yozish rejimi tugadi." if yordam.tugat(chat_id)
                      else "Bekor qilinadigan narsa yo'q.")
-            telegram.xabar_yubor(chat_id, javob, klaviatura=bot_menyu.klaviatura(chat_id), **tk)
+            _xizmat_javobi(chat_id, javob, tk, m.get('message_id'))
             return javob
         if (r := yordam.rejim(chat_id)):
             muddati_otgan = r.tugaydi <= timezone.now()
-            # Menyu tugmasi, buyruq, chek so'roviga javob yoki zakaz qidiruviga o'xshash matn (raqam, telefon,
-            # «A12 25.11») — rejimdan chiqadi va odatdagidek ishlanadi: mijoz ma'lumoti egaga ketib qolmasin
-            # Bot hozirgina zakaz raqamini so'ragan bo'lsa, yalang'och «15» — qidiruv emas, savolning davomi
+            # Menyu tugmasi, buyruq yoki chek so'roviga javob — rejimdan chiqadi va odatdagidek ishlanadi.
+            # Raqam, telefon yoki «A12 25.11» ning o'zi — savol emas: «qidirmayman» javobi, egaga va AI ga ketmaydi
+            # (mijoz ma'lumoti). Bot hozirgina raqam so'ragan bo'lsa, yalang'och «15» — savolning davomi
             from apps.notify import agent as _agent
             qidiruv = bot_menyu.qidiruv_shaklimi(matn) and not _agent.raqam_kutilmoqda(chat_id, matn)
-            if (buyruq or bot_menyu.menyu_tugmasimi(matn) or javobga.startswith(bot_menyu.CHEK_SORAV)
-                    or qidiruv):
+            if buyruq or bot_menyu.menyu_tugmasimi(matn) or javobga.startswith(bot_menyu.CHEK_SORAV):
                 yordam.tugat(chat_id)
                 if not muddati_otgan:
-                    telegram.xabar_yubor(chat_id, "💬 Qo'llab-quvvatlash yozish rejimi tugadi.", **tk)
-            elif muddati_otgan:  # jimlikdan keyin yozilgan matn yoki fayl — egaga ham, qidiruvga ham ketmaydi
+                    _xizmat_javobi(chat_id, "💬 Qo'llab-quvvatlash yozish rejimi tugadi.", tk)
+            elif qidiruv:
+                if muddati_otgan:
+                    yordam.tugat(chat_id)
+                bot_menyu.hisobla('yozish:qidiruv')
+                _xizmat_javobi(chat_id, bot_menyu.QIDIRUV_YOQ, tk, m.get('message_id'))
+                return bot_menyu.QIDIRUV_YOQ
+            elif muddati_otgan and _erkin_savol(chat_id, matn):  # salon xodimi: har yozgani — savol, rejim o'zi davom etadi
+                javob = None
+                yordam.boshlash(chat_id)
+                for javob, tugmalar in yordam.murojaat_qabul(chat_id, m, token):
+                    _javob_yubor(chat_id, javob, tugmalar, tk)
+                return javob or 'yordam:yuborildi'
+            elif muddati_otgan:  # jimlikdan keyin yozilgan matn yoki fayl — egaga ketmaydi
                 yordam.tugat(chat_id)
                 javob = ("💬 Qo'llab-quvvatlash yozish rejimi 30 daqiqa jimlikdan keyin tugadi — bu xabar yuborilmadi. "
                          "Yana yozish uchun: /yordam.")
-                telegram.xabar_yubor(chat_id, javob, klaviatura=bot_menyu.klaviatura(chat_id), **tk)
+                _xizmat_javobi(chat_id, javob, tk)  # odamning xabari o'chirilmaydi: uni qayta yuborishi mumkin
                 return javob
             else:
                 javob = None
@@ -132,7 +181,7 @@ def yangilanishni_ishla(u, token=None):
             return javob
         if not matn and yordam.xabar_turi(m) not in (None, 'matn'):  # ovozli xabar, stiker… — faqat qo'llab-quvvatlashda
             javob = "Ovozli xabar va boshqa fayllarni qo'llab-quvvatlashga yuborish uchun avval /yordam ni bosing."
-            telegram.xabar_yubor(chat_id, javob, **tk)
+            _xizmat_javobi(chat_id, javob, tk)
             return javob
         if kod.startswith('q_'):  # yangi qurilmani tasdiqlash havolasi
             javob, tugmalar = qurilma_start_ishla(chat_id, kod[2:])
@@ -144,12 +193,25 @@ def yangilanishni_ishla(u, token=None):
                 javob = start_ishla(chat_id, kod)
             telegram.xabar_yubor(chat_id, javob, klaviatura=bot_menyu.klaviatura(chat_id), **tk)
             return javob
+        # Raqam yoki telefonning o'zi — savol emas: «qidirmayman, ilovada falon joydan ko'ring» (AI ga va egaga ketmaydi;
+        # yozilgan xabar ham o'chadi — unda mijoz telefoni bo'lishi mumkin)
+        if _xodim_matni(chat_id, matn) and bot_menyu.qidiruv_shaklimi(matn):
+            bot_menyu.hisobla('yozish:qidiruv')
+            _xizmat_javobi(chat_id, bot_menyu.QIDIRUV_YOQ, tk, m.get('message_id'))
+            return bot_menyu.QIDIRUV_YOQ
+        if _erkin_savol(chat_id, matn):
+            # Erkin matn — savol: yordamchi javob beradi (zakaz qidiruvi yo'q — bot salon bazasini o'qimaydi)
+            javob = None
+            yordam.boshlash(chat_id)  # rejim jimgina yoqiladi — kirish matni yuborilmaydi
+            for javob, tugmalar in yordam.murojaat_qabul(chat_id, m, token):
+                _javob_yubor(chat_id, javob, tugmalar, tk)
+            return javob or 'yordam:yuborildi'
         if matn in ('/start', '/menu', '/menyu'):
             kl = bot_menyu.klaviatura(chat_id)
             javob = (bot_menyu.START_MATNI if kl
                      else "Libosa boti. Ulash uchun ilovada «Telegramni ulash» tugmasini bosing.\n"
                           "Savol yoki muammo bo'lsa — /yordam (qo'llab-quvvatlash).")
-            telegram.xabar_yubor(chat_id, javob, klaviatura=kl, **tk)
+            _xizmat_javobi(chat_id, javob, tk, m.get('message_id'))
             return javob
         javob = None
         # Menyu tugmasi: javob oldingi menyu javobi o'rniga chiqadi (eskisi va «📊 Bugun» kabi tugma xabari o'chadi).
@@ -177,8 +239,9 @@ def yangilanishni_ishla(u, token=None):
             yangilar = []
             for javob, tugmalar in ishlovchi(c['from']['id'], data):
                 yangilar += _javob_yubor(c['from']['id'], javob, tugmalar, tk)
-            if tur != 'yd':  # qo'llab-quvvatlash yozishmasi o'chirilmaydi
-                _ekranni_almashtir(c['from']['id'], yangilar, tk)
+            # Bosilgan menyu (tugmalari bilan) chatda qolib ketmaydi. Qo'llab-quvvatlash kirish matni ham «ekran»:
+            # keyingi tugmada o'chadi; savol-javoblar ro'yxatga kirmaydi — ular chatda qoladi
+            _ekranni_almashtir(c['from']['id'], yangilar, tk)
             return javob
         if data.startswith('ag:'):  # agent taklifi: yuborish / kerak emas / bazaga qo'shish (faqat ega)
             from apps.notify import agent

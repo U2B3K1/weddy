@@ -124,6 +124,11 @@ const guruhla = (k) => k.replace(/(\d{4})(?=\d)/g, '$1 ')
 
 function Tolov({ d, amal, band }) {
   const [nusxa, setNusxa] = useState('')
+  useEffect(() => {
+    if (nusxa !== 'ok') return undefined
+    const t = setTimeout(() => setNusxa(''), 2000)
+    return () => clearTimeout(t)
+  }, [nusxa])
   const nusxalash = async () => {
     const ok = await nusxala(d.k)
     setNusxa(ok ? 'ok' : 'xato')
@@ -131,39 +136,39 @@ function Tolov({ d, amal, band }) {
   }
   return (
     <>
-      {!d.bor ? (
-        <section className="tg-karta"><p>To'lov ma'lumoti hali kiritilmagan. Platforma egasi bilan bog'laning.</p></section>
-      ) : d.k ? (
-        <>
-          <div className="tg-bank">
-            <div className="tg-bank-ust"><span className="tg-brend">LIBOSA</span><span className="tg-bank-tur">{kartaTuri(d.k)}</span></div>
-            <div className="tg-chip" aria-hidden="true" />
-            <p className="tg-raqam">{guruhla(d.k)}</p>
-            {d.i && <p className="tg-egasi">Karta egasi<b>{d.i}</b></p>}
-          </div>
-          <button type="button" className="tg-asosiy" onClick={nusxalash}>
-            <Belgi d="M9 9h11v11H9zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" o={17} />
-            {nusxa === 'ok' ? 'Nusxalandi' : 'Karta raqamini nusxalash'}
-          </button>
-          {nusxa === 'xato' && <p className="tg-izoh tg-markaz">Nusxalanmadi: raqamni bosib turib nusxalang.</p>}
-        </>
-      ) : null}
-      <section className="tg-karta">
+      {/* Obuna holati — ixcham, eng tepada: ochgan odam avval muddatni ko'radi */}
+      <div className="tg-obuna">
         {d.w && <p className="tg-holat kut">To'lovingiz tekshirilmoqda — tasdiqlangach xabar keladi</p>}
         <p className={`tg-holat ${d.r ? 'xato' : 'ok'}`}>{d.o}</p>
-        {d.n && <p className="tg-holat">{d.n}</p>}
-        {d.l && <p className="tg-holat">{d.l}</p>}
-        {d.bor && !d.k && d.z && <p className="tg-matn">{d.z}</p>}
-        {d.k && d.z && <p className="tg-izoh tg-matn">{d.z}</p>}
-      </section>
-      {d.bor && (
-        <section className="tg-karta">
-          <h2>To'lagach</h2>
-          <p className="tg-izoh">Chek rasmini (skrinshot) yoki PDF faylini yuboring — platforma egasiga boradi va tekshirilgach obuna uzaytiriladi.</p>
-          <button type="button" className="tg-tugma tg-toliq tg-ost" disabled={band} onClick={() => amal('chek')}>
-            <Belgi d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4" o={16} />Chek yuborish
+        {d.n && <p className="tg-izoh tg-obuna-ost">{d.n}</p>}
+      </div>
+      {!d.bor ? (
+        <section className="tg-karta"><p>To'lov ma'lumoti hali kiritilmagan. Platforma egasi bilan bog'laning.</p></section>
+      ) : (
+        <>
+          {d.k ? (
+            <div className="tg-bank">
+              <div className="tg-bank-ust"><span className="tg-brend">LIBOSA</span><span className="tg-bank-tur">{kartaTuri(d.k)}</span></div>
+              <div className="tg-chip" aria-hidden="true" />
+              <div className="tg-raqam-qator">
+                <p className="tg-raqam">{guruhla(d.k)}</p>
+                <button type="button" className={`tg-nusxa${nusxa === 'ok' ? ' ok' : ''}`} onClick={nusxalash}
+                  aria-label={nusxa === 'ok' ? 'Nusxalandi' : 'Karta raqamini nusxalash'}>
+                  <Belgi d={nusxa === 'ok' ? 'M5 12l5 5 9-10' : 'M9 9h11v11H9zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1'} o={19} />
+                </button>
+              </div>
+              {d.i && <p className="tg-egasi">Karta egasi<b>{d.i}</b></p>}
+            </div>
+          ) : d.z ? <section className="tg-karta"><p className="tg-matn">{d.z}</p></section> : null}
+          <button type="button" className="tg-asosiy tg-chek" disabled={band} onClick={() => amal('chek')}>
+            <Belgi d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4" o={17} />Chek yuborish
           </button>
-        </section>
+          <p className="tg-izoh tg-markaz" role="status">
+            {nusxa === 'ok' ? 'Karta raqami nusxalandi.' : nusxa === 'xato' ? 'Nusxalanmadi: raqamni bosib turib nusxalang.'
+              : "To'lagach chek rasmini (skrinshot) yoki PDF faylini yuboring — tekshirilgach obuna uzaytiriladi."}
+          </p>
+          {d.k && d.z && <section className="tg-karta"><p className="tg-izoh tg-matn">{d.z}</p></section>}
+        </>
       )}
     </>
   )

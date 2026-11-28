@@ -84,7 +84,7 @@ def xodim_holati(x):
     rahbar = x.rol == R
     return {'id': x.id, 'ism': x.ism, 'rol': x.rol, 'salon': x.salon.nomi, 'salon_id': x.salon_id,
             'bugun': json.loads(bugun_malumot(x.salon, x.id)) if rahbar else None,
-            'kun': None if rahbar else bot_menyu.bugun_xabari(x)[0],  # sotuvchi/kassir: botdagi «Bugun» matni
+            'kun': None if rahbar else bot_menyu.bugun_matni(x),  # sotuvchi/kassir: bugungi ishlar matni
             'sozlama': json.loads(sozlama_malumot(x)),
             'tolov': _tolov(x) if rahbar else None}
 

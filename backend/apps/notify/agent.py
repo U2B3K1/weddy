@@ -195,6 +195,18 @@ def ovozni_matnga(mazmun):
         raise AgentXatosi(f"Ovoz: ulanib bo'lmadi ({type(e).__name__})")
 
 
+_ISHORA_SOZLARI = frozenset(re.findall(r"[a-zа-яё']+", STT_ISHORA.lower()))
+
+
+def ovoz_manosiz(matn):
+    """Ovozdan yozib olingan matn ishonchsizmi: bo'sh yoki deyarli faqat `STT_ISHORA` so'zlaridan iborat. Shovqin yoki
+    ma'nosiz ovozda yozib olish xizmati o'ziga berilgan ishora so'zlarini («zakaz, bron, avans…») qaytarib yuboradi —
+    serverda bot shunday «savol»ga dastur imkoniyatlarini sanab javob bergan."""
+    sozlar = re.findall(r"[a-zа-яё']+", re.sub("[ʻʼ’‘`]", "'", (matn or '').lower()))
+    ishora = [s for s in sozlar if s in _ISHORA_SOZLARI]
+    return not sozlar or (len(ishora) >= 3 and len(ishora) >= 0.7 * len(sozlar))
+
+
 def _sorov(xabarlar, sxema):
     """Chat Completions (OpenAI formati). Javob lug'ati, tushunarsiz bo'lsa None, xatoda AgentXatosi (kalit matnga chiqmaydi).
 
@@ -252,6 +264,14 @@ SHOSHILINCH_ILOVA = "🔴 Bu holatni mutaxassis ham tekshiradi — javob shu cha
 TUSHUNARSIZ = 'tushunarsiz'  # `tanla` natijasi: xabar ma'nosiz — foydalanuvchidan aniqroq yozish so'raladi
 ANIQLASHTIR = ("🤔 Savolingizni tushunmadim. Nima qilmoqchi bo'lganingizni va qaysi bo'limda ekaningizni yozing — masalan: "
                "«Kassada o'tkazma qabul qilmayapti» yoki «Zakazni boshqa sanaga qanday ko'chiraman?»")
+RASM_TUSHUNARSIZ = ("🖼 Rasmdan muammoni tushuna olmadim. Nima qilmoqchi bo'lganingizni va qayerda to'xtab qolganingizni yozib "
+                    "yuboring — yoki ekranning aniqroq rasmini yuboring.")
+RASM_BELGI = 'tushunarsiz rasm'  # AgentTaklif.xato: rasm bo'yicha aniqlik so'ralgan (ikkinchi marta — mutaxassisga)
+OVOZ_TUSHUNARSIZ = ("🎤 Ovozli xabaringizni tushuna olmadim. Qaytadan, sekinroq va aniqroq ayting — yoki savolingizni "
+                    "yozib yuboring.")
+# Ovoz matni modelga shu eslatma bilan boradi: yozib olish xato eshitishi mumkin
+OVOZ_ESLATMA = ("Eslatma: quyidagi savol ovozli xabardan avtomatik yozib olingan — so'zlar noto'g'ri eshitilgan bo'lishi mumkin. "
+                "Matn uzuq-yuluq yoki ma'nosiz bo'lsa, taxmin qilib javob bermang: «tushunarsiz»: true, javob null.\n\n")
 MAVZUDAN_TASHQARI = ("🤖 Men faqat Libosa dasturi va salon ishi bo'yicha yordam beraman — bu savolga javob bera olmayman. "
                      "Dastur bo'yicha savolingiz bo'lsa, shu yerga yozing.")
 DARS_MAKS = 2  # javob ostidagi Akademiya havolalari
@@ -272,7 +292,8 @@ KORSATMA = ("Siz Libosa (kelin liboslari salonlari uchun dastur) qo'llab-quvvatl
             "qayerdan ko'rishni va u yerda nimaga qarashni maqolalar asosida tushuntiring. Zakaz raqamini so'ramang — "
             "u sizga hech narsa bermaydi. Rasm (skrinshot) "
             "berilgan bo'lsa — undagi xato matni yoki ekran savolning bir qismi; rasmdagi shaxsiy ma'lumotni (ism, "
-            "telefon) javobda takrorlamang. Oldingi suhbat — faqat savolni tushunish uchun. Mos Akademiya darsi bo'lsa, kodini «darslar» ga yozing (ko'pi bilan 2, savol beruvchining roliga mos: "
+            "telefon) javobda takrorlamang. Rasm xira, o'qib bo'lmaydigan yoki undan muammo nima ekani ko'rinmasa — taxmin qilib "
+            "javob bermang: «tushunarsiz»: true, javob null. Oldingi suhbat — faqat savolni tushunish uchun. Mos Akademiya darsi bo'lsa, kodini «darslar» ga yozing (ko'pi bilan 2, savol beruvchining roliga mos: "
             "sotuvchi va kassirga «Salonni boshqarish» darslari emas) — foydalanuvchiga qadamma-qadam mashq havolasi qo'shiladi. "
             "«manbalar» — foydalangan maqolalar; dars ham manba hisoblanadi. "
             "Xabar ma'nosiz bo'lsa (tasodifiy so'zlar, harflar, qo'shiq, sinov uchun yozilgan matn — Libosa ishiga oid savol "
@@ -311,6 +332,10 @@ KORSATMA = ("Siz Libosa (kelin liboslari salonlari uchun dastur) qo'llab-quvvatl
             "\"mavzudan_tashqari\": false, "
             "\"aniqlashtirish\": false, \"shoshilinch\": false, \"xulosa\": \"...\"}.")
 JAVOB_MAKS = 1500       # model javobi bundan uzun bo'lsa — rad (tushunarsiz yoki keraksiz uzun)
+# Aylanma maslahat: odam allaqachon qo'llab-quvvatlashda yozyapti, «/yordam orqali yuboring» — foydasiz javob.
+# Ko'rsatmada taqiqlangan, lekin model baribir yozishi mumkin (serverda: ovozli savolga shunday javob ketgan) —
+# bunday javob foydalanuvchiga yuborilmaydi, savol mutaxassisga o'tadi.
+AYLANMA = re.compile(r"/yordam|qo['ʻʼ’‘`]llab-quvvatlashga (?:yozing|murojaat)", re.I)
 BAZA_MAKS = 60000       # modelga yuboriladigan maqolalar matni (belgi)
 
 
@@ -448,6 +473,8 @@ def tahlil(savol, kontekst='', rasm=None):
     kodlar = natija.get('darslar') or []
     if not isinstance(matn, str) or not matn.strip() or len(matn) > JAVOB_MAKS or not isinstance(raqamlar, list):
         return r
+    if AYLANMA.search(matn):
+        return r
     if natija.get('aniqlashtirish') is True and not r.shoshilinch:  # javob emas — bitta savol (manba talab qilinmaydi)
         if len(matn.strip()) <= ANIQ_SAVOL_MAKS and matn.strip().endswith('?') and not _SIR.search(matn):
             r.savol = matn.strip()
@@ -468,13 +495,18 @@ def tahlil(savol, kontekst='', rasm=None):
 
 # ---------- navbat (bot jarayoni) ----------
 
+def navbatga_tushadimi(savol, fayl=None):
+    """Bu xabarni agent o'zi ko'radimi (yoqilgan, kalit bor, matn yoki o'qiladigan fayl) — aks holda u faqat egaga boradi."""
+    from apps.tenants.models import platforma_sozlama
+    if fayl and not media_mumkin():
+        return False
+    return bool(((savol or '').strip() or fayl) and sozlangan() and platforma_sozlama().agent_yoqilgan)
+
+
 def navbatga(murojaat, savol, fayl=None):
     """`murojaat_qabul` dan: agent yoqilgan bo'lsa matn — navbatga (AI keyin, bot aylanishida). `fayl` —
     `xabar_fayli` natijasi: ovoz yoki rasm faqat OpenAI bilan o'qiladi, aks holda (yoki boshqa fayl) — navbatga tushmaydi."""
-    from apps.tenants.models import platforma_sozlama
-    if fayl and not media_mumkin():
-        return None
-    if not ((savol or '').strip() or fayl) or not sozlangan() or not platforma_sozlama().agent_yoqilgan:
+    if not navbatga_tushadimi(savol, fayl):
         return None
     turi, fid = fayl or ('', '')
     return AgentTaklif.objects.create(murojaat=murojaat, savol=yashir(savol)[:4096], fayl_turi=turi, fayl_id=fid)
@@ -511,6 +543,8 @@ def _foydalanuvchiga(t, matn, tugmalar=None):
     """Foydalanuvchiga — uning savoliga javob (reply) bo'lib. Xatoda TelegramXatosi."""
     q = t.murojaat
     belgi = {'reply_markup': {'inline_keyboard': tugmalar}} if tugmalar else {}
+    if t.fayl_turi == 'ovoz' and t.savol.strip():  # bot nimani eshitganini odam ko'rsin — xato eshitilgan bo'lsa sezadi
+        matn = f"🎤 Eshitganim: «{t.savol.strip()[:300]}»\n\n{matn}"
     return telegram.api('sendMessage', chat_id=q.chat_id, text=matn[:4096], **belgi,
                         reply_parameters={'message_id': q.foydalanuvchi_xabar_id, 'allow_sending_without_reply': True})
 
@@ -627,8 +661,8 @@ def _yonaltir(t, r=None):
                 "🤖 Bot javob topa olmadi — foydalanuvchiga «mutaxassisga yo'naltirildi» deyildi. Javobingizni shu yerga yozing.")
         if t.fayl_turi == 'ovoz' and t.savol:
             bosh += f"\n\n🎤 Ovozli xabar matni: «{t.savol[:500]}»"
-        telegram.api('sendMessage', text=(bosh + _egaga_ilova(r))[:4096],
-                     **_mavzu_kw(t.murojaat))
+        from .yordam import belgili
+        belgili('sendMessage', 'text', bosh + _egaga_ilova(r), **_mavzu_kw(t.murojaat))  # guruhda ega belgilanadi
     except telegram.TelegramXatosi as e:
         log.warning("Agent: yo'naltirish xabari yuborilmadi: %s", e)
 
@@ -660,7 +694,8 @@ def _avto_yubor(t, taklif, r=None):
         else:
             matn = (taklif_matni(taklif, AVTO_SARLAVHA)[:3900]
                     + "\n\nNoto'g'ri bo'lsa — to'g'ri javobni shu yerga yozing, foydalanuvchiga boradi.")
-        xabar = telegram.api('sendMessage', text=matn[:4096], **_mavzu_kw(q))
+        from .yordam import belgili
+        xabar = belgili('sendMessage', 'text', matn, belgi=shosh, **_mavzu_kw(q))  # o'zi javob bergani — belgisiz
         AgentTaklif.objects.filter(id=t.id).update(taklif_xabar_id=xabar.get('message_id'))
     except telegram.TelegramXatosi:
         pass
@@ -759,7 +794,14 @@ def navbatni_ishla(soni=2):
             continue
         try:
             rasm = _faylni_oqi(t)
-            r = (tahlil(t.savol, salon_konteksti(t.murojaat) + suhbat_konteksti(t), rasm=rasm)
+            ovoz = t.fayl_turi == 'ovoz'
+            if ovoz and ovoz_manosiz(t.savol):  # shovqin yoki ma'nosiz ovoz — AI ga ham, egaga ham savol bo'lib bormaydi
+                t.savol = ''
+                AgentTaklif.objects.filter(id=t.id).update(holat=AgentTaklif.Holat.RAD, savol='', xato="tushunarsiz ovoz")
+                if avto:
+                    _aniqlashtir(t, OVOZ_TUSHUNARSIZ)
+                continue
+            r = (tahlil(t.savol, salon_konteksti(t.murojaat) + suhbat_konteksti(t) + (OVOZ_ESLATMA if ovoz else ''), rasm=rasm)
                  if (t.savol.strip() or rasm) else Natija())
             taklif = r.taklif
         except AgentXatosi as e:
@@ -769,9 +811,10 @@ def navbatni_ishla(soni=2):
             if avto:
                 _yonaltir(t)
             continue
+        rasmli = t.fayl_turi == 'rasm'
         if r.tushunarsiz and avto:
-            AgentTaklif.objects.filter(id=t.id).update(holat=AgentTaklif.Holat.RAD, xato="tushunarsiz xabar")
-            _aniqlashtir(t)
+            AgentTaklif.objects.filter(id=t.id).update(holat=AgentTaklif.Holat.RAD, xato=RASM_BELGI if rasmli else "tushunarsiz xabar")
+            _aniqlashtir(t, RASM_TUSHUNARSIZ if rasmli else ANIQLASHTIR)
             continue
         if r.tashqari and avto and not _suhbat_davomi(t):
             AgentTaklif.objects.filter(id=t.id).update(holat=AgentTaklif.Holat.RAD, xato="mavzudan tashqari")
@@ -779,6 +822,14 @@ def navbatni_ishla(soni=2):
             continue
         if r.savol and avto and _savol_ber(t, r.savol):
             ishlandi += 1
+            continue
+        # Izohsiz rasm, javob topilmadi: savolning o'zi noma'lum — avval odamdan aniqlik so'raladi (egasi: «rasm
+        # tushunarsizligini aytsin, aniqlik kiritsin»). Yaqinda so'ralgan bo'lsa — mutaxassisga o'tadi (aylanib qolmasin).
+        if (not taklif and avto and rasmli and not t.savol.strip() and not r.shoshilinch
+                and not AgentTaklif.objects.filter(murojaat__chat_id=t.murojaat.chat_id, id__lt=t.id, xato=RASM_BELGI,
+                                                   yaratilgan__gt=timezone.now() - timedelta(minutes=YONALTIRISH_DAQIQA)).exists()):
+            AgentTaklif.objects.filter(id=t.id).update(holat=AgentTaklif.Holat.RAD, xato=RASM_BELGI)
+            _aniqlashtir(t, RASM_TUSHUNARSIZ)
             continue
         if not taklif:
             AgentTaklif.objects.filter(id=t.id).update(holat=AgentTaklif.Holat.TOPILMADI)
@@ -900,8 +951,9 @@ def _baho(c, tid, yaxshi, kw):
     if not yaxshi:
         Murojaat.objects.filter(id=t.murojaat_id).update(javob_berildi=None)
         try:
-            telegram.api('sendMessage', text="👎 Foydalanuvchi bot javobidan qoniqmadi — javobingizni shu yerga yozing.",
-                         **_mavzu_kw(t.murojaat))
+            from .yordam import belgili
+            belgili('sendMessage', 'text', "👎 Foydalanuvchi bot javobidan qoniqmadi — javobingizni shu yerga yozing.",
+                    **_mavzu_kw(t.murojaat))
         except telegram.TelegramXatosi:
             pass
     m = c.get('message')

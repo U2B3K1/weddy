@@ -90,16 +90,57 @@ class YangiZakazTests(Base):
 
 class MenyuTests(Base):
     def test_rolga_qarab_klaviatura(self):
+        # egasi, 2026-11-28: «Bugun» kerak emas (hisobot o'zi keladi), qarorlar o'z vaqtida xabar bo'lib keladi; kassa qoladi
         def nomlar(chat):
             kl = bot_menyu.klaviatura(chat)
             return [t['text'] for qator in kl['keyboard'] for t in qator] if kl else []
-        self.assertEqual(nomlar(RAHBAR_CHAT), ['📊 Bugun', '✅ Qarorlar', '⚙️ Sozlamalar'])
-        self.assertEqual(nomlar(SOTUVCHI_CHAT), ['📊 Bugun', '⚙️ Sozlamalar'])
+        self.assertEqual(nomlar(RAHBAR_CHAT), ['💰 Kassa', '⚙️ Sozlamalar', '💬 Yordam'])
+        self.assertEqual(nomlar(SOTUVCHI_CHAT), ['⚙️ Sozlamalar', '💬 Yordam'])
+        kassir = Xodim.objects.create(salon=self.salon, ism='Kassir', rol=Xodim.Rol.KASSIR, telegram_id=444)
+        self.assertEqual(nomlar(kassir.telegram_id), ['⚙️ Sozlamalar', '💬 Yordam'])  # egasi: «kassirga kassa shart emas»
+        self.yoz(kassir.telegram_id, '💰 Kassa')
+        self.assertIn('rolingiz uchun emas', self.matnlar())
+        self.assertIn('ruxsat etilmagan', self.bos(kassir.telegram_id, f'm:{kassir.id}:kassa'))
         self.assertEqual(nomlar(555), [])
         s = platforma_sozlama()
         s.telegram_chat_id = EGA_CHAT
         s.save()
-        self.assertEqual(nomlar(EGA_CHAT), ['🏢 Platforma'])
+        # egasi, 2026-11-28: «Platforma ni bosganda chiqadigan tugmalarni Platforma tugmasi o'rniga qo'y»; «Yordam» egada yo'q
+        self.assertEqual(nomlar(EGA_CHAT), ['🏪 Salonlar', '🩺 Holat', "📨 So'rovlar", '🧾 Tekshirish kerak', '⏳ Yaqin 7 kun',
+                                            '⚠️ Muddati tugagan', "💳 To'lov ma'lumoti"])
+
+    def test_ega_menyusi_har_bolim_alohida_tugma(self):
+        s = platforma_sozlama()
+        s.telegram_chat_id = EGA_CHAT
+        s.save()
+        Ariza.objects.create(ism='Nodira', telefon='+998901112233', salon_nomi='Gulnoz')
+        kutilgan = {'🏪 Salonlar': 'Salonni tanlang', '🩺 Holat': 'Tekshirildi', "📨 So'rovlar": 'Nodira · +998901112233',
+                    '🧾 Tekshirish kerak': "Tekshirilishi kerak bo'lgan to'lov yo'q", '⏳ Yaqin 7 kun': 'Yaqin 7 kunda',
+                    '⚠️ Muddati tugagan': 'Muddati tugagan', "💳 To'lov ma'lumoti": "💳 To'lov ma'lumoti"}
+        self.assertEqual(list(kutilgan), list(bot_menyu.EGA_TUGMALARI))
+        for yorliq, matn in kutilgan.items():
+            self.assertTrue(bot_menyu.menyu_tugmasimi(yorliq), yorliq)
+            self.yoz(EGA_CHAT, yorliq)
+            self.assertIn(matn, self.matnlar(), yorliq)
+            self.yoz(RAHBAR_CHAT, yorliq)  # ega bo'lmagan akkauntga platforma ma'lumoti chiqmaydi
+            self.assertNotIn(matn, self.matnlar(), yorliq)
+        self.yoz(EGA_CHAT, '🏢 Platforma')  # eski yagona tugma: umumiy xabar va yangi menyu
+        self.assertIn('Salonlar: 1 ta', self.yuborilgan[0][1])
+        self.assertIn('🏪 Salonlar', [t['text'] for q in self.yuborilgan[-1][3]['klaviatura']['keyboard'] for t in q])
+
+    def test_yordam_tugmasi_yozishmani_ochadi(self):
+        from . import yordam
+        from .models import YordamRejimi
+        s = platforma_sozlama()
+        s.telegram_chat_id = EGA_CHAT
+        s.save()
+        self.assertTrue(bot_menyu.menyu_tugmasimi('💬 Yordam'))
+        self.yoz(SOTUVCHI_CHAT, '💬 Yordam')
+        self.assertIn(self.matnlar(), (yordam.SAVOL_MATNI, yordam.SAVOL_MATNI_BOT))  # /yordam bilan bir xil kirish matni
+        self.assertTrue(YordamRejimi.objects.filter(chat_id=SOTUVCHI_CHAT).exists())
+        self.yoz(SOTUVCHI_CHAT, '💬 Yordam')  # rejimda qayta bosilsa — rejim uzilmaydi
+        self.assertNotIn('rejimi tugadi', self.matnlar())
+        self.assertTrue(YordamRejimi.objects.filter(chat_id=SOTUVCHI_CHAT).exists())
 
     def test_start_menyuni_chiqaradi_begonaga_yoq(self):
         self.yoz(RAHBAR_CHAT, '/start')
@@ -111,115 +152,98 @@ class MenyuTests(Base):
         self.assertIn('Telegramni ulash', self.matnlar())
 
     def test_sotuvchi_rahbar_bolimini_ola_olmaydi(self):
-        self.yoz(SOTUVCHI_CHAT, '✅ Qarorlar')
+        self.yoz(SOTUVCHI_CHAT, '💰 Kassa')
         self.assertIn('rolingiz uchun emas', self.matnlar())
-        self.assertIn('ruxsat etilmagan', self.bos(SOTUVCHI_CHAT, f'm:{self.rahbar.id}:bugun'))
+        self.assertIn('ruxsat etilmagan', self.bos(SOTUVCHI_CHAT, f'm:{self.rahbar.id}:kassa'))
         self.assertIn('ruxsat etilmagan', self.bos(SOTUVCHI_CHAT, f'm:{self.malika.id}:kassa'))
         self.assertIn('ruxsat etilmagan', self.bos(SOTUVCHI_CHAT, f'm:{self.malika.id}:tolov'))
 
-    def test_bugun_kassa_ertaga_ishlar(self):
+    def test_kassa_tugmasi(self):
+        self.yoz(RAHBAR_CHAT, '💰 Kassa')
+        self.assertIn('Kassa yopiq', self.matnlar())
         smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=50_000)
         bugun = timezone.localdate()
         z = self.zakaz(dan=bugun)
         tolov_qabul(salon=self.salon, xodim=self.malika, tur=Tolov.Tur.AVANS, summa=300_000, zakaz=z)
         tolov_qabul(salon=self.salon, xodim=self.malika, tur=Tolov.Tur.QOLDIQ, summa=700_000, zakaz=z, usul=Tolov.Usul.OTKAZMA)
-        self.yoz(RAHBAR_CHAT, '📊 Bugun')
-        chat, m, tugmalar, _ = self.yuborilgan[-1]
-        self.assertIn("Tushum: 1 000 000 so'm", m)
-        self.assertIn("Shundan naqdsiz: O'tkazma 700 000 so'm", m)
-        self.assertIn('Yangi bronlar: 1', m)
-        self.assertIn("Kassada naqd (hisob bo'yicha): 350 000 so'm", m)           # kassa — o'sha xabarning o'zida
-        self.assertIn('Bugun olib ketiladi: 1 · qaytariladi: 0', m)
-        self.assertEqual([t['callback_data'] for q in tugmalar for t in q],
-                         [f'm:{self.rahbar.id}:kassa', f'm:{self.rahbar.id}:ertaga', f'b:{self.rahbar.id}'])
-        self.bos(RAHBAR_CHAT, f'm:{self.rahbar.id}:kassa')
-        m = self.matnlar()
-        self.assertIn('smena ochiq (Malika)', m)
-        self.assertIn("Kassadagi naqd (hisob bo'yicha): 350 000 so'm", m)
-        self.assertIn("O'tkazma: 700 000 so'm", m)
-        self.yoz(SOTUVCHI_CHAT, '📊 Bugun')
-        self.assertIn(f'Bugun olib ketiladi (1):\n#{z.raqam} · Dilnoza · +998901234567', self.matnlar())
-        boshqa = libos_yarat(self.salon, self.kat, 'B1', ijara_narxi=1_000_000)
-        with self.captureOnCommitCallbacks(execute=True):
-            e = zakaz_yaratish(salon=self.salon, xodim=self.malika, telefon='+998905554433', fio='Ertangi',
-                               olib_ketish=bugun + timedelta(days=1), qaytarish=bugun + timedelta(days=2), libos_idlari=[boshqa.id])
-        self.bos(SOTUVCHI_CHAT, f'm:{self.malika.id}:ertaga')
-        m = self.matnlar()
-        self.assertIn(f'Olib ketiladi (1):\n#{e.raqam} · Ertangi', m)
-        self.assertIn("Qaytariladi: yo'q", m)
+        for chaqir in (lambda: self.yoz(RAHBAR_CHAT, '💰 Kassa'), lambda: self.bos(RAHBAR_CHAT, f'm:{self.rahbar.id}:kassa')):
+            chaqir()
+            m = self.matnlar()
+            self.assertIn('smena ochiq (Malika)', m)
+            self.assertIn("Kassadagi naqd (hisob bo'yicha): 350 000 so'm", m)
+            self.assertIn("O'tkazma: 700 000 so'm", m)
+            self.assertNotIn('Dilnoza', m)  # kassa — faqat pul; zakaz va mijoz ko'rsatilmaydi
 
-    def test_kassa_yopiq_va_bonus(self):
-        self.bos(RAHBAR_CHAT, f'm:{self.rahbar.id}:kassa')
-        self.assertIn('Kassa yopiq', self.matnlar())
-        self.yoz(SOTUVCHI_CHAT, '📊 Bugun')
-        self.assertNotIn('Bonus', self.matnlar())                                # bonus o'chiq — qator yo'q
+    def test_olingan_bolimlar_tushuntirish_va_yangi_menyu(self):
+        z = self.zakaz(dan=timezone.localdate())
+        for chat, yorliq in ((RAHBAR_CHAT, '📊 Bugun'), (RAHBAR_CHAT, '✅ Qarorlar'), (RAHBAR_CHAT, '✅ Qaror kutmoqda'),
+                             (RAHBAR_CHAT, '📅 Ertaga'), (SOTUVCHI_CHAT, '📊 Bugun'), (SOTUVCHI_CHAT, '🎁 Bonusim')):
+            self.yoz(chat, yorliq)
+            chat_id, m, _, kw = self.yuborilgan[-1]
+            self.assertIn('olib tashlandi', m, yorliq)
+            self.assertIn('Qaroringiz kerak', m)  # javobsiz qolgan so'rovlar qayerda — aytiladi
+            for sir in ('Dilnoza', f'#{z.raqam}', 'Tushum', 'Kassada naqd'):
+                self.assertNotIn(sir, m, yorliq)
+            self.assertNotIn(yorliq, [t['text'] for q in kw['klaviatura']['keyboard'] for t in q])  # eski menyu almashadi
+            self.assertTrue(bot_menyu.menyu_tugmasimi(yorliq))  # savol bo'lib yordamchiga ketmaydi
+        for amal in ('bugun', 'ertaga', 'qaror'):  # eski «📊 Bugun» xabari ostidagi tugmalar
+            self.assertIn('olib tashlandi', self.bos(RAHBAR_CHAT, f'm:{self.rahbar.id}:{amal}'), amal)
+        for nom in ('_bugun', '_qaror', '_ertaga', 'bugun_xabari'):
+            self.assertFalse(hasattr(bot_menyu, nom), nom)
+
+    def test_ilovadagi_bugun_matni_va_bonus(self):
+        # sotuvchi va kassirning bugungi ishlari — Telegram ichidagi «Libosa» ilovasida (botda emas)
+        z = self.zakaz(dan=timezone.localdate())
+        m = bot_menyu.bugun_matni(self.malika)
+        self.assertIn(f'Bugun olib ketiladi (1):\n#{z.raqam} · Dilnoza · +998901234567', m)
+        self.assertNotIn('Bonus', m)                                             # bonus o'chiq — qator yo'q
         sozlama(self.salon)
         SalonSozlamalari.objects.filter(salon=self.salon).update(sotuvchi_bonusi=True, bonus_foiz=5)
-        self.yoz(SOTUVCHI_CHAT, '📊 Bugun')
-        self.assertIn("hozircha yo'q", self.matnlar())
+        self.assertIn("hozircha yo'q", bot_menyu.bugun_matni(self.malika))
 
     def test_bir_nechta_salon_tanlash(self):
         salon2, _, _ = salon_yarat('ikkinchi')
         r2 = Xodim.objects.create(salon=salon2, ism='Rahbar', rol=Xodim.Rol.RAHBAR, telegram_id=RAHBAR_CHAT)
-        self.yoz(RAHBAR_CHAT, '📊 Bugun')                       # 4 tagacha salon — hammasi birdaniga, har biri o'z xabarida
+        self.yoz(RAHBAR_CHAT, '💰 Kassa')                       # 4 tagacha salon — hammasi birdaniga, har biri o'z xabarida
         self.assertEqual(len(self.yuborilgan), 2)
-        self.assertIn(f'📊 {salon2.nomi}', self.matnlar())
-        self.assertIn(f'📊 {self.salon.nomi}', self.matnlar())
+        self.assertIn(f'{salon2.nomi}\nKassa yopiq', self.matnlar())            # qaysi salon kassasi ekani ko'rinadi
+        self.assertIn(f'{self.salon.nomi}\nKassa yopiq', self.matnlar())
         self.assertIn('Kassa yopiq', self.bos(RAHBAR_CHAT, f'm:{r2.id}:kassa'))
         with mock.patch.object(bot_menyu, 'KOP_SALON_MAKS', 1):  # ko'p salon — «Qaysi salon?»
-            self.yoz(RAHBAR_CHAT, '📊 Bugun')
+            self.yoz(RAHBAR_CHAT, '💰 Kassa')
         chat, matn, tugmalar, _ = self.yuborilgan[0]
         self.assertEqual(matn, 'Qaysi salon?')
-        self.assertEqual({t[0]['callback_data'] for t in tugmalar}, {f'm:{self.rahbar.id}:bugun', f'm:{r2.id}:bugun'})
+        self.assertEqual({t[0]['callback_data'] for t in tugmalar}, {f'm:{self.rahbar.id}:kassa', f'm:{r2.id}:kassa'})
         # bloklangan salon menyuda yo'q
         Salon.objects.filter(id=salon2.id).update(holat=Salon.Holat.BLOKLANGAN)
-        self.yoz(RAHBAR_CHAT, '📊 Bugun')
+        self.yoz(RAHBAR_CHAT, '💰 Kassa')
         self.assertEqual(len(self.yuborilgan), 1)
 
 
-class QidiruvTests(Base):
-    def test_raqam_telefon_ism_boyicha(self):
+class QidiruvYoqTests(Base):
+    """Bot zakaz va liboslarni qidirmaydi (egasi, 2026-11-28: «qidiruv kerak emas, bot salon ma'lumotini o'qimaydi,
+    nimani qayerdan topishni tushuntiradi»): raqam, telefon yoki «A12 25.11» ga — ilovada qayerdan ko'rish."""
+    def test_raqam_telefon_va_libos_kodiga_malumot_chiqmaydi(self):
         z = self.zakaz()
-        for q in (str(z.raqam), '1234567', 'dilno', f'#{z.raqam}'):
+        for q in (str(z.raqam) * 2, '1234567', '+998 90 123-45-67', 'A12 25.11', f'A12 {self.dan:%d.%m.%Y}',
+                  'Dilnoza +998901234567', "👗 Libos bo'shmi?", '🔍 Zakaz qidirish'):
             self.yoz(SOTUVCHI_CHAT, q)
-            self.assertIn(f'🧾 Zakaz #{z.raqam} · Vaqtinchalik bron', self.matnlar(), q)
-            self.assertIn('+998901234567', self.matnlar())
-        self.yoz(SOTUVCHI_CHAT, 'yoq-bunday')
-        self.assertIn('Zakaz topilmadi', self.matnlar())
-
-    def test_boshqa_salon_zakazi_chiqmaydi(self):
-        salon2, x2, kat2 = salon_yarat('ikkinchi')
-        libos2 = libos_yarat(salon2, kat2, 'Z1', ijara_narxi=1_000_000)
-        with self.captureOnCommitCallbacks(execute=True):
-            zakaz_yaratish(salon=salon2, xodim=x2, telefon='+998907778899', fio='Begona Mijoz', olib_ketish=self.dan,
-                           qaytarish=self.dan, libos_idlari=[libos2.id])
-        for q in ('7778899', 'Begona', '1'):
+            m = self.matnlar()
+            self.assertIn('qidirmayman', m, q)
+            self.assertIn('Bandlik kalendari', m, q)  # qayerdan ko'rish aytiladi
+            for sir in ('Zakaz #', '+998901234567', 'Dilnoza ·', 'Libos A12', 'band', "bo'sh,"):
+                self.assertNotIn(sir, m, q)  # salon ma'lumoti (zakaz, mijoz, libos bandligi) chiqmaydi
+        for q in ('dilno', 'yoq-bunday', f'#{z.raqam}'):  # yordamchi o'chiq: erkin matnga — qisqa yo'l-yo'riq
             self.yoz(SOTUVCHI_CHAT, q)
-            self.assertNotIn('Begona', self.matnlar(), q)
+            self.assertEqual(self.matnlar(), bot_menyu.ERKIN_MATN, q)
+        self.assertFalse(hasattr(bot_menyu, 'zakaz_qidir') or hasattr(bot_menyu, 'libos_bandligi'))
+        self.assertNotIn('raqamini', bot_menyu.START_MATNI)  # /start endi «zakaz raqamini yozing» demaydi
 
-    def test_kop_natija_qisqartiriladi(self):
-        for i in range(7):
-            libos = libos_yarat(self.salon, self.kat, f'K{i}', ijara_narxi=1_000_000)
-            with self.captureOnCommitCallbacks(execute=True):
-                zakaz_yaratish(salon=self.salon, xodim=self.malika, telefon=f'+99890555000{i}', fio='Kop', olib_ketish=self.dan,
-                               qaytarish=self.dan, libos_idlari=[libos.id])
-        self.yoz(SOTUVCHI_CHAT, '5550')
-        self.assertEqual(len(self.yuborilgan), bot_menyu.QIDIRUV_MAKS + 1)
-        self.assertIn('aniqroq yozing', self.yuborilgan[-1][1])
-
-    def test_libos_bandligi(self):
-        self.zakaz()
-        band, bosh = self.dan + timedelta(days=1), self.dan + timedelta(days=40)
-        self.yoz(SOTUVCHI_CHAT, f'A12 {band:%d.%m.%Y}')
-        self.assertIn('❌ A12 · Libos A12 — band', self.matnlar())
-        self.yoz(SOTUVCHI_CHAT, f'a12 {bosh:%d.%m.%Y}-{bosh + timedelta(days=2):%d.%m.%Y}')
-        self.assertIn("✅ A12 · Libos A12 — bo'sh, 2 000 000 so'm", self.matnlar())
-        self.yoz(SOTUVCHI_CHAT, f'YOQ99 {bosh:%d.%m.%Y}')
-        self.assertIn('libos topilmadi', self.matnlar())
-        self.yoz(SOTUVCHI_CHAT, 'A12 45.13')
-        self.assertIn('Libos kodi', self.matnlar())
-        self.yoz(SOTUVCHI_CHAT, "👗 Libos bo'shmi?")
-        self.assertIn('Masalan: A12 25.11', self.matnlar())
+    def test_qidiruvga_oxshash_matn_shakli(self):
+        for q in ('125', '901234567', '+998 (90) 123-45-67', 'A12 25.11', 'A12 25.11-27.11', 'Dilnoza +998901234567'):
+            self.assertTrue(bot_menyu.qidiruv_shaklimi(q), q)
+        for q in ('Zakaz 125 ochilmayapti', 'Mijoz 901234567 raqamiga SMS bormadi, nima qilay?', 'Madina', 'Kassa yopilmayapti', ''):
+            self.assertFalse(bot_menyu.qidiruv_shaklimi(q), q)
 
 
 class TugmaTests(Base):
@@ -241,12 +265,15 @@ class TugmaTests(Base):
         self.assertEqual((x.holat, x.tasdiqlagan_id), (Xarajat.Holat.TASDIQLANDI, self.rahbar.id))
         self.assertIn('allaqachon', self.bos(RAHBAR_CHAT, f'xr:{x.id}:r'))
 
-    def test_qaror_kutmoqda_royxati(self):
-        self.yoz(RAHBAR_CHAT, '✅ Qaror kutmoqda')
-        self.assertIn("Qaror kutayotgan narsa yo'q", self.matnlar())
-        x = xarajat_kiritish(salon=self.salon, xodim=self.malika, modda='boshqa', summa=40_000)
-        self.yoz(RAHBAR_CHAT, '✅ Qaror kutmoqda')
-        self.assertEqual(self.yuborilgan[0][2][0][0]['callback_data'], f'xr:{x.id}:t')
+    def test_qaror_sorovi_oz_vaqtida_keladi_royxat_yoq(self):
+        # egasi, 2026-11-28: «Qarorlar ham o'z vaqtida xabar bo'lib kelsin» — so'rov yozilgan paytda tugmasi bilan boradi
+        with self.captureOnCommitCallbacks(execute=True):
+            x = xarajat_kiritish(salon=self.salon, xodim=self.malika, modda='boshqa', summa=40_000)
+        chat, matn, tugmalar, _ = self.yuborilgan[-1]
+        self.assertEqual((chat, tugmalar[0][0]['callback_data']), (RAHBAR_CHAT, f'xr:{x.id}:t'))
+        self.yoz(RAHBAR_CHAT, '✅ Qaror kutmoqda')  # eski menyu tugmasi: ro'yxat qayta chiqmaydi — qayerdan ko'rish aytiladi
+        self.assertIn('Qaroringiz kerak', self.matnlar())
+        self.assertNotIn('xr:', str(self.yuborilgan))
 
     def test_pin_blokdan_chiqarish(self):
         self.malika.bloklangan_gacha = timezone.now() + timedelta(minutes=15)
@@ -570,7 +597,7 @@ class TolovTests(Base):
     def test_ega_korilmagan_sorovlar(self):
         Ariza.objects.create(ism='Nodira', telefon='+998901112233', salon_nomi='Gulnoz', xabar='Ulamoqchimiz')
         self.yoz(EGA_CHAT, '🏢 Platforma')
-        self.assertIn('e:ar', [t['callback_data'] for q in self.yuborilgan[-1][2] for t in q])
+        self.assertIn('e:ar', [t['callback_data'] for q in self.yuborilgan[0][2] for t in q])
         self.bos(EGA_CHAT, 'e:ar')
         _, matn, tugmalar, _ = self.yuborilgan[-1]
         self.assertIn('Nodira · +998901112233 · Gulnoz', matn)
@@ -613,6 +640,18 @@ class TolovTests(Base):
         self.assertIn('Salon topilmadi', self.bos(EGA_CHAT, 'e:s:999999') or self.matnlar())
         self.assertIn('Salon topilmadi', self.bos(EGA_CHAT, f'e:to:{self.salon.id}:5') or self.matnlar())
 
+    def test_ega_tolov_kiritsa_rahbarning_ochiq_sorovi_yopiladi(self):
+        # serverda: ega to'lovni salon kartasidan kiritdi, rahbarning so'rovi esa «Tekshirilishi kerak» da qolib ketdi
+        from apps.tenants import obuna
+        from apps.tenants.models import ObunaTolovi
+        sorov = obuna.tolov_sorovi(self.salon, self.rahbar, 'F', 'photo')
+        t = obuna.tolov_qabul(self.salon.id, 1, 'bot', manba=ObunaTolovi.Manba.BOT)
+        self.assertEqual((t.id, t.holat, t.chek_fayl, t.xodim), (sorov.id, 'qabul', 'F', self.rahbar))
+        self.assertFalse(ObunaTolovi.objects.filter(holat='kutilmoqda').exists())
+        self.assertEqual(ObunaTolovi.objects.count(), 1)  # ikkinchi qator ochilmaydi — ikki marta qabul qilib bo'lmaydi
+        self.yoz(EGA_CHAT, '🏢 Platforma')
+        self.assertIn("To'lovi tekshirilishi kerak: 0", self.matnlar())
+
     def test_ega_tolovlar_bolimi_va_karta_nusxasi(self):
         from apps.tenants import obuna
         obuna.tolov_qabul(self.salon.id, 3, 'egasi')
@@ -621,7 +660,7 @@ class TolovTests(Base):
         self.assertIn("Shu oy: 1 ta to'lov, 900 000 so'm", self.matnlar())
         self.assertIn("To'lovi tekshirilishi kerak: 1", self.matnlar())
         self.assertIn("EZAZ — 3 oy, 900 000 so'm", self.matnlar())
-        self.assertEqual([t['callback_data'] for q in self.yuborilgan[-1][2] for t in q],
+        self.assertEqual([t['callback_data'] for q in self.yuborilgan[0][2] for t in q],
                          ['e:sl', 'e:holat', 'e:ob_yaqin', 'e:ob_tugagan', 'e:ob_tekshir', 'e:tolov'])
         self.assertIn('faqat platforma egasiga', self.bos(RAHBAR_CHAT, 'e:ob_tekshir'))
         self.bos(EGA_CHAT, 'e:ob_tekshir')
@@ -693,9 +732,9 @@ class VidjetTests(Base):
         self.assertIn('Telegram javobi: HTTP 404 Not Found', self.matnlar())
 
     def test_standart_ochiq_emas_matn_keladi(self):
-        self.yoz(RAHBAR_CHAT, '📊 Bugun')
+        self.yoz(RAHBAR_CHAT, '⚙️ Sozlamalar')
         self.assertEqual(self.vidjetlar(), [])
-        self.assertIn(f'📊 {self.salon.nomi}', self.matnlar())
+        self.assertIn('⚙️ Sozlamalar', self.matnlar())
 
     def test_ega_namunani_koradi_va_yoqadi(self):
         self.api.reset_mock()
@@ -729,14 +768,12 @@ class VidjetTests(Base):
         z = self.zakaz()
         tolov_qabul(salon=self.salon, xodim=self.malika, zakaz=z, summa=500_000, usul=Tolov.Usul.NAQD, tur=Tolov.Tur.AVANS)
         self.api.reset_mock()
-        self.yoz(RAHBAR_CHAT, '📊 Bugun')
-        (v,) = self.vidjetlar()
-        self.assertEqual((v[1]['chat_id'], v[1]['allow_queries'], v[1]['html']), (RAHBAR_CHAT, True, vidjet.BUGUN_HTML))
-        self.assertIn("Tushum: 500 000 so'm", v[1]['caption'])  # vidjetni tanimaydigan Telegramda shu ko'rinadi
-        d = json.loads(v[1]['chat_data'])
-        self.assertLessEqual(len(v[1]['chat_data'].encode()), vidjet.MALUMOT_MAKS)
+        malumot = vidjet.bugun_malumot(self.salon, self.rahbar.id)  # kunlik hisobot vidjeti va ilovadagi «Bugun» shundan oladi
+        d = json.loads(malumot)
+        self.assertLessEqual(len(malumot.encode()), vidjet.MALUMOT_MAKS)
         self.assertEqual((d['x'], d['s'], d['t'], d['n'], d['y'], d['o']), (self.rahbar.id, 'EZAZ', 500_000, 500_000, 1, True))
-        self.assertEqual(self.yuborilgan, [])  # matn alohida xabar bo'lib ketmaydi
+        self.yoz(RAHBAR_CHAT, '📊 Bugun')  # botda «Bugun» bo'limi yo'q — vidjet ham chiqmaydi
+        self.assertEqual(self.vidjetlar(), [])
         self.assertIsNotNone(smena)
 
     def test_telegram_vidjetni_rad_etsa_oddiy_matn(self):
@@ -744,8 +781,8 @@ class VidjetTests(Base):
         s.bot_vidjet = True
         s.save()
         self.api.side_effect = telegram.TelegramXatosi('HTTP 400')
-        self.yoz(RAHBAR_CHAT, '📊 Bugun')
-        self.assertIn('Kunlik hisobot', self.matnlar())
+        self.yoz(RAHBAR_CHAT, '⚙️ Sozlamalar')
+        self.assertIn('⚙️ Sozlamalar', self.matnlar())
 
     def test_yangilash_sorovi_faqat_oz_rahbaridan(self):
         import json
@@ -1210,15 +1247,17 @@ class FilialTests(Base):
 
     def test_zakaz_matni_va_royxatlarda_filial(self):
         self.assertIn('🏬 Chilonzor', bot_menyu.zakaz_matni(self.z))
-        self.yoz(RAHBAR_CHAT, '📅 Ertaga')
-        self.assertIn(f'#{self.z.raqam} · Dilnoza · +998901234567 · Chilonzor', self.matnlar())
+        from apps.orders.models import Zakaz
+        Zakaz.objects.filter(id=self.z.id).update(olib_ketish=self.bugun)        # bugungi ishlar ro'yxatiga tushsin
+
+        def matn():
+            return bot_menyu.bugun_matni(Xodim.objects.get(id=self.malika.id))   # ilovadagi «Bugun» (sotuvchi)
+        self.assertIn(f'#{self.z.raqam} · Dilnoza · +998901234567 · Chilonzor', matn())  # filialsiz xodim — filial nomi bilan
         Xodim.objects.filter(id=self.malika.id).update(filial=self.f2)            # sotuvchi boshqa filialda
-        self.yoz(SOTUVCHI_CHAT, '📅 Ertaga')
-        self.assertIn('· Yunusobod', self.matnlar())
-        self.assertNotIn(f'#{self.z.raqam}', self.matnlar())
+        self.assertIn('· Yunusobod', matn())
+        self.assertNotIn(f'#{self.z.raqam}', matn())
         Xodim.objects.filter(id=self.malika.id).update(filial=self.f1)
-        self.yoz(SOTUVCHI_CHAT, '📅 Ertaga')
-        self.assertIn(f'#{self.z.raqam} · Dilnoza', self.matnlar())
+        self.assertIn(f'#{self.z.raqam} · Dilnoza', matn())
         self.f2.faol = False                                                      # bitta filial qolsa — nom ko'rsatilmaydi
         self.f2.save()
         self.assertNotIn('🏬', bot_menyu.zakaz_matni(self.z))
@@ -1251,7 +1290,7 @@ class MinimalMenyuTests(Base):
     def test_eski_tugmalar_ishlaydi_va_yangi_menyu_keladi(self):
         self.yoz(SOTUVCHI_CHAT, '🔍 Zakaz qidirish')
         chat, matn, _, kw = self.yuborilgan[-1]
-        self.assertIn('tugma shart emas', matn)
+        self.assertIn('qidirmayman', matn)
         self.assertNotIn('🔍 Zakaz qidirish', [t['text'] for q in kw['klaviatura']['keyboard'] for t in q])
         self.yoz(RAHBAR_CHAT, "💳 To'lov")
         self.assertIn("💳 To'lov · EZAZ", self.yuborilgan[0][1])
@@ -1289,8 +1328,8 @@ class QotishTests(Base):
         self.api.side_effect = api
 
     def test_eskirgan_tugma_javobni_toxtatmaydi(self):
-        self.bos(RAHBAR_CHAT, f'm:{self.rahbar.id}:ertaga')
-        self.assertIn('📅 Ertaga', self.matnlar())
+        self.bos(RAHBAR_CHAT, f'm:{self.rahbar.id}:kassa')
+        self.assertIn('Kassa yopiq', self.matnlar())
         self.assertIn('Saqlandi', yangilanishni_ishla({'callback_query': {
             'id': '1', 'from': {'id': RAHBAR_CHAT}, 'data': f's:{self.rahbar.id}:maxfiy:1',
             'message': {'chat': {'id': RAHBAR_CHAT}, 'message_id': 5}}}))
@@ -1326,7 +1365,7 @@ class QotishTests(Base):
         with mock.patch.object(tb, 'close_old_connections'), mock.patch.object(tb.time, 'sleep'):
             call_command('telegram_bot', stdout=StringIO(), stderr=xato)
         self.assertEqual(offsetlar, [0, 8, 8])
-        self.assertIn('📅 Ertaga', self.matnlar())
+        self.assertIn('olib tashlandi', self.matnlar())  # eski menyu tugmasi — tushuntirish
         self.assertTrue(self.yuborilgan[-1][3]['klaviatura']['keyboard'])  # javob bilan yangi menyu ham ketdi
         self.assertIn('Aylanishda xato: RuntimeError: baza uzildi', xato.getvalue())
 
@@ -1339,37 +1378,21 @@ class UchinchiVariantTests(Base):
         return yangilanishni_ishla({'callback_query': {'id': '1', 'from': {'id': chat}, 'data': data,
                                                       'message': {'chat': {'id': chat}, 'message_id': 7}}})
 
-    def test_bugun_yangilash_xabarning_ozini_ozgartiradi(self):
-        self.yoz(RAHBAR_CHAT, '📊 Bugun')
-        self.assertEqual(self.tugma(RAHBAR_CHAT, f'b:{self.rahbar.id}'), 'Yangilandi')
-        tahrir = [c for c in self.api.call_args_list if c[0][0] == 'editMessageText'][0][1]
-        self.assertEqual(tahrir['message_id'], 7)
-        self.assertIn(f'📊 {self.salon.nomi}', tahrir['text'])
-        self.assertIn('Yangilandi:', tahrir['text'])
-        self.assertIn('ruxsat etilmagan', self.tugma(SOTUVCHI_CHAT, f'b:{self.rahbar.id}'))
+    def test_eski_bugun_xabaridagi_yangilash_tugmasi(self):
+        # eski «📊 Bugun» xabari ostidagi «🔄 Yangilash»: bo'lim olib tashlangan — qisqa javob, xabar o'zgartirilmaydi
+        self.assertEqual(self.tugma(RAHBAR_CHAT, f'b:{self.rahbar.id}'), bot_menyu.OLINGAN_QISQA)
+        metodlar = [c[0][0] for c in self.api.call_args_list]
+        self.assertIn('answerCallbackQuery', metodlar)
+        self.assertNotIn('editMessageText', metodlar)
 
-    def test_qaror_soni_va_faqat_korish_holati(self):
-        from apps.orders.models import ChegirmaSorovi
-        z = self.zakaz()
-        ChegirmaSorovi.objects.create(salon=self.salon, zakaz=z, sotuvchi=self.malika, summa=100_000)
-        Salon.objects.filter(id=self.salon.id).update(holat=Salon.Holat.FAQAT_KORISH)
-        self.yoz(RAHBAR_CHAT, '📊 Bugun')
-        chat, m, tugmalar, _ = self.yuborilgan[-1]
-        self.assertIn('Qaror kutmoqda: 1', m)
-        self.assertIn("«faqat ko'rish» rejimida", m)
-        self.assertEqual(tugmalar[0][0]['callback_data'], f'm:{self.rahbar.id}:tolov')
-
-    def test_sotuvchi_bugun_primerka_bilan(self):
+    def test_sotuvchining_bugun_matni_primerka_bilan(self):
         from apps.orders.models import Primerka
         z = self.zakaz()
         vaqt = timezone.localtime().replace(hour=15, minute=30)
         Primerka.objects.create(salon=self.salon, zakaz=z, vaqt=vaqt)
-        self.yoz(SOTUVCHI_CHAT, '📊 Bugun')
-        chat, m, tugmalar, _ = self.yuborilgan[-1]
+        m = bot_menyu.bugun_matni(self.malika)
         self.assertIn(f'15:30 · #{z.raqam} · Dilnoza', m)
         self.assertIn('Bugun olib ketiladi', m)
-        self.assertEqual([t['callback_data'] for q in tugmalar for t in q],
-                         [f'm:{self.malika.id}:ertaga', f'b:{self.malika.id}'])
 
     def test_arxiv_filialning_barcha_sotuvchilariga(self):
         from apps.orders.models import Zakaz
@@ -1391,13 +1414,13 @@ class UchinchiVariantTests(Base):
         s = platforma_sozlama()
         s.telegram_chat_id = EGA_CHAT
         s.save()
-        self.yoz(RAHBAR_CHAT, '📊 Bugun')
-        self.yoz(RAHBAR_CHAT, '📊 Bugun')
+        self.yoz(RAHBAR_CHAT, '💰 Kassa')
+        self.yoz(RAHBAR_CHAT, '💰 Kassa')
         self.yoz(RAHBAR_CHAT, '125')
         self.bos(EGA_CHAT, 'e:holat')
         m = self.matnlar()
         self.assertIn('Bot tugmalari (30 kun):', m)
-        self.assertIn('• menyu:bugun — 2', m)
+        self.assertIn('• menyu:kassa — 2', m)
         self.assertIn('• yozish:qidiruv — 1', m)
 
     def test_kunlik_hisobotda_bekor_qilinganlar(self):
@@ -1427,30 +1450,58 @@ class EkranTozalashTests(Base):
 
     def test_oldingi_menyu_javobi_va_tugma_xabari_ochadi(self):
         from .models import MenyuXabari
-        self.tugma('✅ Qarorlar', 50)
+        self.tugma('💰 Kassa', 50)
         (birinchi,) = MenyuXabari.objects.filter(chat_id=RAHBAR_CHAT).values_list('xabar_id', flat=True)
         self.assertEqual(self.ochirilgan(), [[50]])  # birinchi marta — faqat tugma xabari
         self.assertIsNone(self.yuborilgan[0][3].get('klaviatura'))  # menyu javobiga pastki menyu qayta qo'shilmaydi
         telegram.xabar_yubor(RAHBAR_CHAT, 'Avtomatik eslatma')  # ro'yxatga kirmaydi
-        self.tugma('✅ Qarorlar', 51)
+        self.tugma('💰 Kassa', 51)
         self.assertEqual(self.ochirilgan(), [[birinchi, 51]])
         self.assertEqual(MenyuXabari.objects.filter(chat_id=RAHBAR_CHAT).count(), 1)
-        # erkin matn (zakaz qidiruvi) — o'chirilmaydi
+        # raqamning o'zi: «qidirmayman» javobi (xizmat xabari) — yozilgan raqam o'chadi, menyu ekrani joyida qoladi
         self.tugma('125', 52)
-        self.assertEqual(self.ochirilgan(), [])
+        self.assertIn('qidirmayman', self.yuborilgan[-1][1])
+        self.assertEqual(self.ochirilgan(), [[52]])
+
+    def test_xizmat_javoblari_chatda_yigilmaydi(self):
+        # egasi, 2026-11-28: «botni ichida chat to'lib ketayotgani yoqmayapti»
+        from .models import MenyuXabari
+        self.tugma('/start', 80)
+        (start1,) = MenyuXabari.objects.filter(chat_id=RAHBAR_CHAT, xizmat=True).values_list('xabar_id', flat=True)
+        self.assertEqual(self.ochirilgan(), [[80]])  # buyruq xabari o'chadi; javob (menyu shu bilan kelgan) qoladi
+        self.assertTrue(self.yuborilgan[-1][3].get('klaviatura'))
+        self.tugma('/start', 81)
+        self.assertEqual(self.ochirilgan(), [[start1, 81]])  # yangi javob yuborilgach eskisi o'chadi — bittasi qoladi
+        self.assertEqual(MenyuXabari.objects.filter(chat_id=RAHBAR_CHAT, xizmat=True).count(), 1)
+        # menyu tugmasi xizmat javobini o'chirmaydi (pastki menyu o'sha xabarga bog'langan)
+        (start2,) = MenyuXabari.objects.filter(chat_id=RAHBAR_CHAT, xizmat=True).values_list('xabar_id', flat=True)
+        self.tugma('💰 Kassa', 82)
+        self.assertEqual(self.ochirilgan(), [[82]])
+        (ekran,) = MenyuXabari.objects.filter(chat_id=RAHBAR_CHAT, xizmat=False).values_list('xabar_id', flat=True)
+        # /yordam: menyu ekrani va buyruq o'chadi, kirish matni yangi ekran bo'ladi
+        platforma_sozlama().__class__.objects.filter(id=1).update(telegram_chat_id=EGA_CHAT)
+        self.tugma('/yordam', 83)
+        self.assertEqual(self.ochirilgan(), [[ekran, 83]])
+        (kirish,) = MenyuXabari.objects.filter(chat_id=RAHBAR_CHAT, xizmat=False).values_list('xabar_id', flat=True)
+        # /bekor: «rejim tugadi» oldingi xizmat javobi (/start) o'rniga; kirish matni keyingi tugmada o'chadi
+        self.tugma('/bekor', 84)
+        self.assertIn('rejimi tugadi', self.yuborilgan[-1][1])
+        self.assertEqual(self.ochirilgan(), [[start2, 84]])
+        self.tugma('💰 Kassa', 85)
+        self.assertEqual(self.ochirilgan(), [[kirish, 85]])
 
     def test_xabar_ostidagi_tugma_ham_ekranni_almashtiradi(self):
         from .models import MenyuXabari
-        self.tugma('✅ Qarorlar', 60)
+        self.tugma('💰 Kassa', 60)
         eski = MenyuXabari.objects.get(chat_id=RAHBAR_CHAT).xabar_id
         self.api.reset_mock()
-        yangilanishni_ishla({'callback_query': {'id': '1', 'from': {'id': RAHBAR_CHAT}, 'data': f'm:{self.rahbar.id}:ertaga'}})
+        yangilanishni_ishla({'callback_query': {'id': '1', 'from': {'id': RAHBAR_CHAT}, 'data': f'm:{self.rahbar.id}:kassa'}})
         self.assertEqual(self.ochirilgan(), [[eski]])
         self.assertNotEqual(MenyuXabari.objects.get(chat_id=RAHBAR_CHAT).xabar_id, eski)
 
     def test_48_soatdan_eski_xabar_ochirilmaydi(self):
         from .models import MenyuXabari
-        self.tugma('✅ Qarorlar', 70)
+        self.tugma('💰 Kassa', 70)
         MenyuXabari.objects.update(yaratilgan=timezone.now() - timedelta(hours=50))
-        self.tugma('✅ Qarorlar', 71)
+        self.tugma('💰 Kassa', 71)
         self.assertEqual(self.ochirilgan(), [[71]])

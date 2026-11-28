@@ -1,7 +1,7 @@
 """R12B — Kunlik hisobot va Dashboard (rahbar). Sozlama → «Dashboard va hisobot» (Sozlamalar.jsx `dashbord`):
 `kunlik_hisobot` / `kunlik_hisobot_vaqti` — rahbarga Telegramda kun yakuni (notify/management/commands/kunlik_hisobot.py;
 o'quv salonlari chetlab o'tiladi); `qoplamagan_royxat` / `qoplamagan_kun` — uzoq berilmagan va o'zini qoplamagan liboslar
-Dashboardda. Botdagi «📊 Bugun» shu hisobotni istalgan payt chiqaradi (bot_menyu._bugun)."""
+Dashboardda. Kun davomida kassani botdagi «💰 Kassa» ko'rsatadi (bot_menyu._kassa)."""
 import datetime
 
 from apps.tenants.models import sozlama
@@ -15,7 +15,7 @@ SAVOLLAR = [
      'variantlar': [
          ('sms', "SMS bo'lib telefonga", False, "SMS emas: hisobot Telegram botga keladi — Telegramingiz ilovada ulangan bo'lishi kerak."),
          ('tg', "Telegram botga — Telegramim ilovada ulangan bo'lsa", True,
-          "To'g'ri: kassa, zakazlar va qarzlar bir xabarda. Kunning istalgan paytida ham botdagi «📊 Bugun» shu hisobotni chiqaradi."),
+          "To'g'ri: kassa, zakazlar va qarzlar bir xabarda. Kun davomida kassadagi holatni botdagi «💰 Kassa» dan ko'rasiz."),
          ('ilova', "Faqat ilovada, Dashboardda", False,
           "Dashboard — ilovada. Kunlik hisobot esa belgilangan vaqtda Telegram botga keladi."),
      ]},
@@ -64,8 +64,8 @@ def yol(h):
 
 def bilim(h):
     return [
-        "Kunlik hisobot Telegram botga keladi — buning uchun Telegramingiz ilovada ulangan bo'lishi kerak. Kunning istalgan paytida "
-        "botdagi «📊 Bugun» ham shu hisobotni chiqaradi.",
+        "Kunlik hisobot Telegram botga keladi — buning uchun Telegramingiz ilovada ulangan bo'lishi kerak. Kun davomida "
+        "kassadagi holatni botdagi «💰 Kassa» ko'rsatadi.",
         "Siz belgilagan kundan beri hech kimga berilmagan va hali o'zini qoplamagan liboslar Dashboard'da — uzoq bo'sh turgan "
         "liboslar ro'yxatida chiqadi.",
     ]
@@ -79,7 +79,7 @@ DARS = Dars(
     natija="Kunlik hisobot vaqtini va Dashboard'dagi ogohlantirishni o'zingizga moslaysiz.",
     xulosa="Hisobot har kuni soat 20:00 da Telegram botga keladi. U kelishi uchun Telegramingiz ilovada ulangan bo'lishi kerak "
            f"(qo'ng'iroqcha menyusi). Dashboard'da esa {KUN} kundan beri berilmagan va o'zini qoplamagan liboslar ro'yxati chiqadi. "
-           "Hisobot kerak bo'lmasa — o'chirib qo'yasiz, «📊 Bugun» baribir istalgan payt ishlaydi.",
+           "Hisobot kerak bo'lmasa — o'chirib qo'yasiz; kassani baribir botdagi «💰 Kassa» dan ko'rasiz.",
     tekshirilgan='2026-11-14 · ishchi nusxa',
     bilim=bilim, urug=urug, topshiriq=topshiriq, tekshir=tekshir, savollar=lambda h: SAVOLLAR, mos=faqat_rahbar,
     ishora="«Dashboard va hisobot» — «Ko'rinish va xabarlar» guruhida.",
