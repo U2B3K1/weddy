@@ -807,6 +807,9 @@ class AvtoRejimTests(AgentAsos):
             self.assertTrue(agent.ovoz_salomi(matn), matn)
         for matn in ('', 'Salom, kassa ochilmayapti', 'Zakazni qanday ochaman?', agent.STT_ISHORA, 'Thank you.'):
             self.assertFalse(agent.ovoz_salomi(matn), matn)
+        # serverda: «Assalomu alaykum dedim» egaga «javob topa olmadi» bo'lib o'tgan — bu ham salom, savol emas
+        self.assertEqual(agent.salomlashuv('Assalomu alaykum dedim'), agent.SALOM_JAVOBI)
+        self.assertIsNone(agent.salomlashuv('Kassa ochilmayapti dedim'))
         self.murojaat('Savolim bor')
         AgentTaklif.objects.all().delete()
         self.yubor(voice={'file_id': 'SALOM', 'file_size': 4000})
@@ -851,6 +854,83 @@ class AvtoRejimTests(AgentAsos):
         self.assertFalse(agent.ovoz_manosiz('کاسسا اوچیلمایاپتی'))
         self.assertTrue(agent.ovoz_manosiz('...'))
 
+    def test_ikkinchi_tushunilmagan_ovoz_mutaxassisga_otadi(self):
+        # egasi skrinshoti, 2026-11-29: to'rt ovozga to'rt marta «tushuna olmadim», egaga hech narsa bormagan
+        def stt(matn=''):
+            m = mock.MagicMock()
+            m.__enter__.return_value.read.return_value = json.dumps({'text': matn}).encode()
+            return m
+        self.murojaat('Savolim bor')
+        AgentTaklif.objects.all().delete()
+        natijalar = []
+        for fid in ('OV1', 'OV2', 'OV3'):
+            self.yubor(voice={'file_id': fid, 'file_size': 4000})
+            self.urlopen.side_effect = [stt(), stt(), stt()]
+            self.api.reset_mock()
+            with mock.patch.object(telegram, 'fayl_ol', return_value=b'OGG'), self.assertLogs('apps.notify.agent', level='WARNING'):
+                agent.navbatni_ishla()
+            natijalar.append(([kw['text'] for kw in self.foyd('sendMessage')],
+                              [kw for kw in self.chaqiruvlar('sendMessage') if kw['chat_id'] == GURUH],
+                              self.chaqiruvlar('deleteMessages')))
+        birinchi, ikkinchi, uchinchi = natijalar
+        ovozlar = list(Murojaat.objects.order_by('id'))[-3:]
+        # 1-ovoz: «qaytadan ayting», egadagi nusxa o'chadi
+        self.assertEqual((birinchi[0], birinchi[1]), ([agent.OVOZ_TUSHUNARSIZ], []))
+        self.assertEqual(birinchi[2][0]['message_ids'], [ovozlar[0].ega_xabar_id])
+        # 2-ovoz: qayta so'ralmaydi — mutaxassisga; nusxa qoladi, ega belgilanadi (ovoz nusxasiga javob bo'lib)
+        self.assertEqual(ikkinchi[0], [agent.OVOZ_YONALTIRDIM])
+        (egaga,) = ikkinchi[1]
+        self.assertTrue(egaga['text'].startswith(agent.OVOZ_EGAGA))
+        self.assertEqual(self.belgi(egaga), ('Javobingiz kerak', 'text_mention', EGA_CHAT))
+        self.assertEqual(egaga['reply_parameters']['message_id'], ovozlar[1].ega_xabar_id)
+        self.assertEqual(ikkinchi[2], [])
+        # 3-ovoz: foydalanuvchiga qayta yozilmaydi, egaga — yana belgili xabar
+        self.assertEqual((uchinchi[0], len(uchinchi[1]), uchinchi[2]), ([], 1, []))
+        self.assertEqual(self.belgi(uchinchi[1][0]), ('Javobingiz kerak', 'text_mention', EGA_CHAT))
+        ovozlar[1].refresh_from_db()
+        self.assertIsNone(ovozlar[1].javob_berildi)  # «javobsiz» — egadan javob kutadi
+
+    def test_savolsiz_gapga_model_oz_sozi_bilan_javob_beradi(self):
+        # egasi, 2026-11-29: «AI ning miyasi ishlamay, faqat shablon bilan ishlayaptimi?»
+        def yoz(matn, suhbat):
+            self.murojaat(matn)
+            self.urlopen.return_value = self.model(tushunarsiz=True, suhbat=suhbat)
+            self.urlopen.side_effect = None
+            self.api.reset_mock()
+            agent.navbatni_ishla()
+            return [kw['text'] for kw in self.foyd('sendMessage')]
+        ozi = "Va alaykum assalom! Shu yerdaman — qanday yordam kerak?"
+        self.assertEqual(yoz('Bormisiz, eshityapsizmi', ozi), [ozi])
+        self.assertFalse([kw for kw in self.chaqiruvlar('sendMessage') if kw['chat_id'] == GURUH])  # egaga o'tmaydi
+        # dastur haqida fakt aralashgan, juda uzun yoki bo'sh javobga ishonilmaydi — tayyor matn
+        for yomon in ('«Kassa» bo\'limini oching.', 'Sozlama → Xodimlar ga kiring', 'Buni 15 daqiqada hal qilamiz.',
+                      'a' * 301, '', 'PIN kodingizni yozing'):
+            self.assertEqual(yoz('Bum bay bum digi bay', yomon), [agent.ANIQLASHTIR], yomon)
+
+    def test_asosiy_model_eshitmasa_zaxira_model(self):
+        # egasi, 2026-11-29: 1 va 7 soniyalik ovozlarga ham «tushuna olmadim» — asosiy model bo'sh matn qaytarsa,
+        # zaxira model bilan yana bir urinish
+        def stt(matn):
+            m = mock.MagicMock()
+            m.__enter__.return_value.read.return_value = json.dumps({'text': matn}).encode()
+            return m
+        self.murojaat('Savolim bor')
+        AgentTaklif.objects.all().delete()
+        self.yubor(voice={'file_id': 'OVOZ3', 'file_size': 9000})
+        self.urlopen.side_effect = [stt(''), stt(''), stt('PIN esimdan chiqdi'),
+                                    openai_javobi(jav('15 daqiqa kuting.', [self.pin.id]))]
+        self.api.reset_mock()
+        with mock.patch.object(telegram, 'fayl_ol', return_value=b'OGG'), \
+                self.assertLogs('apps.notify.agent', level='WARNING') as jurnal:
+            agent.navbatni_ishla()
+        sorovlar = [c[0][0].data for c in self.urlopen.call_args_list[:3]]
+        self.assertEqual([b'whisper-1' in s for s in sorovlar], [False, False, True])
+        self.assertNotIn(b'languages[]', sorovlar[2])  # zaxira modelga faqat fayl
+        self.assertIn('zaxira model (whisper-1)', ' '.join(jurnal.output))
+        self.assertNotIn('PIN esimdan', ' '.join(jurnal.output))  # jurnalga mazmun yozilmaydi
+        self.assertEqual(AgentTaklif.objects.get().savol, 'PIN esimdan chiqdi')
+        self.assertIn('15 daqiqa kuting', self.foyd('sendMessage')[0]['text'])
+
     def test_manosiz_ovozga_javob_bermaydi(self):
         # serverda: 3 soniyalik ma'nosiz ovozga bot dastur imkoniyatlarini sanab javob berdi — yozib olish xizmati
         # shovqinda o'ziga berilgan ishora so'zlarini qaytargan
@@ -866,12 +946,16 @@ class AvtoRejimTests(AgentAsos):
         stt.__enter__.return_value.read.return_value = json.dumps({'text': 'Libosa: zakaz, bron, avans, qoldiq, garov'}).encode()
         bosh = mock.MagicMock()
         bosh.__enter__.return_value.read.return_value = json.dumps({'text': ''}).encode()
-        self.urlopen.side_effect = [stt, bosh]
+        bosh2 = mock.MagicMock()
+        bosh2.__enter__.return_value.read.return_value = json.dumps({'text': ''}).encode()
+        self.urlopen.side_effect = [stt, bosh, bosh2]
         self.api.reset_mock()
         with mock.patch.object(telegram, 'fayl_ol', return_value=b'OGG'), self.assertLogs('apps.notify.agent', level='WARNING') as jurnal:
             agent.navbatni_ishla()
-        # yozib olish ikki marta: ishora so'zlari qaytgach — bir marta ishorasiz; AI ga savol bo'lib bormadi
-        self.assertEqual(self.urlopen.call_count, 2)
+        # yozib olish uch marta: atamalar qaytgach — atamalarsiz, keyin zaxira model; AI ga savol bo'lib bormadi
+        self.assertEqual(self.urlopen.call_count, 3)
+        self.assertIn(b'whisper-1', self.urlopen.call_args_list[2][0][0].data)
+        self.assertNotIn(b'whisper-1', self.urlopen.call_args_list[1][0][0].data)
         self.assertIn(b'name="keywords[]"', self.urlopen.call_args_list[0][0][0].data)
         self.assertNotIn(b'name="keywords[]"', self.urlopen.call_args_list[1][0][0].data)
         self.assertIn(b'name="languages[]"', self.urlopen.call_args_list[1][0][0].data)

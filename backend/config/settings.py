@@ -238,6 +238,9 @@ ESKIZ_FROM = env('ESKIZ_FROM', default='4546')
 OPENAI_API_KEY = env('OPENAI_API_KEY', default='')
 OPENAI_MODEL = env('OPENAI_MODEL', default='gpt-6-luna')  # rasmni ham qabul qiladi (skrinshot)
 OPENAI_STT_MODEL = env('OPENAI_STT_MODEL', default='gpt-transcribe')  # ovozli xabar → matn (2026-07 dan Whisper o'rniga)
+# Asosiy model ovozdan hech narsa chiqara olmasa (bo'sh matn) — shu model bilan yana bir urinish. Telegram ovozli xabari
+# (OGG/Opus) bilan ishlashi ko'p botlarda sinalgan; 2027-02-26 da yopiladi — o'shanda '' qilib qo'yiladi (zaxirasiz).
+OPENAI_STT_ZAXIRA_MODEL = env('OPENAI_STT_ZAXIRA_MODEL', default='whisper-1')
 # DeepSeek: OpenAI kaliti bo'lmasa agent shu xizmatdan foydalanadi (faqat matn; ovoz va rasm — OpenAI bilan) (2026-11: deepseek-flash — arzon, oddiy ish uchun).
 DEEPSEEK_API_KEY = env('DEEPSEEK_API_KEY', default='')
 DEEPSEEK_MODEL = env('DEEPSEEK_MODEL', default='deepseek-flash')
