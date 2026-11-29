@@ -172,11 +172,12 @@ def xabar_fayli(m):
     return None
 
 
-def ovozni_matnga(mazmun):
-    """Ovozli xabar → matn (OpenAI `OPENAI_STT_MODEL`). Xatoda AgentXatosi (kalit matnga chiqmaydi)."""
+def ovozni_matnga(mazmun, ishora=True):
+    """Ovozli xabar → matn (OpenAI `OPENAI_STT_MODEL`). Xatoda AgentXatosi (kalit matnga chiqmaydi).
+    `ishora=False` — `STT_ISHORA` so'zlarisiz: juda qisqa ovozda xizmat savol o'rniga shu so'zlarni qaytarib yuboradi."""
     chegara = '----libosa' + uuid.uuid4().hex
     qismlar = [f'--{chegara}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
-               for k, v in (('model', settings.OPENAI_STT_MODEL), ('prompt', STT_ISHORA))]
+               for k, v in (('model', settings.OPENAI_STT_MODEL),) + ((('prompt', STT_ISHORA),) if ishora else ())]
     qismlar.append((f'--{chegara}\r\nContent-Disposition: form-data; name="file"; filename="ovoz.ogg"\r\n'
                     'Content-Type: audio/ogg\r\n\r\n').encode())
     tana = b''.join(qismlar) + mazmun + f'\r\n--{chegara}--\r\n'.encode()
@@ -205,6 +206,26 @@ def ovoz_manosiz(matn):
     sozlar = re.findall(r"[a-zа-яё']+", re.sub("[ʻʼ’‘`]", "'", (matn or '').lower()))
     ishora = [s for s in sozlar if s in _ISHORA_SOZLARI]
     return not sozlar or (len(ishora) >= 3 and len(ishora) >= 0.7 * len(sozlar))
+
+
+# Ovozli salom: yozib olish xizmati «Assalomu alaykum»ni har xil yozadi («Assalamu alaikum», «Ассалому алайкум», arab
+# yozuvida) — `salomlashuv` ro'yxatiga sig'maydi, arabchasi esa `ovoz_manosiz` ga tushardi (egasi, 2026-11-29:
+# «Assalomu alaykum degan ovozni tushunmay qoldi»).
+_SALOM_OZAGI = re.compile(r"sal[ao]+m|сал[аоэ]+м|سلام")
+_SALOM_SOZI = re.compile(
+    r"a?s+al[ao]+m\w*|as|sal[ao]+m\w*|\w*al[ae][iy]?k\w*m|va|wa|rahmatul\w+|bar[ao]kat\w+|"
+    r"ас+ал[ао]+м\w*|сал[аоэ]+м\w*|\w*л[аеэ]йк\w*м|ва|рахматул\w+|бар[ао]кат\w+|"
+    r"ال?سلام|و?عليكم|و|و?رحمة|الله|و?بركاته")
+_ARAB_HARAKAT = re.compile('[\u064b-\u065f\u0670\u0640]')
+
+
+def ovoz_salomi(matn):
+    """Ovozdan yozib olingan matn faqat salommi (lotin, kirill yoki arab yozuvida)."""
+    if salomlashuv(matn) == SALOM_JAVOBI:
+        return True
+    sozlar = re.findall(r"[^\W\d_]+", _ARAB_HARAKAT.sub('', (matn or '').lower()))
+    return (0 < len(sozlar) <= 8 and all(_SALOM_SOZI.fullmatch(s) for s in sozlar)
+            and any(_SALOM_OZAGI.search(s) for s in sozlar))
 
 
 def _sorov(xabarlar, sxema):
@@ -522,7 +543,15 @@ def _faylni_oqi(t):
         raise AgentXatosi(f'Faylni olib bo\'lmadi: {e}')
     if t.fayl_turi == 'rasm':
         return mazmun
-    t.savol = yashir(ovozni_matnga(mazmun))[:4096]
+    matn = ovozni_matnga(mazmun)
+    if ovoz_manosiz(matn) and not ovoz_salomi(matn):
+        # Bo'sh yoki ishora so'zlarining o'zi qaytdi: qisqa ovozda («Assalomu alaykum», «Kassa ochilmayapti») xizmat
+        # ishorani takrorlab yuboradi — bir marta ishorasiz qayta eshitiladi. Bu ham bo'lmasa, birinchi natija qoladi.
+        try:
+            matn = ovozni_matnga(mazmun, ishora=False) or matn
+        except AgentXatosi as e:
+            log.warning('Agent: ovozni qayta eshitib bo\'lmadi: %s', e)
+    t.savol = yashir(matn)[:4096]
     AgentTaklif.objects.filter(id=t.id).update(savol=t.savol)
     return None
 
@@ -811,7 +840,15 @@ def navbatni_ishla(soni=2):
         try:
             rasm = _faylni_oqi(t)
             ovoz = t.fayl_turi == 'ovoz'
+            if ovoz and avto and ovoz_salomi(t.savol):  # ovozli salom — yozilgan salom kabi: tayyor javob, egaga bormaydi
+                t.savol = ''  # javobga «Eshitganim: …» qo'shilmaydi (salom boshqa yozuvda yozib olingan bo'lishi mumkin)
+                AgentTaklif.objects.filter(id=t.id).update(holat=AgentTaklif.Holat.RAD, savol='', xato="salom")
+                _aniqlashtir(t, SALOM_JAVOBI, nusxa_kerak_emas=True)
+                continue
             if ovoz and ovoz_manosiz(t.savol):  # shovqin yoki ma'nosiz ovoz — AI ga ham, egaga ham savol bo'lib bormaydi
+                # mazmun jurnalga yozilmaydi — faqat nima qaytgani: bo'sh, ishora so'zlari yoki boshqa yozuv
+                log.warning('Agent: ovoz tushunilmadi (yozib olingan matn: %d belgi, lotin/kirill so\'zlari: %d)',
+                            len(t.savol), len(re.findall(r"[a-zа-яё']+", t.savol.lower())))
                 t.savol = ''
                 AgentTaklif.objects.filter(id=t.id).update(holat=AgentTaklif.Holat.RAD, savol='', xato="tushunarsiz ovoz")
                 if avto:

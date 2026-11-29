@@ -793,6 +793,34 @@ class AvtoRejimTests(AgentAsos):
         (egaga,) = [kw for kw in self.chaqiruvlar('sendMessage') if kw['chat_id'] == GURUH]
         self.assertTrue(egaga['text'].startswith('🎤 Ovozli xabar matni: «PIN esimdan chiqdi'))
 
+    def test_ovozli_salomga_salom_javobi(self):
+        # egasi, 2026-11-29: «Assalomu alaykum degan ovozni tushunmay qoldi» — qisqa ovozda xizmat ishora so'zlarini
+        # qaytaradi (ishorasiz qayta eshitiladi) yoki salomni boshqa yozuvda yozadi
+        for matn in ('Assalomu alaykum.', 'Assalamu alaikum', 'As-salamu alaykum', 'Ассалому алайкум!', 'السلام عليكم',
+                     'السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ وَبَرَكَاتُهُ', 'Salom', 'Va alaykum assalom'):
+            self.assertTrue(agent.ovoz_salomi(matn), matn)
+        for matn in ('', 'Salom, kassa ochilmayapti', 'Zakazni qanday ochaman?', agent.STT_ISHORA, 'Thank you.'):
+            self.assertFalse(agent.ovoz_salomi(matn), matn)
+        self.murojaat('Savolim bor')
+        AgentTaklif.objects.all().delete()
+        self.yubor(voice={'file_id': 'SALOM', 'file_size': 4000})
+        ovoz = Murojaat.objects.order_by('-id').first()
+        ishora, salom = mock.MagicMock(), mock.MagicMock()
+        ishora.__enter__.return_value.read.return_value = json.dumps({'text': agent.STT_ISHORA}).encode()
+        salom.__enter__.return_value.read.return_value = json.dumps({'text': 'السلام عليكم'}).encode()
+        self.urlopen.side_effect = [ishora, salom]
+        self.api.reset_mock()
+        with mock.patch.object(telegram, 'fayl_ol', return_value=b'OGG'):
+            agent.navbatni_ishla()
+        self.assertEqual(self.urlopen.call_count, 2)  # ikki marta yozib olish; AI ga savol bo'lib bormadi
+        self.assertEqual([kw['text'] for kw in self.foyd('sendMessage')], [agent.SALOM_JAVOBI])
+        self.assertEqual([kw for kw in self.chaqiruvlar('sendMessage') if kw['chat_id'] == GURUH], [])  # egaga hech narsa
+        self.assertEqual([(kw['chat_id'], kw['message_ids']) for kw in self.chaqiruvlar('deleteMessages')],
+                         [(GURUH, [ovoz.ega_xabar_id])])
+        ovoz.refresh_from_db()
+        self.assertIsNotNone(ovoz.javob_berildi)
+        self.assertEqual(agent.javobsiz_savollar(), [])
+
     def test_manosiz_ovozga_javob_bermaydi(self):
         # serverda: 3 soniyalik ma'nosiz ovozga bot dastur imkoniyatlarini sanab javob berdi — yozib olish xizmati
         # shovqinda o'ziga berilgan ishora so'zlarini qaytargan
@@ -806,11 +834,17 @@ class AvtoRejimTests(AgentAsos):
         self.yubor(voice={'file_id': 'OVOZ2', 'file_size': 9000})
         stt = mock.MagicMock()
         stt.__enter__.return_value.read.return_value = json.dumps({'text': 'Libosa: zakaz, bron, avans, qoldiq, garov'}).encode()
-        self.urlopen.side_effect = [stt]
+        bosh = mock.MagicMock()
+        bosh.__enter__.return_value.read.return_value = json.dumps({'text': ''}).encode()
+        self.urlopen.side_effect = [stt, bosh]
         self.api.reset_mock()
-        with mock.patch.object(telegram, 'fayl_ol', return_value=b'OGG'):
+        with mock.patch.object(telegram, 'fayl_ol', return_value=b'OGG'), self.assertLogs('apps.notify.agent', level='WARNING') as jurnal:
             agent.navbatni_ishla()
-        self.assertEqual(self.urlopen.call_count, 1)  # faqat yozib olish — AI ga savol bo'lib bormadi
+        # yozib olish ikki marta: ishora so'zlari qaytgach — bir marta ishorasiz; AI ga savol bo'lib bormadi
+        self.assertEqual(self.urlopen.call_count, 2)
+        self.assertIn(b'name="prompt"', self.urlopen.call_args_list[0][0][0].data)
+        self.assertNotIn(b'name="prompt"', self.urlopen.call_args_list[1][0][0].data)
+        self.assertNotIn('zakaz', ' '.join(jurnal.output))  # jurnalga mazmun emas, faqat uzunlik yoziladi
         self.assertEqual([kw['text'] for kw in self.foyd('sendMessage')], [agent.OVOZ_TUSHUNARSIZ])
         self.assertEqual([kw for kw in self.chaqiruvlar('sendMessage') if kw['chat_id'] == GURUH], [])  # egaga «javob bering» yo'q
         # egasi, 2026-11-29: «ovozli xabarga aniqlik kiritish so'ralib, yana egaga ham xabar boryapti» — nusxa o'chiriladi
