@@ -83,6 +83,9 @@ class PlatformaSozlama(models.Model):
     # Avtomatik rejim (egasi, 2026-11-27): bot javobni o'zi yuboradi, egaga nusxasi chiqadi; javob topilmasa foydalanuvchiga
     # «mutaxassisga yo'naltirdim» deydi. O'chiq — tasdiq rejimi (taklif «✅ Yuborish» bilan egaga).
     agent_avto = models.BooleanField(default=True)
+    # Agent salon ma'lumotini o'qiy oladimi (docs/BOT_AGENT_TZ.md 8.7 — alohida o'chirgich; sukut bo'yicha o'chiq).
+    # O'chiq bo'lsa hech bir asbob ishlamaydi (`notify/agent_asboblar.py`), bot bilim bazasidan javob berishda davom etadi.
+    agent_asboblar = models.BooleanField(default=False)
 
 
 def platforma_sozlama():

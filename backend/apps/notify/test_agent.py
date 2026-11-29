@@ -905,6 +905,11 @@ class AvtoRejimTests(AgentAsos):
             return [kw['text'] for kw in self.foyd('sendMessage')]
         ozi = "Va alaykum assalom! Shu yerdaman — qanday yordam kerak?"
         self.assertEqual(yoz('Bormisiz, eshityapsizmi', ozi), [ozi])
+        # odamning o'z so'zini qo'shtirnoqda takrorlash — fakt emas (serverda «Molas» ga uzun tayyor matn chiqqan)
+        takror = "«Molas» deganda nimani nazarda tutdingiz? Qanday yordam kerak?"
+        self.assertEqual(yoz('Molas', takror), [takror])
+        self.assertEqual(agent._suhbat_nuqsoni('«125» nimani anglatadi?', '125'), '')
+        self.assertTrue(agent._suhbat_nuqsoni('«Kassa» bo\'limiga kiring', 'Molas'))  # odam yozmagan nom — tugma nomi
         self.assertFalse([kw for kw in self.chaqiruvlar('sendMessage') if kw['chat_id'] == GURUH])  # egaga o'tmaydi
         # dastur haqida fakt aralashgan, juda uzun yoki bo'sh javobga ishonilmaydi — tayyor matn
         for yomon in ('«Kassa» bo\'limini oching.', 'Sozlama → Xodimlar ga kiring', 'Buni 15 daqiqada hal qilamiz.',

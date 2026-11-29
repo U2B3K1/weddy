@@ -1,6 +1,6 @@
 # Libosa yordamchi boti — texnik topshiriq (TZ)
 
-> Holat (2026-11-29): egasi tasdiqladi («Maqulini bajar. Ovozli xabarni o'chir.»). **0- va 1-bosqich yozildi** (testlar o'tgan; commit va serverdagi sinov kutilmoqda). 2–5-bosqichlar boshlanmagan.
+> Holat (2026-11-29): **1-bosqich serverda** — haqiqiy AI bilan sinalgan (46 namunadan 42 ✅, noto'g'ri fakt yo'q) va egasi o'zi ko'rgan. **2-bosqich yozildi** — himoya devori (`notify/agent_asboblar.py`), testlar o'tgan, commit kutilmoqda. 3–5-bosqichlar boshlanmagan.
 > Bu hujjat botning faqat «savolga javob beradigan» qismi haqida. Eslatma, hisobot va qaror tugmalari
 > (bildirishnomalar) o'zgarmaydi.
 
@@ -139,7 +139,7 @@ oladigan asbob qo'shiladi; ungacha kerak emas.
 - Agent shu odam bilan **oldingi suhbatni** ko'radi: uning xabarlari, bot javoblari va mutaxassis javoblari.
 - Chegara: oxirgi 3 soat, ko'pi bilan 6 ta savol-javob (hozirgi sozlama).
 - Xotira faqat **shu Telegram chatiga va shu salonga** tegishli. Boshqa odam suhbati hech qachon qo'shilmaydi.
-- Bir Telegram ikki salonga ulangan yoki boshqa salonga qayta ulangan bo'lsa: agentga faqat **hozirgi salon** bo'yicha oldingi savol-javoblar beriladi. (Hozir xotira faqat chat bo'yicha yig'iladi; bot salon ma'lumotini aytadigan bo'lgach, bu A salon javobini B salon suhbatiga olib o'tishi mumkin edi — shuning uchun o'zgaradi.)
+- Bir Telegram ikki salonga ulangan yoki boshqa salonga qayta ulangan bo'lsa: agentga faqat **hozirgi salon** bo'yicha oldingi savol-javoblar beriladi. (Hozir xotira faqat chat bo'yicha yig'iladi; bot salon ma'lumotini aytadigan bo'lgach, bu A salon javobini B salon suhbatiga olib o'tishi mumkin edi.) 2-bosqichda saralash `Murojaat.salon` bo'yicha qo'yildi; 3-bosqichdan boshlab u **asbob haqiqatan bog'lagan salon** bo'yicha bo'lishi kerak (`Murojaat.salon` ko'p salonli akkauntda nomi bo'yicha birinchisini oladi).
 - Uzoq muddatli xotira yo'q: bot odam haqida «eslab qolmaydi».
 - Mutaxassis (egasi) javob yozsa, bot shu odamga 30 daqiqa o'zi javob bermaydi — suhbat jonli odamniki.
 
@@ -213,7 +213,7 @@ asbobi yo'q.
 7. **Ulanmagan odamga asbob berilmaydi.** Begona va ilova havolasidan kelganlar faqat bilim bazasidan javob oladi.
 8. **Guruhdagi nusxa.** Bot javobining nusxasi qo'llab-quvvatlash guruhidagi mavzuga tushadi. Guruhda egasi va botdan boshqa a'zo bo'lsa, u hamma salonlarning ma'lumotini ko'rib qoladi. Qoida: bot guruh a'zolari sonini tekshiradi; ortiqcha a'zo bo'lsa — salon ma'lumoti bor javobning nusxasi guruhga **mazmunsiz** tushadi («bot salon ma'lumoti asosida javob berdi») va egaga kuniga bir marta ogohlantirish boradi.
 9. **Umumiy baza orqali sizib chiqmaydi:** egasining javobidan yasalgan maqola o'chiq saqlanadi (5.1).
-10. **Qo'shimcha qulf (ixtiyoriy, bazaning o'zida):** asboblar bazaga faqat o'qish huquqi bo'lgan alohida ulanish orqali kiradi — kodda xato bo'lsa ham hech narsa o'zgartira olmaydi. Buning uchun serverda bir martalik sozlash kerak (egasi Termius'da bitta buyruq beradi); usiz ham 1–9-bandlar ishlaydi.
+10. **Qo'shimcha qulf (bazaning o'zida) — bajarildi, server sozlashisiz:** har asbob alohida tranzaksiya ichida, bazaning «faqat o'qish» rejimida ishlaydi va tranzaksiya har doim bekor qilinadi. Asbob (yoki u chaqirgan tayyor funksiya) adashib yozmoqchi bo'lsa — baza xato beradi; boshqa turdagi bazada ham hech narsa saqlanmaydi. (Dastlabki rejadagi alohida ulanish kerak bo'lmadi: u faqat o'zi orqali o'tgan so'rovni himoya qilardi.)
 
 ### 8.3. Prompt inyeksiya qayerdan kelishi mumkin
 
@@ -322,10 +322,21 @@ Bosqich qabul qilinadi, agar:
 |---|---|---|
 | 0 ✅ yozildi | Kutayotgan tuzatishlar commit qilinadi: jim ovoz, rejimsiz ovoz, ruscha zaxira matnlar va **serverdagi xato** — oldingi suhbatdan 6 ta o'rniga 300 tagacha savol AI ga ketishi (`f1e8363`) | Ovozga «you» degan javob yo'qoladi; AI so'rovlari arzonlashadi |
 | 1 ✅ yozildi | **Agent yadrosi.** Oldindan ushlaydigan shablonlar olinadi; har xabar agentga; bot haqidagi maqolalar bazaga; mutaxassisga o'tkazishni agent o'zi aytadi | Salomga, «nima qila olasan»ga, savolsiz gapga jonli javob; ruscha yozsa ruscha |
-| 2 | **Xavfsizlik poydevori.** Asboblar qobig'i: salonni kod bog'laydi, rol tekshiruvi, chegaralar, jurnal, o'chirgich, faqat o'qiydigan baza ulanishi; ikki salonli testlar | Ko'rinadigan o'zgarish yo'q — bu devor |
-| 3 | **Birinchi asboblar:** zakazni topish, libos bandligi, bugungi ishlar. Avval faqat bitta sinov salonida yoqiladi | «15-zakaz qayerda qoldi?», «A12 25-noyabrga bo'shmi?» ga aniq javob |
+| 2 ✅ yozildi | **Xavfsizlik poydevori.** Asboblar qobig'i: salonni kod bog'laydi, rol tekshiruvi, chegaralar, jurnal, o'chirgich, faqat o'qiydigan baza ulanishi; ikki salonli testlar | Ko'rinadigan o'zgarish yo'q — bu devor |
+| 3 | **Birinchi asboblar:** zakazni topish, libos bandligi, bugungi ishlar. **Birorta asbob yoqilishidan oldin:** egasi javobidan yasalgan maqola o'chiq saqlanadigan bo'ladi (5.1), guruh a'zolari soni tekshiriladi (8.2, 8-band), ko'p salonli akkauntda «Qaysi salon?» tugmasi, xotira saralashi asbob bog'lagan salon bo'yicha (6-bo'lim), agent bilan «asbob chaqirish» aylanishi. Avval faqat bitta sinov salonida yoqiladi | «15-zakaz qayerda qoldi?», «A12 25-noyabrga bo'shmi?» ga aniq javob |
 | 4 | **Rahbar asboblari:** kassa, obuna, kechikkan va qarzdorlar. Hamma salonga yoqiladi | Rahbar botdan kassani so'ray oladi |
 | 5 | **Baza sifati:** nomlarni solishtiruvchi tekshiruv, maqolada «kim uchun», xarajat ko'rsatkichi | Ilovada kunlik xarajat; eskirgan maqola o'z vaqtida topiladi |
+
+**3-bosqich uchun eslatmalar (2-bosqich ko'rigidan):**
+
+- `Sessiya` savol navbatda ishlanayotgan paytda ochiladi, xabar kelgan paytda emas — `bajar` xodimning faolligini qayta
+  tekshiradi, lekin Telegram bog'lanishini emas (uni `chat_xodimi` tekshiradi).
+- `agent_asboblar` kalitini yoqib-o'chiradigan joy hali yo'q — 8.7 dagi «bir bosishda» va'dasi uchun `/agent`
+  sozlamasiga tugma qo'shiladi.
+- Asbob «faqat o'qish» rejimida ishlaydi: yozadigan tayyor funksiyani (masalan, yo'q bo'lsa yaratib qo'yadigan sozlama
+  o'quvchisini) chaqirsa — xato beradi. Asboblar bunday funksiyalarni chaqirmaydi.
+- Natijadagi matn bir qatorga yig'ilib, 200 belgida kesiladi: asboblar uzun tayyor matn emas, tuzilgan ro'yxat qaytaradi.
+- Egaga ko'rinadigan bitta o'zgarish bo'ladi: «bazaga qo'shish» maqolani o'chiq saqlaydi — egasi ilovada o'qib yoqadi.
 
 Har bosqich oxirida: avtomatik testlar → commit → serverga qo'yish → serverdagi sinov buyrug'i → egasining ko'rigi.
 Keyingi bosqich oldingisi qabul qilingach boshlanadi.
@@ -337,8 +348,8 @@ Egasi 2026-11-29 da «Maqulini bajar» dedi — to'rt savol tavsiya bo'yicha hal
 1. **Mijoz ismi va telefoni AI xizmatiga:** ism — ha; telefon — faqat oxirgi 4 raqami (to'lig'i ilovada).
 2. **Kassir va kassa:** kassir botdan faqat o'z ochiq smenasini ko'radi.
 3. **Kunlik xarajat chegarasi:** birinchi hafta chegarasiz kuzatiladi, keyin haqiqiy sarfning ikki barobari qo'yiladi.
-4. **AI xizmati:** asboblar faqat bitta xizmat bilan ishlaydi — salon ma'lumoti ikki joyga ketmaydi. Qaysi biri ekani
-   3-bosqichda serverdagi sozlamaga qarab belgilanadi.
+4. **AI xizmati:** asboblar faqat bitta xizmat bilan ishlaydi — salon ma'lumoti ikki joyga ketmaydi. Serverdagi sinov
+   chiqishi bo'yicha (2026-11-29) hozir ishlayotgani — **OpenAI, gpt-6-luna**; asboblar shu bilan ishlaydi.
 
 ## 16. Hozirgi koddan nima qoladi, nima ketadi (ishlab chiquvchi uchun)
 
@@ -354,6 +365,8 @@ Egasi 2026-11-29 da «Maqulini bajar» dedi — to'rt savol tavsiya bo'yicha hal
 `xodim.salon` dan), asbob chaqiruvlari jurnali modeli, `PlatformaSozlama.agent_asboblar` kaliti, faqat o'qiydigan baza
 ulanishi, model bilan «asbob chaqirish» aylanishi (`tahlil` o'rniga), maqolada «kim uchun» va «tekshirilgan sana»
 maydonlari, nomlarni solishtiruvchi buyruq, `suhbat_konteksti` da salon bo'yicha saralash (`Murojaat.salon`), egasi javobidan yasalgan maqolaning o'chiq saqlanishi, guruh a'zolari sonini tekshirish.
+
+**2-bosqichda yozilgani:** `notify/agent_asboblar.py` — `chat_xodimi` (kim: Telegram akkauntidan, `Murojaat` dan emas; yagona, faol, bloklanmagan, o'quv emas, ega emas), `Doira` (asbobga beriladigan tutqich: `qs`, `filial_boyicha`), `bajar` (kalit, rol, parametrlar, faqat o'qish, natijani tozalash, jurnal), `Sessiya` (savolga 3 chaqiruv), `ASBOBLAR` — bo'sh; `AgentAsbobJurnali` (`notify/0023`), `PlatformaSozlama.agent_asboblar` (`tenants/0054`, sukut o'chiq); `test_agent_asboblar.py` — ikki salonli testlar, shu jumladan ro'yxatdagi har asbob ustidan aylanadigan `test_har_asbob_boshqa_salonni_korsatmaydi` (yangi asbob uchun `NAMUNA` to'ldiriladi).
 
 **Eski tajriba:** `notify/agent_malumot.py` (2026-11-27 da yozilgan, 2026-11-28 da o'chirilgan; git tarixida —
 `57279b1`) — zakaz va kassa faktlarini kod hisoblab modelga berardi. Asboblarni yozishda undan foydalaniladi.

@@ -567,9 +567,13 @@ def salon_konteksti(murojaat):
 
 
 def suhbat_konteksti(t):
-    """Shu foydalanuvchining oxirgi `SUHBAT_SOAT` soatdagi oldingi savollari va unga ketgan javoblar (yashirilgan)."""
+    """Shu foydalanuvchining oxirgi `SUHBAT_SOAT` soatdagi oldingi savollari va unga ketgan javoblar (yashirilgan).
+
+    Faqat SHU SALON bo'yicha (docs/BOT_AGENT_TZ.md 6-bo'lim): bir Telegram ikki salonga ulangan yoki boshqa salonga
+    qayta ulangan bo'lsa, bir salon bo'yicha javob ikkinchisining suhbatiga o'tmaydi. Hozircha `Murojaat.salon` bo'yicha;
+    asboblar yoqilgach (3-bosqich) — asbob haqiqatan bog'lagan salon bo'yicha saralanishi kerak."""
     oldingi = list(AgentTaklif.objects.filter(
-        murojaat__chat_id=t.murojaat.chat_id, id__lt=t.id,
+        murojaat__chat_id=t.murojaat.chat_id, murojaat__salon_id=t.murojaat.salon_id, id__lt=t.id,
         yaratilgan__gt=timezone.now() - timedelta(hours=SUHBAT_SOAT)).order_by('-id')[:SUHBAT_MAKS])
     qatorlar = []
     for o in reversed(oldingi):
@@ -579,6 +583,24 @@ def suhbat_konteksti(t):
         elif o.holat == AgentTaklif.Holat.YUBORILDI and o.javob:
             qatorlar.append(f"Qo'llab-quvvatlash: {o.javob[:500]}")
     return ('Oldingi suhbat (eskidan yangiga):\n' + '\n'.join(qatorlar) + '\n\n') if qatorlar else ''
+
+
+def _suhbat_nuqsoni(suhbat, savol=''):
+    """Modelning o'z gapi (`suhbat`) nega yuborilmasligi — sabab nomi yoki '' (yuborsa bo'ladi). Dastur haqidagi fakt
+    belgisi (tugma nomi «…», yo'l →, raqam) bo'lmasligi kerak; lekin odamning O'Z so'zini qo'shtirnoqda takrorlash —
+    fakt emas (serverda, 2026-11-29: «Molas» ga model «„Molas“ deganda…» deb yozgan bo'lsa kerak — o'rniga uzun tayyor
+    matn chiqqan)."""
+    if len(suhbat) > SUHBAT_JAVOB_MAKS:
+        return 'uzun'
+    asl = (savol or '').lower()
+    tozalangan = re.sub(r'«([^«»]{1,80})»', lambda m: ' ' if m.group(1).strip().lower() in asl else m.group(0), suhbat)
+    if _SUHBAT_FAKT.search(tozalangan):
+        return 'tugma nomi, yo\'l yoki raqam'
+    if AYLANMA.search(suhbat):
+        return 'aylanma maslahat'
+    if _SIR_SORASH.search(suhbat):
+        return 'sir so\'rash'
+    return ''
 
 
 class Taklif:
@@ -631,8 +653,8 @@ def tahlil(savol, kontekst='', rasm=None):
     # yo'naltirdim»). Ishonchsiz bo'lsa (dastur haqida fakt, sir so'rash, uzun) — bo'sh: tayyor matn ketadi.
     suhbat = natija.get('suhbat')
     suhbat = ' '.join(suhbat.split()) if isinstance(suhbat, str) else ''
-    if (not 0 < len(suhbat) <= SUHBAT_JAVOB_MAKS or _SUHBAT_FAKT.search(suhbat) or AYLANMA.search(suhbat)
-            or _SIR_SORASH.search(suhbat)):
+    if suhbat and (sabab := _suhbat_nuqsoni(suhbat, savol)):
+        log.warning("Agent: modelning o'z gapi yuborilmadi (%s) — tayyor matn ketadi", sabab)  # mazmun yozilmaydi
         suhbat = ''
     if natija.get('tushunarsiz') is True and not (isinstance(matn, str) and matn.strip()):
         return Natija(tushunarsiz=True, suhbat=suhbat)
@@ -1219,8 +1241,11 @@ def ega_javobi(chat_id, guruh_id, matn, mavzu, token=None):
 
 
 def tozala():
-    """Eski taklif qatorlari (yashirilgan savol matni bilan) — `SAQLASH_KUN` dan keyin o'chiriladi."""
-    return AgentTaklif.objects.filter(yaratilgan__lt=timezone.now() - timedelta(days=SAQLASH_KUN)).delete()[0]
+    """Eski taklif qatorlari (yashirilgan savol matni bilan) va asbob jurnali — `SAQLASH_KUN` dan keyin o'chiriladi."""
+    from .models import AgentAsbobJurnali
+    chegara = timezone.now() - timedelta(days=SAQLASH_KUN)
+    AgentAsbobJurnali.objects.filter(vaqt__lt=chegara).delete()
+    return AgentTaklif.objects.filter(yaratilgan__lt=chegara).delete()[0]
 
 
 # ---------- ega buyruqlari ----------

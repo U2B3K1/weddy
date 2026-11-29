@@ -216,3 +216,22 @@ class MenyuXabari(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=['chat_id', 'bot'], name='menyu_xabari_chat')]
+
+
+class AgentAsbobJurnali(models.Model):
+    """Agent asbobi chaqiruvi (docs/BOT_AGENT_TZ.md 8.6): qachon, qaysi xodim, qaysi salon, qaysi asbob, nechta qator.
+    Parametr ham, natija ham YOZILMAYDI — qidiruv satri telefon yoki ism bo'lishi mumkin. Faqat xavfsizlik tekshiruvi
+    uchun (salon ichidagi nazorat vositasi emas); 30 kun saqlanadi (`agent.tozala`). Salon o'chirilsa qatorlari ham
+    o'chadi (tenants/arxiv.py `salon` maydoni bor modellarni o'zi topadi)."""
+    class Holat(models.TextChoices):
+        OK = 'ok', 'Bajarildi'
+        RAD = 'rad', 'Rad etildi'
+        XATO = 'xato', 'Xato'
+
+    salon = models.ForeignKey('tenants.Salon', on_delete=models.CASCADE, related_name='+')
+    xodim = models.ForeignKey('tenants.Xodim', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    asbob = models.CharField(max_length=40)
+    holat = models.CharField(max_length=8, choices=Holat.choices, default=Holat.OK)
+    sabab = models.CharField(max_length=40, blank=True)  # rad yoki xato sababining qisqa nomi (matn emas)
+    qatorlar = models.PositiveSmallIntegerField(default=0)
+    vaqt = models.DateTimeField(auto_now_add=True, db_index=True)
