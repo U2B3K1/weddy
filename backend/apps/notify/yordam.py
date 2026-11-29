@@ -46,7 +46,7 @@ SARLAVHA = "💬 Murojaat"
 JAVOB_SARLAVHASI = "💬 Libosa qo'llab-quvvatlash"
 SAVOL_MATNI = ("💬 Qo'llab-quvvatlash\nSavolingiz yoki muammoingizni yozing — matn, skrinshot yoki ovozli xabar. "
                "Platforma egasi shu chatda javob beradi.\n\nTugatish: /bekor.")
-SAVOL_MATNI_BOT = ("💬 Qo'llab-quvvatlash\nSavolingizni yozing — matn, skrinshot yoki ovozli xabar. Bot darhol javob beradi; "
+SAVOL_MATNI_BOT = ("💬 Qo'llab-quvvatlash\nSavolingizni yozing — matn yoki skrinshot. Bot darhol javob beradi; "
                    "bot bilmasa — mutaxassis shu chatda javob beradi.\n\nTugatish: /bekor.")
 EGA_SUHBAT = timedelta(minutes=30)  # ega javob yozgandan keyin shuncha vaqt bot shu odamga o'zi javob bermaydi
 ISHLAMAYDI = "Qo'llab-quvvatlash hozircha ishlamayapti. Birozdan keyin urinib ko'ring."
@@ -250,17 +250,19 @@ def murojaat_qabul(chat_id, m, token=None):
         return [("Bugun juda ko'p xabar yuborildi. Ertaga yozing yoki javobni kuting." + maslahat, None)]
     tur = xabar_turi(m)
     if not tur:
-        return [("Bu turdagi xabarni yuborib bo'lmaydi. Matn, rasm, fayl yoki ovozli xabar yuboring.", None)]
+        return [("Bu turdagi xabarni yuborib bo'lmaydi. Matn, rasm yoki fayl yuboring.", None)]
     r = rejim(chat_id)
     # Ega shu odam bilan hozirgina yozishgan (jonli suhbat): bot aralashmaydi — salomga ham, savolga ham javob bermaydi,
     # hamma xabar egaga boradi (aks holda «ok», «rahmat» egaga yetmay qolardi va bot suhbat o'rtasiga kirib ketardi)
     jonli_suhbat = bool(r and r.ega_yozdi and r.ega_yozdi > hozir - EGA_SUHBAT)
-    if tur == 'matn' and not jonli_suhbat:  # faqat salom yoki «rahmat» — bot o'zi javob beradi, egaga uzatilmaydi
-        from .agent import avto_faol, salomlashuv
-        tayyor = salomlashuv(m['text'])
-        if tayyor and avto_faol():
+    # Salom, rahmat va boshqa har xabar agentga boradi — tayyor javob bilan ushlab qolinmaydi (docs/BOT_AGENT_TZ.md).
+    # Ovozli xabar o'chirilgan (`AGENT_OVOZ`): bot uni o'qimaydi va egaga ham uzatmaydi — odam savolini yozadi.
+    # Ega bilan jonli suhbatda (yoki bot o'zi javob bermaydigan rejimda) ovoz avvalgidek egaga boradi.
+    if tur in ('voice', 'audio') and not jonli_suhbat:
+        from . import agent as _ag
+        if _ag.avto_faol() and not _ag.ovoz_yoqilgan():
             YordamRejimi.objects.filter(chat_id=chat_id).update(tugaydi=hozir + REJIM_MUDDATI)
-            return [(tayyor, None)]
+            return [(_ag.tilda(_ag.OVOZ_OCHIQ, _ag.chat_tili(chat_id)), None)]
     kim, xodim, salon = _kim(chat_id, m.get('from') or {}, r)
     from . import agent  # yoqilgan bo'lsa bilim bazasidan javob — bot jarayonida, navbat bilan
     savol, fayl = m.get('text') or m.get('caption') or '', agent.xabar_fayli(m)

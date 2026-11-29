@@ -125,7 +125,8 @@ BOT_EKANI = ("🤖 Men botman: Libosa bilim bazasi asosida javob beraman. Bilmag
 def imkoniyat_matni():
     """«Nima qila olasan?» ga tayyor javob: bot nimani tushuntiradi va nimani QILMAYDI. AI ga qoldirilmaydi — u
     «zakaz ochish, to'lovni rasmiylashtirish…» deb sanab, bot shularni o'zi bajaradigandek taassurot qoldirgan."""
-    media = " Skrinshot va ovozli xabarni ham tushunaman." if media_mumkin() else ''
+    media = ((" Skrinshot va ovozli xabarni ham tushunaman." if ovoz_yoqilgan() else " Skrinshotni ham tushunaman.")
+             if media_mumkin() else '')
     return ("🤖 Men Libosa dasturidan qanday foydalanishni tushuntiraman: zakaz, to'lov va garov, libosni berish-qaytarish, "
             "kassa, sozlamalar. Kerakli ma'lumotni ilovaning qaysi bo'limidan ko'rishni ham "
             f"aytaman.{media}\n\n"
@@ -157,6 +158,11 @@ def salomlashuv(matn):
 def media_mumkin():
     """Ovozli xabar va rasmni o'qish — faqat OpenAI bilan (DeepSeek faqat matn)."""
     return bool(settings.OPENAI_API_KEY)
+
+
+def ovoz_yoqilgan():
+    """Bot ovozli xabarni o'qiydimi (`AGENT_OVOZ`; hozir o'chiq — egasi, 2026-11-29)."""
+    return bool(getattr(settings, 'AGENT_OVOZ', False)) and media_mumkin()
 
 
 def xabar_fayli(m):
@@ -208,7 +214,7 @@ def ovozni_matnga(mazmun, ishora=True, model=None):
             with urllib.request.urlopen(req, timeout=60) as r:
                 javob = json.loads(r.read())
             matn = str(javob.get('text') or '').strip()
-            if ovoz_manosiz(matn) and not ovoz_salomi(matn):
+            if ovoz_manosiz(matn):
                 # Sababni ajratish uchun (mazmun yozilmaydi): qaysi so'rov, xizmat qaysi tilni aniqladi, nechta belgi qaytdi
                 tillar = ','.join(str(t.get('code', '?')) for t in javob.get('languages') or [] if isinstance(t, dict))
                 log.warning("Agent: ovoz yozib olindi, lekin matn shubhali: model %s, so'rov %d/%d%s, aniqlangan til: %s, "
@@ -232,34 +238,26 @@ def ovozni_matnga(mazmun, ishora=True, model=None):
 _ISHORA_SOZLARI = frozenset(re.findall(r"[a-zа-яё']+", STT_ISHORA.lower()))
 
 
+# Jim yoki eshitilmaydigan ovozda yozib olish modeli o'zidan «gap» to'qiydi — doim shu bir necha ibora (serverda,
+# 2026-11-29: 9 va 1 soniyalik ovozga «you»; bot unga inglizcha javob bergan). Bular savol emas.
+_STT_TOQIMA = frozenset({
+    'you', 'thank you', 'thank you very much', 'thanks for watching', 'thank you for watching', 'bye', 'bye bye',
+    'продолжение следует', 'спасибо за просмотр'})
+_STT_TOQIMA_BOSHI = ('субтитры', 'редактор субтитров', 'subtitles by', 'amara org')
+
+
 def ovoz_manosiz(matn):
-    """Ovozdan yozib olingan matn ishonchsizmi: bo'sh yoki deyarli faqat `STT_ISHORA` so'zlaridan iborat. Shovqin yoki
-    ma'nosiz ovozda yozib olish xizmati o'ziga berilgan ishora so'zlarini («zakaz, bron, avans…») qaytarib yuboradi —
-    serverda bot shunday «savol»ga dastur imkoniyatlarini sanab javob bergan."""
+    """Ovozdan yozib olingan matn ishonchsizmi: bo'sh, deyarli faqat `STT_ISHORA` so'zlaridan iborat yoki jim ovozda
+    model to'qiydigan ibora (`_STT_TOQIMA`). Shovqin yoki ma'nosiz ovozda yozib olish xizmati o'ziga berilgan ishora
+    so'zlarini («zakaz, bron, avans…») qaytarib yuboradi — serverda bot shunday «savol»ga dastur imkoniyatlarini sanab
+    javob bergan."""
+    toza = ' '.join(re.findall(r"[^\W\d_]+", (matn or '').lower()))
+    if toza in _STT_TOQIMA or toza.startswith(_STT_TOQIMA_BOSHI):
+        return True
     # so'z — har qanday yozuvda (ilgari faqat lotin va kirill sanalardi: boshqa yozuvda yozib olingan gap «bo'sh» chiqardi)
     sozlar = re.findall(r"[^\W\d_]+(?:'[^\W\d_]+)?", re.sub("[ʻʼ’‘`]", "'", (matn or '').lower()))
     ishora = [s for s in sozlar if s in _ISHORA_SOZLARI]
     return not sozlar or (len(ishora) >= 3 and len(ishora) >= 0.7 * len(sozlar))
-
-
-# Ovozli salom: yozib olish xizmati «Assalomu alaykum»ni har xil yozadi («Assalamu alaikum», «Ассалому алайкум», arab
-# yozuvida) — `salomlashuv` ro'yxatiga sig'maydi, arabchasi esa `ovoz_manosiz` ga tushardi (egasi, 2026-11-29:
-# «Assalomu alaykum degan ovozni tushunmay qoldi»).
-_SALOM_OZAGI = re.compile(r"sal[ao]+m|сал[аоэ]+м|سلام")
-_SALOM_SOZI = re.compile(
-    r"a?s+al[ao]+m\w*|as|sal[ao]+m\w*|\w*al[ae][iy]?k\w*m|va|wa|rahmatul\w+|bar[ao]kat\w+|"
-    r"ас+ал[ао]+м\w*|сал[аоэ]+м\w*|\w*л[аеэ]йк\w*м|ва|рахматул\w+|бар[ао]кат\w+|"
-    r"ال?سلام|و?عليكم|و|و?رحمة|الله|و?بركاته")
-_ARAB_HARAKAT = re.compile('[\u064b-\u065f\u0670\u0640]')
-
-
-def ovoz_salomi(matn):
-    """Ovozdan yozib olingan matn faqat salommi (lotin, kirill yoki arab yozuvida)."""
-    if salomlashuv(matn) == SALOM_JAVOBI:
-        return True
-    sozlar = re.findall(r"[^\W\d_]+", _ARAB_HARAKAT.sub('', (matn or '').lower()))
-    return (0 < len(sozlar) <= 8 and all(_SALOM_SOZI.fullmatch(s) for s in sozlar)
-            and any(_SALOM_OZAGI.search(s) for s in sozlar))
 
 
 def _sorov(xabarlar, sxema):
@@ -310,8 +308,9 @@ ANIQ_SAVOL_MAKS = 300   # aniqlashtiruvchi savol uzunligi
 # Savolsiz gapga (salom, «bormisiz», tushunarsiz yozuv) model o'z so'zi bilan yozgan qisqa javob — tayyor `ANIQLASHTIR`
 # matni o'rniga (egasi, 2026-11-29: «AI ning miyasi ishlamay, faqat shablon bilan ishlayaptimi?»). Unda dastur haqida
 # fakt bo'lmasligi kerak: tugma/bo'lim nomi («…»), yo'l (→) yoki raqam uchrasa — ishonilmaydi, tayyor matn ketadi.
-SUHBAT_MAKS = 300
+SUHBAT_JAVOB_MAKS = 300  # (`SUHBAT_MAKS` — boshqa narsa: oldingi suhbatdan olinadigan savollar soni)
 _SUHBAT_FAKT = re.compile(r'[«»→\d]')
+_MUTAXASSIS = re.compile(r'mutaxassis|мутахассис|специалист', re.I)  # «yo'naltirdim» gapida shu so'z bo'lishi shart
 XULOSA_MAKS = 300       # mutaxassis uchun xulosa
 _SIR = re.compile(r'\bpin\b|parol|sms|karta\w*\s+raqam|pasport|kirish kodi|tasdiqlash kodi|пин|парол|номер\w*\s+карт|паспорт|код из', re.I)  # bot buni so'ramaydi
 XATO_OGOHLANTIRISH_SOAT = 1  # AI xatosi haqida egaga shu vaqtda bir marta xabar
@@ -327,18 +326,100 @@ ANIQLASHTIR = ("🤔 Savolingizni tushunmadim. Nima qilmoqchi bo'lganingizni va 
 RASM_TUSHUNARSIZ = ("🖼 Rasmdan muammoni tushuna olmadim. Nima qilmoqchi bo'lganingizni va qayerda to'xtab qolganingizni yozib "
                     "yuboring — yoki ekranning aniqroq rasmini yuboring.")
 RASM_BELGI = 'tushunarsiz rasm'  # AgentTaklif.xato: rasm bo'yicha aniqlik so'ralgan (ikkinchi marta — mutaxassisga)
-OVOZ_TUSHUNARSIZ = ("🎤 Ovozli xabaringizni tushuna olmadim. Qaytadan, sekinroq va aniqroq ayting — yoki savolingizni "
-                    "yozib yuboring.")
+OVOZ_TUSHUNARSIZ = ("🎤 Ovozli xabaringizda gap eshitilmadi — ovoz yozilmagan yoki juda past bo'lishi mumkin. Yuborgan "
+                    "xabaringizni o'zingiz eshitib ko'ring; keyin qaytadan ayting yoki savolingizni yozib yuboring.")
 OVOZ_BELGI = 'tushunarsiz ovoz'  # AgentTaklif.xato: ovoz tushunilmadi (ikkinchi marta — mutaxassisga)
-OVOZ_YONALTIRDIM = ("🎤 Ovozli xabaringizni yana tushuna olmadim — uni mutaxassisga yo'naltirdim, javob shu chatga keladi. "
+OVOZ_YONALTIRDIM = ("🎤 Ovozli xabaringizda yana gap eshitilmadi — uni mutaxassisga yo'naltirdim, javob shu chatga keladi. "
                     "Tezroq bo'lishi uchun savolingizni yozib yuborishingiz ham mumkin.")
 OVOZ_EGAGA = "🎤 Bot ovozli xabarni ikki marta tushuna olmadi — tinglab, javobingizni shu yerga yozing."
+OVOZ_OCHIQ = "🎤 Ovozli xabarlarni hozircha qabul qilmayman — savolingizni yozib yuboring. Ekran rasmini ham yuborishingiz mumkin."
 # Ovoz matni modelga shu eslatma bilan boradi: yozib olish xato eshitishi mumkin
 OVOZ_ESLATMA = ("Eslatma: quyidagi savol ovozli xabardan avtomatik yozib olingan — so'zlar noto'g'ri eshitilgan bo'lishi mumkin. "
                 "Matn uzuq-yuluq yoki ma'nosiz bo'lsa, taxmin qilib javob bermang: «tushunarsiz»: true, javob null.\n\n")
 MAVZUDAN_TASHQARI = ("🤖 Men faqat Libosa dasturi va salon ishi bo'yicha yordam beraman — bu savolga javob bera olmayman. "
                      "Dastur bo'yicha savolingiz bo'lsa, shu yerga yozing.")
 DARS_MAKS = 2  # javob ostidagi Akademiya havolalari
+
+# ---------- til: o'zbekcha yoki ruscha ----------
+# Xodim botga ruscha ham yozishi, ruscha ovoz ham yuborishi mumkin — birinchi xabari ovoz bo'lsa ham (egasi, 2026-11-29).
+# Til har xabarning o'zidan aniqlanadi (yozilgan matn yoki ovozdan olingan matn); AI javobini o'zi shu tilda yozadi,
+# tayyor matnlar esa `tilda` orqali o'tadi. Bildirishnomalar va ilova — o'zbekcha (til tanlovi yo'q).
+_KIRILL = re.compile('[а-яёўқғҳ]')
+_UZ_KIRILL = re.compile('[ўқғҳ]')       # faqat o'zbek kirillida
+_RU_HARF = re.compile('[ыщ]')           # o'zbek kirillida yo'q
+# o'zbek kirillida boshqa ma'noda uchraydigan so'zlar (у, она, они, от, из, ок, да, он) bu ro'yxatda yo'q
+_RU_SOZ = frozenset("""и в на с по за до не нет что как это я мы вы меня мне нас вас есть где когда почему зачем можно нужно
+надо пожалуйста спасибо здравствуйте привет добрый если или для так уже ещё еще тоже только очень могу может хочу
+помогите помощь понял понятно хорошо работает открывается открыть закрыть сделать подскажите""".split())
+
+
+def xabar_tili(matn):
+    """'ru' — ruscha; 'uz' — o'zbekcha (lotin yoki kirill); None — aniqlab bo'lmaydi (bo'sh matn, faqat raqam)."""
+    past = (matn or '').lower()
+    harflar = len(re.findall(r'[^\W\d_]', past))
+    if not harflar:
+        return None
+    if len(_KIRILL.findall(past)) * 2 < harflar or _UZ_KIRILL.search(past):
+        return 'uz'
+    return 'ru' if _RU_HARF.search(past) or set(re.findall('[а-яё]+', past)) & _RU_SOZ else 'uz'
+
+
+RUSCHA = {
+    SALOM_JAVOBI: "Здравствуйте! Напишите ваш вопрос или проблему — отвечу сразу.",
+    RAHMAT_JAVOBI: "Пожалуйста! Если будут ещё вопросы — пишите сюда.",
+    BOT_EKANI: ("🤖 Я бот: отвечаю по базе знаний Libosa. Вопрос, на который не знаю ответа, посмотрит специалист "
+                "(человек) и ответит в этом чате."),
+    YONALTIRDIM: ("🤖 На этот вопрос у меня нет готового ответа. Я передал его специалисту — ответ придёт в этот чат. "
+                  "При необходимости пришлите дополнительные данные (скриншот, номер заказа)."),
+    YONALTIRDIM_SHOSHILINCH: ("🔴 Эту ситуацию должен проверить специалист — я отправил ваше обращение как срочное, ответ "
+                              "придёт в этот чат. До этого не повторяйте это действие."),
+    ANIQLASHTIR: ("🤔 Я не понял вопрос. Напишите, что вы хотите сделать и в каком разделе находитесь — например: "
+                  "«Касса не принимает перевод» или «Как перенести заказ на другую дату?»"),
+    RASM_TUSHUNARSIZ: ("🖼 По картинке не удалось понять проблему. Напишите, что вы хотите сделать и на чём остановились — "
+                       "или пришлите более чёткий снимок экрана."),
+    OVOZ_TUSHUNARSIZ: ("🎤 В голосовом сообщении не слышно речи — возможно, звук не записался или он слишком тихий. "
+                       "Прослушайте своё сообщение сами; затем повторите или напишите вопрос текстом."),
+    OVOZ_YONALTIRDIM: ("🎤 В голосовом сообщении снова не слышно речи — я передал его специалисту, ответ придёт в этот чат. "
+                       "Чтобы было быстрее, можно написать вопрос текстом."),
+    MAVZUDAN_TASHQARI: ("🤖 Я помогаю только по программе Libosa и работе салона — на этот вопрос ответить не могу. "
+                        "Если есть вопрос по программе — пишите сюда."),
+    OVOZ_OCHIQ: "🎤 Голосовые сообщения пока не принимаю — напишите вопрос текстом. Можно прислать и снимок экрана.",
+}
+# Til noma'lum bo'lganda (hech narsa eshitilmagan ovoz, oldin yozmagan odam) — ikki tilda
+IKKI_TILDA = (OVOZ_TUSHUNARSIZ, OVOZ_YONALTIRDIM, OVOZ_OCHIQ)
+ESHITGANIM = {'uz': "🎤 Eshitganim", 'ru': "🎤 Я услышал"}
+
+
+def _imkoniyat_ruscha():
+    media = ((" Понимаю также скриншоты и голосовые сообщения." if ovoz_yoqilgan() else " Понимаю также скриншоты.")
+             if media_mumkin() else '')
+    return ("🤖 Я объясняю, как пользоваться программой Libosa: заказы, оплата и залог, выдача и возврат платьев, касса, "
+            f"настройки. Подскажу и то, в каком разделе приложения смотреть нужные данные.{media}\n\n"
+            "Данные салона (заказы, оплаты, кассу) я не вижу и в приложении ничего не делаю: не открываю заказы, не "
+            "принимаю оплату, ничего не меняю — это вы делаете в приложении сами. Вопрос, на который не знаю ответа, "
+            "передаю специалисту.")
+
+
+def tilda(matn, til):
+    """Tayyor matn — xabar tilida: `til` 'ru' bo'lsa ruschasi, None bo'lsa (`IKKI_TILDA` uchun) ikkala tilda.
+    Ro'yxatda yo'q matn (AI yozgan javob) o'zgarishsiz qaytadi."""
+    if til == 'ru':
+        return RUSCHA.get(matn) or (_imkoniyat_ruscha() if matn == imkoniyat_matni() else matn)
+    if til is None and matn in IKKI_TILDA:
+        return f"{matn}\n\n{RUSCHA[matn]}"
+    return matn
+
+
+def chat_tili(chat_id, gacha=None):
+    """Shu odamning oxirgi ma'noli xabari tili (bir kun ichida) — hozirgi xabaridan til aniqlanmasa (ovoz, rasm)."""
+    qs = AgentTaklif.objects.filter(murojaat__chat_id=chat_id, yaratilgan__gt=timezone.now() - timedelta(days=1))
+    if gacha:
+        qs = qs.filter(id__lt=gacha)
+    return xabar_tili(qs.exclude(savol='').order_by('-id').values_list('savol', flat=True).first())
+
+
+def _oldingi_til(t):
+    return chat_tili(t.murojaat.chat_id, t.id)
 KORSATMA = ("Siz Libosa (kelin liboslari salonlari uchun dastur) qo'llab-quvvatlash xodimisiz. Sizga bilim bazasi "
             "maqolalari (raqam, savol, javob), Libosa Akademiyasi darslari (kod, haqiqiy vaziyat, ilovadagi joy, natija, "
             "maslahat) va foydalanuvchi savoli beriladi. Savollar ko'pincha mujmal vaziyatdan keladi: avval vaziyatni "
@@ -364,10 +445,17 @@ KORSATMA = ("Siz Libosa (kelin liboslari salonlari uchun dastur) qo'llab-quvvatl
             "yoki muammo umuman ko'rinmasa) — «tushunarsiz»: true, javob null; qisqa yoki xato yozilgan bo'lsa ham ma'noli "
             "savolni tushunarsiz demang. Xabarda faqat salomlashish yoki savolsiz gap bo'lsa («salom dedim», «bormisiz», "
             "«eshityapsizmi») — bu ham «tushunarsiz»: true, javob null: odamdan savoli so'raladi, mutaxassisga o'tkazilmaydi. "
-            "«suhbat» — faqat «tushunarsiz»: true bo'lganda to'ldiring (boshqa hollarda bo'sh satr): foydalanuvchiga o'z "
-            "so'zingiz bilan 1–2 gapli, iliq va tabiiy javob — aynan u yozgan gapga mos (salomga alik; «bormisiz»ga — shu "
-            "yerda ekaningiz; tushunarsiz gapga — nimani nazarda tutganini so'rash), oxirida qanday yordam kerakligini "
-            "so'rang; u yozgan tilda. Unda dastur haqida hech qanday ma'lumot bo'lmasin: tugma, bo'lim, narx, muddat, raqam "
+            "O'zingiz (bot) haqidagi savolga («kimsan», «nima qila olasan», «odam javob beryaptimi») ham maqolalardan javob bering. "
+            "«suhbat» — «javob» null bo'lgan har holatda to'ldiring (javob bo'lsa — bo'sh satr): foydalanuvchiga o'z "
+            "so'zingiz bilan yozilgan 1–2 gapli, iliq va tabiiy gap, aynan u yozganiga mos. "
+            "(a) «tushunarsiz»: true bo'lsa — salomga alik, rahmatga javob, «bormisiz»ga shu yerda ekaningiz, tushunarsiz "
+            "gapga nimani nazarda tutganini so'rash; oxirida qanday yordam kerakligini so'rang. "
+            "(b) «mavzudan_tashqari»: true bo'lsa — savolga javob bermasdan, faqat Libosa dasturi va salon ishi bo'yicha "
+            "yordam berishingizni muloyim ayting. "
+            "(c) qolgan hollarda (javob topilmadi) — savolini mutaxassisga yo'naltirganingizni va javob shu chatga "
+            "kelishini ayting; mutaxassisga yordam beradigan bo'lsa, ekran rasmini yuborishni taklif qiling. "
+            "«suhbat» o'zbek tilida (u ruscha yozgan bo'lsa — ruscha; boshqa tilda yozmang). Unda dastur haqida hech "
+            "qanday ma'lumot bo'lmasin: tugma, bo'lim, narx, muddat, raqam "
             "aytmang va hech narsa va'da qilmang. "
             "Savol tushunarli, lekin Libosa dasturiga ham, salon ishiga ham umuman aloqasi bo'lmasa (matematika, ob-havo, "
             "umumiy bilim, tarjima, hazil, boshqa dastur haqida) — «mavzudan_tashqari»: true, javob null; bunday savolga "
@@ -400,7 +488,7 @@ KORSATMA = ("Siz Libosa (kelin liboslari salonlari uchun dastur) qo'llab-quvvatl
             "\"shoshilinch\": false, \"xulosa\": \"\", \"suhbat\": \"\"} "
             "yoki {\"javob\": null, \"manbalar\": [], \"darslar\": [], \"tushunarsiz\": false, "
             "\"mavzudan_tashqari\": false, "
-            "\"aniqlashtirish\": false, \"shoshilinch\": false, \"xulosa\": \"...\", \"suhbat\": \"\"}.")
+            "\"aniqlashtirish\": false, \"shoshilinch\": false, \"xulosa\": \"...\", \"suhbat\": \"...\"}.")
 JAVOB_MAKS = 1500       # model javobi bundan uzun bo'lsa — rad (tushunarsiz yoki keraksiz uzun)
 # Aylanma maslahat: odam allaqachon qo'llab-quvvatlashda yozyapti, «/yordam orqali yuboring» — foydasiz javob.
 # Ko'rsatmada taqiqlangan, lekin model baribir yozishi mumkin (serverda: ovozli savolga shunday javob ketgan) —
@@ -502,7 +590,7 @@ class Natija:
     def __init__(self, taklif=None, tushunarsiz=False, savol='', shoshilinch=False, xulosa='', tashqari=False, suhbat=''):
         self.taklif, self.tushunarsiz, self.savol, self.shoshilinch, self.xulosa = taklif, tushunarsiz, savol, shoshilinch, xulosa
         self.tashqari = tashqari
-        self.suhbat = suhbat  # `tushunarsiz` da: model o'z so'zi bilan yozgan javob ('' — tayyor matn ketadi)
+        self.suhbat = suhbat  # javob bo'lmaganda model o'z so'zi bilan yozgan gap ('' — tayyor matn ketadi)
 
 
 def tanla(savol, kontekst='', rasm=None):
@@ -533,17 +621,20 @@ def tahlil(savol, kontekst='', rasm=None):
     if not isinstance(natija, dict):
         return Natija()
     matn, raqamlar = natija.get('javob'), natija.get('manbalar')
+    # `suhbat` — javob bo'lmagan holatda model o'z so'zi bilan yozgan gap (salomga alik, rad etish, «mutaxassisga
+    # yo'naltirdim»). Ishonchsiz bo'lsa (dastur haqida fakt, sir so'rash, uzun) — bo'sh: tayyor matn ketadi.
+    suhbat = natija.get('suhbat')
+    suhbat = ' '.join(suhbat.split()) if isinstance(suhbat, str) else ''
+    if (not 0 < len(suhbat) <= SUHBAT_JAVOB_MAKS or _SUHBAT_FAKT.search(suhbat) or AYLANMA.search(suhbat)
+            or _SIR.search(suhbat)):
+        suhbat = ''
     if natija.get('tushunarsiz') is True and not (isinstance(matn, str) and matn.strip()):
-        suhbat = natija.get('suhbat')
-        suhbat = ' '.join(suhbat.split()) if isinstance(suhbat, str) else ''
-        ishonchli = (0 < len(suhbat) <= SUHBAT_MAKS and not _SUHBAT_FAKT.search(suhbat) and not AYLANMA.search(suhbat)
-                     and not _SIR.search(suhbat))
-        return Natija(tushunarsiz=True, suhbat=suhbat if ishonchli else '')
+        return Natija(tushunarsiz=True, suhbat=suhbat)
     if (natija.get('mavzudan_tashqari') is True and not (isinstance(matn, str) and matn.strip())
             and natija.get('shoshilinch') is not True and natija.get('aniqlashtirish') is not True):
-        return Natija(tashqari=True)  # javob, shoshilinch yoki aniqlashtirish bo'lsa — ular ustun
+        return Natija(tashqari=True, suhbat=suhbat)  # javob, shoshilinch yoki aniqlashtirish bo'lsa — ular ustun
     xulosa = natija.get('xulosa')
-    r = Natija(shoshilinch=natija.get('shoshilinch') is True,
+    r = Natija(suhbat=suhbat, shoshilinch=natija.get('shoshilinch') is True,
                xulosa=yashir(' '.join(xulosa.split()))[:XULOSA_MAKS] if isinstance(xulosa, str) else '')
     kodlar = natija.get('darslar') or []
     if not isinstance(matn, str) or not matn.strip() or len(matn) > JAVOB_MAKS or not isinstance(raqamlar, list):
@@ -575,6 +666,8 @@ def navbatga_tushadimi(savol, fayl=None):
     from apps.tenants.models import platforma_sozlama
     if fayl and not media_mumkin():
         return False
+    if fayl and fayl[0] == 'ovoz' and not ovoz_yoqilgan():
+        return False
     return bool(((savol or '').strip() or fayl) and sozlangan() and platforma_sozlama().agent_yoqilgan)
 
 
@@ -598,7 +691,7 @@ def _faylni_oqi(t):
     if t.fayl_turi == 'rasm':
         return mazmun
     matn = ovozni_matnga(mazmun)
-    if ovoz_manosiz(matn) and not ovoz_salomi(matn):
+    if ovoz_manosiz(matn):
         # Bo'sh yoki atamalarning o'zi qaytdi (egasi, 2026-11-29: 1 va 7 soniyalik ovozlarga ham «tushuna olmadim»).
         # Ikki urinish: (1) shu model, atamalarsiz — qisqa ovozda xizmat atamalarni takrorlab yuboradi; (2) zaxira model —
         # asosiy model Telegram ovozidan (OGG/Opus) hech narsa chiqara olmasa. Hech biri bo'lmasa, birinchi natija qoladi.
@@ -611,7 +704,7 @@ def _faylni_oqi(t):
             except AgentXatosi as e:
                 log.warning('Agent: ovozni qayta eshitib bo\'lmadi: %s', e)
                 continue
-            if not ovoz_manosiz(yangi) or ovoz_salomi(yangi):
+            if not ovoz_manosiz(yangi):
                 if kw.get('model'):  # jurnalda ko'rinsin: asosiy model eshitmadi, zaxira eshitdi
                     log.warning('Agent: ovoz zaxira model (%s) bilan yozib olindi', kw['model'])
                 matn = yangi
@@ -637,8 +730,10 @@ def _foydalanuvchiga(t, matn, tugmalar=None):
     """Foydalanuvchiga — uning savoliga javob (reply) bo'lib. Xatoda TelegramXatosi."""
     q = t.murojaat
     belgi = {'reply_markup': {'inline_keyboard': tugmalar}} if tugmalar else {}
+    til = t.til if hasattr(t, 'til') else xabar_tili(t.savol)  # `til` — navbatda, matn bo'shatilishidan oldin aniqlangan
+    matn = tilda(matn, til)
     if t.fayl_turi == 'ovoz' and t.savol.strip():  # bot nimani eshitganini odam ko'rsin — xato eshitilgan bo'lsa sezadi
-        matn = f"🎤 Eshitganim: «{t.savol.strip()[:300]}»\n\n{matn}"
+        matn = f"{ESHITGANIM.get(til) or ESHITGANIM['uz']}: «{t.savol.strip()[:300]}»\n\n{matn}"
     return telegram.api('sendMessage', chat_id=q.chat_id, text=matn[:4096], **belgi,
                         reply_parameters={'message_id': q.foydalanuvchi_xabar_id, 'allow_sending_without_reply': True})
 
@@ -673,21 +768,6 @@ def _egadagi_nusxani_ochir(q):
         telegram.api('deleteMessages', chat_id=q.ega_chat_id, message_ids=[i for i in (q.ega_sarlavha_id, q.ega_xabar_id) if i])
     except telegram.TelegramXatosi as e:
         log.warning("Agent: egadagi nusxa o'chirilmadi: %s", e)
-
-
-_YALANGOCH_RAQAM = re.compile(r'\s*(?:#|№)?\s*(\d{1,7})\s*')
-
-
-def raqam_kutilmoqda(chat_id, matn):
-    """Bot shu odamdan hozirgina zakaz raqamini so'ragan (aniqlashtiruvchi savol yoki «mutaxassisga yo'naltirdim … zakaz
-    raqami yuboring») va u yalang'och raqam yozdi — bu zakaz qidiruvi emas, savolning davomi: qo'llab-quvvatlash
-    rejimi tugamaydi. Telefon raqami (uzun) bunga kirmaydi."""
-    if not _YALANGOCH_RAQAM.fullmatch(matn or ''):
-        return False
-    oxirgi = (AgentTaklif.objects.filter(murojaat__chat_id=chat_id,
-                                         yaratilgan__gt=timezone.now() - timedelta(minutes=YONALTIRISH_DAQIQA))
-              .order_by('-id').first())
-    return bool(oxirgi and (oxirgi.xato == ANIQ_BELGI or oxirgi.holat in (AgentTaklif.Holat.TOPILMADI, AgentTaklif.Holat.XATO)))
 
 
 def _ai_xatosi_haqida(t, xato):
@@ -905,15 +985,11 @@ def navbatni_ishla(soni=2):
         try:
             rasm = _faylni_oqi(t)
             ovoz = t.fayl_turi == 'ovoz'
-            if ovoz and avto and ovoz_salomi(t.savol):  # ovozli salom — yozilgan salom kabi: tayyor javob, egaga bormaydi
-                t.savol = ''  # javobga «Eshitganim: …» qo'shilmaydi (salom boshqa yozuvda yozib olingan bo'lishi mumkin)
-                AgentTaklif.objects.filter(id=t.id).update(holat=AgentTaklif.Holat.RAD, savol='', xato="salom")
-                _aniqlashtir(t, SALOM_JAVOBI, nusxa_kerak_emas=True)
-                continue
             if ovoz and ovoz_manosiz(t.savol):  # shovqin yoki ma'nosiz ovoz — AI ga ham, egaga ham savol bo'lib bormaydi
                 # mazmun jurnalga yozilmaydi — faqat nima qaytgani: bo'sh, ishora so'zlari yoki boshqa yozuv
                 log.warning('Agent: ovoz tushunilmadi (yozib olingan matn: %d belgi, lotin/kirill so\'zlari: %d)',
                             len(t.savol), len(re.findall(r"[a-zа-яё']+", t.savol.lower())))
+                t.til = _oldingi_til(t)  # hech narsa eshitilmadi: til — odamning oldingi xabaridan; bo'lmasa ikki tilda
                 t.savol = ''
                 # Yaqinda shu odamdan «qaytadan ayting» so'ralgan — ikkinchi marta so'ralmaydi: ovoz mutaxassisga o'tadi
                 # (egasi skrinshoti, 2026-11-29: to'rt ovozga to'rt marta «tushuna olmadim», egaga hech narsa bormagan)
@@ -934,7 +1010,11 @@ def navbatni_ishla(soni=2):
             log.warning('Agent: %s', e)
             AgentTaklif.objects.filter(id=t.id).update(xato=str(e)[:300])
             _ai_xatosi_haqida(t, str(e)[:200])
-            if avto:
+            if avto and t.fayl_turi != 'rasm' and (tayyor := salomlashuv(t.savol)):
+                # AI ishlamayapti, xabar esa oddiy salom yoki rahmat — egani bezovta qilmasdan zaxira (tayyor) javob
+                AgentTaklif.objects.filter(id=t.id).update(holat=AgentTaklif.Holat.RAD)
+                _aniqlashtir(t, tayyor, nusxa_kerak_emas=True)
+            elif avto:
                 _yonaltir(t)
             continue
         rasmli = t.fayl_turi == 'rasm'
@@ -944,7 +1024,7 @@ def navbatni_ishla(soni=2):
             continue
         if r.tashqari and avto and not _suhbat_davomi(t):
             AgentTaklif.objects.filter(id=t.id).update(holat=AgentTaklif.Holat.RAD, xato="mavzudan tashqari")
-            _aniqlashtir(t, MAVZUDAN_TASHQARI)
+            _aniqlashtir(t, r.suhbat or MAVZUDAN_TASHQARI)
             continue
         if r.savol and avto and _savol_ber(t, r.savol):
             ishlandi += 1
@@ -957,10 +1037,16 @@ def navbatni_ishla(soni=2):
             AgentTaklif.objects.filter(id=t.id).update(holat=AgentTaklif.Holat.RAD, xato=RASM_BELGI)
             _aniqlashtir(t, RASM_TUSHUNARSIZ)
             continue
+        if not taklif and avto and not t.fayl_turi and not r.shoshilinch and (tayyor := salomlashuv(t.savol)):
+            # Model salomni «savolsiz gap» deb belgilamadi — baribir egaga o'tmaydi (egasi, 2026-11-29: «Assalomu alaykum
+            # dedim» ga «javob topa olmadi» bo'lib, o'zi belgilangan edi): modelning gapi, u bo'lmasa — zaxira javob
+            AgentTaklif.objects.filter(id=t.id).update(holat=AgentTaklif.Holat.RAD, xato="tushunarsiz xabar")
+            _aniqlashtir(t, r.suhbat if r.suhbat and not _MUTAXASSIS.search(r.suhbat) else tayyor, nusxa_kerak_emas=True)
+            continue
         if not taklif:
             AgentTaklif.objects.filter(id=t.id).update(holat=AgentTaklif.Holat.TOPILMADI)
-            if avto:
-                _yonaltir(t, r)
+            if avto:  # odamga — modelning o'z gapi, agar unda mutaxassisga o'tgani aytilgan bo'lsa; aks holda tayyor matn
+                _yonaltir(t, r, foydalanuvchiga=r.suhbat if _MUTAXASSIS.search(r.suhbat) else None)
             continue
         taklif.ovoz = t.savol if t.fayl_turi == 'ovoz' else ''
         if avto:

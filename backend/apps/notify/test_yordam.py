@@ -67,16 +67,15 @@ class YordamTests(Base):
         self.assertIn("Qo'llab-quvvatlashga yuborildi", self.matnlar())         # har xabarga — matnli tasdiq
         self.assertEqual(Murojaat.objects.count(), 2)
 
-    def test_rejimda_qidiruv_va_chek_egaga_ketmaydi(self):
+    def test_rejimda_raqam_ham_egaga_boradi_chek_alohida(self):
+        # egasi, 2026-11-29: «yuboraversin juda qimmatli malumot bo'lmaydi» — raqam yoki telefonning o'zi ham oddiy xabar
         self.xabar(RAHBAR_CHAT, '/yordam')
-        self.xabar(RAHBAR_CHAT, '901234567')                                   # telefonning o'zi — savol emas
-        self.assertEqual(self.egaga(), [])                                     # mijoz telefoni egaga ketmaydi
-        self.assertIn('qidirmayman', self.matnlar())                           # bot qidirmaydi — qayerdan ko'rishni aytadi
+        self.xabar(RAHBAR_CHAT, '901234567')
+        self.assertNotIn('qidirmayman', self.matnlar())
         self.assertNotIn('rejimi tugadi', self.matnlar())
-        self.assertTrue(YordamRejimi.objects.exists())                         # yozishma davom etadi
-        self.xabar(RAHBAR_CHAT, 'A12 25.11')                                   # libos kodi va sana — xuddi shunday
-        self.assertEqual((self.egaga(), Murojaat.objects.count()), ([], 0))
-        self.assertIn('Bandlik kalendari', self.matnlar())
+        self.xabar(RAHBAR_CHAT, 'A12 25.11')
+        self.assertEqual(Murojaat.objects.count(), 2)                          # ikkalasi ham egaga uzatildi
+        self.assertTrue(YordamRejimi.objects.exists())
         self.xabar(RAHBAR_CHAT, '/bekor')
         self.xabar(RAHBAR_CHAT, '/yordam')
         with mock.patch.object(bot_menyu, 'chek_ishla', return_value=[('chek qabul qilindi', None)]) as chek:
@@ -127,8 +126,8 @@ class YordamTests(Base):
         self.assertEqual((self.egaga(), Murojaat.objects.count()), ([], 0))
         self.xabar(RAHBAR_CHAT, '/yordam')
         YordamRejimi.objects.update(tugaydi=timezone.now() - timedelta(minutes=1))
-        javob = self.xabar(RAHBAR_CHAT, 'Dilnoza +998901234567')               # mijoz ma'lumoti: egaga ham, qidiruvga ham yo'q
-        self.assertIn('qidirmayman', javob)
+        javob = self.xabar(RAHBAR_CHAT, 'Dilnoza +998901234567')               # jimlikdan keyin — bu ham egaga ketmaydi
+        self.assertIn('yuborilmadi', javob)
         self.assertEqual((self.egaga(), Murojaat.objects.count()), ([], 0))
         # ertasi kuni eski menyu tugmasi — muddati o'tgan rejim uni «yutmaydi»: egaga ketmaydi, odatdagi javob
         self.xabar(RAHBAR_CHAT, '/yordam')

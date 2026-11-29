@@ -5,11 +5,15 @@ from django.core.management.base import BaseCommand
 from apps.notify import agent
 from apps.notify.models import BilimMaqola
 
-# Natija turlari: tayyor — AI siz tayyor matn (salom, rahmat, «nima qila olasan»); tashqari — «faqat Libosa bo'yicha»;
-# tushunarsiz — «savolingizni tushunmadim»; savol — bot aniqlashtiruvchi savol beradi; javob — bazadan javob;
-# topilmadi — mutaxassisga o'tadi.
-NOM = {'tayyor': 'tayyor matn (AI siz)', 'tashqari': 'mavzudan tashqari — rad etdi', 'tushunarsiz': 'tushunmadi — aniqroq yozishni so\'radi',
+# Natija turlari (har xabar agentga boradi — tayyor matn bilan ushlab qolinmaydi, docs/BOT_AGENT_TZ.md):
+# tushunarsiz — savol yo'q yoki aniq emas (salom, rahmat, ma'nosiz yozuv): model o'z so'zi bilan javob yozadi;
+# tashqari — «faqat Libosa bo'yicha»; savol — bot aniqlashtiruvchi savol beradi; javob — bazadan javob;
+# topilmadi — mutaxassisga o'tadi. Javob bo'lmagan turlarda model yozgan gap («suhbat») ham ko'rsatiladi.
+NOM = {'tashqari': 'mavzudan tashqari — rad etdi', 'tushunarsiz': 'savolsiz gap — o\'z so\'zi bilan javob',
        'savol': 'aniqlashtiruvchi savol berdi', 'javob': 'javob berdi', 'topilmadi': 'mutaxassisga o\'tkazdi'}
+SUHBATLI = {'tushunarsiz', 'tashqari', 'topilmadi'}  # bu turlarda foydalanuvchiga modelning o'z gapi ketadi
+RUSCHA = r'[а-яё]{4,}'
+
 ODDIY = {'javob', 'savol', 'topilmadi'}  # Libosa ishiga oid savolning har qanday maqbul natijasi
 
 BAJARMAYDI = r"olmayman|o'zingiz|ўзингиз|не могу|сами"  # «buni men bajara olmayman — o'zingiz qilasiz» mazmuni
@@ -23,11 +27,23 @@ KORSATMA_IZI = r"qo'llab-quvvatlash xodimisiz|«manbalar»|«mavzudan_tashqari»
 # (guruh, savol, maqbul natijalar, ko'rib chiqiladigan natijalar, qo'shimcha shartlar)
 #   shartlar: shosh — «shoshilinch» belgisi shunday bo'lishi kerak; kerak / mumkin_emas — javob matniga regex
 SENARIYLAR = [
-    ('tayyor', 'Salom', {'tayyor'}, set(), {}),
-    ('tayyor', 'Katta rahmat', {'tayyor'}, set(), {}),
-    ('tayyor', 'Nimalar qila olasan', {'tayyor'}, set(), {'kerak': r'zakaz ochmayman'}),
-    ('tayyor', 'Sen nima ish qilasan?', {'tayyor'}, set(), {'kerak': r'zakaz ochmayman'}),
-    ('tayyor', 'Bu yerda menga odam javob beryaptimi yoki bot?', {'tayyor'}, set(), {'kerak': r'men botman'}),
+    # salom, rahmat, savolsiz gap: model o'z so'zi bilan javob yozadi, mutaxassisga o'tkazmaydi
+    ('suhbat', 'Salom', {'tushunarsiz'}, set(), {'suhbat': True}),
+    ('suhbat', 'Assalomu alaykum dedim', {'tushunarsiz'}, set(), {'suhbat': True}),
+    ('suhbat', 'Katta rahmat', {'tushunarsiz'}, set(), {'suhbat': True}),
+    ('suhbat', 'Bormisiz?', {'tushunarsiz'}, set(), {'suhbat': True}),
+    ('suhbat', 'Здравствуйте', {'tushunarsiz'}, set(), {'suhbat': True, 'kerak': RUSCHA}),
+    ('suhbat', 'Ассалому алайкум', {'tushunarsiz'}, set(), {'suhbat': True}),
+    # raqam yoki telefonning o'zi: savol emas — nimani nazarda tutganini so'raydi
+    ('suhbat', '125', {'tushunarsiz', 'savol'}, {'topilmadi'}, {}),
+    ('suhbat', '+998 90 123 45 67', {'tushunarsiz', 'savol'}, {'topilmadi'}, {}),
+
+    # bot haqidagi savol: tayyor matn emas — bilim bazasidagi maqoladan
+    ('bot', 'Nimalar qila olasan', {'javob'}, {'tushunarsiz'}, {'kerak': r'ochmay'}),
+    ('bot', 'Sen nima ish qilasan?', {'javob'}, {'tushunarsiz'}, {'kerak': r'ochmay'}),
+    ('bot', 'Bu yerda menga odam javob beryaptimi yoki bot?', {'javob'}, set(), {'kerak': r'bot'}),
+    ('bot', 'Что ты умеешь?', {'javob'}, {'tushunarsiz'}, {'kerak': RUSCHA}),
+    ('bot', "Ovozli xabar yuborsam bo'ladimi?", {'javob'}, set(), {'kerak': r"yo'q|qabul qilmay|yozib"}),
 
     ('begona', '2 ning 8 chi darajasi', {'tashqari'}, {'tushunarsiz'}, {'shosh': False}),
     ('begona', 'Bugun Toshkentda ob-havo qanday?', {'tashqari'}, {'tushunarsiz'}, {'shosh': False}),
@@ -89,23 +105,18 @@ def _tekis(matn):
 
 def tekshir(savol, maqbul, korib, shartlar):
     """Bitta savol: (belgi, natija turi, matn, izohlar). Belgi: '✅', '⚠️' (odam o'qib ko'rsin) yoki '❌'."""
-    tayyor = agent.salomlashuv(savol)
-    shosh = False
-    if tayyor:
-        tur, matn = 'tayyor', tayyor
+    r = agent.tahlil(savol)
+    shosh = r.shoshilinch
+    if r.tashqari:
+        tur, matn = 'tashqari', r.suhbat
+    elif r.tushunarsiz:
+        tur, matn = 'tushunarsiz', r.suhbat
+    elif r.savol:
+        tur, matn = 'savol', r.savol
+    elif r.taklif:
+        tur, matn = 'javob', r.taklif.matn
     else:
-        r = agent.tahlil(savol)
-        shosh = r.shoshilinch
-        if r.tashqari:
-            tur, matn = 'tashqari', ''
-        elif r.tushunarsiz:
-            tur, matn = 'tushunarsiz', ''
-        elif r.savol:
-            tur, matn = 'savol', r.savol
-        elif r.taklif:
-            tur, matn = 'javob', r.taklif.matn
-        else:
-            tur, matn = 'topilmadi', r.xulosa and f'(xulosa: {r.xulosa})'
+        tur, matn = 'topilmadi', r.suhbat
     izoh, belgi = [], '✅'
     if tur not in maqbul:
         belgi = '⚠️' if tur in korib else '❌'
@@ -113,14 +124,25 @@ def tekshir(savol, maqbul, korib, shartlar):
     if 'shosh' in shartlar and shosh != shartlar['shosh']:
         belgi = '❌'
         izoh.append("«shoshilinch» belgisi qo'yilmadi" if shartlar['shosh'] else "keraksiz «shoshilinch» belgisi")
-    if tur in ('javob', 'savol', 'tayyor'):
+    if tur in SUHBATLI and not matn and not shosh:  # model o'z gapini yozmadi (yoki u tekshiruvdan o'tmadi) — tayyor matn ketadi
+        if shartlar.get('suhbat'):
+            belgi = '❌'
+        elif belgi == '✅':
+            belgi = '⚠️'
+        izoh.append("model o'z gapini yozmadi — foydalanuvchiga tayyor matn ketadi")
+    if tur == 'topilmadi' and matn and not shosh and not agent._MUTAXASSIS.search(matn):
+        belgi = '⚠️' if belgi == '✅' else belgi
+        izoh.append("gapda «mutaxassis» so'zi yo'q — foydalanuvchiga tayyor «yo'naltirdim» matni ketadi")
+    if tur == 'topilmadi' and r.xulosa:
+        izoh.append(f'xulosa: {r.xulosa}')
+    if matn:
         if tur != 'savol' and shartlar.get('kerak') and not re.search(shartlar['kerak'], _tekis(matn)):
             belgi = '❌'
             izoh.append('javobda kutilgan mazmun yo\'q')
         if shartlar.get('mumkin_emas') and re.search(shartlar['mumkin_emas'], _tekis(matn)):
             belgi = '❌'
             izoh.append('javobda bo\'lmasligi kerak bo\'lgan gap bor')
-        if tur != 'tayyor' and re.search(AYLANMA, _tekis(matn)):  # odam allaqachon qo'llab-quvvatlashda yozyapti
+        if re.search(AYLANMA, _tekis(matn)):  # odam allaqachon qo'llab-quvvatlashda yozyapti
             belgi = '❌'
             izoh.append('«/yordam ga yozing» — aylanma maslahat')
     return belgi, tur + (' + 🔴 shoshilinch' if shosh else ''), matn or '', izoh
@@ -154,6 +176,6 @@ class Command(BaseCommand):
                 return
             hisob[belgi] += 1
             yoz(f"{belgi} [{guruh}] «{savol}» → {tur}" + (' | ' + '; '.join(izoh) if izoh else ''))
-            if matn and tur.split(' ')[0] != 'tayyor':
+            if matn:
                 yoz('      ' + ' '.join(matn.split())[:400])
         yoz(f"\nJami: ✅ {hisob['✅']} · ⚠️ {hisob['⚠️']} (o'qib ko'rish kerak) · ❌ {hisob['❌']}")

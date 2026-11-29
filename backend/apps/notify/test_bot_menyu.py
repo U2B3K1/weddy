@@ -1312,10 +1312,10 @@ class EkranTozalashTests(Base):
         self.kassa()
         self.assertEqual(self.ochirilgan(), [[birinchi]])
         (ikkinchi,) = MenyuXabari.objects.filter(chat_id=RAHBAR_CHAT).values_list('xabar_id', flat=True)
-        # raqamning o'zi: «qidirmayman» javobi (xizmat xabari) — yozilgan raqam o'chadi, tugma javobi joyida qoladi
+        # raqamning o'zi (yordamchi o'chiq): «qidirmayman» javobi; yozilgan xabar endi o'chirilmaydi, tugma javobi joyida
         self.tugma('125', 52)
         self.assertIn('qidirmayman', self.yuborilgan[-1][1])
-        self.assertEqual(self.ochirilgan(), [[52]])
+        self.assertEqual(self.ochirilgan(), [])
         # telefonda qolgan eski menyu tugmasi: bosilgan tugma xabari va oldingi tugma javobi o'chadi, tushuntirish qoladi
         self.tugma('💰 Kassa', 53)
         self.assertEqual(self.ochirilgan(), [[ikkinchi, 53]])

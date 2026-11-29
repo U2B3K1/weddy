@@ -241,6 +241,9 @@ OPENAI_STT_MODEL = env('OPENAI_STT_MODEL', default='gpt-transcribe')  # ovozli x
 # Asosiy model ovozdan hech narsa chiqara olmasa (bo'sh matn) — shu model bilan yana bir urinish. Telegram ovozli xabari
 # (OGG/Opus) bilan ishlashi ko'p botlarda sinalgan; 2027-02-26 da yopiladi — o'shanda '' qilib qo'yiladi (zaxirasiz).
 OPENAI_STT_ZAXIRA_MODEL = env('OPENAI_STT_ZAXIRA_MODEL', default='whisper-1')
+# Ovozli xabarni o'qish o'chirilgan (egasi, 2026-11-29: «Ovozli xabarni o'chir» — serverda ovozlar tushunilmadi, sababi
+# tasdiqlanmagan). Yoqish: .env da AGENT_OVOZ=True. O'chiq paytda bot ovozga «savolingizni yozib yuboring» deydi.
+AGENT_OVOZ = env.bool('AGENT_OVOZ', default=False)
 # DeepSeek: OpenAI kaliti bo'lmasa agent shu xizmatdan foydalanadi (faqat matn; ovoz va rasm — OpenAI bilan) (2026-11: deepseek-flash — arzon, oddiy ish uchun).
 DEEPSEEK_API_KEY = env('DEEPSEEK_API_KEY', default='')
 DEEPSEEK_MODEL = env('DEEPSEEK_MODEL', default='deepseek-flash')

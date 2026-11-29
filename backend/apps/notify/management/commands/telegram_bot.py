@@ -89,10 +89,15 @@ def _xodim_matni(chat_id, matn):
                 and bot_menyu.xodimlar(chat_id))
 
 
-def _erkin_savol(chat_id, matn):
-    """Xodimning erkin matni — savol: yordamchi yoqilgan va o'zi javob bera oladigan bo'lsa."""
+def _erkin_savol(chat_id, matn, m=None):
+    """Xodimning erkin matni — savol: yordamchi yoqilgan va o'zi javob bera oladigan bo'lsa. Ovozli xabari ham
+    (`m` berilsa): yozilgan savol qabul qilinib, aytilgani «avval /yordam ni bosing» bilan qaytarilmasin."""
     from apps.notify import agent
-    return _xodim_matni(chat_id, matn) and agent.avto_faol()
+    if _xodim_matni(chat_id, matn):
+        return agent.avto_faol()
+    ovoz = not matn and m is not None and (agent.xabar_fayli(m) or ('',))[0] == 'ovoz'
+    return bool(ovoz and not bot_menyu.egami(chat_id) and bot_menyu.xodimlar(chat_id)
+                and agent.media_mumkin() and agent.avto_faol())
 
 
 def yangilanishni_ishla(u, token=None):
@@ -131,21 +136,12 @@ def yangilanishni_ishla(u, token=None):
         if (r := yordam.rejim(chat_id)):
             muddati_otgan = r.tugaydi <= timezone.now()
             # Menyu tugmasi, buyruq yoki chek so'roviga javob — rejimdan chiqadi va odatdagidek ishlanadi.
-            # Raqam, telefon yoki «A12 25.11» ning o'zi — savol emas: «qidirmayman» javobi, egaga va AI ga ketmaydi
-            # (mijoz ma'lumoti). Bot hozirgina raqam so'ragan bo'lsa, yalang'och «15» — savolning davomi
-            from apps.notify import agent as _agent
-            qidiruv = bot_menyu.qidiruv_shaklimi(matn) and not _agent.raqam_kutilmoqda(chat_id, matn)
+            # Raqam yoki telefonning o'zi ham oddiy xabar (egasi, 2026-11-29: «yuboraversin juda qimmatli malumot bo'lmaydi»)
             if buyruq or bot_menyu.menyu_tugmasimi(matn) or javobga.startswith(bot_menyu.CHEK_SORAV):
                 yordam.tugat(chat_id)
                 if not muddati_otgan:
                     _xizmat_javobi(chat_id, "💬 Qo'llab-quvvatlash yozish rejimi tugadi.", tk)
-            elif qidiruv:
-                if muddati_otgan:
-                    yordam.tugat(chat_id)
-                bot_menyu.hisobla('yozish:qidiruv')
-                _xizmat_javobi(chat_id, bot_menyu.QIDIRUV_YOQ, tk, m.get('message_id'))
-                return bot_menyu.QIDIRUV_YOQ
-            elif muddati_otgan and _erkin_savol(chat_id, matn):  # salon xodimi: har yozgani — savol, rejim o'zi davom etadi
+            elif muddati_otgan and _erkin_savol(chat_id, matn, m):  # salon xodimi: har yozgani yoki aytgani — savol
                 javob = None
                 yordam.boshlash(chat_id)
                 for javob, tugmalar in yordam.murojaat_qabul(chat_id, m, token):
@@ -167,8 +163,18 @@ def yangilanishni_ishla(u, token=None):
             for javob, tugmalar in bot_menyu.chek_ishla(chat_id, m, javobga):
                 _javob_yubor(chat_id, javob, tugmalar, tk)
             return javob
+        if not matn and _erkin_savol(chat_id, matn, m):  # ulangan xodimning ovozli xabari — yozilgan savol kabi
+            javob = None
+            yordam.boshlash(chat_id)  # rejim jimgina yoqiladi — kirish matni yuborilmaydi
+            for javob, tugmalar in yordam.murojaat_qabul(chat_id, m, token):
+                _javob_yubor(chat_id, javob, tugmalar, tk)
+            return javob or 'yordam:yuborildi'
         if not matn and yordam.xabar_turi(m) not in (None, 'matn'):  # ovozli xabar, stiker… — faqat qo'llab-quvvatlashda
-            javob = "Ovozli xabar va boshqa fayllarni qo'llab-quvvatlashga yuborish uchun avval /yordam ni bosing."
+            from apps.notify import agent as _ag
+            if yordam.xabar_turi(m) in ('voice', 'audio') and _ag.avto_faol() and not _ag.ovoz_yoqilgan():
+                javob = _ag.tilda(_ag.OVOZ_OCHIQ, _ag.chat_tili(chat_id))  # ovoz o'chirilgan: /yordam ga yuborish befoyda
+            else:
+                javob = "Ovozli xabar va boshqa fayllarni qo'llab-quvvatlashga yuborish uchun avval /yordam ni bosing."
             _xizmat_javobi(chat_id, javob, tk)
             return javob
         if kod.startswith('q_'):  # yangi qurilmani tasdiqlash havolasi
@@ -181,12 +187,6 @@ def yangilanishni_ishla(u, token=None):
                 javob = start_ishla(chat_id, kod)
             telegram.xabar_yubor(chat_id, javob, **tk)
             return javob
-        # Raqam yoki telefonning o'zi — savol emas: «qidirmayman, ilovada falon joydan ko'ring» (AI ga va egaga ketmaydi;
-        # yozilgan xabar ham o'chadi — unda mijoz telefoni bo'lishi mumkin)
-        if _xodim_matni(chat_id, matn) and bot_menyu.qidiruv_shaklimi(matn):
-            bot_menyu.hisobla('yozish:qidiruv')
-            _xizmat_javobi(chat_id, bot_menyu.QIDIRUV_YOQ, tk, m.get('message_id'))
-            return bot_menyu.QIDIRUV_YOQ
         if _erkin_savol(chat_id, matn):
             # Erkin matn — savol: yordamchi javob beradi (zakaz qidiruvi yo'q — bot salon bazasini o'qimaydi)
             javob = None

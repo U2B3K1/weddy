@@ -342,6 +342,7 @@ class AgentTests(AgentAsos):
 
 
 @KALIT
+@override_settings(AGENT_OVOZ=True)
 class AvtoRejimTests(AgentAsos):
     """Avtomatik rejim: bot o'zi javob beradi; topmasa «mutaxassisga yo'naltirdim» (chatga 30 daqiqada bir marta)."""
     def setUp(self):
@@ -430,15 +431,18 @@ class AvtoRejimTests(AgentAsos):
         self.assertIn('15 daqiqa kuting', self.foyd('sendMessage')[-1]['text'])
         self.assertTrue(YordamRejimi.objects.filter(chat_id=SOTUVCHI_CHAT).exists())
         self.assertNotIn('Savolingizni yozing', self.matnlar())  # kirish matni yuborilmaydi — darrov javob
-        # raqam yoki telefonning o'zi: AI ga ham, egaga ham ketmaydi — «qidirmayman, ilovada falon joyda»
-        soni, chaqiruv = Murojaat.objects.count(), self.urlopen.call_count
+        # egasi, 2026-11-29: «yuboraversin juda qimmatli malumot bo'lmaydi» — raqam yoki telefonning o'zi ham agentga boradi
+        soni = Murojaat.objects.count()
         for q in (str(z.raqam) * 2, '901234567', 'Dilnoza +998901234567'):
             self.yuborilgan.clear()
             self.yubor(text=q)
-            self.assertIn('qidirmayman', self.matnlar(), q)
+            self.assertNotIn('qidirmayman', self.matnlar(), q)
             self.assertNotIn('Karimova', self.matnlar(), q)
-        agent.navbatni_ishla()
-        self.assertEqual((Murojaat.objects.count(), self.urlopen.call_count), (soni, chaqiruv))
+        self.assertEqual(Murojaat.objects.count(), soni + 3)
+        self.assertNotIn('998901234567', AgentTaklif.objects.order_by('-id').first().savol)  # AI ga telefon yashirilgan holda
+        soni += 3
+        self.urlopen.return_value = self.model(tushunarsiz=True, suhbat='Nimani nazarda tutdingiz?')
+        agent.navbatni_ishla(soni=5)
         # jimlikdan keyin ham yozgani — savol (rejim o'zi davom etadi)
         YordamRejimi.objects.update(tugaydi=timezone.now() - timedelta(minutes=1))
         self.yuborilgan.clear()
@@ -542,9 +546,18 @@ class AvtoRejimTests(AgentAsos):
             return chiqish.getvalue()
 
         self.api.reset_mock()
-        self.assertIn('Jami: ✅ 5 · ⚠️ 0', yurit('tayyor'))  # salom, rahmat, «nima qila olasan» — AI siz
-        self.assertFalse(self.urlopen.called)
-        self.urlopen.return_value = self.model(mavzudan_tashqari=True)
+        # salom, rahmat, raqam — endi ham AI orqali: model o'z gapini yozsa ✅, yozmasa (tayyor matn ketsa) ❌
+        self.urlopen.return_value = self.model(tushunarsiz=True, suhbat='Va alaykum assalom! Qanday yordam kerak?')
+        matn = yurit('suhbat')
+        self.assertIn('✅ 7', matn)  # «Здравствуйте» ga o'zbekcha gap — xato deb ko'rsatiladi
+        self.assertIn('❌ 1', matn)
+        self.assertIn('Va alaykum assalom', matn)  # modelning gapi chiqadi — o'qib ko'rish uchun
+        self.urlopen.return_value = self.model(tushunarsiz=True)
+        self.assertIn('❌ 6', yurit('suhbat'))
+        self.assertIn("model o'z gapini yozmadi", yurit('suhbat'))
+        self.urlopen.return_value = self.model(javob='Men botman, zakaz ochmayman — savolingizni yozib yuboring.', manbalar=[self.pin.id])
+        self.assertIn('❌ 1', yurit('bot'))  # ruscha savolga o'zbekcha javob
+        self.urlopen.return_value = self.model(mavzudan_tashqari=True, suhbat='Men faqat Libosa dasturi va salon ishi boyicha yordam beraman.')
         self.assertIn('Jami: ✅ 4 · ⚠️ 0 (o\'qib ko\'rish kerak) · ❌ 0', yurit('begona'))
         self.urlopen.return_value = self.model()  # model begona savolni mutaxassisga o'tkazdi — xato deb ko'rsatiladi
         self.assertIn('❌ 4', yurit('begona'))
@@ -799,36 +812,27 @@ class AvtoRejimTests(AgentAsos):
         (egaga,) = [kw for kw in self.chaqiruvlar('sendMessage') if kw['chat_id'] == GURUH]
         self.assertTrue(egaga['text'].startswith('🎤 Ovozli xabar matni: «PIN esimdan chiqdi'))
 
-    def test_ovozli_salomga_salom_javobi(self):
-        # egasi, 2026-11-29: «Assalomu alaykum degan ovozni tushunmay qoldi» — qisqa ovozda xizmat ishora so'zlarini
-        # qaytaradi (ishorasiz qayta eshitiladi) yoki salomni boshqa yozuvda yozadi
-        for matn in ('Assalomu alaykum.', 'Assalamu alaikum', 'As-salamu alaykum', 'Ассалому алайкум!', 'السلام عليكم',
-                     'السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ وَبَرَكَاتُهُ', 'Salom', 'Va alaykum assalom'):
-            self.assertTrue(agent.ovoz_salomi(matn), matn)
-        for matn in ('', 'Salom, kassa ochilmayapti', 'Zakazni qanday ochaman?', agent.STT_ISHORA, 'Thank you.'):
-            self.assertFalse(agent.ovoz_salomi(matn), matn)
-        # serverda: «Assalomu alaykum dedim» egaga «javob topa olmadi» bo'lib o'tgan — bu ham salom, savol emas
-        self.assertEqual(agent.salomlashuv('Assalomu alaykum dedim'), agent.SALOM_JAVOBI)
-        self.assertIsNone(agent.salomlashuv('Kassa ochilmayapti dedim'))
+    def test_ovozli_salom_ham_agentga_boradi(self):
+        # ovozli salom uchun alohida tayyor javob yo'q: ovozdan olingan matn (har qanday yozuvda) agentga boradi
+        def stt(matn):
+            m = mock.MagicMock()
+            m.__enter__.return_value.read.return_value = json.dumps({'text': matn}).encode()
+            return m
+        self.assertFalse(hasattr(agent, 'ovoz_salomi'))
         self.murojaat('Savolim bor')
         AgentTaklif.objects.all().delete()
         self.yubor(voice={'file_id': 'SALOM', 'file_size': 4000})
         ovoz = Murojaat.objects.order_by('-id').first()
-        ishora, salom = mock.MagicMock(), mock.MagicMock()
-        ishora.__enter__.return_value.read.return_value = json.dumps({'text': agent.STT_ISHORA}).encode()
-        salom.__enter__.return_value.read.return_value = json.dumps({'text': 'السلام عليكم'}).encode()
-        self.urlopen.side_effect = [ishora, salom]
+        alik = 'Va alaykum assalom! Qanday yordam kerak?'
+        self.urlopen.side_effect = [stt('السلام عليكم'), self.model(tushunarsiz=True, suhbat=alik)]
         self.api.reset_mock()
         with mock.patch.object(telegram, 'fayl_ol', return_value=b'OGG'):
             agent.navbatni_ishla()
-        self.assertEqual(self.urlopen.call_count, 2)  # ikki marta yozib olish; AI ga savol bo'lib bormadi
-        self.assertEqual([kw['text'] for kw in self.foyd('sendMessage')], [agent.SALOM_JAVOBI])
+        self.assertEqual(self.urlopen.call_count, 2)  # bitta yozib olish, bitta AI — arabcha yozuv «bo'sh» emas
+        self.assertEqual([kw['text'] for kw in self.foyd('sendMessage')], [f'🎤 Eshitganim: «السلام عليكم»\n\n{alik}'])
         self.assertEqual([kw for kw in self.chaqiruvlar('sendMessage') if kw['chat_id'] == GURUH], [])  # egaga hech narsa
         self.assertEqual([(kw['chat_id'], kw['message_ids']) for kw in self.chaqiruvlar('deleteMessages')],
                          [(GURUH, [ovoz.ega_xabar_id])])
-        ovoz.refresh_from_db()
-        self.assertIsNotNone(ovoz.javob_berildi)
-        self.assertEqual(agent.javobsiz_savollar(), [])
 
     def test_ovoz_sorovi_rad_etilsa_soddaroq_sorov(self):
         # xizmat til kodini yoki maydonni tanimasa (HTTP 400) — avvalgi so'rov shakli bilan qayta; boshqa xato — xato
@@ -875,10 +879,10 @@ class AvtoRejimTests(AgentAsos):
         birinchi, ikkinchi, uchinchi = natijalar
         ovozlar = list(Murojaat.objects.order_by('id'))[-3:]
         # 1-ovoz: «qaytadan ayting», egadagi nusxa o'chadi
-        self.assertEqual((birinchi[0], birinchi[1]), ([agent.OVOZ_TUSHUNARSIZ], []))
+        self.assertEqual((birinchi[0], birinchi[1]), ([agent.tilda(agent.OVOZ_TUSHUNARSIZ, None)], []))
         self.assertEqual(birinchi[2][0]['message_ids'], [ovozlar[0].ega_xabar_id])
         # 2-ovoz: qayta so'ralmaydi — mutaxassisga; nusxa qoladi, ega belgilanadi (ovoz nusxasiga javob bo'lib)
-        self.assertEqual(ikkinchi[0], [agent.OVOZ_YONALTIRDIM])
+        self.assertEqual(ikkinchi[0], [agent.tilda(agent.OVOZ_YONALTIRDIM, None)])
         (egaga,) = ikkinchi[1]
         self.assertTrue(egaga['text'].startswith(agent.OVOZ_EGAGA))
         self.assertEqual(self.belgi(egaga), ('Javobingiz kerak', 'text_mention', EGA_CHAT))
@@ -906,6 +910,125 @@ class AvtoRejimTests(AgentAsos):
         for yomon in ('«Kassa» bo\'limini oching.', 'Sozlama → Xodimlar ga kiring', 'Buni 15 daqiqada hal qilamiz.',
                       'a' * 301, '', 'PIN kodingizni yozing'):
             self.assertEqual(yoz('Bum bay bum digi bay', yomon), [agent.ANIQLASHTIR], yomon)
+
+    def test_ruscha_xabarga_ruscha_javob(self):
+        # egasi, 2026-11-29: «botga xabarlar ruscha va o'zbekcha kelishi mumkin», «ruscha ovozda gapirishi mumkin yozishdan oldin»
+        for matn, til in (('Здравствуйте', 'ru'), ('Не открывается касса', 'ru'), ('Как перенести заказ?', 'ru'),
+                          ('Касса очилмаяпти', 'uz'), ('Қандай қилиб заказ очаман', 'uz'), ('Kassa ochilmayapti', 'uz'),
+                          ('Salom', 'uz'), ('125', None), ('', None)):
+            self.assertEqual(agent.xabar_tili(matn), til, matn)
+        self.assertEqual(set(agent.IKKI_TILDA) - set(agent.RUSCHA), set())
+        self.assertEqual(agent.tilda('AI yozgan javob', 'ru'), 'AI yozgan javob')  # tayyor matn emas — o'zgarmaydi
+        self.assertIn('скриншоты', agent.tilda(agent.imkoniyat_matni(), 'ru'))
+
+        def stt(matn):
+            m = mock.MagicMock()
+            m.__enter__.return_value.read.return_value = json.dumps({'text': matn}).encode()
+            return m
+        # ruscha savol, bazada javob yo'q, model o'z gapini yozmadi — zaxira matnning ruschasi
+        self.murojaat('Как подключить инстаграм?')
+        self.urlopen.return_value = self.model()
+        self.api.reset_mock()
+        agent.navbatni_ishla()
+        self.assertEqual([kw['text'] for kw in self.foyd('sendMessage')], [agent.RUSCHA[agent.YONALTIRDIM]])
+        # AI ishlamayapti, xabar — ruscha salom: egani bezovta qilmasdan zaxira salomning ruschasi
+        AgentTaklif.objects.all().delete()
+        self.murojaat('Здравствуйте')
+        self.urlopen.side_effect = urllib.error.URLError('x')
+        self.api.reset_mock()
+        with self.assertLogs('apps.notify.agent', level='WARNING'):
+            agent.navbatni_ishla()
+        self.assertEqual([kw['text'] for kw in self.foyd('sendMessage')], [agent.RUSCHA[agent.SALOM_JAVOBI]])
+        self.assertEqual([kw for kw in self.chaqiruvlar('sendMessage') if kw['chat_id'] == GURUH], [])
+        # birinchi xabari ruscha ovoz: til ovozdan olingan matn bo'yicha («Я услышал», ruscha zaxira matn)
+        AgentTaklif.objects.all().delete()
+        self.yubor(voice={'file_id': 'RU2', 'file_size': 9000})
+        self.urlopen.side_effect = [stt('Как подключить инстаграм?'), self.model()]
+        self.api.reset_mock()
+        with mock.patch.object(telegram, 'fayl_ol', return_value=b'OGG'):
+            agent.navbatni_ishla()
+        (javob,) = [kw['text'] for kw in self.foyd('sendMessage')]
+        self.assertTrue(javob.startswith('🎤 Я услышал: «Как подключить инстаграм?»'))
+        # shundan keyin hech narsa eshitilmagan ovoz — til oldingi xabaridan: faqat ruscha
+        self.yubor(voice={'file_id': 'RU3', 'file_size': 4000})
+        self.urlopen.side_effect = [stt(''), stt(''), stt('')]
+        self.api.reset_mock()
+        with mock.patch.object(telegram, 'fayl_ol', return_value=b'OGG'), self.assertLogs('apps.notify.agent', level='WARNING'):
+            agent.navbatni_ishla()
+        self.assertEqual([kw['text'] for kw in self.foyd('sendMessage')], [agent.RUSCHA[agent.OVOZ_TUSHUNARSIZ]])
+
+    def test_salom_model_belgilamasa_ham_egaga_otmaydi(self):
+        # serverda, 2026-11-29: «Assalomu alaykum dedim» ga model javob topmadi deb, egani belgilagan edi
+        for matn, suhbat, kutilgan in (('Assalomu alaykum dedim', '', agent.SALOM_JAVOBI),
+                                       ('Salom', 'Va alaykum assalom! Nima yordam kerak?', 'Va alaykum assalom! Nima yordam kerak?'),
+                                       ('Rahmat', 'Savolingizni mutaxassisga yubordim.', agent.RAHMAT_JAVOBI)):
+            AgentTaklif.objects.all().delete()
+            q = self.murojaat(matn)
+            self.urlopen.return_value = self.model(suhbat=suhbat)  # «tushunarsiz» belgisi yo'q — «javob topilmadi» ko'rinishida
+            self.api.reset_mock()
+            agent.navbatni_ishla()
+            self.assertEqual([kw['text'] for kw in self.foyd('sendMessage')], [kutilgan], matn)
+            self.assertEqual([kw for kw in self.chaqiruvlar('sendMessage') if kw['chat_id'] == GURUH], [], matn)  # ega belgilanmadi
+            self.assertEqual([kw['message_ids'] for kw in self.chaqiruvlar('deleteMessages')], [[q.ega_xabar_id]], matn)
+            self.assertEqual(AgentTaklif.objects.get().holat, AgentTaklif.Holat.RAD)
+        # salom bilan birga savol bo'lsa — odatdagidek mutaxassisga
+        AgentTaklif.objects.all().delete()
+        self.murojaat('Salom, instagramga ulasa boladimi')
+        self.urlopen.return_value = self.model()
+        self.api.reset_mock()
+        agent.navbatni_ishla()
+        self.assertEqual(len([kw for kw in self.chaqiruvlar('sendMessage') if kw['chat_id'] == GURUH]), 1)
+        self.assertTrue(agent.KORSATMA.endswith('"suhbat": "..."}.'))  # namuna: javob null bo'lsa «suhbat» to'ldiriladi
+
+    def test_ovozli_xabar_ochirilgan(self):
+        # egasi, 2026-11-29: «Ovozli xabarni o'chir» — bot ovozni o'qimaydi, egaga uzatmaydi, odamdan yozishni so'raydi
+        from .models import YordamRejimi
+        with override_settings(AGENT_OVOZ=False):
+            self.assertFalse(agent.ovoz_yoqilgan())
+            for holat in ('rejimsiz', 'rejimda', 'muddati_otgan'):
+                if holat == 'rejimsiz':
+                    YordamRejimi.objects.all().delete()
+                elif holat == 'muddati_otgan':
+                    YordamRejimi.objects.update(tugaydi=timezone.now() - timedelta(minutes=1))
+                self.yuborilgan.clear()
+                self.api.reset_mock()
+                self.yubor(voice={'file_id': 'OCH', 'file_size': 4000})
+                self.assertEqual(self.matnlar(), agent.tilda(agent.OVOZ_OCHIQ, None), holat)  # til noma'lum — ikki tilda
+                self.assertFalse(self.chaqiruvlar('copyMessage'), holat)  # egaga nusxa ketmadi
+            self.assertFalse(AgentTaklif.objects.exists())
+            self.assertFalse(Murojaat.objects.exists())
+            # oldin ruscha yozgan odamga — ruscha
+            self.murojaat('Как перенести заказ?')
+            self.yuborilgan.clear()
+            self.yubor(voice={'file_id': 'OCH2', 'file_size': 4000})
+            self.assertEqual(self.matnlar(), agent.RUSCHA[agent.OVOZ_OCHIQ])
+            # ega bilan jonli suhbatda ovoz egaga boradi (odam tinglaydi)
+            YordamRejimi.objects.update(ega_yozdi=timezone.now())
+            self.api.reset_mock()
+            self.yubor(voice={'file_id': 'OCH3', 'file_size': 4000})
+            self.assertEqual(len(self.chaqiruvlar('copyMessage')), 1)
+
+    def test_jim_ovozda_toqilgan_gap_savol_emas(self):
+        # serverda, 2026-11-29: 9 soniyalik ovozga zaxira model «you» qaytardi, bot inglizcha javob berdi
+        for matn in ('you', 'You.', 'Thank you.', 'Thanks for watching!', 'Продолжение следует...', 'Субтитры сделал DimaTorzok'):
+            self.assertTrue(agent.ovoz_manosiz(matn), matn)
+        for matn in ('You can open kassa?', 'Thank you, kassa ochildi', 'Kassa ochilmayapti', 'Спасибо, а как открыть смену'):
+            self.assertFalse(agent.ovoz_manosiz(matn), matn)
+
+    def test_ulangan_xodimning_ovozi_rejimsiz_ham_savol(self):
+        # serverda: 30 daqiqa jimlikdan keyingi ovozga «bu xabar yuborilmadi. Yana yozish uchun: /yordam» chiqdi —
+        # yozilgan savol esa qabul qilinardi
+        from .models import YordamRejimi
+        YordamRejimi.objects.all().delete()
+        self.yubor(voice={'file_id': 'RJ1', 'file_size': 4000})  # rejim umuman yo'q
+        self.assertEqual(AgentTaklif.objects.filter(fayl_id='RJ1', fayl_turi='ovoz').count(), 1)
+        self.assertTrue(YordamRejimi.objects.filter(chat_id=SOTUVCHI_CHAT).exists())
+        YordamRejimi.objects.update(tugaydi=timezone.now() - timedelta(minutes=1))
+        self.yuborilgan.clear()
+        self.yubor(voice={'file_id': 'RJ2', 'file_size': 4000})  # rejim muddati o'tgan
+        self.assertEqual(AgentTaklif.objects.filter(fayl_id='RJ2').count(), 1)
+        self.assertNotIn('yuborilmadi', self.matnlar())
+        self.assertNotIn('/yordam', self.matnlar())
 
     def test_asosiy_model_eshitmasa_zaxira_model(self):
         # egasi, 2026-11-29: 1 va 7 soniyalik ovozlarga ham «tushuna olmadim» — asosiy model bo'sh matn qaytarsa,
@@ -960,7 +1083,9 @@ class AvtoRejimTests(AgentAsos):
         self.assertNotIn(b'name="keywords[]"', self.urlopen.call_args_list[1][0][0].data)
         self.assertIn(b'name="languages[]"', self.urlopen.call_args_list[1][0][0].data)
         self.assertNotIn('zakaz', ' '.join(jurnal.output))  # jurnalga mazmun emas, faqat uzunlik yoziladi
-        self.assertEqual([kw['text'] for kw in self.foyd('sendMessage')], [agent.OVOZ_TUSHUNARSIZ])
+        # hech narsa eshitilmadi, odam oldin yozmagan — til noma'lum: javob ikki tilda
+        self.assertEqual([kw['text'] for kw in self.foyd('sendMessage')], [agent.tilda(agent.OVOZ_TUSHUNARSIZ, None)])
+        self.assertIn('не слышно речи', self.foyd('sendMessage')[0]['text'])
         self.assertEqual([kw for kw in self.chaqiruvlar('sendMessage') if kw['chat_id'] == GURUH], [])  # egaga «javob bering» yo'q
         # egasi, 2026-11-29: «ovozli xabarga aniqlik kiritish so'ralib, yana egaga ham xabar boryapti» — nusxa o'chiriladi
         ovoz = Murojaat.objects.order_by('-id').first()
@@ -1020,7 +1145,9 @@ class AvtoRejimTests(AgentAsos):
         self.yuborilgan.clear()
         self.yubor(voice={'file_id': 'v', 'file_size': 900})
         self.assertFalse(AgentTaklif.objects.exists())
-        self.assertIn('Ovozli xabar mutaxassisga yuborildi', self.yuborilgan[-1][1])
+        # DeepSeek ovozni o'qimaydi — bot ovozni qabul qilmaydi: odam savolini yozadi (egaga ham uzatilmaydi)
+        self.assertEqual(self.yuborilgan[-1][1], agent.tilda(agent.OVOZ_OCHIQ, None))
+        self.assertFalse(self.chaqiruvlar('copyMessage'))
 
     def test_rejimni_almashtirish(self):
         self.assertIn("bot o'zi javob beradi", agent.holat_matni())
@@ -1037,21 +1164,30 @@ class SalomlashuvTests(AgentAsos):
         platforma_sozlama().__class__.objects.filter(id=1).update(agent_avto=True)
 
     def test_salom_va_rahmat(self):
+        # `salomlashuv` — endi faqat zaxira (AI ishlamaganda): oddiy holatda salom ham agentga boradi
         for matn, kutilgan in (('Assalomu alaykum!', agent.SALOM_JAVOBI), ('Katta rahmat aka', agent.RAHMAT_JAVOBI),
                                ("Xo‘p", agent.RAHMAT_JAVOBI)):
             self.assertEqual(agent.salomlashuv(matn), kutilgan)
         for savol in ('salom, PIN esimdan chiqdi', 'salom?', 'zakaz 15', 'sizga ham'):
             self.assertIsNone(agent.salomlashuv(savol))
-        from .management.commands.telegram_bot import yangilanishni_ishla
-        for t in ('/yordam', 'Salom'):
-            yangilanishni_ishla({'message': {'message_id': 600 + len(t), 'text': t, 'chat': {'id': SOTUVCHI_CHAT, 'type': 'private'},
-                                             'from': {'id': SOTUVCHI_CHAT, 'first_name': 'Malika'}}})
-        self.assertEqual([m for chat, m, _, _ in self.yuborilgan if chat == SOTUVCHI_CHAT][-1], agent.SALOM_JAVOBI)
-        self.assertFalse(Murojaat.objects.exists())  # egaga uzatilmadi
-        self.assertFalse(AgentTaklif.objects.exists())
-        self.assertFalse(self.chaqiruvlar('copyMessage'))
-        self.murojaat('salom, PIN esimdan chiqdi')  # savol bilan — odatdagidek
-        self.assertEqual(AgentTaklif.objects.count(), 1)
+        q = self.murojaat('Salom')
+        self.assertEqual(AgentTaklif.objects.count(), 1)  # tayyor javob bilan ushlab qolinmadi — agent navbatida
+        alik = 'Va alaykum assalom! Qanday yordam kerak?'
+        self.urlopen.return_value = openai_javobi(json.dumps({'javob': None, 'manbalar': [], 'tushunarsiz': True, 'suhbat': alik}))
+        self.api.reset_mock()
+        agent.navbatni_ishla()
+        self.assertEqual([kw['text'] for kw in self.chaqiruvlar('sendMessage') if kw['chat_id'] == SOTUVCHI_CHAT], [alik])
+        self.assertEqual([kw['message_ids'] for kw in self.chaqiruvlar('deleteMessages')], [[q.ega_xabar_id]])  # egada turmaydi
+        q.refresh_from_db()
+        self.assertIsNotNone(q.javob_berildi)
+        # AI ishlamayapti: salomga zaxira javob, egaga «javob bering» tushmaydi
+        AgentTaklif.objects.all().delete()
+        self.murojaat('Assalomu alaykum')
+        self.urlopen.side_effect = urllib.error.URLError('x')
+        self.api.reset_mock()
+        with self.assertLogs('apps.notify.agent', level='WARNING'):
+            agent.navbatni_ishla()
+        self.assertEqual([kw['text'] for kw in self.chaqiruvlar('sendMessage') if kw['chat_id'] == SOTUVCHI_CHAT], [agent.SALOM_JAVOBI])
 
     def test_nima_qila_olasan_ga_tayyor_halol_javob(self):
         for matn in ('Nimalar qila olasan', 'Sen nima qila olasan?', 'Bot, nima ish qilasan?', 'Qanday yordam bera olasiz?',
@@ -1064,6 +1200,9 @@ class SalomlashuvTests(AgentAsos):
         with override_settings(OPENAI_API_KEY=''):
             self.assertNotIn('ovozli', agent.imkoniyat_matni())  # ovoz va rasm — faqat OpenAI kaliti bilan
         with override_settings(OPENAI_API_KEY='sk-test'):
+            self.assertNotIn('ovozli', agent.imkoniyat_matni())  # ovozli xabar o'chirilgan (AGENT_OVOZ)
+            self.assertIn('Skrinshotni', agent.imkoniyat_matni())
+        with override_settings(OPENAI_API_KEY='sk-test', AGENT_OVOZ=True):
             self.assertIn('ovozli', agent.imkoniyat_matni())
         self.assertIn('bajara olmayman', agent.KORSATMA)  # «zakaz och» ga AI ham bajarmasligini aytadi
         for matn in ('Siz botmisiz?', 'Bu yerda menga odam javob beryaptimi yoki bot?', 'Sen robotmisan', 'Ты бот?'):

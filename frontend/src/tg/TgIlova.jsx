@@ -180,7 +180,7 @@ function Yordam({ boshla, band }) {
   return (
     <section className="tg-karta">
       <h2>Savol yoki muammo</h2>
-      <p>Libosa jamoasiga yozing: matn, skrinshot yoki ovozli xabar. Javob shu bot chatiga keladi.</p>
+      <p>Savolingizni yozing — matn yoki skrinshot. Javob shu bot chatiga keladi.</p>
       <ol className="tg-qadamlar">
         <li>«Savol yozish» ni bosing — ilova yopiladi.</li>
         <li>Chatda savolingizni yuboring.</li>
