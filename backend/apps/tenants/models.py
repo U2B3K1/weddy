@@ -74,15 +74,9 @@ class PlatformaSozlama(models.Model):
     # Obuna to'lovi qanday qilinadi (karta, telefon, izoh) — ega botda kiritadi, rahbarlar botdagi «To'lov»
     # bo'limida ko'radi. Erkin matn: to'lov usuli salonlarga qarab o'zgarmaydi, tuzilma shart emas.
     tolov_malumoti = models.TextField(blank=True)
-    # Botda vidjetlar (rahbarning «Bugun» ekrani) — sinov: ega `/vidjet` bilan namunani ko'rib, keyin yoqadi
-    bot_vidjet = models.BooleanField(default=False)
     # Qo'llab-quvvatlash guruhi (mavzuli yopiq guruh, faqat ega va bot): har murojaatchiga alohida mavzu.
     # Bo'sh — murojaatlar avvalgidek eganing shaxsiy chatiga keladi. Ega guruhda `/murojaat_guruhi` yozib ulaydi.
     yordam_guruh_id = models.BigIntegerField(null=True, blank=True)
-    # Telegram botlarga vidjetni 2026-11-13 dan yopgan (INPUT_MEDIA_WIDGET_NOT_ALLOWED). Kuniga bir marta sinab ko'riladi;
-    # ochilgan kuni egaga xabar boradi va kuzatuv to'xtaydi (`vidjet_ochiq`). notify/vidjet.py `kuzatuv`.
-    vidjet_sinov_sana = models.DateField(null=True, blank=True)
-    vidjet_ochiq = models.BooleanField(default=False)
     # Qo'llab-quvvatlash agenti (DeepSeek yoki OpenAI): yoqilgan bo'lsa murojaatga bilim bazasidan javob taklif qiladi — tasdiq rejimi:
     # javob faqat ega «✅ Yuborish» ni bosgandan keyin ketadi. Ega `/agent` bilan yoqadi (`/agent_sinov` o'tgach).
     agent_yoqilgan = models.BooleanField(default=False)

@@ -114,9 +114,9 @@ class YordamTests(Base):
 
     def test_rejimdan_chiqish_menyu_bekor_va_muddat(self):
         self.xabar(RAHBAR_CHAT, '/yordam')
-        self.xabar(RAHBAR_CHAT, '💰 Kassa')                                   # menyu tugmasi — rejim tugaydi
+        self.xabar(RAHBAR_CHAT, '💰 Kassa')                                   # eski menyu tugmasi — rejim tugaydi
         self.assertIn('rejimi tugadi', self.matnlar())
-        self.assertIn('Kassa yopiq', self.matnlar())                           # tugma o'z ishini ham qiladi
+        self.assertIn('Pastki menyu olib tashlandi', self.matnlar())           # bo'lim ochilmaydi, menyu o'chadi
         self.assertEqual((self.egaga(), YordamRejimi.objects.count()), ([], 0))
         self.xabar(RAHBAR_CHAT, '/yordam')
         self.assertIn('rejimi tugadi', self.xabar(RAHBAR_CHAT, '/bekor'))
@@ -130,11 +130,11 @@ class YordamTests(Base):
         javob = self.xabar(RAHBAR_CHAT, 'Dilnoza +998901234567')               # mijoz ma'lumoti: egaga ham, qidiruvga ham yo'q
         self.assertIn('qidirmayman', javob)
         self.assertEqual((self.egaga(), Murojaat.objects.count()), ([], 0))
-        # ertasi kuni menyu tugmasi — muddati o'tgan rejim uni «yutmaydi»: tugma odatdagidek ishlaydi
+        # ertasi kuni eski menyu tugmasi — muddati o'tgan rejim uni «yutmaydi»: egaga ketmaydi, odatdagi javob
         self.xabar(RAHBAR_CHAT, '/yordam')
         YordamRejimi.objects.update(tugaydi=timezone.now() - timedelta(hours=12))
         self.xabar(RAHBAR_CHAT, '💰 Kassa')
-        self.assertIn('Kassa yopiq', self.matnlar())
+        self.assertIn('Pastki menyu olib tashlandi', self.matnlar())
         self.assertNotIn('yuborilmadi', self.matnlar())
         self.assertFalse(YordamRejimi.objects.exists())
 
@@ -267,11 +267,10 @@ class YordamTests(Base):
         self.assertFalse(YordamRejimi.objects.exists())
         self.xabar(SOTUVCHI_CHAT, '/yordam')
         self.xabar(SOTUVCHI_CHAT, 'Savol')
-        self.xabar(EGA_CHAT, '🏢 Platforma')
-        self.assertIn('Javobsiz murojaatlar: 1', self.matnlar())
+        self.assertIn('Javobsiz murojaatlar: 1', bot_menyu._ega_amali('platforma')[0][0])
 
     def test_sozlamalar_tugmasi_va_rejimsiz_ovoz(self):
-        self.xabar(SOTUVCHI_CHAT, '⚙️ Sozlamalar')
+        self.bos(SOTUVCHI_CHAT, f'm:{self.malika.id}:sozlama')
         self.assertEqual(self.yuborilgan[-1][2][-1][0]['callback_data'], 'yd:1')
         self.bos(SOTUVCHI_CHAT, 'yd:1')
         self.assertTrue(YordamRejimi.objects.filter(chat_id=SOTUVCHI_CHAT).exists())
@@ -329,17 +328,29 @@ class YordamGuruhTests(YordamTests):
         (yaratildi,) = [kw for m, kw in self.chaqiruvlar if m == 'createForumTopic']
         self.assertEqual(yaratildi['chat_id'], GURUH)
         self.assertIn(self.salon.nomi, yaratildi['name'])
-        (yuborildi,) = [kw for m, kw in self.chaqiruvlar if m == 'sendMessage' and kw.get('chat_id') == GURUH]
+        kirish, yuborildi = [kw for m, kw in self.chaqiruvlar if m == 'sendMessage' and kw.get('chat_id') == GURUH]
+        # egasi, 2026-11-29: kim yozayotgani va salon tugmasi — mavzuning birinchi xabarida, bir marta
+        self.assertTrue(kirish['text'].startswith('💬 Murojaat · ' + self.salon.nomi))
+        self.assertEqual(kirish['reply_markup']['inline_keyboard'][0][0]['callback_data'], f'e:s:{self.salon.id}')
+        self.assertEqual(kirish['message_thread_id'], 40)
+        # murojaatning o'zi — sarlavhasiz va tugmasiz, odam yozgani bo'yicha
         self.assertEqual(yuborildi['message_thread_id'], 40)
+        self.assertTrue(yuborildi['text'].startswith('Kassa ochilmayapti'))
+        self.assertNotIn('Murojaat', yuborildi['text'])
+        self.assertNotIn('reply_markup', yuborildi)
         self.assertNotIn('«reply»', yuborildi['text'])
         foydalanuvchi_xabari = self.mid
         self.xabar(SOTUVCHI_CHAT, 'Yana bir savol')                               # o'sha mavzu, yangisi ochilmaydi
         self.assertEqual([m for m, _ in self.chaqiruvlar if m == 'createForumTopic'], [])
+        (keyingi,) = [kw for m, kw in self.chaqiruvlar if m == 'sendMessage' and kw.get('chat_id') == GURUH]
+        self.assertTrue(keyingi['text'].startswith('Yana bir savol'))             # kirish xabari takrorlanmaydi
+        self.assertNotIn('reply_markup', keyingi)
         (ochildi,) = [kw for m, kw in self.chaqiruvlar if m == 'reopenForumTopic']  # ega yopgan bo'lsa — qayta ochiladi
         self.assertEqual((ochildi['chat_id'], ochildi['message_thread_id']), (GURUH, 40))
         self.xabar(RAHBAR_CHAT, '/yordam')
         self.xabar(RAHBAR_CHAT, 'Obuna haqida')
-        self.assertEqual([kw['message_thread_id'] for m, kw in self.chaqiruvlar if m == 'sendMessage' and kw.get('chat_id') == GURUH], [41])
+        self.assertEqual([kw['message_thread_id'] for m, kw in self.chaqiruvlar if m == 'sendMessage' and kw.get('chat_id') == GURUH],
+                         [41, 41])  # yangi mavzu: kirish xabari va murojaat
         # ega sotuvchining mavzusida oddiy yozadi — javob sotuvchiga, oxirgi xabariga javob bo'lib
         self.assertEqual(self.guruhda('Hozir tekshiramiz', mavzu=40), 'yordam:guruh_javob')
         (javob,) = [kw for m, kw in self.chaqiruvlar if m == 'sendMessage' and kw['chat_id'] == SOTUVCHI_CHAT]

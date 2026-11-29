@@ -250,61 +250,21 @@ class MiniIlovaTests(TestCase):
             obuna_ogohlantirishi(hozir=soat(11, 0))  # shu kuni ikkinchi marta yuborilmaydi
             e.assert_not_called()
 
-    def test_kunlik_hisobot_ostida_ilova_tugmasi(self):
-        from .management.commands.kunlik_hisobot import ilova_tugmasi
+    def test_kunlik_hisobot_tugmasiz_keladi(self):
+        # egasi, 2026-11-29: «ilovada ochish kerak emas» — hisobot ostida tugma yo'q
+        from datetime import time
+        from .management.commands import kunlik_hisobot
+        from .models import Xabar
         with override_settings(CORS_ALLOWED_ORIGINS=['https://libosa.uz']):
-            self.assertEqual(ilova_tugmasi(self.salon), [[{'text': '📊 Ilovada ochish',
-                                                          'web_app': {'url': f'https://libosa.uz/tg?salon={self.salon.id}'}}]])
-        with override_settings(CORS_ALLOWED_ORIGINS=['http://localhost:5173']):
-            self.assertIsNone(ilova_tugmasi(self.salon))  # lokalda https yo'q — tugma qo'yilmaydi
+            self.assertEqual(kunlik_hisobot.kunlik_hisobotlarni_yoz(hozir=time(23, 0)), 1)
+        x = Xabar.objects.get(tur='kunlik_hisobot')
+        self.assertFalse(x.tugmalar)
+        self.assertFalse(hasattr(kunlik_hisobot, 'ilova_tugmasi'))
 
-    def test_kunlik_hisobot_vidjet_bilan_rad_etilsa_matn(self):
+    def test_kunlik_hisobot_oddiy_matn_bolib_ketadi(self):
         from . import services
         x = services.xabar_yoz(self.rahbar, 'kunlik_hisobot', 'Kunlik hisobot · bugun', darhol=False)
-        services._yubor(x.id)  # vidjet o'chiq — oddiy matn
+        services._yubor(x.id)
         self.assertEqual(self.api.call_args[0][0], 'sendMessage')
-        s = platforma_sozlama()
-        s.bot_vidjet = True
-        s.save()
-        self.api.reset_mock()
-        x = services.xabar_yoz(self.rahbar, 'kunlik_hisobot', 'Kunlik hisobot · ertaga', kalit='2', darhol=False)
-        services._yubor(x.id)
-        metod, kw = self.api.call_args[0][0], self.api.call_args[1]
-        self.assertEqual((metod, kw['chat_id'], kw['caption']), ('sendWidget', RAHBAR, 'Kunlik hisobot · ertaga'))
-        self.assertIn(self.salon.nomi, kw['chat_data'])
         x.refresh_from_db()
         self.assertEqual(x.holat, x.Holat.YUBORILDI)
-
-        def rad(metod, **kw):
-            if metod == 'sendWidget':
-                raise telegram.TelegramXatosi('Bad Request: unknown method')
-            return {'message_id': 1}
-        self.api.side_effect = rad
-        self.api.reset_mock()
-        x = services.xabar_yoz(self.rahbar, 'kunlik_hisobot', 'Kunlik hisobot · indin', kalit='3', darhol=False)
-        services._yubor(x.id)
-        self.assertEqual([c[0][0] for c in self.api.call_args_list], ['sendWidget', 'sendMessage'])
-        x.refresh_from_db()
-        self.assertEqual(x.holat, x.Holat.YUBORILDI)
-
-    def test_vidjet_kuzatuvi(self):
-        from datetime import date, time as soat
-
-        from .vidjet import kuzatuv
-        s = platforma_sozlama()
-        s.telegram_chat_id = BEGONA
-        s.save()
-        kun = date(2026, 11, 28)
-        self.assertIsNone(kuzatuv(kun, soat(9, 0)))                 # soat 10 dan oldin — tekshirilmaydi
-        self.api.side_effect = telegram.TelegramXatosi('HTTP 400 Bad Request: INPUT_MEDIA_WIDGET_NOT_ALLOWED')
-        with mock.patch('apps.notify.egaga.egaga_xabar') as e:
-            self.assertFalse(kuzatuv(kun, soat(10, 0)))             # hali yopiq — jim
-            e.assert_not_called()
-            self.assertIsNone(kuzatuv(kun, soat(15, 0)))            # shu kuni ikkinchi marta emas
-        self.api.side_effect = lambda metod, **kw: {'message_id': 77} if metod == 'sendWidget' else True
-        with mock.patch('apps.notify.egaga.egaga_xabar', return_value=True) as e:
-            self.assertTrue(kuzatuv(date(2026, 11, 29), soat(10, 0)))
-            self.assertIn('ochdi', e.call_args[0][0])
-        self.assertIn('deleteMessage', [c[0][0] for c in self.api.call_args_list])  # sinov xabari o'chirildi
-        self.assertTrue(platforma_sozlama().vidjet_ochiq)
-        self.assertIsNone(kuzatuv(date(2026, 11, 30), soat(10, 0)))  # ochilgach kuzatuv to'xtaydi

@@ -887,7 +887,7 @@ class XodimYoliTests(DarsBase):
     def test_telegramni_ulash(self):
         t = self.boshla('K4')
         self.assertEqual((t['yol'], [b['tur'] for b in t['sahna']], len(t['savollar'])), ([], ['ekran', 'bot'], 4))
-        self.assertTrue(self.tekshir('K4', 'bot|otkazaman|tinch|uzaman')['bajarildi'])
+        self.assertTrue(self.tekshir('K4', 'bot|otkazaman|sozlama|uzaman')['bajarildi'])
         self.assertEqual(self.c.post('/api/telegram/').status_code, 403)  # o'quv salonida Telegram ulanmaydi
 
     def test_libos_kartasi(self):
@@ -1134,7 +1134,7 @@ class RahbarYoliTests(Base):
         self.boshla('R13')
         t = next(x for g in self.c.get('/api/akademiya/darslar/').data['yonalishlar'] for x in g['darslar'] if x['kod'] == 'R13')
         self.assertEqual(([b['tur'] for b in t['sahna']], t['yol']), (['bot', 'bot'], []))
-        self.assertTrue(self.tekshir('R13', 'kassa|tugma|qaror|libos')['bajarildi'])
+        self.assertTrue(self.tekshir('R13', 'bugun|tugma|qaror|libos')['bajarildi'])
         self.boshla('R14')
         self.assertEqual(self.c.post('/api/yordam-ruxsati/', {'soat': 2}, format='json').status_code, 403)  # o'quv salonida berilmaydi
         self.assertFalse(self.tekshir('R14', 'parol|bekor|tolov|korish')['bajarildi'])

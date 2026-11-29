@@ -158,14 +158,30 @@ def _chaqir(req, timeout):
     return javob.get('result')
 
 
+# Pastki menyu (reply keyboard) botdan olib tashlangan (egasi, 2026-11-29). Telefonlarda qolgan eski menyu Telegramda
+# o'zi yo'qolmaydi — faqat shu belgi bilan kelgan xabar uni olib tashlaydi. Menyu yo'q chatda belgining ta'siri yo'q.
+KLAVIATURASIZ = {'remove_keyboard': True}
+
+
+def _shaxsiy(chat_id):
+    """Shaxsiy chat (guruh va kanal raqami manfiy)."""
+    try:
+        return int(chat_id) > 0
+    except (TypeError, ValueError):
+        return False
+
+
 def xabar_yubor(chat_id, matn, tugmalar=None, token=None, klaviatura=None, jim=False):
-    """`tugmalar` — xabar ostidagi inline tugmalar; `klaviatura` — pastki doimiy menyu (reply keyboard);
-    `jim` — ovozsiz (telefon jiringlamaydi): arxiv uchun yoziladigan xabarlar."""
+    """`tugmalar` — xabar ostidagi inline tugmalar; `klaviatura` — tayyor reply_markup (masalan, force_reply);
+    `jim` — ovozsiz (telefon jiringlamaydi): arxiv uchun yoziladigan xabarlar.
+    Shaxsiy chatga tugmasiz ketgan har xabar eski pastki menyuni olib tashlaydi (`KLAVIATURASIZ`)."""
     params = {'chat_id': chat_id, 'text': matn}
     if tugmalar:
         params['reply_markup'] = {'inline_keyboard': tugmalar}
     elif klaviatura:
         params['reply_markup'] = klaviatura
+    elif _shaxsiy(chat_id):
+        params['reply_markup'] = KLAVIATURASIZ
     if jim:
         params['disable_notification'] = True
     if token:

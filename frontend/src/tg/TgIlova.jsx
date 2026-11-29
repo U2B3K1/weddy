@@ -4,7 +4,7 @@ import Platforma, { PLATFORMA_BOLIMLARI } from './Platforma'
 import { initData, nusxala, tanlovTitrash, tayyor, titrat, yop } from './telegram'
 
 // Telegram ichidagi ilova (botdagi «Libosa» tugmasi): rahbar — Bugun, Sozlamalar, To'lov; boshqa xodim — Sozlamalar.
-// Ma'lumot kalitlari backend'dagi vidjet bilan bir xil (backend/apps/notify/vidjet.py *_malumot).
+// Ma'lumot kalitlari backend'dan keladi (backend/apps/notify/ilova_malumot.py *_malumot).
 
 const OYLAR = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr']
 const RANGLAR = ['#F3BF70', '#79A9F2', '#62D4A3', '#C79BE8', '#F08089']
@@ -236,7 +236,7 @@ export default function TgIlova() {
   // Tanlov: 'ega' (platforma) yoki xodim id si. Bir akkaunt ham ega, ham salon xodimi bo'lishi mumkin — tepada almashtiriladi
   const p = holat?.platforma
   const egami = p && (tanlangan === 'ega' || !holat.xodimlar.length)
-  // Xabar ostidagi «📊 Ilovada ochish» (`/tg?salon=<id>`) — o'sha salon birinchi ochiladi
+  // `/tg?salon=<id>` bilan ochilsa — o'sha salon birinchi ochiladi
   const boshSalon = new URLSearchParams(window.location.search).get('salon')
   const x = egami ? null : holat?.xodimlar.find((v) => v.id === tanlangan)
     || holat?.xodimlar.find((v) => String(v.salon_id) === boshSalon) || holat?.xodimlar[0]

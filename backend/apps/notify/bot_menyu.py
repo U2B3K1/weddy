@@ -1,4 +1,8 @@
-"""Botning so'rovga javob beradigan qismi: rolga qarab pastki menyu va uning bo'limlari.
+"""Botning so'rovga javob beradigan qismi: xabar ostidagi tugmalar ortidagi bo'limlar.
+
+Pastki menyu yo'q (egasi, 2026-11-29: «Olib tashla. Hammasidan. Xodim, rahbar, ega»): bo'limlar — Telegram ichidagi
+«Libosa» ilovasida (yozish maydoni yonidagi tugma), bot esa xabar yuboradi va savolga javob beradi. Eski menyu
+tugmalarining yorliqlari `ESKI_YORLIQLAR` da qoladi: telefonda qolib ketgan menyu bosilsa — tushuntirish va menyu o'chadi.
 
 Zakaz qidiruvi va «libos bo'shmi» botdan olib tashlangan (egasi, 2026-11-28: «qidiruv kerak emas, bot salon
 ma'lumotini o'qimaydi, nimani qayerdan topishni tushuntiradi»): erkin yozilgan matn — savol, unga yordamchi javob beradi.
@@ -24,22 +28,10 @@ from .services import som
 
 R, S, K = Xodim.Rol.RAHBAR, Xodim.Rol.SOTUVCHI, Xodim.Rol.KASSIR
 
-# Pastki menyu (egasi, 2026-11-28): «📊 Bugun» kerak emas — kunlik hisobot o'zi keladi; ertangi ishlar ilovada ko'riladi;
-# qaror so'rovlari kelgan paytda o'z tugmasi bilan chiqadi. «💰 Kassa» qoladi — u kun davomida o'zgarib turadi; faqat
-# rahbarga (egasi: «kassirga kassa shart emas» — kassir kassani ilovada, o'z smenasida ko'radi).
-# Pastki menyu tugmasi aniq matni bilan taniladi — yorliq o'zgarmas bo'lsin.
-MENYU = {
-    'kassa': ('💰 Kassa', (R,)),           # ochiq smena: kassadagi naqd, bugungi tushum, xarajat
-    'sozlama': ('⚙️ Sozlamalar', (R, S, K)),
-}
-# «💬 Yordam» — hamma xodimda (egasi: «yordam qo'sh»): qo'llab-quvvatlash yozishmasini ochadi (/yordam bilan bir xil).
-# Platforma egasida yo'q — murojaatlar uning o'ziga keladi.
-YORDAM_TUGMA = '💬 Yordam'
-# Faqat xabar ostidagi tugmadan chaqiriladigan amallar: amal → ruxsat etilgan rollar
-ICHKI_AMALLAR = {'tolov': (R,), 'soz_matn': (R, S, K)}
-AMALLAR = {**{amal: kimga for amal, (_, kimga) in MENYU.items()}, **ICHKI_AMALLAR}
-# Olib tashlangan bo'limlar: eski klaviatura yoki eski xabar ostidagi tugma bosilsa — tushuntirish va yangi menyu.
-# Yorliqlar «menyu tugmasi» bo'lib qoladi (aks holda bosilgani savol bo'lib yordamchiga va egaga ketardi).
+# Xabar ostidagi tugmadan chaqiriladigan amallar (`m:<xodim_id>:<amal>`): amal → ruxsat etilgan rollar.
+# «kassa» va «sozlama» ga pastki menyu olib tashlangach yangi xabar olib bormaydi — eski xabarlardagi tugmalar uchun.
+AMALLAR = {'kassa': (R,), 'sozlama': (R, S, K), 'tolov': (R,)}
+# Olib tashlangan bo'limlar: eski xabar ostidagi tugma bosilsa — tushuntirish.
 OLINGAN_AMALLAR = ('bugun', 'ertaga', 'qaror')
 OLINGAN_MATN = ("Bu bo'lim botdan olib tashlandi.\n"
                 "• Kunlik hisobot va eslatmalar o'z vaqtida o'zi keladi.\n"
@@ -47,31 +39,42 @@ OLINGAN_MATN = ("Bu bo'lim botdan olib tashlandi.\n"
                 "ilovada qo'ng'iroqcha (🔔) → «Qaroringiz kerak».\n"
                 "• Bugungi va ertangi ishlar — ilovada.")
 OLINGAN_QISQA = "Bu bo'lim botdan olib tashlandi — hisobot o'z vaqtida o'zi keladi."
-ESKI_YORLIQLAR = {'📊 Bugun': 'bugun', '✅ Qarorlar': 'qaror', '✅ Qaror kutmoqda': 'qaror', '📅 Ertaga': 'ertaga',
-                  '🗂 Bugungi ishlar': 'bugun', '🎁 Bonusim': 'bugun', "💳 To'lov": 'tolov', '🔍 Zakaz qidirish': 'qidir',
-                  "👗 Libos bo'shmi?": 'libos'}
-# Platforma egasi menyusi (egasi, 2026-11-28: «Platforma ni bosganda chiqadigan tugmalarni Platforma tugmasi o'rniga qo'y»):
-# har bo'lim pastki menyuda alohida tugma; yorliq → xabar ostidagi tugmaning `e:` amali (bir xil ishlovchi — `ega_tugma`).
-# Pastki menyu matni o'zgarmas, shuning uchun sonlar («· 3») bu tugmalarda yo'q — ular bo'lim ochilganda ko'rinadi.
-EGA_TUGMALARI = {'🏪 Salonlar': 'e:sl', '🩺 Holat': 'e:holat', "📨 So'rovlar": 'e:ar', '🧾 Tekshirish kerak': 'e:ob_tekshir',
-                 '⏳ Yaqin 7 kun': 'e:ob_yaqin', '⚠️ Muddati tugagan': 'e:ob_tugagan', "💳 To'lov ma'lumoti": 'e:tolov'}
-EGA_MENYU = '🏢 Platforma'  # eski yagona tugma: bosilsa — umumiy xabar va yangi menyu
-ESKI_EGA_YORLIQLARI = {EGA_MENYU: 'platforma', '🏢 Salonlar': 'platforma', '💼 Obunalar': 'platforma'}
-KOP_SALON_MAKS = 4  # bitta Telegram shuncha salonda bo'lsa — hammasi birdaniga; ko'p bo'lsa «Qaysi salon?»
-START_MATNI = ("Pastdagi menyudan tanlang.\n"
-               "Savolingiz bo'lsa, shu yerga yozing — dasturda nimani qayerdan topishni tushuntiraman.")
+# Pastki menyuda qachondir turgan barcha yorliqlar (xodim, rahbar va platforma egasi menyulari). Ro'yxatdan chiqarilmaydi:
+# telefonda qolib ketgan menyu bosilsa, matni savol bo'lib yordamchiga va egaga ketmasin — `menyu_yoq_matni` javobi.
+ESKI_YORLIQLAR = frozenset({
+    '💰 Kassa', '⚙️ Sozlamalar', '💬 Yordam',
+    '📊 Bugun', '✅ Qarorlar', '✅ Qaror kutmoqda', '📅 Ertaga', '🗂 Bugungi ishlar', '🎁 Bonusim', "💳 To'lov",
+    '🔍 Zakaz qidirish', "👗 Libos bo'shmi?",
+    '🏪 Salonlar', '🩺 Holat', "📨 So'rovlar", '🧾 Tekshirish kerak', '⏳ Yaqin 7 kun', '⚠️ Muddati tugagan',
+    "💳 To'lov ma'lumoti", '🏢 Platforma', '🏢 Salonlar', '💼 Obunalar'})
+ILOVA_QAYERDA = "«Libosa» ilovasida (yozish maydoni yonidagi «Libosa» tugmasi)"
 # Raqam, telefon yoki «A12 25.11» yozilganda: bot zakaz va liboslarni qidirmaydi — ilovada qayerdan ko'rishni aytadi
 QIDIRUV_YOQ = ("🔎 Men zakaz va liboslarni qidirmayman — ularni ilovada ko'rasiz:\n"
                "• Zakaz — ilovaning tepasidagi qidiruvga (telefonda 🔍 belgisi) zakaz raqami, mijoz telefoni yoki ismini yozing.\n"
                "• Libos shu kunlarga bo'shmi — Zakazlar → «Bandlik kalendari» yoki Kassa → «Yangi zakaz» da sanalarni tanlang.\n"
                "Dastur bo'yicha savolingiz bo'lsa, shu yerga yozing.")
-ERKIN_MATN = "Pastdagi menyudan tanlang. Savol yoki muammo bo'lsa — «💬 Yordam» ni bosing."
 
 
 def menyu_tugmasimi(matn):
-    """Pastki menyu tugmasi (joriy, eski yoki egaga tegishli) — qo'llab-quvvatlash rejimidan chiqaradi."""
-    return (matn in {nom for nom, _ in MENYU.values()} or matn in ESKI_YORLIQLAR or matn == YORDAM_TUGMA
-            or matn in EGA_TUGMALARI or matn in ESKI_EGA_YORLIQLARI)
+    """Eski pastki menyu tugmasining yorlig'i — savol emas (yordamchiga va egaga ketmaydi)."""
+    return matn in ESKI_YORLIQLAR
+
+
+def start_matni(chat_id):
+    """/start va tushunilmagan buyruqqa javob: bot nima qiladi va bo'limlar qayerda."""
+    if egami(chat_id):
+        return ("Libosa boti. To'lov so'rovlari, yangi so'rovlar va ogohlantirishlar shu chatga o'zi keladi.\n"
+                f"Salonlar, obunalar va platforma holati — {ILOVA_QAYERDA}.")
+    from .agent import avto_faol
+    return ("Libosa boti. Eslatma, hisobot va qaror so'rovlari shu chatga o'zi keladi.\n"
+            f"Sozlamalar va boshqa bo'limlar — {ILOVA_QAYERDA}.\n"
+            + ("Savolingiz bo'lsa, shu yerga yozing — dasturda nimani qayerdan topishni tushuntiraman." if avto_faol()
+               else "Savol yoki muammo bo'lsa — /yordam."))
+
+
+def menyu_yoq_matni(chat_id):
+    """Telefonda qolib ketgan eski menyu tugmasi bosildi: menyu endi yo'q, bo'limlar qayerda."""
+    return "Pastki menyu olib tashlandi.\n" + start_matni(chat_id).split('\n', 1)[1]
 _KARTA = re.compile(r'(?<!\d)(?:\d[ -]?){15}\d(?!\d)')  # 16 raqamli karta — «nusxa olish» tugmasi uchun
 # Ega shu xabarga javob (reply) qilib yozgan matn to'lov ma'lumoti bo'lib saqlanadi — holat saqlash shart emas
 TOLOV_SORAV = "✍️ Yangi to'lov ma'lumotini shu xabarga javob qilib yozing"
@@ -109,22 +112,8 @@ def egami(chat_id):
     return platforma_sozlama().telegram_chat_id == chat_id
 
 
-def klaviatura(chat_id):
-    """Pastki menyu: akkauntning barcha rollariga tegishli tugmalar (ega bo'lsa — platforma tugmalari ham)."""
-    rollar = {x.rol for x in xodimlar(chat_id)}
-    nomlar = [nom for nom, kimga in MENYU.values() if rollar & set(kimga)]
-    if egami(chat_id):
-        nomlar += list(EGA_TUGMALARI)
-    elif rollar:
-        nomlar.append(YORDAM_TUGMA)
-    if not nomlar:
-        return None
-    return {'keyboard': [[{'text': n} for n in nomlar[i:i + 2]] for i in range(0, len(nomlar), 2)],
-            'resize_keyboard': True}
-
-
 def matn_ishla(chat_id, matn, javobga=''):
-    """Oddiy xabar (menyu tugmasi yoki erkin matn) → javoblar ro'yxati.
+    """Oddiy xabar (buyruq, eski menyu tugmasi yoki erkin matn) → javoblar ro'yxati.
 
     `javobga` — foydalanuvchi javob (reply) qilgan xabar matni: ega to'lov ma'lumotini shu yo'l bilan kiritadi.
     """
@@ -133,15 +122,10 @@ def matn_ishla(chat_id, matn, javobga=''):
     ega = egami(chat_id)
     if not xx and not ega:
         return [("Libosa boti. Ulash uchun ilovada «Telegramni ulash» tugmasini bosing.", None)]
-    yorliqlar = {nom: amal for amal, (nom, _) in MENYU.items()}
     # Javob rejimi ochiq turganda menyu tugmasi bosilsa, Telegram uni ham «javob» qilib yuboradi — u saqlanmaydi
     menyu_tugmasi = menyu_tugmasimi(matn)
     if ega and (javobga or '').startswith(TOLOV_SORAV) and not menyu_tugmasi and not matn.startswith('/'):
         return tolov_malumotini_saqla(matn)
-    if ega and matn == '/vidjet':
-        return _vidjet_sozlamasi()
-    if ega and matn == '/vidjet_sinov':
-        return _vidjet_sinov()
     if ega and matn.split()[0:1] == ['/agent_sinov']:  # AI ishlayaptimi va qaysi maqolani tanlaydi
         from . import agent
         return [(agent.sinov(matn[len('/agent_sinov'):]), None)]
@@ -149,41 +133,16 @@ def matn_ishla(chat_id, matn, javobga=''):
         return [_agent_sozlamasi()]
     if ega and matn.startswith('/tolov'):  # zaxira yo'l: /tolov <matn>
         return tolov_malumotini_saqla(matn[6:].strip()) if matn[6:].strip() else _ega_amali('tolov_ega')
-    if ega and matn in EGA_TUGMALARI:
-        return ega_tugma(chat_id, EGA_TUGMALARI[matn])  # statistikani `ega_tugma` o'zi yozadi
-    if ega and matn in ESKI_EGA_YORLIQLARI:  # eski «🏢 Platforma»: umumiy xabar oxirgi marta va yangi menyu
-        hisobla('eski:' + ESKI_EGA_YORLIQLARI[matn])
-        return _ega_amali(ESKI_EGA_YORLIQLARI[matn]) + [_menyu_yangilandi(chat_id)]
-    amal = yorliqlar.get(matn) or ESKI_YORLIQLAR.get(matn)
-    if amal:
-        eski = matn not in yorliqlar
-        hisobla(('eski:' if eski else 'menyu:') + amal)
-        if amal in ('qidir', 'libos'):  # eski menyudagi tugma: qidiruv endi yo'q — qayerdan ko'rish va yangi menyu
-            return [(QIDIRUV_YOQ + "\n\nMenyu yangilandi.", klaviatura(chat_id))]
-        if amal in OLINGAN_AMALLAR:
-            return [(OLINGAN_MATN + "\n\nMenyu yangilandi.", klaviatura(chat_id))]
-        mos = [x for x in xx if x.rol in AMALLAR[amal]]
-        if not mos:
-            return [("Bu bo'lim sizning rolingiz uchun emas.", None)]
-        if len(mos) > KOP_SALON_MAKS:  # juda ko'p salon — qaysi biri?
-            return [("Qaysi salon?", [[{'text': x.salon.nomi[:40], 'callback_data': f'm:{x.id}:{amal}'}] for x in mos])]
-        javob = [j for x in mos for j in amal_bajar(x, amal)]
-        if amal == 'kassa' and len(mos) > 1:  # bir necha salon: qaysi kassa ekani ko'rinsin
-            javob = [(f'{x.salon.nomi}\n{m}', t) for x in mos for m, t in amal_bajar(x, amal)]
-        return javob + ([_menyu_yangilandi(chat_id)] if eski else [])
-    if not xx:
-        return [("Pastdagi menyudan tanlang.", None)]
-    if matn.startswith('/'):
-        return [("Pastdagi menyudan tanlang.", None)]
+    if menyu_tugmasi:  # telefonda qolib ketgan eski menyu: tushuntirish, menyu shu xabar bilan o'chadi
+        from .telegram import KLAVIATURASIZ
+        hisobla('eski:menyu')
+        return [(menyu_yoq_matni(chat_id), KLAVIATURASIZ)]
+    if not xx or matn.startswith('/'):
+        return [(start_matni(chat_id), None)]
     if qidiruv_shaklimi(matn):
         hisobla('yozish:qidiruv')
         return [(QIDIRUV_YOQ, None)]
-    return [(ERKIN_MATN, None)]  # yordamchi o'chiq (aks holda erkin matn savol bo'lib ketadi — telegram_bot)
-
-
-def _menyu_yangilandi(chat_id):
-    """Eski klaviaturadagi tugma bosildi — yangi menyu yuboriladi (bir marta yetadi)."""
-    return ("Menyu yangilandi.", klaviatura(chat_id))
+    return [(start_matni(chat_id), None)]  # yordamchi o'chiq (aks holda erkin matn savol bo'lib ketadi — telegram_bot)
 
 
 def hisobla(nom):
@@ -214,7 +173,7 @@ def tugma_ishla(chat_id, data):
 
 
 def amal_bajar(x, amal):
-    return {'kassa': _kassa, 'tolov': _tolov, 'sozlama': _sozlamalar, 'soz_matn': lambda x: [_sozlama_sahifasi(x)]}[amal](x)
+    return {'kassa': _kassa, 'tolov': _tolov, 'sozlama': _sozlamalar}[amal](x)
 
 
 # ---------- zakaz matni va qidiruv ----------
@@ -428,7 +387,7 @@ def _sozlama_sahifasi(x, bolim='bosh'):
         return ("🙈 Maxfiylik\nTo'liq matn — xabar chatda darhol o'qiladi.\n"
                 "Yashirin — chatda faqat «yangi xabar» deb chiqadi; mazmuni «👁 Ko'rsatish» bosilganda ochiladi "
                 "(telefon ekranida va chat ro'yxatida mijoz ismi, summa ko'rinmaydi).\n\n"
-                "Kirish kodi va menyudan o'zingiz so'ragan ma'lumot har doim ochiq keladi.",
+                "Kirish kodi va o'zingiz so'ragan ma'lumot har doim ochiq keladi.",
                 [[t(_belgi(not s['maxfiy']) + "To'liq matn", 'maxfiy', 0)],
                  [t(_belgi(s['maxfiy']) + 'Yashirin', 'maxfiy', 1)], orqaga])
     yoqilgan = sum(1 for k in guruhlar if k not in ochirilgan)
@@ -439,7 +398,7 @@ def _sozlama_sahifasi(x, bolim='bosh'):
              'maxfiy': 'yashirin' if s['maxfiy'] else "to'liq matn"}
     bolimlar = SOZLAMA_BOLIMLARI
     tugmalar = [[t(nom, k)] for k, nom in bolimlar.items()]
-    if x.rol == R:  # obuna to'lovi pastki menyudan shu yerga ko'chdi (yangi xabar bo'lib ochiladi)
+    if x.rol == R:  # obuna to'lovi (yangi xabar bo'lib ochiladi)
         tugmalar.append([{'text': "💳 To'lov", 'callback_data': f'm:{x.id}:tolov'}])
     tugmalar.append([{'text': "💬 Qo'llab-quvvatlash", 'callback_data': 'yd:1'}])  # savol — platforma egasiga
     return (f"⚙️ Sozlamalar · {x.salon.nomi}\n\n" + '\n'.join(f'{nom}: {holat[k]}' for k, nom in bolimlar.items()),
@@ -447,14 +406,7 @@ def _sozlama_sahifasi(x, bolim='bosh'):
 
 
 def _sozlamalar(x):
-    matn, tugmalar = _sozlama_sahifasi(x)
-    if platforma_sozlama().bot_vidjet:  # vidjet: tanlovlar uning ichida; ostida — «To'lov» va «Qo'llab-quvvatlash»
-        from .vidjet import sozlama_vidjeti
-        ostida = [q for q in tugmalar if q[0]['callback_data'].startswith(('m:', 'yd:'))]
-        # vidjetni ko'rsatmaydigan eski ilovada faqat izoh va shu tugmalar ko'rinadi — oddiy sozlamalarga yo'l qolsin
-        ostida.append([{'text': "📝 Oddiy ko'rinish", 'callback_data': f'm:{x.id}:soz_matn'}])
-        return [(matn, {**sozlama_vidjeti(x, ostida), 'zaxira': tugmalar})]
-    return [(matn, tugmalar)]
+    return [_sozlama_sahifasi(x)]
 
 
 def sozlama_tugma(chat_id, data):
@@ -551,10 +503,6 @@ def _tolov(x):
     # «To'ladim (cheksiz)» olib tashlandi (egasi, 2026-11-27): to'lov faqat chek bilan bildiriladi. Eski xabarlardagi
     # `tl:` tugmasi ishlashda davom etadi (services.toladim_tugma_ishla).
     amallar = [[{'text': '🧾 Chek yuborish', 'callback_data': f'tc:{x.id}'}]]
-    if platforma_sozlama().bot_vidjet:  # vidjet: karta ko'rinishi va nusxalash ichida, chek tugmalari ostida
-        from .vidjet import tolov_vidjeti
-        return [('\n'.join(qatorlar), {**tolov_vidjeti(x, malumot, amallar, oxirgi_qator, kutilmoqda),
-                                       'zaxira': nusxa + amallar})]
     return [('\n'.join(qatorlar), nusxa + amallar)]
 
 
@@ -577,11 +525,11 @@ def chek_ishla(chat_id, xabar, javobga=''):
     if not rahbarlar:
         return [("Bot rasm va fayllarni qabul qilmaydi.", None)]
     if not (javobga or '').startswith(CHEK_SORAV):
-        return [("To'lov chekini yuborish uchun: «⚙️ Sozlamalar» → «💳 To'lov» → «🧾 Chek yuborish».", None)]
+        return [("To'lov chekini yuborish uchun: «Libosa» tugmasi → «To'lov» → «Chek yuborish».", None)]
     nom = next((q[7:].strip() for q in javobga.split('\n') if q.startswith('Salon: ')), '')
     x = next((x for x in rahbarlar if x.salon.nomi == nom), None) or (rahbarlar[0] if len(rahbarlar) == 1 else None)
     if not x:
-        return [("Salon aniqlanmadi. «💳 To'lov» → «🧾 Chek yuborish» ni qaytadan bosing.", None)]
+        return [("Salon aniqlanmadi. «Libosa» tugmasi → «To'lov» → «Chek yuborish» ni qaytadan bosing.", None)]
     if xabar.get('photo'):
         tur, fayl = 'photo', xabar['photo'][-1]['file_id']  # oxirgisi — eng katta o'lcham
     else:
@@ -609,7 +557,7 @@ def tolov_malumotini_saqla(matn):
     s = platforma_sozlama()
     s.tolov_malumoti = matn
     s.save(update_fields=['tolov_malumoti'])
-    return [(f"✅ Saqlandi. Rahbarlar botdagi «💳 To'lov» bo'limida shuni ko'radi:\n\n{matn}", None)]
+    return [(f"✅ Saqlandi. Rahbarlar «Libosa» ilovasidagi «To'lov» bo'limida shuni ko'radi:\n\n{matn}", None)]
 
 
 def ega_tugma(chat_id, data):
@@ -660,16 +608,6 @@ def ega_tugma(chat_id, data):
         return [("🤖 Agent yoqildi. " + ("Bot savolga o'zi javob beradi, nusxasi sizga chiqadi; javob topmasa foydalanuvchiga "
                  "«mutaxassisga yo'naltirdim» deydi." if s.agent_avto else "Tasdiq rejimi: mavzuda «✅ Yuborish» tugmasi "
                  "bilan taklif chiqadi — javob faqat siz bosgandan keyin ketadi."), None)]
-    if data == 'e:vs_rad':
-        return [("Telegram serveri bu vidjetni qabul qilmadi, shuning uchun oddiy matn keldi. Sabab — bot tomonida "
-                 "(vidjet tuzilishi yoki bot API versiyasi), telefoningizda emas. Shu xabarni dasturchiga yuboring.", None)]
-    if data in ('e:vidjet_yoq', 'e:vidjet_och'):
-        s = platforma_sozlama()
-        s.bot_vidjet = data == 'e:vidjet_yoq'
-        s.save(update_fields=['bot_vidjet'])
-        return [("Vidjet yoqildi: «⚙️ Sozlamalar» (hamma xodim), «💳 To'lov» (rahbar) va kunlik "
-                 "hisobot vidjet bo'lib keladi. Telegram vidjetni ko'rsatmasa — xabar oddiy matn bo'lib boradi." if s.bot_vidjet else
-                 "Vidjet o'chirildi: «⚙️ Sozlamalar», «💳 To'lov» va kunlik hisobot yana oddiy matn bo'lib keladi.", None)]
     if data == 'e:tolov_och':
         s = platforma_sozlama()
         s.tolov_malumoti = ''
@@ -680,24 +618,6 @@ def ega_tugma(chat_id, data):
 
 # ---------- platforma egasi ----------
 
-# `/vidjet_sinov`: vidjet nega ko'rinmayotganini aniqlash — uch xil soddalikdagi vidjet. Qaysi biri chizilsa, muammo
-# undan keyingi qadamda; birortasi ham chizilmasa — Telegram ilovasi vidjetni hali qo'llamaydi.
-VIDJET_SINOVLARI = (
-    ("1/3 — eng sodda: faqat matn, dizayn va skript yo'q.",
-     '<p style="margin:0;padding:16px;font:16px system-ui,sans-serif">Salom! 1-vidjet chizildi.</p>'),
-    ("2/3 — dizayn bilan (to'q fon, tilla chegara), skript yo'q.",
-     '<style>body{margin:0;background:#0D1320;color:#F5F2EE;font:15px system-ui,sans-serif}'
-     '.k{margin:14px;padding:16px;border:1px solid #F3BF70;border-radius:16px}b{color:#F3BF70}</style>'
-     '<div class=k><b>LIBOSA</b><p>2-vidjet chizildi: dizayn ishlayapti.</p></div>'),
-    ("3/3 — dizayn + skript (tugma bosilsa yozuv o'zgaradi).",
-     '<style>body{margin:0;background:#0D1320;color:#F5F2EE;font:15px system-ui,sans-serif}'
-     'button{margin:14px;padding:10px 16px;border:1px solid #F3BF70;border-radius:999px;background:none;color:#F3BF70}</style>'
-     '<p id=t style="margin:14px">3-vidjet chizildi.</p><button id=b>Bosing</button>'
-     '<script>var W=window.TelegramWidget;document.getElementById("b").onclick=function(){'
-     'document.getElementById("t").textContent="Skript ham ishlayapti."};W&&W.ready&&W.ready()</script>'),
-)
-
-
 def _agent_sozlamasi():
     from . import agent
     ps = platforma_sozlama()
@@ -705,29 +625,6 @@ def _agent_sozlamasi():
              {'text': "Bot o'zi javob bersin", 'callback_data': 'e:ag_avto'})
     return (agent.holat_matni(), [[{'text': "O'chirish", 'callback_data': 'e:ag_off'}] if ps.agent_yoqilgan else
                                   [{'text': 'Yoqish', 'callback_data': 'e:ag_on'}], [rejim]])
-
-
-def _vidjet_sinov():
-    """Ega uchun: uch sinov vidjeti. Server rad etsa — oddiy matn «⚠️ rad etdi» tugmasi bilan keladi."""
-    rad = [[{'text': '⚠️ Telegram vidjetni rad etdi', 'callback_data': 'e:vs_rad'}]]
-    return ([("Vidjet sinovi: quyida 3 ta xabar keladi. Har biri chizilgan oyna bo'lib ko'rinsa — vidjet ishlaydi. "
-              "Faqat «Sinov …» yozuvi ko'rinsa — Telegram ilovasi uni chizmadi. Qaysi raqamgacha chizilganini ayting.", None)]
-            + [(f'Sinov {izoh}', {'vidjet': {'html': html, 'chat_data': '{}', 'allow_queries': False}, 'zaxira': rad,
-                                  'sabab': True})
-               for izoh, html in VIDJET_SINOVLARI])
-
-
-def _vidjet_sozlamasi():
-    """`/vidjet` — ega namunani o'z telefonida ko'radi (o'ylab topilgan raqamlar), keyin rahbarlar uchun yoqadi."""
-    from .vidjet import namuna_sozlama, namuna_tolov, namuna_vidjeti
-    yoqilgan = platforma_sozlama().bot_vidjet
-    return [("Namuna: rahbarning «Bugun» vidjeti (raqamlar o'ylab topilgan). Vidjet ko'rinmasa — Telegram ilovangiz "
-             "uni hali tanimaydi, rahbarlarda ham shunday bo'ladi.", namuna_vidjeti()),
-            ("Namuna: «⚙️ Sozlamalar» vidjeti (bo'limlar almashadi; namunada tanlov saqlanmaydi).", namuna_sozlama()),
-            ("Namuna: «💳 To'lov» vidjeti — siz kiritgan to'lov ma'lumoti bilan.", namuna_tolov()),
-            (f"Vidjetlar xodimlar uchun hozir {'yoqilgan' if yoqilgan else 'o‘chiq'}.".replace('‘', "'"),
-             [[{'text': "O'chirish", 'callback_data': 'e:vidjet_och'}] if yoqilgan else
-              [{'text': 'Xodimlar uchun yoqish', 'callback_data': 'e:vidjet_yoq'}]])]
 
 
 def _kutayotgan_tolovlar(bugun):
@@ -830,11 +727,14 @@ def _salon_kartasi(salon_id):
     if oxirgi:
         qatorlar.append(f"Oxirgi to'lov: {timezone.localtime(oxirgi.qaror_vaqt):%d.%m.%Y} — {oxirgi.oylar} oy"
                         + (f', {som(oxirgi.summa)}' if oxirgi.summa else ''))
-    if ObunaTolovi.objects.filter(salon=s, holat=ObunaTolovi.Holat.KUTILMOQDA).exists():
-        qatorlar.append("⏳ Rahbarning to'lov so'rovi kutmoqda — «Tekshirish kerak» bo'limida.")
+    kutmoqda = ObunaTolovi.objects.filter(salon=s, holat=ObunaTolovi.Holat.KUTILMOQDA).exists()
+    if kutmoqda:
+        qatorlar.append("⏳ Rahbarning to'lov so'rovi kutmoqda — pastdagi «🧾 Tekshirish kerak» tugmasi.")
     qatorlar += ['', "💳 To'lov kiritish — necha oyga?"]
     tugmalar = [[{'text': f'{oy} oy' + (f' · {som(narx * oy)}' if narx else ''), 'callback_data': f'e:to:{s.id}:{oy}'}
                  for oy in TOLOV_OYLARI[i:i + 2]] for i in (0, 2)]
+    if kutmoqda:
+        tugmalar.append([{'text': '🧾 Tekshirish kerak', 'callback_data': 'e:ob_tekshir'}])
     tugmalar.append([{'text': '🏪 Salonlar', 'callback_data': 'e:sl'}])
     return [('\n'.join(qatorlar), tugmalar)]
 
@@ -910,7 +810,7 @@ def _ega_amali(amal):
         tugmalar = [[{'text': "✍️ O'zgartirish" if malumot else '✍️ Kiritish', 'callback_data': 'e:tolov_yoz'}]]
         if malumot:
             tugmalar.append([{'text': "🗑 O'chirish", 'callback_data': 'e:tolov_och'}])
-        return [("💳 To'lov ma'lumoti\nSalon rahbarlari botdagi «💳 To'lov» bo'limida shu matnni ko'radi.\n\n"
+        return [("💳 To'lov ma'lumoti\nSalon rahbarlari «Libosa» ilovasidagi «To'lov» bo'limida shu matnni ko'radi.\n\n"
                  + (malumot or 'Hali kiritilmagan.'), tugmalar)]
     return [_holat_kartasi()]
 
@@ -1042,7 +942,7 @@ def obuna_ogohlantirishi(bugun=None, hozir=None):
                 for t in ObunaTolovi.objects.filter(holat=ObunaTolovi.Holat.KUTILMOQDA).select_related('salon').order_by('id')[:10]]
     qismlar = (['⏳ Obuna muddati:\n' + '\n'.join(xulosa)] if xulosa else []) + (
         [f"🧾 To'lovi tekshirilishi kerak: {len(kutmoqda)}\n" + '\n'.join(kutmoqda)
-         + "\nPul kelganini tekshirib, «Libosa» ilovasida (Salonlar) yoki botdagi «🧾 Tekshirish kerak» da kiriting."]
+         + "\nPul kelganini tekshirib, «Libosa» ilovasida kiriting: Salonlar → «Tekshirish»."]
         if kutmoqda else [])
     ps = platforma_sozlama()
     if qismlar and ps.obuna_xabar_sana != bugun and egaga_xabar('\n\n'.join(qismlar)):

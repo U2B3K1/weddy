@@ -7,15 +7,13 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import close_old_connections
 from django.utils import timezone
 
-from apps.notify import bot_menyu, telegram, vidjet, yordam
-from apps.tenants.models import platforma_sozlama
+from apps.notify import bot_menyu, telegram, yordam
 from apps.notify.services import (korsat_tugma_ishla, kutayotganlarni_yubor, qurilma_start_ishla, start_ishla,
                                   start_ishla_platforma, tugma_ishla)
 
 log = logging.getLogger(__name__)
-# Telegramdagi «Menu» tugmasi ro'yxati (setMyCommands): qo'llab-quvvatlash pastki menyuda emas — kam ishlatiladi
-BUYRUQLAR = [{'command': 'menyu', 'description': 'Menyuni ochish'},
-             {'command': 'yordam', 'description': "Qo'llab-quvvatlash: savol yoki muammo yozish"}]
+# Telegramdagi buyruqlar ro'yxati (setMyCommands; «/» yozilganda chiqadi). Pastki menyu yo'q — «menyu» buyrug'i ham.
+BUYRUQLAR = [{'command': 'yordam', 'description': "Qo'llab-quvvatlash: savol yoki muammo yozish"}]
 NAVBAT_MUDDATI = 8  # soniya: navbatdagi xabarlarni yuborish bir aylanishda shundan oshmaydi (tugmalar kutib qolmasin)
 SEKIN = 3  # soniya: bundan uzoq ishlagan yangilanish jurnalga yoziladi
 # getUpdates kutish muddati (long poll). 25 s edi: javobi yo'qolgan so'rov (serverdan Telegramga ulanish ba'zan
@@ -32,16 +30,8 @@ def _raqam(natija):
 def _javob_yubor(chat_id, javob, tugmalar, tk):
     """`tugmalar` ro'yxat bo'lsa — inline tugmalar; lug'at bo'lsa — tayyor reply_markup (masalan, force_reply).
 
-    Keyin o'chirsa bo'ladigan yuborilgan xabarlar raqamlarini qaytaradi. Pastki menyu (klaviatura) yoki javob kutayotgan
-    so'rov bilan ketgan xabar ro'yxatga kirmaydi: uni o'chirish klaviaturani yoki so'rovni ham yo'qotishi mumkin."""
-    if isinstance(tugmalar, dict) and 'vidjet' in tugmalar:
-        try:
-            return [_raqam(vidjet.yubor(chat_id, javob, tugmalar['vidjet'], tk.get('token')))]
-        except telegram.TelegramXatosi as e:  # server vidjetni qabul qilmadi — matn o'zining oddiy tugmalari bilan ketadi
-            log.warning('Vidjet rad etildi: %s', e)  # Telegram javobi (tokensiz) — sababni jurnaldan ko'rish uchun
-            if tugmalar.get('sabab'):  # `/vidjet_sinov` — ega Telegram javobini xabarning o'zida ko'radi
-                javob = f"{javob}\n\n⚠️ Telegram javobi: {str(e)[:300]}"
-            return _javob_yubor(chat_id, javob, tugmalar.get('zaxira'), tk)
+    Keyin o'chirsa bo'ladigan yuborilgan xabarlar raqamlarini qaytaradi. Javob kutayotgan so'rov (yoki eski menyuni olib
+    tashlash belgisi) bilan ketgan xabar ro'yxatga kirmaydi: uni o'chirish so'rovni ham yo'qotishi mumkin."""
     if isinstance(tugmalar, dict):
         telegram.xabar_yubor(chat_id, javob, klaviatura=tugmalar, **tk)
         return []
@@ -73,16 +63,16 @@ def _ekranni_almashtir(chat_id, yangilar, tk, foydalanuvchi_xabari=None):
 
 
 def _xizmat_javobi(chat_id, javob, tk, foydalanuvchi_xabari=None):
-    """Xizmat javobi (/start javobi, «yozish rejimi tugadi» kabi) pastki menyu bilan yuboriladi; oldingi xizmat javobi
-    va (berilsa) foydalanuvchining buyruq xabari o'chiriladi — chatda bunday xabardan bittasi turadi (egasi: «chat to'lib
-    ketayotgani yoqmayapti»). Eskisi faqat yangisi yuborilgach o'chadi: menyu endi yangi xabarga bog'langan."""
+    """Xizmat javobi (/start javobi, «yozish rejimi tugadi» kabi): oldingi xizmat javobi va (berilsa) foydalanuvchining
+    buyruq xabari o'chiriladi — chatda bunday xabardan bittasi turadi (egasi: «chat to'lib ketayotgani yoqmayapti»).
+    Eskisi faqat yangisi yuborilgach o'chadi. Tugmasiz xabar — telefonda qolgan eski pastki menyuni ham olib tashlaydi."""
     from apps.notify.models import MenyuXabari
-    yangi = _raqam(telegram.xabar_yubor(chat_id, javob, klaviatura=bot_menyu.klaviatura(chat_id), **tk))
+    yangi = _raqam(telegram.xabar_yubor(chat_id, javob, **tk))
     bot = (tk.get('token') or '').split(':')[0]
     eski = MenyuXabari.objects.filter(chat_id=chat_id, bot=bot, xizmat=True)
     chegara = timezone.now() - OCHIRISH_MUDDATI
     raqamlar = [r for r, vaqt in eski.values_list('xabar_id', 'yaratilgan') if vaqt > chegara] if yangi else []
-    if yangi:  # yangisi yetib bormagan bo'lsa eskisiga tegilmaydi (menyu o'shanda)
+    if yangi:  # yangisi yetib bormagan bo'lsa eskisiga tegilmaydi
         eski.delete()
         MenyuXabari.objects.create(chat_id=chat_id, bot=bot, xabar_id=yangi, xizmat=True)
     if foydalanuvchi_xabari:
@@ -93,7 +83,7 @@ def _xizmat_javobi(chat_id, javob, tk, foydalanuvchi_xabari=None):
 
 
 def _xodim_matni(chat_id, matn):
-    """Salon xodimi menyu tugmasi ham, buyruq ham bo'lmagan matn yozdi. Platforma egasi bunga kirmaydi (uning matnlari —
+    """Salon xodimi (eski) menyu tugmasi ham, buyruq ham bo'lmagan matn yozdi. Platforma egasi bunga kirmaydi (uning matnlari —
     sozlash javoblari), begona akkaunt ham (u /yordam ni bosadi)."""
     return bool(matn and not matn.startswith('/') and not bot_menyu.menyu_tugmasimi(matn) and not bot_menyu.egami(chat_id)
                 and bot_menyu.xodimlar(chat_id))
@@ -106,7 +96,7 @@ def _erkin_savol(chat_id, matn):
 
 
 def yangilanishni_ishla(u, token=None):
-    """Bitta Telegram yangilanishi: `/start <kod>`, menyu tugmasi, erkin matn (savol — yordamchiga) yoki inline tugma.
+    """Bitta Telegram yangilanishi: `/start <kod>`, buyruq, erkin matn (savol — yordamchiga) yoki xabar ostidagi tugma.
 
     Oxirgi javob matnini qaytaradi (test uchun).
     """
@@ -125,9 +115,7 @@ def yangilanishni_ishla(u, token=None):
             return 'yordam:javob'
         buyruq = matn.split()[0].split('@')[0].lower() if matn.startswith('/') else ''
         kod = matn[6:].strip() if buyruq == '/start' else ''
-        if buyruq == '/yordam' or kod == 'yordam' or kod.startswith('y_') or matn == bot_menyu.YORDAM_TUGMA:
-            if matn == bot_menyu.YORDAM_TUGMA:
-                bot_menyu.hisobla('menyu:yordam')
+        if buyruq == '/yordam' or kod == 'yordam' or kod.startswith('y_'):
             javob, yangilar = None, []
             for javob, tugmalar in yordam.boshlash(chat_id, yordam.havola_xodimi(kod) if kod.startswith('y_') else None):
                 yangilar += _javob_yubor(chat_id, javob, tugmalar, tk)
@@ -187,11 +175,11 @@ def yangilanishni_ishla(u, token=None):
             javob, tugmalar = qurilma_start_ishla(chat_id, kod[2:])
             telegram.xabar_yubor(chat_id, javob, tugmalar, **tk)
             return javob
-        if kod:  # ulash kodi: platforma egasi yoki xodim; ulangach pastki menyu chiqadi
+        if kod:  # ulash kodi: platforma egasi yoki xodim
             javob = start_ishla_platforma(chat_id, kod)
             if javob is None:
                 javob = start_ishla(chat_id, kod)
-            telegram.xabar_yubor(chat_id, javob, klaviatura=bot_menyu.klaviatura(chat_id), **tk)
+            telegram.xabar_yubor(chat_id, javob, **tk)
             return javob
         # Raqam yoki telefonning o'zi — savol emas: «qidirmayman, ilovada falon joydan ko'ring» (AI ga va egaga ketmaydi;
         # yozilgan xabar ham o'chadi — unda mijoz telefoni bo'lishi mumkin)
@@ -207,25 +195,21 @@ def yangilanishni_ishla(u, token=None):
                 _javob_yubor(chat_id, javob, tugmalar, tk)
             return javob or 'yordam:yuborildi'
         if matn in ('/start', '/menu', '/menyu'):
-            kl = bot_menyu.klaviatura(chat_id)
-            javob = (bot_menyu.START_MATNI if kl
+            javob = (bot_menyu.start_matni(chat_id) if bot_menyu.egami(chat_id) or bot_menyu.xodimlar(chat_id)
                      else "Libosa boti. Ulash uchun ilovada «Telegramni ulash» tugmasini bosing.\n"
                           "Savol yoki muammo bo'lsa — /yordam (qo'llab-quvvatlash).")
             _xizmat_javobi(chat_id, javob, tk, m.get('message_id'))
             return javob
         javob = None
-        # Menyu tugmasi: javob oldingi menyu javobi o'rniga chiqadi (eskisi va «📊 Bugun» kabi tugma xabari o'chadi).
-        # Bunda pastki menyu xabarga qo'shilmaydi — u allaqachon ekranda (eski menyu bo'lsa, yangisi alohida keladi)
+        # Eski menyu tugmasi: bosilgan tugma xabari va oldingi menyu javoblari o'chadi, menyuning o'zi ham
+        # (`matn_ishla` javobi olib tashlash belgisi bilan keladi). Tugmasiz javob ham eski menyuni olib tashlaydi.
         menyu = bot_menyu.menyu_tugmasimi(matn)
-        kl = bot_menyu.klaviatura(chat_id)  # tugmasiz javob bilan joriy menyu ham ketadi: telefondagi eski menyu yangilanadi
         yangilar = []
         for javob, tugmalar in bot_menyu.matn_ishla(chat_id, matn, javobga):
-            yangilar += _javob_yubor(chat_id, javob, tugmalar if tugmalar is not None or menyu else kl, tk)
+            yangilar += _javob_yubor(chat_id, javob, tugmalar, tk)
         if menyu:
             _ekranni_almashtir(chat_id, yangilar, tk, m.get('message_id'))
         return javob
-    if 'widget_query' in u:  # vidjetdagi «Yangilash»
-        return vidjet.sorov_ishla(u['widget_query'], token)
     if 'callback_query' in u:
         c = u['callback_query']
         kw = {'_token': token} if token else {}
@@ -306,7 +290,6 @@ class Command(BaseCommand):
             self.stdout.write("Hozircha bot sozlanmagan (platforma paneli yoki .env). Kutilmoqda…")
         self.stdout.write("Telegram bot ishga tushdi. To'xtatish: Ctrl+C")
         offset = 0
-        vidjetsiz_gacha = 0.0  # `widget_query` ni so'rash xato bergan bo'lsa — shu vaqtgacha so'ralmaydi
         tekshirilgan = 0.0  # nazorat eslatmalari daqiqada ko'pi bilan bir marta
         buyruqlar_qoyildi = None  # Telegram menyusidagi buyruqlar shu token uchun qo'yilgan
         while True:
@@ -350,17 +333,11 @@ class Command(BaseCommand):
                     self.stderr.write(f'Agent navbatida xato: {type(e).__name__}')
                 if (sarf := time.monotonic() - oraliq) >= SEKIN:
                     self.stderr.write(f'Sekin aylanish (eslatma/navbat): {sarf:.1f} s')
-                # Vidjet so'rovlari faqat vidjet yoqilganda so'raladi: yangi tur tufayli getUpdates rad etilsa,
-                # bot butunlay to'xtab qolmasligi uchun bir soat usiz ishlaydi
-                turlar = ['message', 'callback_query']
-                vidjetli = platforma_sozlama().bot_vidjet and time.monotonic() >= vidjetsiz_gacha
                 try:
                     yangilanishlar = telegram.api('getUpdates', _token=token, offset=offset, timeout=UZUN_SOROV,
-                                                  allowed_updates=turlar + (['widget_query'] if vidjetli else []))
+                                                  allowed_updates=['message', 'callback_query'])
                 except telegram.TelegramXatosi as e:
                     self.stderr.write(f'Telegram xatosi: {e}')
-                    if vidjetli and 'Timeout' not in str(e):
-                        vidjetsiz_gacha = time.monotonic() + 3600
                     time.sleep(1)
                     continue
                 for u in yangilanishlar:

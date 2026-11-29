@@ -62,7 +62,7 @@ function Umumiy({ p, ochSalon, ochRoyxat, amal, band }) {
 // Bot tugmalari statistikasi (TugmaBosish.nom): «menyu:sozlama» → «Sozlamalar · menyu»
 const TUGMA_JOYI = { menyu: 'pastki menyu', tugma: 'xabar ostida', ega: 'sizning menyu', eski: 'eski menyu' }
 const TUGMA_NOMI = {
-  sozlama: 'Sozlamalar', platforma: 'Platforma', tolov: "To'lov", qaror: 'Qarorlar', bugun: 'Bugun', kassa: 'Kassa',
+  menyu: 'Menyu tugmasi', sozlama: 'Sozlamalar', platforma: 'Platforma', tolov: "To'lov", qaror: 'Qarorlar', bugun: 'Bugun', kassa: 'Kassa',
   ertaga: 'Ertaga', holat: 'Holat', ob_tugagan: 'Tugagan obunalar', ob_yaqin: 'Yaqin 7 kun', ob_tekshir: 'Tekshirish kerak',
   tolov_yoz: "To'lov ma'lumotini yozish", tolov_och: "To'lov ma'lumotini o'chirish", sl: 'Salonlar', s: 'Salon kartasi',
   to: "To'lov oyi", tq: "To'lov tasdig'i", ar: "So'rovlar", ar_ok: "So'rov ko'rildi", soz_matn: "Oddiy ko'rinish",

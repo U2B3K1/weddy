@@ -399,11 +399,16 @@ class AvtoRejimTests(AgentAsos):
         self.assertEqual([kw['text'] for kw in self.foyd('sendMessage')], [agent.YONALTIRDIM])  # ikki xabar — bir marta
         self.assertEqual(set(AgentTaklif.objects.values_list('holat', flat=True)), {AgentTaklif.Holat.TOPILMADI})
         self.assertIn("mutaxassisga o'tdi: 2", agent.holat_matni())
-        # ikkinchisiga xabar o'rniga belgi: foydalanuvchiga 👀, egadagi nusxaga ✍ (hech kim javobsiz qolmaydi)
-        ikkinchi = AgentTaklif.objects.order_by('id').last().murojaat
+        # ikkinchisiga: foydalanuvchiga xabar o'rniga 👀
+        birinchi, ikkinchi = [t.murojaat for t in AgentTaklif.objects.order_by('id')]
         belgilar = {(kw['chat_id'], kw['message_id'], kw['reaction'][0]['emoji']) for kw in self.chaqiruvlar('setMessageReaction')}
-        self.assertEqual(belgilar, {(SOTUVCHI_CHAT, ikkinchi.foydalanuvchi_xabar_id, '👀'),
-                                    (ikkinchi.ega_chat_id, ikkinchi.ega_xabar_id, '✍')})
+        self.assertEqual(belgilar, {(SOTUVCHI_CHAT, ikkinchi.foydalanuvchi_xabar_id, '👀')})
+        # egasi, 2026-11-29: «javobim kerak xabarga meni atmetka qilsin» — egaga har javobsiz savolda belgili xabar,
+        # aynan o'sha savolning nusxasiga javob (reply) bo'lib boradi
+        egaga = [kw for kw in self.chaqiruvlar('sendMessage') if kw['chat_id'] == GURUH]
+        self.assertEqual([kw['reply_parameters']['message_id'] for kw in egaga], [birinchi.ega_xabar_id, ikkinchi.ega_xabar_id])
+        self.assertEqual([self.belgi(kw) for kw in egaga], [('Javobingiz kerak', 'text_mention', EGA_CHAT)] * 2)
+        self.assertTrue(egaga[1]['text'].startswith('🤖 Bu savolga ham bot javob topa olmadi.'))
 
     def belgi(self, kw, kalit='entities'):
         """Xabardagi ega belgisi: (belgilangan so'z, foydalanuvchi id) yoki None. O'rin — Telegramdagi kabi UTF-16 da."""
@@ -440,18 +445,20 @@ class AvtoRejimTests(AgentAsos):
         self.yubor(text='Kassa yopilmayapti')
         self.assertNotIn('yuborilmadi', self.matnlar())
         self.assertEqual(Murojaat.objects.count(), soni + 1)
-        self.assertIn('shu yerga yozing', bot_menyu.START_MATNI)
+        self.assertIn('shu yerga yozing', bot_menyu.start_matni(SOTUVCHI_CHAT))
 
     def test_egaga_tegishli_savolda_ega_belgilanadi(self):
         from . import yordam
-        EGA = ('Platforma egasi', 'text_mention', EGA_CHAT)
+        EGA = ('Javobingiz kerak', 'text_mention', EGA_CHAT)
         # 1) bot o'zi javob berdi — guruhda belgi yo'q (murojaat nusxasida ham, «Bot o'zi javob berdi» da ham)
         self.murojaat('PIN esimdan chiqdi 😀')
         self.urlopen.return_value = self.model(javob='15 daqiqa kuting.', manbalar=[self.pin.id])
         agent.navbatni_ishla()
         guruhga = [kw for kw in self.chaqiruvlar('sendMessage') if kw['chat_id'] == GURUH]
-        self.assertEqual(len(guruhga), 2)
-        self.assertEqual([self.belgi(kw) for kw in guruhga], [None, None])
+        self.assertEqual(len(guruhga), 3)  # yangi mavzuning kirish xabari, murojaat nusxasi, «Bot o'zi javob berdi»
+        self.assertEqual([self.belgi(kw) for kw in guruhga], [None, None, None])
+        self.assertEqual(guruhga[1]['text'], 'PIN esimdan chiqdi 😀')  # mavzu ichida — sarlavhasiz va tugmasiz
+        self.assertNotIn('reply_markup', guruhga[1])
         # 2) bot javob topa olmadi — «javobingizni yozing» xabarida ega belgilanadi (emoji bo'lsa ham o'rni to'g'ri)
         self.api.reset_mock()
         self.murojaat('Instagramga ulasa bo\'ladimi 😀')
@@ -461,7 +468,8 @@ class AvtoRejimTests(AgentAsos):
         self.assertIsNone(self.belgi(nusxa))  # nusxa tushganda bot hali javob qidirayotgan edi
         self.assertEqual(self.belgi(otdi), EGA)
         self.assertTrue(otdi['text'].startswith('🤖 Bot javob topa olmadi'))
-        self.assertTrue(otdi['text'].endswith('🔔 Platforma egasi — javobingiz kerak'))
+        self.assertTrue(otdi['text'].endswith('🔔 Javobingiz kerak'))
+        self.assertNotIn('Platforma egasi', otdi['text'])
         # 3) 👎 — ega belgilanadi
         t = AgentTaklif.objects.filter(holat=AgentTaklif.Holat.YUBORILDI).first()
         self.api.reset_mock()
@@ -474,7 +482,7 @@ class AvtoRejimTests(AgentAsos):
         self.murojaat('Yordam kerak')
         (nusxa,) = [kw for kw in self.chaqiruvlar('sendMessage') if kw['chat_id'] == GURUH]
         self.assertEqual(self.belgi(nusxa), EGA)
-        self.assertTrue(nusxa['text'].startswith(yordam.SARLAVHA))  # ega «reply» qilsa murojaat shu boshidan taniladi
+        self.assertTrue(nusxa['text'].startswith('Yordam kerak\n\n🔔'))  # mavzuda sarlavha yo'q: matn va ega belgisi
         self.yubor(photo=[{'file_id': 'R', 'file_size': 10}], caption='Mana 😀')
         self.assertEqual(self.belgi(self.chaqiruvlar('copyMessage')[-1], 'caption_entities'), EGA)
         # 5) Telegram belgini rad etsa — xabar belgisiz baribir yetadi
@@ -502,12 +510,17 @@ class AvtoRejimTests(AgentAsos):
 
     def test_manosiz_xabarga_aniqlashtirish(self):
         q = self.murojaat('Bum bay bum digi bay bay')
+        (nusxa,) = [kw for kw in self.chaqiruvlar('sendMessage') if kw['chat_id'] == GURUH and 'Bum bay' in kw['text']]
+        self.assertTrue(nusxa['disable_notification'])  # bot o'zi ko'radigan xabar egaga ovozsiz tushadi
         self.urlopen.return_value = openai_javobi(json.dumps(
             {'javob': None, 'manbalar': [], 'darslar': [], 'malumot': False, 'tushunarsiz': True}))
         self.api.reset_mock()
         agent.navbatni_ishla()
         self.assertEqual([kw['text'] for kw in self.foyd('sendMessage')], [agent.ANIQLASHTIR])
         self.assertFalse([kw for kw in self.chaqiruvlar('sendMessage') if kw['chat_id'] == GURUH])  # egaga «javob bering» yo'q
+        # egasi, 2026-11-29: aniqlik so'ralgan ma'nosiz xabar egada ham turmaydi — nusxasi o'chiriladi
+        self.assertEqual([(kw['chat_id'], kw['message_ids']) for kw in self.chaqiruvlar('deleteMessages')],
+                         [(GURUH, [q.ega_xabar_id])])
         self.assertEqual(AgentTaklif.objects.get().holat, AgentTaklif.Holat.RAD)
         q.refresh_from_db()
         self.assertIsNotNone(q.javob_berildi)
@@ -800,6 +813,10 @@ class AvtoRejimTests(AgentAsos):
         self.assertEqual(self.urlopen.call_count, 1)  # faqat yozib olish — AI ga savol bo'lib bormadi
         self.assertEqual([kw['text'] for kw in self.foyd('sendMessage')], [agent.OVOZ_TUSHUNARSIZ])
         self.assertEqual([kw for kw in self.chaqiruvlar('sendMessage') if kw['chat_id'] == GURUH], [])  # egaga «javob bering» yo'q
+        # egasi, 2026-11-29: «ovozli xabarga aniqlik kiritish so'ralib, yana egaga ham xabar boryapti» — nusxa o'chiriladi
+        ovoz = Murojaat.objects.order_by('-id').first()
+        self.assertEqual([(kw['chat_id'], kw['message_ids']) for kw in self.chaqiruvlar('deleteMessages')],
+                         [(GURUH, [ovoz.ega_xabar_id])])
         t = AgentTaklif.objects.get()
         self.assertEqual((t.holat, t.savol), (AgentTaklif.Holat.RAD, ''))
         self.assertEqual(agent.javobsiz_savollar(), [])  # «maqola yozing» ro'yxatiga ham tushmaydi

@@ -1,19 +1,20 @@
 """R13 — Bot rahbar uchun. Telegram bot o'quv salonida ishlamaydi (tashqariga xabar chiqmasin), shuning uchun vaziyatlar
-orqali. Matnlar kod bilan solishtirilgan (notify/bot_menyu.py): rahbar menyusi — MENYU («💰 Kassa» — _kassa, «⚙️ Sozlamalar»);
-«📊 Bugun» va «✅ Qarorlar» olib tashlangan (2026-11-28): kunlik hisobot va qaror so'rovlari o'z vaqtida o'zi keladi, javobsiz
+orqali. Matnlar kod bilan solishtirilgan: botda pastki menyu yo'q (2026-11-29) — kun raqamlari, sozlamalar va to'lov bot
+chatidagi «Libosa» tugmasida (frontend/src/tg/TgIlova.jsx, notify/ilova_malumot.py); kunlik hisobot va qaror so'rovlari o'z vaqtida o'zi keladi, javobsiz
 qolgani ilovada — qo'ng'iroqcha → «Qaroringiz kerak»; bot zakaz va liboslarni qidirmaydi; xarajat xabari — finance.services.xarajat_xabar_matni va xarajat_tugmalari."""
 from .asos import Dars, faqat_rahbar, savollarni_tekshir
 
 SAVOLLAR = [
-    {'matn': "Shahardan tashqaridasiz. Hozir kassada qancha naqd borligini va bugun qancha pul kirganini bilmoqchisiz. Nima qilasiz?",
+    {'matn': "Shahardan tashqaridasiz. Bugun salonga qancha pul kirganini va smena ochiq-yopiqligini bilmoqchisiz. Nima qilasiz?",
      'variantlar': [
          ('qongiroq', "Sotuvchiga qo'ng'iroq qilib so'rayman", False,
-          "Sotuvchini ishdan chalg'itish shart emas — va u aytgan raqam tizimdagi bilan bir xil bo'lmasligi mumkin. Botda «💰 Kassa» bor."),
-         ('kassa', "Botda «💰 Kassa» ni bosaman", True,
-          "To'g'ri: ochiq smenadagi naqd (hisob bo'yicha), bugungi naqd tushum, naqdsiz to'lovlar va xarajat — bir xabarda. "
-          "Kun yakuni hisoboti esa kechqurun o'zi keladi."),
+          "Sotuvchini ishdan chalg'itish shart emas — va u aytgan raqam tizimdagi bilan bir xil bo'lmasligi mumkin. "
+          "Bot chatidagi «Libosa» tugmasida «Bugun» bor."),
+         ('bugun', "Bot chatidagi «Libosa» tugmasini bosaman — «Bugun»", True,
+          "To'g'ri: bugungi tushum (naqd va naqdsiz alohida), yangi bronlar, berilgan va qaytgan liboslar, smena holati — bir "
+          "ekranda. Kassadagi naqdning o'zi — ilovada, Kassa sahifasida. Kun yakuni hisoboti esa kechqurun o'zi keladi."),
          ('kechqurun', "Kechqurungi hisobotni kutaman", False,
-          "Kutish shart emas: «💰 Kassa» shu daqiqadagi holatni ko'rsatadi."),
+          "Kutish shart emas: «Bugun» shu daqiqadagi holatni ko'rsatadi."),
      ]},
     {'matn': "Botga yuqoridagi xabar keldi: sotuvchi kassadan xarajat yozgan. Chekining rasmini ko'rdingiz — hammasi to'g'ri. Nima qilasiz?",
      'variantlar': [
@@ -55,8 +56,10 @@ def topshiriq(h):
 
 
 def sahna(h):
-    return [{'tur': 'bot', 'sarlavha': 'Libosa bot · rahbar menyusi', 'matn': "Pastdagi tugmalar — salon haqidagi savollaringiz:",
-             'tugmalar': ['💰 Kassa', '⚙️ Sozlamalar', '💬 Yordam']},
+    return [{'tur': 'bot', 'sarlavha': 'Libosa bot · «Libosa» tugmasi → Bugun',
+             'matn': "Bugungi tushum · 14:20 holatiga\n1 250 000 so'm\nNaqd 450 000 · O'tkazma 800 000\n"
+                     "Yangi bron 2 · Berildi 1 · Qaytdi 1\nSmena ochiq",
+             'tugmalar': ['Yangilash']},
             {'tur': 'bot', 'sarlavha': 'Libosa bot · yangi xabar',
              'matn': "🧾 Madina xarajat kiritdi: Tozalash (ximchistka) — 40 000 so'm (kassadan) · «Zarbof ximchistkaga berildi».",
              'tugmalar': ['Tasdiqlash', 'Rad etish']}]
@@ -68,9 +71,9 @@ def tekshir(m, javob):
 
 def bilim(h):
     return [
-        "Botning menyusida uchta tugma bor. «💰 Kassa» — ochiq smenadagi naqd, bugungi naqd tushum, naqdsiz to'lovlar va xarajat. "
-        "«⚙️ Sozlamalar» — bildirishnomalar va to'lov. «💬 Yordam» — qo'llab-quvvatlashga savol yozish. Kun yakuni hisoboti "
-        "belgilangan vaqtda o'zi keladi.",
+        "Botda menyu yo'q — u xabarchi: kun yakuni hisoboti va so'rovlar o'zi keladi. Kun raqamlari — bot chatidagi «Libosa» "
+        "tugmasi → «Bugun»: bugungi tushum (naqd va naqdsiz), yangi bronlar, berilgan va qaytgan liboslar, smena holati. Shu "
+        "tugmada «Sozlamalar» (qaysi xabarlar kelsin), «To'lov» (obuna) va «Yordam» ham bor.",
         "Qaror talab qiladigan xabar (xarajat, chegirma, o'tkazma) tugmasi bilan keladi: javob — xabar ostidagi tugmani bosish. "
         "Buning uchun salonga borish shart emas.",
         "Javobsiz qolgan so'rovlar ilovada: qo'ng'iroqcha (🔔) → «Qaroringiz kerak»; tasdiq kutayotgan o'tkazmalar — Kassa sahifasida.",
@@ -84,13 +87,14 @@ DARS = Dars(
     sahifa='Telegram bot',
     vaziyat="Rahbar har doim ham salonda o'tirmaydi. Lekin salon to'xtamaydi: sotuvchi chegirma so'raydi, kassadan xarajat qiladi, "
             "mijoz o'tkazma yuboradi. Bularning hammasi telefoningizga keladi — va javobni ham o'sha yerdan berasiz.",
-    natija="Salonda bo'lmagan paytda ham kassani ko'rasiz va qarorlarni Telegram botdan berasiz.",
-    xulosa="Bot — telefoningizdagi salon xabarchisi: «💰 Kassa» — shu daqiqadagi kassa; kunlik hisobot va qaror so'rovlari o'z "
-           "vaqtida o'zi keladi; «⚙️ Sozlamalar» → «💳 To'lov» — obuna. Zakaz va liboslarni bot qidirmaydi — ular ilovada. Qaror talab qiladigan xabarlar "
-           "(chegirma, xarajat, o'tkazma, yangi qurilma) tugmasi bilan keladi va ularni o'chirib bo'lmaydi; qolganini "
-           "«⚙️ Sozlamalar» da o'zingizga moslaysiz. Bot ishlashi uchun Telegramni ilovada bir marta ulash kerak.",
-    tekshirilgan="2026-11-28 · kod bilan solishtirilgan (o'quv salonida bot ishlamaydi)",
+    natija="Salonda bo'lmagan paytda ham kun raqamlarini ko'rasiz va qarorlarni Telegram botdan berasiz.",
+    xulosa="Bot — telefoningizdagi salon xabarchisi: kunlik hisobot va qaror so'rovlari o'z vaqtida o'zi keladi. Bot chatidagi "
+           "«Libosa» tugmasida — «Bugun» (shu daqiqadagi tushum), «Sozlamalar» va «To'lov» (obuna). Zakaz va liboslarni bot "
+           "qidirmaydi — ular ilovada. Qaror talab qiladigan xabarlar (chegirma, xarajat, o'tkazma, yangi qurilma) tugmasi bilan "
+           "keladi va ularni o'chirib bo'lmaydi; qolganini «Sozlamalar» da o'zingizga moslaysiz. Bot ishlashi uchun Telegramni "
+           "ilovada bir marta ulash kerak.",
+    tekshirilgan="2026-11-29 · kod bilan solishtirilgan (o'quv salonida bot ishlamaydi)",
     bilim=bilim, urug=urug, topshiriq=topshiriq, tekshir=tekshir, sahna=sahna, savollar=lambda h: SAVOLLAR, mos=faqat_rahbar,
-    ishora="Har vaziyatda o'ylang: bu savolga javob beradigan tugma menyuda bormi?",
+    ishora="Har vaziyatda o'ylang: javob xabarning o'zidami, «Libosa» tugmasidami yoki ilovadami?",
     xp=50,
 )

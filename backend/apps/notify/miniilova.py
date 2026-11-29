@@ -70,22 +70,22 @@ def _xodim(uid, xodim_id):
 
 
 def _tolov(x):
-    from .vidjet import tolov_malumot
+    from .ilova_malumot import tolov_malumot
     malumot = platforma_sozlama().tolov_malumoti.strip()
     kutilmoqda, oxirgi = bot_menyu.tolov_holati(x.salon)
-    d = json.loads(tolov_malumot(x, malumot, oxirgi, kutilmoqda))
+    d = tolov_malumot(x, malumot, oxirgi, kutilmoqda)
     d['bor'] = bool(malumot)  # to'lov ma'lumoti kiritilmagan bo'lsa ilova «egasi bilan bog'laning» deydi
     return d
 
 
 def xodim_holati(x):
-    """Bitta salon uchun ilova ko'radigan hamma narsa. Kalitlar vidjetlardagi bilan bir xil (vidjet.py)."""
-    from .vidjet import bugun_malumot, sozlama_malumot
+    """Bitta salon uchun ilova ko'radigan hamma narsa (ilova_malumot.py)."""
+    from .ilova_malumot import bugun_malumot, sozlama_malumot
     rahbar = x.rol == R
     return {'id': x.id, 'ism': x.ism, 'rol': x.rol, 'salon': x.salon.nomi, 'salon_id': x.salon_id,
-            'bugun': json.loads(bugun_malumot(x.salon, x.id)) if rahbar else None,
+            'bugun': bugun_malumot(x.salon, x.id) if rahbar else None,
             'kun': None if rahbar else bot_menyu.bugun_matni(x),  # sotuvchi/kassir: bugungi ishlar matni
-            'sozlama': json.loads(sozlama_malumot(x)),
+            'sozlama': sozlama_malumot(x),
             'tolov': _tolov(x) if rahbar else None}
 
 
@@ -110,8 +110,8 @@ class TgSozlamaView(OchiqView):
         if sahifa is None:
             raise PermissionDenied(javob)
         x.refresh_from_db()
-        from .vidjet import sozlama_malumot
-        return Response({'javob': javob, 'sozlama': json.loads(sozlama_malumot(x))})
+        from .ilova_malumot import sozlama_malumot
+        return Response({'javob': javob, 'sozlama': sozlama_malumot(x)})
 
 
 class TgTolovView(OchiqView):

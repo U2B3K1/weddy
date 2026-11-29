@@ -1,6 +1,6 @@
 """Qo'llab-quvvatlash: botdagi foydalanuvchi ↔ platforma egasi, bot orqali (alohida bot yoki tiket tizimisiz).
 
-Foydalanuvchi /yordam (Telegram menyusidagi buyruq, «⚙️ Sozlamalar» dagi tugma yoki ilovadagi «Qo'llab-quvvatlash»
+Foydalanuvchi /yordam (buyruq, Telegram ichidagi «Libosa» ilovasidagi «Yordam» yoki ilovadagi «Qo'llab-quvvatlash»
 havolasi) bilan «yozish rejimi»ga o'tadi. Rejimdagi har xabari (matn, rasm, ovoz, fayl…) egaga nusxa bo'lib boradi,
 sarlavhada kim yozgani. Ega Telegramda shu xabarga «reply» qilib javob yozadi — javob foydalanuvchiga uning
 xabariga javob bo'lib boradi.
@@ -9,7 +9,7 @@ Qoidalar:
 - Javob qaysi chatga ketishi faqat `Murojaat` qatoridan olinadi (ega chati + undagi xabar raqami). Qatori yo'q
   murojaat xabariga javob — egaga «yetkazilmadi» deyiladi va hech qachon boshqa ishlovga (zakaz qidiruviga) tushmaydi.
 - Foydalanuvchiga «yuborildi» faqat uzatish muvaffaqiyatli bo'lib, qator saqlangach aytiladi.
-- Rejim menyu tugmasi, buyruq yoki 30 daqiqa jimlikdan keyin ko'rinadigan qilib tugaydi: zakaz qidiruvidagi mijoz
+- Rejim buyruq (yoki eski menyu tugmasi) yoki 30 daqiqa jimlikdan keyin ko'rinadigan qilib tugaydi: zakaz qidiruvidagi mijoz
   ismi va telefoni tasodifan egaga ketmasin. Rejim bazada — bot qayta ishga tushsa ham yo'qolmaydi.
 - /yordam ni istalgan odam yozishi mumkin: Telegram ismi «tasdiqlanmagan» deb ko'rsatiladi; chegaralar — bitta
   chatdan sutkasiga 30 ta, hammasidan 300 ta xabar (ega chatiga nazorat va to'lov xabarlari ham keladi).
@@ -45,13 +45,14 @@ TURLAR = {'matn': 'matn', 'photo': 'rasm', 'animation': 'GIF', 'video': 'video',
 SARLAVHA = "💬 Murojaat"
 JAVOB_SARLAVHASI = "💬 Libosa qo'llab-quvvatlash"
 SAVOL_MATNI = ("💬 Qo'llab-quvvatlash\nSavolingiz yoki muammoingizni yozing — matn, skrinshot yoki ovozli xabar. "
-               "Platforma egasi shu chatda javob beradi.\n\nTugatish: /bekor yoki menyudagi istalgan tugma.")
+               "Platforma egasi shu chatda javob beradi.\n\nTugatish: /bekor.")
 SAVOL_MATNI_BOT = ("💬 Qo'llab-quvvatlash\nSavolingizni yozing — matn, skrinshot yoki ovozli xabar. Bot darhol javob beradi; "
-                   "bot bilmasa — mutaxassis shu chatda javob beradi.\n\nTugatish: /bekor yoki menyudagi istalgan tugma.")
+                   "bot bilmasa — mutaxassis shu chatda javob beradi.\n\nTugatish: /bekor.")
 EGA_SUHBAT = timedelta(minutes=30)  # ega javob yozgandan keyin shuncha vaqt bot shu odamga o'zi javob bermaydi
 ISHLAMAYDI = "Qo'llab-quvvatlash hozircha ishlamayapti. Birozdan keyin urinib ko'ring."
-# Guruhda egadan javob kutilayotgan xabar oxiriga qo'yiladigan belgi: «Platforma egasi» — egaga havola (mention)
-EGA_BELGI_BOSHI, EGA_BELGI_NOMI = "🔔 ", "Platforma egasi"
+# Guruhda egadan javob kutilayotgan xabar oxiriga qo'yiladigan belgi: «Javobingiz kerak» — shu so'zlarning o'zi egaga
+# havola (mention). Egasi, 2026-11-29: «Platforma egasi degan gap kerak emas».
+EGA_BELGI_BOSHI, EGA_BELGI_NOMI = "🔔 ", "Javobingiz kerak"
 log = logging.getLogger(__name__)
 
 
@@ -150,13 +151,20 @@ def guruh():
     return platforma_sozlama().yordam_guruh_id
 
 
-def _mavzu(chat_id, guruh_id, nom, token, yangi=False):
-    """Murojaatchining guruhdagi mavzusi (message_thread_id); yo'q bo'lsa (yoki `yangi`) — ochiladi."""
+def _mavzu(chat_id, guruh_id, nom, token, yangi=False, kirish=None):
+    """Murojaatchining guruhdagi mavzusi (message_thread_id); yo'q bo'lsa (yoki `yangi`) — ochiladi.
+    `kirish` — yangi mavzuning birinchi xabari (kim yozayotgani va salon tugmasi): mavzu ichidagi xabarlar sarlavhasiz va
+    tugmasiz boradi, bu ma'lumot bir marta — shu yerda turadi."""
     q = YordamMavzu.objects.filter(guruh_id=guruh_id, chat_id=chat_id).first()
     if q and not yangi:
         return q.mavzu_id
     mavzu = telegram.api('createForumTopic', _token=token, chat_id=guruh_id, name=nom[:128] or 'Murojaat')['message_thread_id']
     YordamMavzu.objects.update_or_create(guruh_id=guruh_id, chat_id=chat_id, defaults={'mavzu_id': mavzu})
+    if kirish:
+        try:
+            telegram.api('sendMessage', _token=token, chat_id=guruh_id, message_thread_id=mavzu, disable_notification=True, **kirish)
+        except telegram.TelegramXatosi as e:  # kirish xabari yetmasa ham murojaatning o'zi boradi
+            log.warning('Mavzuning kirish xabari yuborilmadi: %s', e)
     return mavzu
 
 
@@ -164,24 +172,25 @@ def _utf16(matn):
     return len(matn.encode('utf-16-le')) // 2  # Telegram belgi o'rnini UTF-16 birliklarida sanaydi (emoji — 2 ta)
 
 
-def ega_belgisi(chat_id, matn, maks=4096, izoh='javobingiz kerak'):
+def ega_belgisi(chat_id, matn, maks=4096):
     """Guruhdagi xabar oxiriga platforma egasini belgilaydi (mention) → (matn, entities). Bot o'zi javob bergan
     xabarlar belgisiz qoladi — ega guruh ovozini o'chirib qo'ysa ham, o'ziga tegishli savoldan bildirishnoma oladi va
     mavzuda qaysi xabar uniki ekanini ko'radi. Shaxsiy chatda (yoki ega ulanmagan) — o'zgarishsiz, entities None."""
     ega = platforma_sozlama().telegram_chat_id
     if not ega or chat_id == ega:
         return matn[:maks], None
-    oxiri = f"{EGA_BELGI_BOSHI}{EGA_BELGI_NOMI} — {izoh}"
-    tana = matn[:maks - len(oxiri) - 2] + '\n\n'  # belgi kesilib ketmasin: avval matn qisqaradi
+    oxiri = EGA_BELGI_BOSHI + EGA_BELGI_NOMI
+    # belgi kesilib ketmasin: avval matn qisqaradi; matn bo'sh (izohsiz rasm yoki ovoz) — belgining o'zi
+    tana = matn[:maks - len(oxiri) - 2] + '\n\n' if matn.strip() else ''
     return tana + oxiri, [{'type': 'text_mention', 'offset': _utf16(tana + EGA_BELGI_BOSHI),
                            'length': _utf16(EGA_BELGI_NOMI), 'user': {'id': ega}}]
 
 
-def belgili(metod, kalit, matn, maks=4096, belgi=True, izoh='javobingiz kerak', **p):
+def belgili(metod, kalit, matn, maks=4096, belgi=True, **p):
     """`metod` (sendMessage / copyMessage) — matni (`kalit`: text yoki caption) oxirida ega belgilangan holda.
     Telegram belgini rad etsa, xabar belgisiz qayta yuboriladi: belgi tufayli murojaat yo'qolmasligi kerak."""
     if belgi:
-        belgili_matn, ent = ega_belgisi(p['chat_id'], matn, maks, izoh)
+        belgili_matn, ent = ega_belgisi(p['chat_id'], matn, maks)
         if ent:
             try:
                 return telegram.api(metod, **{kalit: belgili_matn, 'entities' if kalit == 'text' else 'caption_entities': ent}, **p)
@@ -197,20 +206,25 @@ def belgili(metod, kalit, matn, maks=4096, belgi=True, izoh='javobingiz kerak', 
 def _uzat(chat_id, m, tur, sarlavha, tugma, kw, belgi=False):
     """Foydalanuvchi xabarini egaga (shaxsiy chat yoki guruh mavzusi) ko'chiradi → (xabar id, alohida sarlavha id).
     `belgi` — bot bu xabarga o'zi javob bermaydi: guruhda ega belgilanadi."""
+    # `sarlavha` bo'sh — guruh mavzusi (egasi, 2026-11-29: har xabardagi «💬 Murojaat · …» ortiqcha — mavzu nomi shuning
+    # o'zi): xabar qo'shimchasiz, odam yozgani bo'yicha boradi
     if tur == 'matn':
-        return belgili('sendMessage', 'text', f"{sarlavha}\n\n{m['text']}", 4096, belgi, **tugma, **kw)['message_id'], None
+        matn = f"{sarlavha}\n\n{m['text']}" if sarlavha else m['text']
+        return belgili('sendMessage', 'text', matn, 4096, belgi, **tugma, **kw)['message_id'], None
     izoh = (m.get('caption') or '').strip()
+    if not sarlavha and not belgi:  # mavzuda, bot o'zi ko'radi: nusxa o'z izohi bilan (Telegram aslini saqlaydi)
+        return telegram.api('copyMessage', from_chat_id=chat_id, message_id=m['message_id'], **tugma, **kw)['message_id'], None
     try:
         if tur not in IZOHLI_TURLAR:
             raise telegram.TelegramXatosi('izohsiz tur')
-        return belgili('copyMessage', 'caption', sarlavha + (f"\n\n{izoh}" if izoh else ''), 1024, belgi,
+        return belgili('copyMessage', 'caption', (sarlavha + (f"\n\n{izoh}" if izoh else '')) if sarlavha else izoh, 1024, belgi,
                        from_chat_id=chat_id, message_id=m['message_id'], **tugma, **kw)['message_id'], None
     except (telegram.TelegramTarmoqXatosi, telegram.TelegramLimitXatosi):  # vaqtinchalik — boshqa yo'l bilan urinmaydi
         raise
     except telegram.TelegramXatosi as e:  # izohsiz tur yoki izoh rad etildi — sarlavha alohida, nusxa izohsiz
         if 'thread' in str(e).lower():
             raise
-        sarlavha_id = belgili('sendMessage', 'text', f"{sarlavha}\n({TURLAR[tur]})", 4096, belgi, **tugma, **kw)['message_id']
+        sarlavha_id = belgili('sendMessage', 'text', f"{sarlavha}\n({TURLAR[tur]})".strip(), 4096, belgi, **tugma, **kw)['message_id']
         return telegram.api('copyMessage', from_chat_id=chat_id, message_id=m['message_id'], **kw)['message_id'], sarlavha_id
 
 
@@ -257,18 +271,23 @@ def murojaat_qabul(chat_id, m, token=None):
     kw = {'_token': ega_token, 'chat_id': ega_chat}
     guruh_id = guruh()
     sarlavha = f"{SARLAVHA} · {kim}\n↩️ Javob berish: shu xabarga «reply» qiling."
-    if guruh_id:  # mavzuli guruh: har murojaatchiga alohida mavzu, javob — mavzu ichida oddiy yoziladi
-        try:
-            kw = {'_token': ega_token, 'chat_id': guruh_id,
-                  'message_thread_id': _mavzu(chat_id, guruh_id, kim.split('\n')[0], ega_token)}
-            ega_chat = guruh_id
-            sarlavha = f"{SARLAVHA} · {kim}"
-        except telegram.TelegramXatosi:  # guruh o'chirilgan, bot admin emas va h.k. — eganing shaxsiy chatiga
-            pass
     # Ega murojaatdan salonga o'tadi (obuna, rahbar, to'lov kiritish); salon noma'lum bo'lsa — salonlar ro'yxati
     tugma = {'reply_markup': {'inline_keyboard': [[
         {'text': f'🏪 {salon.nomi[:40]}', 'callback_data': f'e:s:{salon.id}'} if salon else
         {'text': '🏪 Salonlar', 'callback_data': 'e:sl'}]]}}
+    if guruh_id:  # mavzuli guruh: har murojaatchiga alohida mavzu, javob — mavzu ichida oddiy yoziladi
+        try:
+            # kim yozayotgani va salon tugmasi — mavzuning birinchi xabarida, bir marta (egasi, 2026-11-29: har xabar
+            # ostidagi tugma va sarlavha ortiqcha); mavzu ichidagi xabarlar qo'shimchasiz boradi
+            kirish = {'text': f"{SARLAVHA} · {kim}"[:4096], **tugma}
+            kw = {'_token': ega_token, 'chat_id': guruh_id,
+                  'message_thread_id': _mavzu(chat_id, guruh_id, kim.split('\n')[0], ega_token, kirish=kirish)}
+            ega_chat = guruh_id
+            sarlavha, tugma = '', {}
+        except telegram.TelegramXatosi:  # guruh o'chirilgan, bot admin emas va h.k. — eganing shaxsiy chatiga
+            pass
+    if not egadan:  # bot o'zi ko'radigan xabar: nusxa egaga ovozsiz tushadi — javob topilmasa, belgi bilan alohida xabar boradi
+        tugma['disable_notification'] = True
     if 'message_thread_id' in kw:  # ega «hal bo'ldi» deb yopgan mavzu — yangi xabar kelsa qayta ochiladi
         try:
             telegram.api('reopenForumTopic', _token=ega_token, chat_id=ega_chat, message_thread_id=kw['message_thread_id'])
@@ -280,7 +299,7 @@ def murojaat_qabul(chat_id, m, token=None):
         except telegram.TelegramXatosi as e:  # ega mavzuni o'chirib yuborgan — yangisi ochiladi (bir marta)
             if 'message_thread_id' not in kw or 'thread' not in str(e).lower():
                 raise
-            kw['message_thread_id'] = _mavzu(chat_id, ega_chat, kim.split('\n')[0], ega_token, yangi=True)
+            kw['message_thread_id'] = _mavzu(chat_id, ega_chat, kim.split('\n')[0], ega_token, yangi=True, kirish=kirish)
             ega_id, sarlavha_id = _uzat(chat_id, m, tur, sarlavha, tugma, kw, egadan)
     except (telegram.TelegramXatosi, KeyError, TypeError):
         return [("Xabar yetib bormadi — birozdan keyin qayta yuboring.", None)]

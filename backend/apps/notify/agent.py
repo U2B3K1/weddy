@@ -557,15 +557,28 @@ def _reaksiya(chat_id, xabar_id, belgi):
         pass
 
 
-def _aniqlashtir(t, matn=ANIQLASHTIR):
+def _aniqlashtir(t, matn=ANIQLASHTIR, nusxa_kerak_emas=False):
     """Avtomatik rejim, xabar ma'nosiz (yoki `MAVZUDAN_TASHQARI` — Libosa ishiga aloqasiz): foydalanuvchiga tayyor matn;
-    egaga «javob bering» tushmaydi."""
+    egaga «javob bering» tushmaydi. `nusxa_kerak_emas` — xabarning o'zi ma'nosiz (shovqinli ovoz, tushunarsiz matn):
+    egadagi nusxasi ham o'chiriladi."""
     try:
         _foydalanuvchiga(t, matn)
     except telegram.TelegramXatosi as e:
         log.warning('Agent: aniqlashtirish yuborilmadi: %s', e)
-        return
+        return  # odam qayta so'ralmadi — xabar egada qoladi
     Murojaat.objects.filter(id=t.murojaat_id, javob_berildi__isnull=True).update(javob_berildi=timezone.now())
+    if nusxa_kerak_emas:
+        _egadagi_nusxani_ochir(t.murojaat)
+
+
+def _egadagi_nusxani_ochir(q):
+    """Bot odamdan qayta so'ragan ma'nosiz xabar egaga kerak emas (egasi, 2026-11-29: «ovozli xabarga aniqlik kiritish
+    so'ralib, yana egaga ham xabar boryapti»): egadagi nusxa (va alohida sarlavhasi) o'chiriladi. Rasm bunga kirmaydi —
+    odam keyin savolini yozsa, ega uni rasm bilan birga ko'rishi kerak."""
+    try:
+        telegram.api('deleteMessages', chat_id=q.ega_chat_id, message_ids=[i for i in (q.ega_sarlavha_id, q.ega_xabar_id) if i])
+    except telegram.TelegramXatosi as e:
+        log.warning("Agent: egadagi nusxa o'chirilmadi: %s", e)
 
 
 _YALANGOCH_RAQAM = re.compile(r'\s*(?:#|№)?\s*(\d{1,7})\s*')
@@ -644,25 +657,28 @@ def _savol_ber(t, savol):
 def _yonaltir(t, r=None):
     """Avtomatik rejim, javob topilmadi (yoki AI xatosi): foydalanuvchiga «mutaxassisga yo'naltirdim» (chatga
     `YONALTIRISH_DAQIQA` da bir marta — ketma-ket bir nechta xabar yozsa takrorlanmaydi), egaga — «javob bering»
-    (xulosa bilan). Shoshilinch holat har doim to'liq xabar bilan boradi."""
+    (xulosa bilan). Shoshilinch holat har doim to'liq xabar bilan boradi.
+    Egaga xabar har javobsiz savolda boradi va unda ega belgilanadi (egasi, 2026-11-29: «javobim kerak xabarga meni
+    atmetka qilsin») — savol nusxasiga javob (reply) bo'lib, qaysi xabar haqida ekani ko'rinsin. Nusxaning o'zi egaga
+    ovozsiz tushgan (`yordam.murojaat_qabul`), shuning uchun bildirishnoma faqat shu xabardan keladi."""
     shosh = bool(r and r.shoshilinch)
     yaqinda = AgentTaklif.objects.filter(
         murojaat__chat_id=t.murojaat.chat_id, id__lt=t.id, holat__in=[AgentTaklif.Holat.TOPILMADI, AgentTaklif.Holat.XATO],
         yaratilgan__gt=timezone.now() - timedelta(minutes=YONALTIRISH_DAQIQA)).exists()
+    q = t.murojaat
+    kw = {**_mavzu_kw(q), 'reply_parameters': {'message_id': q.ega_xabar_id, 'allow_sending_without_reply': True}}
+    ovoz = f"\n\n🎤 Ovozli xabar matni: «{t.savol[:500]}»" if t.fayl_turi == 'ovoz' and t.savol else ''
+    from .yordam import belgili
     try:
-        if yaqinda and not shosh:  # to'liq gap yaqinda aytilgan — xabar o'rniga belgi: foydalanuvchiga 👀, egadagi nusxaga ✍
-            q = t.murojaat
+        if yaqinda and not shosh:  # to'liq gap yaqinda aytilgan: foydalanuvchiga xabar o'rniga 👀, egaga — qisqa xabar
             _reaksiya(q.chat_id, q.foydalanuvchi_xabar_id, '👀')
-            _reaksiya(q.ega_chat_id, q.ega_xabar_id, '✍')
+            belgili('sendMessage', 'text', "🤖 Bu savolga ham bot javob topa olmadi." + ovoz + _egaga_ilova(r), **kw)
             return
         _foydalanuvchiga(t, YONALTIRDIM_SHOSHILINCH if shosh else YONALTIRDIM)
         bosh = (f"{SHOSHILINCH_SARLAVHA} — bot javob bermadi, foydalanuvchiga «mutaxassis tekshiradi» deyildi. "
                 "Javobingizni shu yerga yozing." if shosh else
                 "🤖 Bot javob topa olmadi — foydalanuvchiga «mutaxassisga yo'naltirildi» deyildi. Javobingizni shu yerga yozing.")
-        if t.fayl_turi == 'ovoz' and t.savol:
-            bosh += f"\n\n🎤 Ovozli xabar matni: «{t.savol[:500]}»"
-        from .yordam import belgili
-        belgili('sendMessage', 'text', bosh + _egaga_ilova(r), **_mavzu_kw(t.murojaat))  # guruhda ega belgilanadi
+        belgili('sendMessage', 'text', bosh + ovoz + _egaga_ilova(r), **kw)  # guruhda ega belgilanadi
     except telegram.TelegramXatosi as e:
         log.warning("Agent: yo'naltirish xabari yuborilmadi: %s", e)
 
@@ -799,7 +815,7 @@ def navbatni_ishla(soni=2):
                 t.savol = ''
                 AgentTaklif.objects.filter(id=t.id).update(holat=AgentTaklif.Holat.RAD, savol='', xato="tushunarsiz ovoz")
                 if avto:
-                    _aniqlashtir(t, OVOZ_TUSHUNARSIZ)
+                    _aniqlashtir(t, OVOZ_TUSHUNARSIZ, nusxa_kerak_emas=True)
                 continue
             r = (tahlil(t.savol, salon_konteksti(t.murojaat) + suhbat_konteksti(t) + (OVOZ_ESLATMA if ovoz else ''), rasm=rasm)
                  if (t.savol.strip() or rasm) else Natija())
@@ -814,7 +830,7 @@ def navbatni_ishla(soni=2):
         rasmli = t.fayl_turi == 'rasm'
         if r.tushunarsiz and avto:
             AgentTaklif.objects.filter(id=t.id).update(holat=AgentTaklif.Holat.RAD, xato=RASM_BELGI if rasmli else "tushunarsiz xabar")
-            _aniqlashtir(t, RASM_TUSHUNARSIZ if rasmli else ANIQLASHTIR)
+            _aniqlashtir(t, RASM_TUSHUNARSIZ if rasmli else ANIQLASHTIR, nusxa_kerak_emas=not rasmli)
             continue
         if r.tashqari and avto and not _suhbat_davomi(t):
             AgentTaklif.objects.filter(id=t.id).update(holat=AgentTaklif.Holat.RAD, xato="mavzudan tashqari")
