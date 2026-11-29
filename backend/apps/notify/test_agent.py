@@ -783,6 +783,12 @@ class AvtoRejimTests(AgentAsos):
         self.assertEqual(so_rov.full_url, agent.STT_URL)
         self.assertIn(b'gpt-transcribe', so_rov.data)
         self.assertIn(b'OGG', so_rov.data)
+        # kutilgan til va atamalar — xizmat hujjatidagi maydonlarda (atamalar `prompt` da emas)
+        RN = bytes([13, 10, 13, 10])  # maydon nomi va qiymati orasidagi bo'sh qator
+        for maydon in (b'name="languages[]"' + RN + b'uz', b'name="languages[]"' + RN + b'ru',
+                       b'name="keywords[]"' + RN + b'kassa'):
+            self.assertIn(maydon, so_rov.data)
+        self.assertNotIn(b'name="prompt"', so_rov.data)
         t.refresh_from_db()
         self.assertEqual((t.savol, t.holat), ('PIN esimdan chiqdi, tel [raqam]', AgentTaklif.Holat.YUBORILDI))
         model = json.loads(self.urlopen.call_args_list[1][0][0].data)['messages'][1]['content']
@@ -821,6 +827,30 @@ class AvtoRejimTests(AgentAsos):
         self.assertIsNotNone(ovoz.javob_berildi)
         self.assertEqual(agent.javobsiz_savollar(), [])
 
+    def test_ovoz_sorovi_rad_etilsa_soddaroq_sorov(self):
+        # xizmat til kodini yoki maydonni tanimasa (HTTP 400) — avvalgi so'rov shakli bilan qayta; boshqa xato — xato
+        def rad(kod):
+            return urllib.error.HTTPError(agent.STT_URL, kod, 'x', None, io.BytesIO(
+                json.dumps({'error': {'message': 'Unsupported language code: uz'}}).encode()))
+        tayyor = mock.MagicMock()
+        tayyor.__enter__.return_value.read.return_value = json.dumps({'text': 'Kassa ochilmayapti'}).encode()
+        self.urlopen.side_effect = [rad(400), tayyor]
+        with self.assertLogs('apps.notify.agent', level='WARNING'):
+            self.assertEqual(agent.ovozni_matnga(b'OGG'), 'Kassa ochilmayapti')
+        ikkinchi = self.urlopen.call_args_list[1][0][0].data
+        self.assertIn(b'name="prompt"', ikkinchi)
+        self.assertNotIn(b'name="languages[]"', ikkinchi)
+        self.urlopen.side_effect = [rad(400), rad(400)]
+        with self.assertLogs('apps.notify.agent', level='WARNING'), self.assertRaises(agent.AgentXatosi):
+            agent.ovozni_matnga(b'OGG')
+        self.urlopen.side_effect = [rad(401)]
+        with self.assertRaises(agent.AgentXatosi):
+            agent.ovozni_matnga(b'OGG')
+        # boshqa yozuvda yozib olingan gap «bo'sh» emas — yordamchiga boradi
+        self.assertFalse(agent.ovoz_manosiz('Касса очилмаяпти'))
+        self.assertFalse(agent.ovoz_manosiz('کاسسا اوچیلمایاپتی'))
+        self.assertTrue(agent.ovoz_manosiz('...'))
+
     def test_manosiz_ovozga_javob_bermaydi(self):
         # serverda: 3 soniyalik ma'nosiz ovozga bot dastur imkoniyatlarini sanab javob berdi — yozib olish xizmati
         # shovqinda o'ziga berilgan ishora so'zlarini qaytargan
@@ -842,8 +872,9 @@ class AvtoRejimTests(AgentAsos):
             agent.navbatni_ishla()
         # yozib olish ikki marta: ishora so'zlari qaytgach — bir marta ishorasiz; AI ga savol bo'lib bormadi
         self.assertEqual(self.urlopen.call_count, 2)
-        self.assertIn(b'name="prompt"', self.urlopen.call_args_list[0][0][0].data)
-        self.assertNotIn(b'name="prompt"', self.urlopen.call_args_list[1][0][0].data)
+        self.assertIn(b'name="keywords[]"', self.urlopen.call_args_list[0][0][0].data)
+        self.assertNotIn(b'name="keywords[]"', self.urlopen.call_args_list[1][0][0].data)
+        self.assertIn(b'name="languages[]"', self.urlopen.call_args_list[1][0][0].data)
         self.assertNotIn('zakaz', ' '.join(jurnal.output))  # jurnalga mazmun emas, faqat uzunlik yoziladi
         self.assertEqual([kw['text'] for kw in self.foyd('sendMessage')], [agent.OVOZ_TUSHUNARSIZ])
         self.assertEqual([kw for kw in self.chaqiruvlar('sendMessage') if kw['chat_id'] == GURUH], [])  # egaga «javob bering» yo'q

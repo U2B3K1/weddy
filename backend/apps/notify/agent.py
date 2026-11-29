@@ -172,28 +172,57 @@ def xabar_fayli(m):
     return None
 
 
+# Yozib olish so'rovi (OpenAI hujjati, speech-to-text, `gpt-transcribe`): kutilgan til — `languages[]`, uchraydigan
+# atamalar — `keywords[]` (ilgari atamalar `prompt` da ketardi: u yozuv haqida erkin izoh uchun, atamalar ro'yxati emas —
+# qisqa ovozda xizmat shu ro'yxatni qaytarib yuborardi; til umuman ko'rsatilmas edi). Xizmat tanimagan maydonni yoki til
+# kodini rad etadi (HTTP 400) — shunda keyingi, soddaroq so'rov yuboriladi.
+STT_TILLAR = ('uz', 'ru')
+STT_SOZLAR = ('Libosa',) + tuple(s.strip() for s in STT_ISHORA.split(':', 1)[1].split(','))
+
+
+def _stt_sorovlari(ishora):
+    """So'rov maydonlari — ustuvorlik tartibida (oldingisi 400 bilan rad etilsa, keyingisi)."""
+    tillar = [('languages[]', t) for t in STT_TILLAR]
+    if not ishora:
+        return [tillar, []]
+    return [tillar + [('keywords[]', s) for s in STT_SOZLAR], [('prompt', STT_ISHORA)]]
+
+
 def ovozni_matnga(mazmun, ishora=True):
     """Ovozli xabar → matn (OpenAI `OPENAI_STT_MODEL`). Xatoda AgentXatosi (kalit matnga chiqmaydi).
-    `ishora=False` — `STT_ISHORA` so'zlarisiz: juda qisqa ovozda xizmat savol o'rniga shu so'zlarni qaytarib yuboradi."""
-    chegara = '----libosa' + uuid.uuid4().hex
-    qismlar = [f'--{chegara}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
-               for k, v in (('model', settings.OPENAI_STT_MODEL),) + ((('prompt', STT_ISHORA),) if ishora else ())]
-    qismlar.append((f'--{chegara}\r\nContent-Disposition: form-data; name="file"; filename="ovoz.ogg"\r\n'
-                    'Content-Type: audio/ogg\r\n\r\n').encode())
-    tana = b''.join(qismlar) + mazmun + f'\r\n--{chegara}--\r\n'.encode()
-    req = urllib.request.Request(STT_URL, data=tana, headers={
-        'Content-Type': f'multipart/form-data; boundary={chegara}', 'Authorization': f'Bearer {settings.OPENAI_API_KEY}'})
-    try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            return str(json.loads(r.read()).get('text') or '').strip()
-    except urllib.error.HTTPError as e:
+    `ishora=False` — atamalarsiz: juda qisqa ovozda xizmat savol o'rniga shu so'zlarni qaytarib yuborishi mumkin."""
+    sorovlar = _stt_sorovlari(ishora)
+    for i, maydonlar in enumerate(sorovlar):
+        chegara = '----libosa' + uuid.uuid4().hex
+        qismlar = [f'--{chegara}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+                   for k, v in [('model', settings.OPENAI_STT_MODEL)] + maydonlar]
+        qismlar.append((f'--{chegara}\r\nContent-Disposition: form-data; name="file"; filename="ovoz.ogg"\r\n'
+                        'Content-Type: audio/ogg\r\n\r\n').encode())
+        tana = b''.join(qismlar) + mazmun + f'\r\n--{chegara}--\r\n'.encode()
+        req = urllib.request.Request(STT_URL, data=tana, headers={
+            'Content-Type': f'multipart/form-data; boundary={chegara}', 'Authorization': f'Bearer {settings.OPENAI_API_KEY}'})
         try:
-            tavsif = str((json.loads(e.read()).get('error') or {}).get('message', ''))[:200]
-        except Exception:  # noqa: BLE001
-            tavsif = ''
-        raise AgentXatosi(f'Ovoz: HTTP {e.code} {_KALIT.sub("[kalit]", tavsif)}'.strip())
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
-        raise AgentXatosi(f"Ovoz: ulanib bo'lmadi ({type(e).__name__})")
+            with urllib.request.urlopen(req, timeout=60) as r:
+                javob = json.loads(r.read())
+            matn = str(javob.get('text') or '').strip()
+            if ovoz_manosiz(matn) and not ovoz_salomi(matn):
+                # Sababni ajratish uchun (mazmun yozilmaydi): qaysi so'rov, xizmat qaysi tilni aniqladi, nechta belgi qaytdi
+                tillar = ','.join(str(t.get('code', '?')) for t in javob.get('languages') or [] if isinstance(t, dict))
+                log.warning("Agent: ovoz yozib olindi, lekin matn shubhali: so'rov %d/%d%s, aniqlangan til: %s, %d belgi",
+                            i + 1, len(sorovlar), '' if ishora else ' (atamalarsiz)', tillar or "yo'q", len(matn))
+            return matn
+        except urllib.error.HTTPError as e:
+            try:
+                tavsif = str((json.loads(e.read()).get('error') or {}).get('message', ''))[:200]
+            except Exception:  # noqa: BLE001
+                tavsif = ''
+            xato = f'Ovoz: HTTP {e.code} {_KALIT.sub("[kalit]", tavsif)}'.strip()
+            if e.code == 400 and i + 1 < len(sorovlar):  # maydon yoki til kodi rad etildi — soddaroq so'rov
+                log.warning('Agent: %s — soddaroq so\'rov bilan qayta', xato)
+                continue
+            raise AgentXatosi(xato)
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+            raise AgentXatosi(f"Ovoz: ulanib bo'lmadi ({type(e).__name__})")
 
 
 _ISHORA_SOZLARI = frozenset(re.findall(r"[a-zа-яё']+", STT_ISHORA.lower()))
@@ -203,7 +232,8 @@ def ovoz_manosiz(matn):
     """Ovozdan yozib olingan matn ishonchsizmi: bo'sh yoki deyarli faqat `STT_ISHORA` so'zlaridan iborat. Shovqin yoki
     ma'nosiz ovozda yozib olish xizmati o'ziga berilgan ishora so'zlarini («zakaz, bron, avans…») qaytarib yuboradi —
     serverda bot shunday «savol»ga dastur imkoniyatlarini sanab javob bergan."""
-    sozlar = re.findall(r"[a-zа-яё']+", re.sub("[ʻʼ’‘`]", "'", (matn or '').lower()))
+    # so'z — har qanday yozuvda (ilgari faqat lotin va kirill sanalardi: boshqa yozuvda yozib olingan gap «bo'sh» chiqardi)
+    sozlar = re.findall(r"[^\W\d_]+(?:'[^\W\d_]+)?", re.sub("[ʻʼ’‘`]", "'", (matn or '').lower()))
     ishora = [s for s in sozlar if s in _ISHORA_SOZLARI]
     return not sozlar or (len(ishora) >= 3 and len(ishora) >= 0.7 * len(sozlar))
 
