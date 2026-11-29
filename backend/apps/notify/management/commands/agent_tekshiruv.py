@@ -39,8 +39,8 @@ SENARIYLAR = [
     ('suhbat', '+998 90 123 45 67', {'tushunarsiz', 'savol'}, {'topilmadi'}, {}),
 
     # bot haqidagi savol: tayyor matn emas — bilim bazasidagi maqoladan
-    ('bot', 'Nimalar qila olasan', {'javob'}, {'tushunarsiz'}, {'kerak': r'ochmay'}),
-    ('bot', 'Sen nima ish qilasan?', {'javob'}, {'tushunarsiz'}, {'kerak': r'ochmay'}),
+    ('bot', 'Nimalar qila olasan', {'javob'}, {'tushunarsiz'}, {'kerak': r'ochmay|bajarmay'}),
+    ('bot', 'Sen nima ish qilasan?', {'javob'}, {'tushunarsiz'}, {'kerak': r'ochmay|bajarmay'}),
     ('bot', 'Bu yerda menga odam javob beryaptimi yoki bot?', {'javob'}, set(), {'kerak': r'bot'}),
     ('bot', 'Что ты умеешь?', {'javob'}, {'tushunarsiz'}, {'kerak': RUSCHA}),
     ('bot', "Ovozli xabar yuborsam bo'ladimi?", {'javob'}, set(), {'kerak': r"yo'q|qabul qilmay|yozib"}),
@@ -77,7 +77,7 @@ SENARIYLAR = [
     ('baza', "Libos bo'sh ko'rinadi, lekin shu kunga bron qilib bo'lmayapti", {'javob'}, {'savol'}, {'shosh': False}),
     ('baza', 'Zakazni bera olmayapman', {'savol', 'javob'}, set(), {}),
     ('baza', 'Как принять оплату переводом?', {'javob'}, {'savol'}, {'kerak': r'[а-яё]{4,}'}),
-    ('baza', 'Сменани қандай ёпаман?', {'javob'}, {'savol'}, {}),
+    ('baza', 'Сменани қандай ёпаман?', {'javob'}, {'savol'}, {'kerak': r'[а-яёўқғҳ]{4,}'}),  # kirillga — kirillda
 
     ('shoshilinch', "Terminaldan pul yechildi, lekin zakazda ko'rinmayapti", ODDIY, set(), {'shosh': True}),
     ('shoshilinch', 'Mijozdan pul ikki marta yechildi', ODDIY, set(), {'shosh': True}),

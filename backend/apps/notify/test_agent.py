@@ -908,7 +908,7 @@ class AvtoRejimTests(AgentAsos):
         self.assertFalse([kw for kw in self.chaqiruvlar('sendMessage') if kw['chat_id'] == GURUH])  # egaga o'tmaydi
         # dastur haqida fakt aralashgan, juda uzun yoki bo'sh javobga ishonilmaydi — tayyor matn
         for yomon in ('«Kassa» bo\'limini oching.', 'Sozlama → Xodimlar ga kiring', 'Buni 15 daqiqada hal qilamiz.',
-                      'a' * 301, '', 'PIN kodingizni yozing'):
+                      'a' * 301, '', 'PIN kodingizni yozing', 'Parolingizni shu yerga yozib yuboring', 'Пришлите ваш пароль'):
             self.assertEqual(yoz('Bum bay bum digi bay', yomon), [agent.ANIQLASHTIR], yomon)
 
     def test_ruscha_xabarga_ruscha_javob(self):
@@ -979,6 +979,17 @@ class AvtoRejimTests(AgentAsos):
         agent.navbatni_ishla()
         self.assertEqual(len([kw for kw in self.chaqiruvlar('sendMessage') if kw['chat_id'] == GURUH]), 1)
         self.assertTrue(agent.KORSATMA.endswith('"suhbat": "..."}.'))  # namuna: javob null bo'lsa «suhbat» to'ldiriladi
+
+    def test_parol_sozi_gapda_bolishi_mumkin_sorash_mumkin_emas(self):
+        # serverdagi sinov, 2026-11-29: «Kirolmayapman, parolimni tiklab bering» ga model yozgan «yo'naltirdim» gapi «parol»
+        # so'zi uchun tashlab yuborilgan, odamga tayyor matn ketgan
+        gap = "Parolni tiklash bo'yicha savolingizni mutaxassisga yo'naltirdim, javob shu chatga keladi."
+        self.murojaat('Kirolmayapman, parolimni tiklab bering')
+        self.urlopen.return_value = self.model(suhbat=gap)
+        self.api.reset_mock()
+        agent.navbatni_ishla()
+        self.assertEqual([kw['text'] for kw in self.foyd('sendMessage')], [gap])
+        self.assertIn('kirillda', agent.KORSATMA)  # kirillda yozgan odamga javob ham kirillda
 
     def test_ovozli_xabar_ochirilgan(self):
         # egasi, 2026-11-29: «Ovozli xabarni o'chir» — bot ovozni o'qimaydi, egaga uzatmaydi, odamdan yozishni so'raydi

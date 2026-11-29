@@ -310,6 +310,11 @@ ANIQ_SAVOL_MAKS = 300   # aniqlashtiruvchi savol uzunligi
 # fakt bo'lmasligi kerak: tugma/bo'lim nomi («…»), yo'l (→) yoki raqam uchrasa — ishonilmaydi, tayyor matn ketadi.
 SUHBAT_JAVOB_MAKS = 300  # (`SUHBAT_MAKS` — boshqa narsa: oldingi suhbatdan olinadigan savollar soni)
 _SUHBAT_FAKT = re.compile(r'[«»→\d]')
+# sirni SO'RASH (parol/PIN/kodni yozing, yuboring…) — so'zning o'zi emas
+_SIR_SOZI = r"\b(?:parol|pin|kod|sms|парол|пин|код|смс)\w*"
+_SIR_FEL = r"(?:yozing|yuboring|ayting|kiriting|bering|напишите|пришлите|отправьте|сообщите|введите|назовите)"
+_SIR_ORALIQ = r"(?:\s+\w+){0,3}\s+"
+_SIR_SORASH = re.compile(_SIR_SOZI + _SIR_ORALIQ + _SIR_FEL + "|" + _SIR_FEL + _SIR_ORALIQ + _SIR_SOZI, re.I)
 _MUTAXASSIS = re.compile(r'mutaxassis|мутахассис|специалист', re.I)  # «yo'naltirdim» gapida shu so'z bo'lishi shart
 XULOSA_MAKS = 300       # mutaxassis uchun xulosa
 _SIR = re.compile(r'\bpin\b|parol|sms|karta\w*\s+raqam|pasport|kirish kodi|tasdiqlash kodi|пин|парол|номер\w*\s+карт|паспорт|код из', re.I)  # bot buni so'ramaydi
@@ -424,8 +429,9 @@ KORSATMA = ("Siz Libosa (kelin liboslari salonlari uchun dastur) qo'llab-quvvatl
             "maqolalari (raqam, savol, javob), Libosa Akademiyasi darslari (kod, haqiqiy vaziyat, ilovadagi joy, natija, "
             "maslahat) va foydalanuvchi savoli beriladi. Savollar ko'pincha mujmal vaziyatdan keladi: avval vaziyatni "
             "tushuning (qaysi bosqich, kim, nima xato ketdi), so'ng maqolalar va darslarni bog'lab javob bering. "
-            "Savolga FAQAT maqolalar va darslardagi ma'lumot asosida, foydalanuvchi yozgan tilda (o'zbekcha lotin yoki kirill, "
-            "ruscha — ruscha; tugma va bo'lim nomlarini ilovadagidek o'zbekcha qoldiring), xushmuomala va qisqa (1–4 gap) javob yozing; kerak bo'lsa qadamlarni "
+            "Savolga FAQAT maqolalar va darslardagi ma'lumot asosida, foydalanuvchi yozgan tilda va yozuvda (o'zbekcha lotinda "
+            "yozgan bo'lsa — lotinda, o'zbekcha kirillda yozgan bo'lsa — javobning o'zi ham kirillda, ruscha — ruscha; tugma va "
+            "bo'lim nomlarini ilovadagidek lotinda qoldiring), xushmuomala va qisqa (1–4 gap) javob yozing; kerak bo'lsa qadamlarni "
             "ketma-ket ayting. Maqolalarda yo'q narsani — tugma, bo'lim nomi, muddat, narx, imkoniyatni — qo'shmang "
             "va taxmin qilmang. Maqolalar savolga javob bermasa, "
             "shikoyat yoki shaxsiy masala bo'lsa — javob null. «manbalar» — javobda foydalangan maqolalar raqamlari. "
@@ -626,7 +632,7 @@ def tahlil(savol, kontekst='', rasm=None):
     suhbat = natija.get('suhbat')
     suhbat = ' '.join(suhbat.split()) if isinstance(suhbat, str) else ''
     if (not 0 < len(suhbat) <= SUHBAT_JAVOB_MAKS or _SUHBAT_FAKT.search(suhbat) or AYLANMA.search(suhbat)
-            or _SIR.search(suhbat)):
+            or _SIR_SORASH.search(suhbat)):
         suhbat = ''
     if natija.get('tushunarsiz') is True and not (isinstance(matn, str) and matn.strip()):
         return Natija(tushunarsiz=True, suhbat=suhbat)

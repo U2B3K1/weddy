@@ -179,6 +179,17 @@ Asbob natijasi AI xizmatiga (tashqi server) yuboriladi, shuning uchun unda **hec
 
 Mijoz ismi va telefoni — egasi qaroriga ko'ra yuborilishi mumkin (15-bo'lim, 1-savol).
 
+### 7.3. Xodimlar haqidagi ma'lumot
+
+Egasi savoli (2026-11-29): «Salon hodimi salon rahbari yoki boshqa hodimlar malumotini bilishi mumkinmi?» — **yo'q.**
+
+- Xodimlar haqida ma'lumot beradigan asbob **yo'q** — rahbar uchun ham (rahbar xodimlarni ilovada, Sozlama → «Xodimlar» da
+  ko'radi; bu bo'lim ilovada ham faqat rahbarga ochiq).
+- Bot hech kimga aytmaydi: boshqa xodimning (shu jumladan rahbarning) telefoni, PIN kodi, Telegrami, bonusi, sotuvlari.
+- Boshqa asboblar natijasida hamkasbning **faqat ismi** uchrashi mumkin — ilovada ham ko'rinadigan joylarda: zakazni kim
+  rasmiylashtirgani, smenani kim ochgani. Bundan ortig'i qaytarilmaydi.
+- Xodim o'zi haqida so'rasa (masalan, bonusi) — bot ilovaning qaysi bo'limidan ko'rishni aytadi; summani o'zi aytmaydi.
+
 ## 8. Xavfsizlik
 
 ### 8.1. Asosiy tamoyil
