@@ -916,7 +916,7 @@ function Bank({ onZakaz }) {
             yozing — farq o'zi hisoblanadi. Komissiya avtomatik «Bank komissiyasi» xarajati bo'lib yoziladi.</span></p>
           <button type="button" disabled={!ozgarganlar.length || band} onClick={saqla}>Solishtirishni saqlash</button>
         </div>
-        {xabar.matn && <p className={xabar.turi === 'xato' ? 'xato' : 'malumot'} role="status">{xabar.matn}</p>}
+        {xabar.matn && <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`} role="status">{xabar.matn}</p>}
       </section>
       {/* Nima uchun kerak — egasi tushunishi uchun oddiy tilda; farq chiqsa — har usulning to'lovlar tarixi */}
       <section className="blok kassa-panel" aria-label="To'lovlar tarixi">

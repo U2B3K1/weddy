@@ -9,12 +9,7 @@ import NavIkona from '../components/NavIkona'
 import Tasma from '../components/Tasma'
 import TolovTanlov, { ChekKorish, ChekMaydoni, UsulTanlov } from '../components/TolovTanlov'
 import { IjaraSana, Muhr } from '../components/Varaq'
-import {
-  bekorHisobi, bekorQilish, berish, chegirmaMiqdori, chegirmaOlibTashla, chegirmaSora, mijozOzgartir, primerkaBelgila, primerkaOzgartir, promokodOlibTashla, promokodQolla, qarzTolash, qaytarish, sanaKochirish, som, sozlamalar, tayyorChegirmalar,
-  saqlangan, tolovQabul, tolovTuzat, xatoMatni, zakazAksessuarOchir, zakazAksessuarQosh, zakazSonlari, zakazTafsilot, zakazTarixi, zakazlarSahifa,
-  boshAksessuarlar, boshLiboslar, libosAlmashtirish, salonchilar, zakazSalonchi,
-  sanaMatni,
-} from '../api'
+import { bekorHisobi, bekorQilish, berish, boshAksessuarlar, boshLiboslar, chegirmaMiqdori, chegirmaOlibTashla, chegirmaSora, libosAlmashtirish, mijozOzgartir, primerkaBelgila, primerkaOzgartir, promokodOlibTashla, promokodQolla, qarzTolash, qaytarish, salonchilar, sanaKochirish, sanaMatni, saqlangan, som, sozlamalar, tayyorChegirmalar, telefonMatni, tolovQabul, tolovTuzat, xatoMatni, zakazAksessuarOchir, zakazAksessuarQosh, zakazlarSahifa, zakazSalonchi, zakazSonlari, zakazTafsilot, zakazTarixi } from '../api'
 import SummaInput from '../components/SummaInput'
 import KpiFiltr from '../components/KpiFiltr'
 import { Sahifalash } from '../components/Sahifalash'
@@ -145,8 +140,8 @@ export function ZakazJadvali({ royxat, onOch }) {
                   {/* qatorni bosish kartani ochadi; telefon — alohida, telefon ilovasiga (faol zakazda) */}
                   {z.telefon && (QONGIROQ.includes(z.holat) ? (
                     <a className="qongiroq-matn" href={`tel:${z.telefon}`} aria-label={`${z.mijoz} — qo'ng'iroq qilish`}
-                      onClick={(e) => e.stopPropagation()}><NavIkona nom="telefon" />{z.telefon}</a>
-                  ) : <small>{z.telefon}</small>)}
+                      onClick={(e) => e.stopPropagation()}><NavIkona nom="telefon" />{telefonMatni(z.telefon)}</a>
+                  ) : <small>{telefonMatni(z.telefon)}</small>)}
                 </td>
                 <td className="ijara-katak">
                   <IjaraSana dan={z.olib_ketish} gacha={z.qaytarish} />
@@ -543,7 +538,7 @@ function Karta({ id, amal, onOrqaga, onKassa }) {
           <span className="zk-rasm">{z.libos_qatorlari[0]?.rasm ? <img src={z.libos_qatorlari[0].rasm} alt="" /> : <LibosSiluet />}</span>
           <span className="zk-matn">
             <b>{z.mijoz}</b>
-            {z.mijoz !== z.telefon && <a href={`tel:${z.telefon}`}><NavIkona nom="telefon" />{z.telefon}</a>}
+            {z.mijoz !== z.telefon && <a href={`tel:${z.telefon}`}><NavIkona nom="telefon" />{telefonMatni(z.telefon)}</a>}
             <span><NavIkona nom="katalog" />{z.libos_qatorlari.map((p) => p.nomi).join(', ') || '—'}</span>
             <span><NavIkona nom="kalendar" />Olib ketish: {sanaMatni(z.olib_ketish)}</span>
             <span><NavIkona nom="kalendar" />Qaytarish: {sanaMatni(z.qaytarish)}</span>
@@ -653,7 +648,7 @@ function Karta({ id, amal, onOrqaga, onKassa }) {
       </section>
       <div className="karta-ong">
       {xabar.matn && (
-        <p className={xabar.turi === 'xato' ? 'xato' : 'malumot'} role={xabar.turi === 'xato' ? 'alert' : 'status'}>
+        <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`} role={xabar.turi === 'xato' ? 'alert' : 'status'}>
           {xabar.matn}{' '}
           {xabar.turi === 'xato' && (
             <SmenaTugma kod={xabar.kod} onKassa={onKassa}
@@ -727,7 +722,11 @@ function Karta({ id, amal, onOrqaga, onKassa }) {
         {z.zaloglar.map((g) => (
           <div key={g.id} className="tolov-qator">
             <span className="tolov-nom"><b>Garov {g.yorliq}</b><small>{g.turi_nomi}{g.tavsif ? `, ${g.tavsif}` : ''}</small></span>
-            <span className="tolov-summa zalog-holat">{g.turi === 'pul' && g.summa ? `${som(g.summa)}, ` : ''}{g.holat_nomi.toLowerCase()}</span>
+            {/* jarimaga ushlangan qismi alohida: «1 000 000, qaytarildi» deyilsa, mijozga hammasi qaytgandek ko'rinardi */}
+            <span className="tolov-summa zalog-holat">{g.ushlandi > 0
+              ? (g.ushlandi >= g.summa ? `${som(g.summa)}, jarimaga ushlandi`
+                : `${som(g.summa - g.ushlandi)} qaytarildi, ${som(g.ushlandi)} jarimaga ushlandi`)
+              : <>{g.turi === 'pul' && g.summa ? `${som(g.summa)}, ` : ''}{g.holat_nomi.toLowerCase()}</>}</span>
           </div>
         ))}
         <button type="button" className="ikkinchi kichik" aria-expanded={tarixOchiq} onClick={tarixniAlmashtir}>

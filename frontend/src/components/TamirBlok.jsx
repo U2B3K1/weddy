@@ -30,7 +30,7 @@ export default function TamirBlok({ libosId, rahbar, onOzgardi }) {
     <details className="amal tamir">
       <summary>Ta'mir jurnali ({royxat.length}){ochiq ? ' · hozir ta\'mirda' : ''}</summary>
       <div className="stack">
-        {xabar.matn && <p className={xabar.turi === 'xato' ? 'xato' : 'malumot'}>{xabar.matn}</p>}
+        {xabar.matn && <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`}>{xabar.matn}</p>}
 
         {ochiq ? (
           <div className="stack">

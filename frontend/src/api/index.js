@@ -407,6 +407,8 @@ export const xatoMatni = (e, standart = "Serverda xatolik yuz berdi. Sahifani ya
 export const sanaMatni = (s) => (s ? String(s).slice(0, 10).split('-').reverse().join('.') : '')
 // Brauzerdan qat'i nazar bir xil ko'rinish: 2 400 000 so'm (hujjatlardagi matn bilan mos)
 export const guruhla = (n) => String(Math.round(Number(n || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
+// Telefon bir xil ko'rinishda: +998 90 555 12 34 (kvitansiya, kassa, zakaz kartasi); yashirilgan raqam o'zgarmaydi
+export const telefonMatni = (t) => { const m = /^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/.exec(t || ''); return m ? `+998 ${m[1]} ${m[2]} ${m[3]} ${m[4]}` : (t || '') }
 export const som = (n) => `${guruhla(n)} so'm`
 
 export default api

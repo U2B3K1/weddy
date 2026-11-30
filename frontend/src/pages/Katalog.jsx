@@ -65,6 +65,15 @@ const olchamTartib = (a, b) => (Number.isNaN(+a) - Number.isNaN(+b)) || (+a - +b
 // «i» matnlari: qo'shish va tahrirlash formalarida bir xil
 const ZALOG_INFO = "Libos berilganda mijozdan olinadigan garov. Berishda pul garovi summasiga shu son o'zi qo'yiladi. Libos butun qaytsa, garov to'liq qaytariladi; jarima bo'lsa, avval shundan ushlanadi."
 const TANNARX_INFO = "Libosni sotib olishga ketgan pul. Faqat rahbarga ko'rinadi. «Libos samaradorligi» hisobotidagi qoplash (tushum ÷ tannarx) va yetkazib beruvchiga qarz shundan hisoblanadi."
+// Juda kichik narx (masalan, 5 so'm) odatda nol tushib qolgani — saqlashni to'xtatmaydi, faqat ko'zga tashlanadi
+// (jonli sinov, 2026-11-30: «5» yozilib, libos 5 so'mlik bo'lib qoldi)
+function KichikNarx({ f }) {
+  const kichik = [['ijara_narxi', 'ijara narxi'], ['tannarx', 'tannarx'], ['zalog', 'garov']]
+    .filter(([k]) => Number(f[k]) > 0 && Number(f[k]) < 1000).map(([, nom]) => nom)
+  if (!kichik.length) return null
+  return <p className="ogoh-matn" role="status">Juda kichik summa: {kichik.join(', ')} 1 000 so'mdan kam. Nol tushib qolmadimi?</p>
+}
+
 const TOLANDI_INFO = "Yetkazib beruvchiga hozir berilgan pul. Bo'sh qoldirsangiz — tannarx to'liq to'langan deb yoziladi; kamroq yozsangiz, qolgani unga qarz bo'lib turadi. Bu pul kassadan chiqmaydi."
 const holatSinfi = (h) => ({ bosh: 'bron', tamirda: 'qarz', tozalashda: 'vaqtinchalik', tasdiq_kutilmoqda: 'vaqtinchalik' }[h] || 'qaytarildi')
 const HOLAT = {
@@ -177,7 +186,7 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi }) {
       {/* Bo'lim boshidagi xulosa (kanvas «25 ta libos · bugun 14 tasi bo'sh») */}
       {faol.length > 0 && <BoshXulosa>{`${faol.length} ta libos · ${tayyor} tasi ijaraga tayyor${mijozda ? `, ${mijozda} tasi mijozda` : ''}`}</BoshXulosa>}
       {/* libos ochiq bo'lsa xabar uning ichida chiqadi — tugmalar pastda, tepadagi xabar ko'rinmay qolardi */}
-      {xabar.matn && tanlangan === null && <p className={xabar.turi === 'xato' ? 'xato' : 'malumot'}>{xabar.matn}</p>}
+      {xabar.matn && tanlangan === null && <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`}>{xabar.matn}</p>}
 
       {/* Katalog holati bir qarashda (maket uslubi): kartalar — holat filtri, yana bosilsa «Faol liboslar» */}
       <section className="dash-kpi libos-kpi kpi-filtrlar" aria-label="Liboslar ko'rsatkichlari">
@@ -398,7 +407,7 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi }) {
                   <h3><b>{l.artikul}</b> {l.nomi}</h3>
                   <button type="button" className="ikkinchi kichik" onClick={() => setTanlangan(null)}>Yopish</button>
                 </div>
-                {xabar.matn && <p className={xabar.turi === 'xato' ? 'xato' : 'malumot'} role="status">{xabar.matn}</p>}
+                {xabar.matn && <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`} role="status">{xabar.matn}</p>}
                 <Tafsilot key={l.id}
                   l={l} rahbar={rahbar} fil={fil} ybs={ybs} kats={libosKats} onRasm={yukla} onZakaz={onZakaz}
                   onSaqla={(b, ok = "O'zgartirildi.") => bajar(() => libosOzgartir(l.id, b), ok)}
@@ -683,6 +692,7 @@ function LibosForma({ kats, rahbar, ybs = [], onYuborish, onBekor, olchamlar = [
             </label>
           )}
         </div>
+        <KichikNarx f={f} />
         {qoplash != null && (
           <p className="lf-qoplash"><Belgi nom="tushum" className="tugma-ikon" />O'zini oqlashi: taxminan {qoplash} ta ijarada (tannarx ÷ ijara narxi)</p>
         )}
@@ -825,6 +835,7 @@ function OmmaviyForma({ kats, rahbar, onYuborish, onBekor, serverXato = '' }) {
             </label>
           )}
         </div>
+        <KichikNarx f={f} />
         <p className="malumot">
           {darhol ? "Liboslar darhol katalogga chiqadi. Keyin har birining narxini alohida o'zgartirish mumkin."
             : rahbar ? "Ijara narxi va tannarx kiritilmasa, liboslar «Tasdiq kutmoqda» ro'yxatiga tushadi — narxni har biriga keyin kiritasiz."

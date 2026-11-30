@@ -54,7 +54,7 @@ export default function LibosSanogi() {
   }
   return (
     <div className="stack sanoq-sahifa">
-      {xabar.matn && <p className={xabar.turi === 'xato' ? 'xato' : 'malumot'}>{xabar.matn}</p>}
+      {xabar.matn && <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`}>{xabar.matn}</p>}
       {natija && <Natija s={natija} />}
       <section className="sanoq-holat">
         <span className="sanoq-nuqta yopiq" aria-hidden="true" />

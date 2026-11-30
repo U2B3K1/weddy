@@ -383,7 +383,7 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
   const oraliqBosh = bandlik && sanaTayyor
     ? bandlik.filter((l) => l.holat === 'bosh' && l.bronlar.every((b) => b.band_gacha < dan || b.dan > gacha)).length : null
   const qadamIzoh = [sanaTayyor ? `${sanaMatniQisqa(dan)} – ${sanaMatniQisqa(gacha)} · ${kunlar(dan, gacha)} kun` : 'olib ketish va qaytarish',
-    tanlangan.length ? `${tanlangan.length} ta libos tanlandi` : "bo'shlari ko'rsatiladi", 'telefon, garov, saqlash']
+    tanlangan.length ? `${tanlangan.length} ta libos tanlandi` : "bo'shlari ko'rsatiladi", 'telefon va saqlash']
   const davom = qadam === 2 ? () => { setXabar(''); setQadam(3) } : saqlash
   return (
     <div className="stack">
@@ -647,11 +647,12 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
           <h3 className="yz-varaq-nom"><NavIkona nom="hujjat" className="tugma-ikon" />Zakaz varaqasi</h3>
           <VaraqSana dan={dan} gacha={gacha} />
           {/* kanvas: tanlangan kunlar uchun bo'sh liboslar */}
-          {oraliqBosh != null && (
-            <p className={`yz-bosh${oraliqBosh ? '' : ' yoq'}`}>{oraliqBosh
+          {/* joy oldindan band qilinadi: sana tanlanganda qator paydo bo'lib, «Davom etish» tugmasini pastga surardi
+              (jonli sinov, 2026-11-30 — tugma bosilmay qoldi) */}
+          <p className={`yz-bosh${oraliqBosh === 0 ? ' yoq' : ''}`} style={oraliqBosh == null ? { visibility: 'hidden' } : undefined}
+            aria-hidden={oraliqBosh == null || undefined}>{oraliqBosh
               ? `${sanaMatniQisqa(dan)} – ${sanaMatniQisqa(gacha)} uchun ${oraliqBosh} ta libos bo'sh`
-              : "Bu kunlarga bo'sh libos yo'q — boshqa sana tanlang"}</p>
-          )}
+              : oraliqBosh === 0 ? "Bu kunlarga bo'sh libos yo'q — boshqa sana tanlang" : "Kunlarni tanlang"}</p>
           <div className="zakaz-tugmalar">
             <button disabled={!sanaTayyor} onClick={() => { setXabar(''); setQadam(2) }}>Davom etish — liboslarni tanlash</button>
           </div>
@@ -669,7 +670,8 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
               <span><b>{tanlangan[0].nomi}</b><small>{[tanlangan[0].artikul, tanlangan[0].kategoriya, tanlangan[0].olcham && `o'lcham ${tanlangan[0].olcham}`].filter(Boolean).join(' · ')}</small></span>
             </div>
           )}
-          {mijozNomi && qadam === 3 && <p className="yz-kimga">Mijoz: <b>{mijozNomi}</b></p>}
+          {/* 3-qadamda qator doim turadi — ism yozilganda paydo bo'lib, «Zakazni saqlash» ni pastga surardi */}
+          {qadam === 3 && <p className="yz-kimga">Mijoz: <b>{mijozNomi || '—'}</b></p>}
           <div className={`yz-sanalar${qadam === 2 ? ' quti' : ''}`}>
             <div><span>Olib ketish</span><b>{sanaUzun(dan)}</b></div>
             <div><span>Qaytarish</span><b>{sanaUzun(gacha)}</b></div>

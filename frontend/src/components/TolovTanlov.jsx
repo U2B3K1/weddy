@@ -75,13 +75,15 @@ export default function TolovTanlov({ maks, summa, onSumma, usul, onUsul, foizla
       <label>{yorliq} (maks. {som(maks)})
         <SummaInput value={summa} onChange={(e) => onSumma(e.target.value)} aria-invalid={n > maks || undefined} />
       </label>
-      {n > maks && <p className="xato tolov-tanlov-xato" role="alert">Qoldiqdan oshib ketdi — eng ko'pi {som(maks)}.</p>}
       <div className="pos-tez" role="group" aria-label="Tezkor summa">
         {tez.map(([k, nom, qiymat]) => (
           <button key={k} type="button" className="ikkinchi kichik" aria-pressed={n === qiymat} onClick={() => onSumma(String(qiymat))}>{nom}</button>
         ))}
       </div>
       {!usulsiz && <UsulTanlov usul={usul} onUsul={onUsul} />}
+      {/* tugmalar ostida: summa maydoni ostida chiqqanda tezkor va usul tugmalarini pastga surardi — bosilgan joyga
+          boshqa tugma tushib qolardi (jonli sinov, 2026-11-30: «Terminal» o'rniga «To'liq» bosildi) */}
+      {n > maks && <p className="xato tolov-tanlov-xato" role="alert">Qoldiqdan oshib ketdi — eng ko'pi {som(maks)}.</p>}
     </div>
   )
 }

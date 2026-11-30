@@ -122,7 +122,7 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
     return (
       <div className="pos kassa-tel kassa-uy">
         <span className={`ku-smena${s.ochiq ? ' ochiq' : ''}`}><i aria-hidden="true" />{s.ochiq ? 'Smena ochiq' : 'Smena yopiq'}</span>
-        {xabar.matn && <p className={xabar.turi === 'xato' ? 'xato' : 'malumot pos-xabar'}>{xabar.matn}</p>}
+        {xabar.matn && <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`} role={xabar.turi === 'xato' ? 'alert' : 'status'}>{xabar.matn}</p>}
         {kutayotgan}
         <section className="blok tb-karta ku-naqd" aria-label="Kassadagi naqd">
           <h3><NavIkona nom="kassa" />Kassadagi naqd</h3>
@@ -162,7 +162,7 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
   if (!s.pul_oladi) {
     return (
       <div className="pos">
-        {xabar.matn && <p className={xabar.turi === 'xato' ? 'xato' : 'malumot pos-xabar'}>{xabar.matn}</p>}
+        {xabar.matn && <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`} role={xabar.turi === 'xato' ? 'alert' : 'status'}>{xabar.matn}</p>}
         {kutayotgan}
         {bolim === 'yangi' ? yangiZakaz : (
           <section className="blok pos-bosh">
@@ -185,7 +185,7 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
         onChiq={() => ochOyna('chiqish')} onYop={() => ochOyna('yopish')} onHisobot={() => onBolim('hisobot')} />
       {kutayotgan}
       {xabar.matn && xabar.bolim === bolim && (  // eski xabar boshqa bo'limga o'tganda qolib ketmasin
-        <p className={xabar.turi === 'xato' ? 'xato' : 'malumot pos-xabar'}>
+        <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`} role={xabar.turi === 'xato' ? 'alert' : 'status'}>
           {xabar.matn}{' '}
           {xabar.turi === 'xato' && (
             <SmenaTugma kod={xabar.kod} onKassa={() => ochOyna('ochish')}
@@ -903,7 +903,8 @@ function HisobSatrlari({ qatorlar }) {
 // Xarajat (kanvas): chapda modda plitkalari (belgi bilan) va izoh; o'ngda summa, klaviatura, «kassada naqd → yozilgandan keyin»;
 // ostida bugungi xarajatlar. Summa kassadagi naqddan oshsa — yozib bo'lmaydi.
 function XarajatPOS({ s, rahbar, onYuborish }) {
-  const [modda, setModda] = useState('transport')
+  // modda oldindan tanlanmaydi: «Transport» tanlangan holda ochilardi va xodim tanlamay yozsa noto'g'ri moddaga tushardi
+  const [modda, setModda] = useState('')
   const [moddalar, setModdalar] = useState([])
   useEffect(() => {
     xarajatModdalari().then((m) => setModdalar(m.filter((x) => !x.standart || KASSA_MODDALARI.includes(x.kod)))).catch(() => {})
@@ -914,6 +915,7 @@ function XarajatPOS({ s, rahbar, onYuborish }) {
   const n = Number(summa) || 0
   const kop = n > naqd
   const nom = moddalar.find((m) => m.kod === modda)?.nomi || 'Xarajat'
+  const yetishmaydi = [!modda && 'modda', !(n > 0) && 'summa'].filter(Boolean)
   const bugungi = (s.harakatlar || []).filter((h) => h.tur === 'xarajat')
   return (
     <>
@@ -937,8 +939,9 @@ function XarajatPOS({ s, rahbar, onYuborish }) {
           <Klaviatura qiymat={summa} onOzgar={setSumma} />
           <HisobSatrlari qatorlar={[['Kassada naqd', naqd], ['Yozilgandan keyin', naqd - n]]} />
           {kop && <p className="xato">Kassadagi naqddan ko'p bo'lishi mumkin emas.</p>}
-          <button className="pos-tugma" disabled={!(n > 0) || kop}
-            onClick={() => onYuborish({ modda, summa: n, izoh }).then((ok) => ok && (setSumma(''), setIzoh('')))}>
+          {!kop && yetishmaydi.length > 0 && <p className="malumot r2-sabab">Tanlang: {yetishmaydi.join(', ')}</p>}
+          <button className="pos-tugma" disabled={yetishmaydi.length > 0 || kop}
+            onClick={() => onYuborish({ modda, summa: n, izoh }).then((ok) => ok && (setSumma(''), setIzoh(''), setModda('')))}>
             {n > 0 ? `${guruhla(n)} so'm xarajatni yozish` : 'Xarajatni yozish'}
           </button>
           {!rahbar && <p className="izoh-q"><NavIkona nom="yordam" className="tugma-ikon" /><span>Xodim yozgan xarajat rahbar tasdiqlaguncha «kutilmoqda» bo'lib turadi.</span></p>}
@@ -1171,7 +1174,7 @@ function YopilganSmenalar() {
               )}
             </div>
           </div>
-          {xabar.matn && <p className={xabar.turi === 'xato' ? 'xato' : 'malumot'} role="status">{xabar.matn}</p>}
+          {xabar.matn && <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`} role="status">{xabar.matn}</p>}
           {royxat && korinadi.length === 0 && <p className="malumot">{farqli ? "Farq bilan yopilgan smena yo'q." : "Smena yo'q."}</p>}
           {korinadi.length > 0 && (
             <Sahifali royxat={korinadi} hajm={10} kalit={`${farqli}|${xodim}`}>{(qism) => (

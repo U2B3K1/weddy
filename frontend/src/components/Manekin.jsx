@@ -142,7 +142,7 @@ export default function Manekin({ sarlavha, faylNomi = 'manekin', qatlamlar, onY
         <p className="malumot">
           {qatlamlar.length > 1 ? 'Qatlamni tanlang, so\'ng ' : ''}barmoq yoki sichqoncha bilan suring; ikki barmoq yoki g'ildirak bilan kattalashtiring.
         </p>
-        {xabar.matn && <p className={xabar.turi === 'xato' ? 'xato' : 'malumot'}>{xabar.matn}</p>}
+        {xabar.matn && <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`}>{xabar.matn}</p>}
         <div className="qator">
           <button type="button" disabled={!ozgarganlar.some(Boolean)} onClick={saqla}>Joylashuvni saqlash</button>
           <button type="button" className="ikkinchi" onClick={() => yangila(() => qatlamlar[faol].standart || { x: 0, y: 0, k: 1 })}>Standart holat</button>

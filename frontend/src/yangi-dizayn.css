@@ -2825,3 +2825,18 @@
 .ilova .obuna-tolovlar input { max-width: 140px; }
 .ilova .obuna-tolovlar .ot-yopiq > :not(.qator) { opacity: .55; }
 .ilova .obuna-tolovlar .ot-yopiq .ot-summa { text-decoration: line-through; }
+
+/* Amal natijasi xabari («Libos qo'shildi», «Xarajat yozildi» yoki xato) — sozlamadagi `.soz-xabar` kabi aniq yorliq:
+   oldin mayda kulrang `.malumot` matni edi va xodim saqlandimi-yo'qmi sezmasdi (jonli sinov, 2026-11-30) */
+.ilova .amal-xabar { display: block; width: fit-content; max-width: 100%; margin: 0 0 12px; padding: 10px 16px; border-radius: 12px;
+  border: 1px solid rgba(98, 212, 163, .35); background: rgba(13, 18, 27, .92); color: var(--yaxshi); font-size: 14px; font-weight: 600;
+  text-align: left; }
+.ilova .amal-xabar.xato { border-color: rgba(240, 128, 137, .45); color: var(--xavf); }
+
+/* libos formasida juda kichik narx ogohlantirishi (saqlashni to'xtatmaydi) */
+.ilova .ogoh-matn { margin: 8px 0 0; color: var(--ogoh); font-size: 13px; font-weight: 600; }
+
+/* Kvitansiya/shartnoma jadval sarlavhalari: ilovaning qorong'i jadval uslubi (och kulrang, mayda) oq qog'ozda
+   o'qilmay qolardi (jonli sinov, 2026-11-30) — hujjatda qora, qalin, och fonda */
+.ilova .hujjat-oyna .hujjat th, .hujjat th { color: #000; background: #ececec; font-size: 13px; font-weight: 700;
+  text-transform: none; letter-spacing: 0; opacity: 1; }

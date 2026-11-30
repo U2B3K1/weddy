@@ -81,7 +81,7 @@ export default function AksessuarBolimi({ rahbar }) {
         </button>
       </BoshAmal>
       {/* aksessuar ochiq bo'lsa xabar uning ichida chiqadi */}
-      {xabar.matn && joriyId == null && <p className={xabar.turi === 'xato' ? 'xato' : 'malumot'}>{xabar.matn}</p>}
+      {xabar.matn && joriyId == null && <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`}>{xabar.matn}</p>}
       {kats?.length === 0 && (
         <p className="ogohlantirish">Aksessuar kategoriyasi yo'q{rahbar ? ": «Liboslar» bo'limidagi «Kategoriyalar» tugmasi orqali turi «Aksessuar» bo'lgan kategoriya yarating." : '. Rahbar kategoriya yaratishi kerak.'}</p>
       )}
@@ -219,7 +219,7 @@ function Tafsilot({ id, rahbar, bajar, ybs = [], xabar, onYop }) {
         <TasdiqOyna sarlavha={surov.sarlavha} matn={surov.matn} tugma={surov.tugma}
           onYop={() => setSurov(null)} onTasdiq={() => { const x = surov; setSurov(null); amal(x.fn, x.ok) }} />
       )}
-      {xabar.matn && <p className={`aks-xabar ${xabar.turi === 'xato' ? 'xato' : 'malumot'}`} role="status">{xabar.matn}</p>}
+      {xabar.matn && <p className={`aks-xabar amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`} role="status">{xabar.matn}</p>}
       <div className="aks-t-bosh">
         {a.rasm_katta ? <img className="aks-rasm" src={a.rasm_katta} alt={a.nomi} /> : <span className="aks-plitka katta" aria-hidden="true">{a.kod}</span>}
         <div>

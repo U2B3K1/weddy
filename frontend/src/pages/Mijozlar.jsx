@@ -5,7 +5,7 @@ import Tasma from '../components/Tasma'
 import KpiFiltr from '../components/KpiFiltr'
 import { BoshAmal } from '../components/BoshJoy'
 import { HAFTA, OYLAR, bugunIso, isoOch, kunlarSoni, ustun } from '../components/kalendar/sana'
-import { mijozKarta, mijozOzgartir, mijozQoraRoyxat, mijozSonlari, mijozlarSahifa, sanaMatni, som, xatoMatni } from '../api'
+import { mijozKarta, mijozlarSahifa, mijozOzgartir, mijozQoraRoyxat, mijozSonlari, sanaMatni, som, telefonMatni, xatoMatni } from '../api'
 import { ZAKAZ_HOLATLARI } from '../nomlar'
 
 const MANBA = { instagram: 'Instagram', telegram: 'Telegram', tavsiya: 'Tavsiya', salonchi: 'Salonchi', boshqa: 'Boshqa' }
@@ -23,7 +23,6 @@ const KORSATKICHLAR = [
     izoh: (s) => (s.qarzdor > 0 ? `jami ${som(s.qarz_jami)}` : "qarz yo'q") },
 ]
 // «+998942153650» → «+998 94 215 36 50» (boshqa ko'rinishdagi raqam o'zgarmaydi)
-const telefonMatni = (t) => { const m = /^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/.exec(t || ''); return m ? `+998 ${m[1]} ${m[2]} ${m[3]} ${m[4]}` : (t || '') }
 const OLCHAMLAR = [['kokrak', "Ko'krak"], ['bel', 'Bel'], ['son', 'Son'], ['boy', "Bo'y"], ['oyoq_olchami', 'Oyoq kiyim']]
 const holatSinfi = (h) => ({ vaqtinchalik: 'vaqtinchalik', chegirma_kutilmoqda: 'vaqtinchalik', bron: 'bron', berildi: 'berildi', qaytarildi: 'qarz', yopildi: 'qaytarildi', bekor: 'qarz' }[h] || 'bron')
 const boshHarf = (m) => (m.fio || '').trim().charAt(0).toUpperCase() || '#'
@@ -399,7 +398,7 @@ function Karta({ id, rahbar, onOrqaga, onZakaz, onYangiZakaz }) {
       </div>
 
       <div className="karta-ong">
-        {xabar.matn && <p className={xabar.turi === 'xato' ? 'xato' : 'malumot'}>{xabar.matn}</p>}
+        {xabar.matn && <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`}>{xabar.matn}</p>}
         {/* kanvas «Keyingi ish»: eng yaqin faol zakaz — qachon, qancha qoldiq */}
         {keyingi && (
           <section className="blok mijoz-keyingi" aria-label="Keyingi ish">

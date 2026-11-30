@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import Tasdiq from '../components/Tasdiq'
-import { boglandim, boshEkran, chegirmaMiqdori, chegirmaQaror, guruhla, qarzdorlar, sanaMatni, som, xarajatQaror, xatoMatni, zakazlarRoyxat, zakazTafsilot } from '../api'
+import { boglandim, boshEkran, chegirmaMiqdori, chegirmaQaror, guruhla, qarzdorlar, sanaMatni, som, telefonMatni, xarajatQaror, xatoMatni, zakazlarRoyxat, zakazTafsilot } from '../api'
 import SummaInput from '../components/SummaInput'
 import { Belgi, Qatorlar } from '../components/ZakazQatorlari'
 import KpiFiltr from '../components/KpiFiltr'
@@ -234,7 +234,7 @@ function Eslatma({ e, onZakaz, onBajarildi }) {
   return (
     <div className={`tasdiq-qator ${e.boglangan ? 'bajarilgan' : ''}`}>
       <div className="tasdiq-matn">
-        <b><button className="havola" onClick={() => onZakaz(e.zakaz_id)}>#{e.raqam}</button> {e.mijoz || 'Mijoz'} · <a href={`tel:${e.telefon}`}>{e.telefon}</a></b>
+        <b><button className="havola" onClick={() => onZakaz(e.zakaz_id)}>#{e.raqam}</button> {e.mijoz || 'Mijoz'} · <a href={`tel:${e.telefon}`}>{telefonMatni(e.telefon)}</a></b>
         <small>{e.matn}</small>
       </div>
       <div className="tasdiq-tugmalar">

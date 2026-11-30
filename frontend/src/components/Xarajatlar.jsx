@@ -83,7 +83,7 @@ export default function Xarajatlar() {
         <KpiFiltr nom="Tasdiq kutmoqda" son={guruhla(kutayotgan.reduce((s, x) => s + x.summa, 0))} ikon="soat" rang="sariq"
           izoh={kutayotgan.length ? `${kutayotgan.length} ta · jamiga kirmagan` : "kutayotgani yo'q"} />
       </section>
-      {xabar.matn && <p className={`${xabar.turi === 'xato' ? 'xato' : 'malumot'} r2-xabar`} role="status">{xabar.matn}</p>}
+      {xabar.matn && <p className={`amal-xabar r2-xabar${xabar.turi === 'xato' ? ' xato' : ''}`} role="status">{xabar.matn}</p>}
 
       <div className="xarajat-ikki">
         <div className="sanoq-ustun">

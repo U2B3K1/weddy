@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import NavIkona from '../components/NavIkona'
 import Tasma from '../components/Tasma'
 import Oyna from '../components/Oyna'
-import { guruhla, salonchi, salonchiOzgartir, salonchiQosh, salonchilar, xatoMatni } from '../api'
+import { guruhla, salonchi, salonchilar, salonchiOzgartir, salonchiQosh, telefonMatni, xatoMatni } from '../api'
 import KpiFiltr from '../components/KpiFiltr'
 import { BoshAmal } from '../components/BoshJoy'
 import { Belgi } from '../components/ZakazQatorlari'
@@ -11,7 +11,6 @@ import { OYLAR } from '../components/kalendar/sana'
 // 4.6: salonchilar (makiyaj ustalari) bazasi. Komissiya berilmaydi — faqat statistika.
 // Kanvas (MijozSalonchiShisha): rahbarga — 3 ko'rsatkich, chapda «Kim ko'p mijoz olib keladi» reytingi, o'ngda tanlangan salonchi
 // (statistika, aloqa, olib kelgan mijozlari). Sotuvchiga — faqat ro'yxat; bosilsa tahrir oynasi. Qo'shish va tahrir — `Oyna` da.
-const telefonMatni = (t) => { const m = /^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/.exec(t || ''); return m ? `+998 ${m[1]} ${m[2]} ${m[3]} ${m[4]}` : (t || '') }
 const BOSH_FORMA = { ism: '', telefon: '', instagram: '', salon_nomi: '', manzil: '', izoh: '' }
 const boshHarf = (ism) => String(ism || '?').trim().split(/\s+/).slice(0, 2).map((s) => s.charAt(0).toUpperCase()).join('')
 const kunOy = (s) => { if (!s) return '—'; const [, m, d] = String(s).split('-'); return `${Number(d)} ${OYLAR[Number(m) - 1].slice(0, 3).toLowerCase()}` }
@@ -56,7 +55,7 @@ export default function Salonchilar({ rahbar }) {
       <BoshAmal>
         <button type="button" className="bosh-tugma" onClick={() => setOyna('yangi')}><NavIkona nom="qosh" className="tugma-ikon" />Salonchi qo'shish</button>
       </BoshAmal>
-      {xabar.matn && <p className={xabar.turi === 'xato' ? 'xato' : 'malumot'} role="status">{xabar.matn}</p>}
+      {xabar.matn && <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`} role="status">{xabar.matn}</p>}
       {rahbar && (
         <section className="dash-kpi libos-kpi yb-kpi" aria-label="Salonchilar ko'rsatkichlari">
           <KpiFiltr nom="Salonchilar" son={tartib.length} ikon="foiz" rang="tilla" izoh={`${faollar} faol · ${tartib.length - faollar} nofaol`} />

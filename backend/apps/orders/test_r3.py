@@ -313,6 +313,15 @@ class HujjatlarTests(Base):
         q = dalolatnoma(z)['zaloglar'][0]
         self.assertEqual((q['holat'], q['ushlab_qolindi'], q['qaytarilgan']), ('Jarimaga ushlab qolindi', 1_000_000, None))
 
+    def test_zakaz_kartasida_garovdan_ushlangan_qism(self):
+        # jonli sinov, 2026-11-30: karta «1 000 000, qaytarildi» derdi — aslida 200 000 jarimaga ushlangan
+        z = self.zakaz(dan=kun(0), gacha=kun(1))
+        self.tolov(z, Tolov.Tur.AVANS, 3_000_000)
+        libos_berish(salon=self.salon, xodim=self.xodim, zakaz=z, zaloglar=[PUL])
+        libos_qaytarish(salon=self.salon, xodim=self.xodim, zakaz=z, jarima=200_000)
+        g = self.api().get(f'/api/zakazlar/{z.id}/').json()['zaloglar'][0]
+        self.assertEqual((g['summa'], g['ushlandi']), (1_000_000, 200_000))
+
     def test_shartnoma_zalog_olinmagan_libos_zalogi(self):
         Libos.objects.filter(id=self.libos.id).update(zalog=700_000)
         z = self.zakaz()

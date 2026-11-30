@@ -315,9 +315,7 @@ class ZakazTafsilotView(APIView):
                           'vaqt': t.vaqt, 'tuzatsa_boladi': _tuzatsa_boladimi(t),
                           'chek': bool(t.chek), 'xodim_id': t.xodim_id}  # o'tkazma cheki: rahbar va yozgan xodim ko'radi
                          for t in z.tolovlar.select_related('xodim', 'smena').order_by('vaqt', 'id')],
-            'zaloglar': [{'id': g.id, 'turi': g.turi, 'turi_nomi': g.get_turi_display(), 'holat': g.holat,
-                          'holat_nomi': g.get_holat_display(), 'summa': g.summa,
-                          'tavsif': g.tavsif, 'yorliq': g.yorliq} for g in z.zaloglar.all()],
+            'zaloglar': _zalog_qatorlari(z, akt),
             # dona_id — qaytarishda yo'qolgan donani belgilash uchun (C-10)
             'aksessuar_qatorlari': [{'id': a.id, 'dona_id': a.dona_id, 'nomi': a.dona.aksessuar.nomi, 'yorliq': a.dona.yorliq,
                                      'narx': a.narx} for a in z.aksessuarlar.all()],
@@ -627,6 +625,23 @@ class QarzdorlarView(APIView):
             'qarzdorlar': qarzdorlar, 'qarz_jami': sum(q['qarz'] for q in qarzdorlar),
             'qoldiq_kutilmoqda': kutilmoqda, 'qoldiq_jami': sum(k['qoldiq'] for k in kutilmoqda),
         })
+
+
+def _zalog_qatorlari(z, akt):
+    """Zakaz kartasidagi garov qatorlari. Jarima pul garovlaridan tartib bilan ushlanadi (rental.libos_qaytarish,
+    dalolatnoma ham shunday): ushlangan qismi `ushlandi` da — karta «1 000 000, qaytarildi» deb yozmasin
+    (jonli sinov, 2026-11-30: aslida 800 000 qaytgan, 200 000 jarimaga ushlangan edi)."""
+    ushlash = akt.ushlab_qolingan if akt else 0
+    qatorlar = []
+    for g in z.zaloglar.all():
+        ushlandi = 0
+        if g.turi == Zalog.Turi.PUL and g.qaytarilgan and ushlash:
+            ushlandi = min(ushlash, g.summa)
+            ushlash -= ushlandi
+        qatorlar.append({'id': g.id, 'turi': g.turi, 'turi_nomi': g.get_turi_display(), 'holat': g.holat,
+                         'holat_nomi': g.get_holat_display(), 'summa': g.summa, 'ushlandi': ushlandi,
+                         'tavsif': g.tavsif, 'yorliq': g.yorliq})
+    return qatorlar
 
 
 def _tuzatsa_boladimi(t):

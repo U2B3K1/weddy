@@ -53,7 +53,7 @@ export default function YetkazibBeruvchilar() {
       <BoshAmal>
         <button type="button" className="bosh-tugma" onClick={() => setOyna(true)}><NavIkona nom="qosh" className="tugma-ikon" />Yetkazib beruvchi qo'shish</button>
       </BoshAmal>
-      {xabar.matn && joriyId == null && <p className={xabar.turi === 'xato' ? 'xato' : 'malumot'}>{xabar.matn}</p>}
+      {xabar.matn && joriyId == null && <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`}>{xabar.matn}</p>}
       <section className="dash-kpi libos-kpi yb-kpi" aria-label="Yetkazib beruvchilar ko'rsatkichlari">
         <KpiFiltr nom="Yetkazib beruvchilar" son={royxat?.length ?? '—'} ikon="yuk" rang="tilla" izoh={`${jamiLibos} libos · ${jamiDona} dona aksessuar`} />
         <KpiFiltr nom="Ularga qarzimiz" son={guruhla(jamiQarz)} ikon="hamyon" rang="pushti" xavf={jamiQarz > 0} izoh={qarzdor.length ? `${qarzdor.length} tasiga` : "hech kimga qarz yo'q"} />
@@ -113,7 +113,7 @@ function Tafsilot({ id, bajar, xabar, onYop }) {
   const tolovlar = toliq.tolov ? d.tolovlar : d.tolovlar.slice(0, SONI.tolov)
   return (
     <section className="blok yb-tafsilot" aria-label={`${d.nomi} hisobi`}>
-      {xabar.matn && <p className={`aks-xabar ${xabar.turi === 'xato' ? 'xato' : 'malumot'}`} role="status">{xabar.matn}</p>}
+      {xabar.matn && <p className={`aks-xabar amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`} role="status">{xabar.matn}</p>}
       <div className="aks-t-bosh">
         <span className="aks-plitka katta" aria-hidden="true"><Belgi nom="libos" className="tugma-ikon" /></span>
         <div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { hujjat, sanaMatni, som, xatoMatni } from '../api'
+import { hujjat, sanaMatni, som, telefonMatni, xatoMatni } from '../api'
 
 // Shartnoma, kvitansiya va garov dalolatnomasi (FT-10.2, FT-7.4). «Chop etish» brauzerning chop etish oynasini
 // ochadi — u yerdan printerga yuborish yoki PDF sifatida saqlash mumkin.
@@ -31,11 +31,11 @@ export default function Hujjat({ zakazId, tur, onYop }) {
                 <b>Salon:</b> {h.salon.yuridik_nom}<br />
                 {h.salon.stir && <>STIR: {h.salon.stir}<br /></>}
                 {h.salon.manzil && <>{h.salon.manzil}<br /></>}
-                {h.salon.telefon}
+                {h.salon.telefon && <>Tel.: {telefonMatni(h.salon.telefon)}</>}
               </td>
               <td>
                 <b>Mijoz:</b> {h.mijoz.fio || '________________'}<br />
-                Tel.: {h.mijoz.telefon}<br />
+                Tel.: {telefonMatni(h.mijoz.telefon)}<br />
                 Olib ketish: {sanaMatni(h.olib_ketish)}<br />
                 Qaytarish: {sanaMatni(h.qaytarish)}
               </td>

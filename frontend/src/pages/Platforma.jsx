@@ -128,7 +128,7 @@ function Panel({ bolim, onChiqish }) {
 
   return (
     <div className="stack">
-      {xabar.matn && <p className={xabar.turi === 'xato' ? 'xato' : 'malumot'}>{xabar.matn}</p>}
+      {xabar.matn && <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`}>{xabar.matn}</p>}
 
       {bolim === 'telegram' && sozlamalar && <TelegramSozlama s={sozlamalar} bajar={bajar} />}
 
