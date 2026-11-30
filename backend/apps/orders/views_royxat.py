@@ -200,6 +200,9 @@ BUGUN_FILTRLARI = {
     # sotuvchi kechqurun ertangi liboslarni tayyorlaydi (tozalash, dazmol)
     'ertaga_olib': lambda qs: qs.filter(olib_ketish=_ertaga(), holat__in=OLIB_KETILMAGAN),
     'ertaga_qaytar': lambda qs: qs.filter(qaytarish=_ertaga(), holat=Zakaz.Holat.BERILDI),
+    # olib ketish kuni o'tgan, mijoz kelmagan bron: libos band turibdi, pul (avans) olingan bo'lishi mumkin — rahbar
+    # mijoz bilan gaplashib, zakazni beradi yoki bekor qiladi (Dashboard «Diqqat talab»; Zakazlar ro'yxatidagi qizil belgi)
+    'olib_ketilmagan': lambda qs: qs.filter(olib_ketish__lt=timezone.localdate(), holat__in=OLIB_KETILMAGAN),
 }
 ROYXAT_KESIMI = 200   # ?sahifa siz eski (massiv) javob shuncha qator bilan cheklanadi
 SAHIFA_STANDART, SAHIFA_MAX = 50, 200

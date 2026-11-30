@@ -29,12 +29,14 @@ YAQIN_HOLATLAR = (Zakaz.Holat.VAQTINCHALIK, Zakaz.Holat.CHEGIRMA_KUTILMOQDA, Zak
 
 
 def _kunlik_tushum(salon, boshi, oxiri, filial):
-    """Har kun uchun tushum (kassa usuli) — kunlar yig'indisi `reports.foyda(...)['tushum']` ga teng."""
+    """Har kun uchun kirgan pul (kassa usuli): avans, qoldiq va jarimalar — kunlar yig'indisi
+    `reports.foyda(...)['tushum'] + ['jarimalar']` ga teng. Jarima ham kiradi: «Bu oy qancha ishladim», «Bugun kirdi»
+    va «Oylik foyda» dagi «Kirgan pul» ham uni o'z ichiga oladi — grafik ular bilan bir xil raqam ko'rsatsin."""
     T = Tolov.Tur
     q = Tolov.objects.filter(reports.tolov_filiali(filial), salon=salon)
     kun = {}
     for r in (q.filter(vaqt__date__range=(boshi, oxiri)).annotate(k=TruncDate('vaqt')).values('k')
-              .annotate(kirim=Sum('summa', filter=Q(tur__in=[T.AVANS, T.QOLDIQ])),
+              .annotate(kirim=Sum('summa', filter=Q(tur__in=[T.AVANS, T.QOLDIQ, T.JARIMA])),
                         vozvrat=Sum('summa', filter=Q(tur=T.VOZVRAT)))):
         kun[r['k']] = (r['kirim'] or 0) - (r['vozvrat'] or 0)
     for r in (q.filter(tasdiq=Tolov.Tasdiq.KELMADI, tur__in=[T.AVANS, T.QOLDIQ], tasdiq_vaqti__date__range=(boshi, oxiri))
@@ -83,6 +85,8 @@ class DashbordPanelView(APIView):
         oldin_kunlar = _kunlik_tushum(salon, oldin_boshi, oldin_oxiri, filial)
         hozir_f = reports.foyda(salon, boshi, bugun, filial)
         oldin_f = reports.foyda(salon, oldin_boshi, oldin_oxiri, filial)
+        hozir_kirdi = hozir_f['tushum'] + hozir_f['jarimalar']  # grafik bilan bir xil: avans, qoldiq va jarimalar
+        oldin_kirdi = oldin_f['tushum'] + oldin_f['jarimalar']
 
         # Liboslar holati (faol liboslar): mijozda — berilgan zakazdagi, bo'sh — qolgan «bo'sh» holatdagilar
         from apps.catalog.views import mijozdagi_liboslar
@@ -132,8 +136,8 @@ class DashbordPanelView(APIView):
             'kun': kun, 'dan': boshi, 'gacha': bugun, 'oldingi': {'dan': oldin_boshi, 'gacha': oldin_oxiri},
             'tushum': {'kunlar': [{'sana': boshi + timedelta(days=i), 'summa': s, 'oldingi': oldin_kunlar[i]}
                                   for i, s in enumerate(hozir_kunlar)],
-                       'jami': hozir_f['tushum'], 'oldingi_jami': oldin_f['tushum'],
-                       'ozgarish_foiz': _foiz(hozir_f['tushum'], oldin_f['tushum'])},
+                       'jami': hozir_kirdi, 'oldingi_jami': oldin_kirdi,
+                       'ozgarish_foiz': _foiz(hozir_kirdi, oldin_kirdi)},
             'zakazlar': {'soni': hozir_f['zakazlar_soni'], 'oldingi': oldin_f['zakazlar_soni'],
                          'ozgarish_foiz': _foiz(hozir_f['zakazlar_soni'], oldin_f['zakazlar_soni'])},
             'mijozlar': {'jami': mijoz_q.count(), 'yangi': yangi_m, 'oldingi_yangi': oldin_m,

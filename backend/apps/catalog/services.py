@@ -60,6 +60,9 @@ def libos_qoshish(*, salon, xodim, artikul, nomi, kategoriya, olcham='', rang=''
             raise KatalogXatosi('Artikul kiriting.')
         # sozlama qatori qulflanadi: ikki xodim bir vaqtda qo'shsa ham bir xil raqam olmaydi
         artikul = keyingi_artikul(salon, type(soz).objects.select_for_update().get(id=soz.id))
+    # katta-kichik harf farq qilmaydi (tahrirlashdagi kabi): «TEST-002» bor bo'lsa «test-002» ham qo'shilmaydi
+    if Libos.objects.filter(salon=salon, artikul__iexact=artikul).exists():
+        raise KatalogXatosi(f'«{artikul}» artikuli salonda allaqachon bor.')
     try:
         with transaction.atomic():
             libos = Libos.objects.create(
@@ -112,7 +115,9 @@ def liboslarni_ommaviy_qoshish(*, salon, xodim, kategoriya, prefiks, dan, gacha,
         tannarx = None  # sotuvchi tannarx kirita olmaydi
     darhol = rahbar and ijara_narxi > 0 and tannarx is not None
     holat = Libos.Holat.BOSH if darhol else Libos.Holat.TASDIQ_KUTILMOQDA
-    bor = set(Libos.objects.filter(salon=salon, artikul__in=artikullar).values_list('artikul', flat=True))
+    # katta-kichik harf farq qilmaydi: «a12» bor bo'lsa «A12» o'tkazib yuboriladi
+    mavjud = {a.lower() for a in Libos.objects.filter(salon=salon).values_list('artikul', flat=True)}
+    bor = {a for a in artikullar if a.lower() in mavjud}
     yangi = [a for a in artikullar if a not in bor]
     if not yangi:
         raise KatalogXatosi(f"{artikullar[0]}–{artikullar[-1]} oralig'idagi hamma artikul salonda allaqachon bor.")

@@ -47,6 +47,12 @@ class OmmaviyQoshishTests(KatalogBase):
         r = self.yubor(self.rahbar)
         self.assertEqual(r.status_code, 409)
         self.assertIn('allaqachon bor', r.json()['detail'])
+        # kichik harfda bor artikul ham o'tkazib yuboriladi
+        Libos.objects.filter(artikul='LB103').update(artikul='lb103x')
+        Libos.objects.filter(artikul='LB104').update(artikul='lb104')
+        d = self.yubor(self.rahbar).json()
+        self.assertEqual((d['qoshildi'], d['otkazildi']), (1, ['LB100', 'LB101', 'LB102', 'LB104']))
+        self.assertFalse(Libos.objects.filter(artikul='LB104').exists())
 
     def test_bosh_nol_xonasi_saqlanadi_va_tartib_togri(self):
         self.assertEqual(oraliq_artikullari('LB', 8, 11, 3), ['LB008', 'LB009', 'LB010', 'LB011'])

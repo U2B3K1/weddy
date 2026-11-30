@@ -641,7 +641,7 @@ function Sharshara({ K, chiqdi, F, oyNom, jarima }) {
   const quyi = F < 0 ? -Math.ceil(-F / qadam) * qadam : 0
   const f = (v) => Math.round(((v - quyi) / (yuqori - quyi)) * 1000) / 10
   const belgilar = []
-  for (let v = quyi; v <= yuqori + 1; v += qadam) belgilar.push({ b: f(v), m: mlnQ(v), asos: v === 0 })
+  for (let v = quyi; v <= yuqori + qadam / 2; v += qadam) belgilar.push({ b: f(v), m: mlnQ(v), asos: v === 0 })  // `+ 1` emas: nol oyda shkala 0–1
   const ulush = ulushlar(bosqich.map(([, v]) => v).concat(Math.max(F, 0)), K)
   let tepa = K
   const ustunlar = [{ nom: 'Kirdi', ulush: '100%', past: f(0), boy: f(K) - f(0), tepa: f(K), m: mlnQ(K), tur: 'kirdi' }]
@@ -710,7 +710,10 @@ function FoydaOylar({ oylik, oy, joriy, onOy, grafikRef }) {
   const yop = (d) => `${d} L${X1},${nolY} L${X0},${nolY} Z`
   const tanI = toliq.findIndex((o) => o.oy === oy)
   const panjara = []
-  for (let v = quyi; v <= yuqori + 1; v += qadam) panjara.push(v)
+  // `+ qadam / 2` — kasr xatosiga chidam; ilgari `+ 1` edi: hamma oy nol bo'lganda shkala 0–1 bo'lib, chiziqlar
+  // grafikdan yuqoriga chiqib, tepadagi kartaning ustiga tushardi
+  for (let v = quyi; v <= yuqori + qadam / 2; v += qadam) panjara.push(v)
+  const bosh = toliq.every((o) => !kirdi(o) && !o.sof_foyda)
   const oyQisqa = (o) => OYLAR[Number(o.slice(5, 7)) - 1]
   return (
     <div className="fy-pastki">
@@ -721,7 +724,8 @@ function FoydaOylar({ oylik, oy, joriy, onOy, grafikRef }) {
         </div>
         <p className="malumot">{tanI >= 0 ? `${OyTanlash.nomi(oy)} ajratilgan — boshqa oyni tepadagi tugmalar yoki jadvaldan tanlang.`
           : 'Joriy oy hali tugamagani uchun grafikda yo\'q — to\'liq oylardan birini tanlang.'}</p>
-        {toliq.length < 2 ? <p className="malumot">Grafik uchun kamida ikki to'liq oy kerak.</p> : (
+        {toliq.length < 2 ? <p className="malumot">Grafik uchun kamida ikki to'liq oy kerak.</p>
+          : bosh ? <p className="malumot">Bu oylarda hali pul kirmagan — grafik birinchi to'liq oy tugagach chiqadi.</p> : (
           <figure className="fy-grafik">
             <svg viewBox="0 0 560 250" role="img" aria-label={`${toliq.map((o) => `${oyQisqa(o.oy)}: kirdi ${mlnQ(kirdi(o))}, foyda ${mlnQ(o.sof_foyda)}`).join('; ')}`}>
               <defs>

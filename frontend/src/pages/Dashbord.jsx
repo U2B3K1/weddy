@@ -97,15 +97,19 @@ function DiqqatTalab({ n, onZakaz, onBolim }) {
   const [q, setQ] = useState(null)
   const [hozir] = useState(() => Date.now())
   useEffect(() => {
-    Promise.all([zakazlarSahifa({ holat: 'kechikkan', limit: 3, offset: 0 }), zakazlarSahifa({ holat: 'vaqtinchalik', limit: 20, offset: 0 })])
-      .then(([k, v]) => setQ({ kech: k.natija, vaqt: v.natija.filter((z) => z.bron_muddati)
+    Promise.all([zakazlarSahifa({ holat: 'kechikkan', limit: 3, offset: 0 }), zakazlarSahifa({ holat: 'vaqtinchalik', limit: 20, offset: 0 }),
+      zakazlarSahifa({ holat: 'olib_ketilmagan', limit: 3, offset: 0 })])
+      .then(([k, v, o]) => setQ({ kech: k.natija, olinmagan: o.natija, vaqt: v.natija.filter((z) => z.bron_muddati)
         .sort((a, b) => String(a.bron_muddati).localeCompare(String(b.bron_muddati))).slice(0, 2) }))
-      .catch(() => setQ({ kech: [], vaqt: [] }))
+      .catch(() => setQ({ kech: [], olinmagan: [], vaqt: [] }))
   }, [])
   const bugun = new Date(new Date(hozir).toDateString()).getTime()
   const qatorlar = q ? [
     ...q.kech.map((z) => ({ id: z.id, nom: z.mijoz, izoh: `#${z.raqam} · ${z.liboslar[0] || 'libos'} kechikdi`, tur: 'qarz',
       belgi: `${Math.max(1, Math.round((bugun - new Date(z.qaytarish).getTime()) / 86400000))} kun` })),
+    // olib ketish kuni o'tgan, mijoz kelmagan bron (libos band turibdi) — mijoz bilan gaplashib, berish yoki bekor qilish
+    ...q.olinmagan.map((z) => ({ id: z.id, nom: z.mijoz, izoh: `#${z.raqam} · ${z.liboslar[0] || 'libos'} · olib ketilmadi`, tur: 'qarz',
+      belgi: `${Math.max(1, Math.round((bugun - new Date(z.olib_ketish).getTime()) / 86400000))} kun` })),
     ...q.vaqt.map((z) => {
       const soat = Math.max(1, Math.ceil((new Date(z.bron_muddati).getTime() - hozir) / 3600000))
       return { id: z.id, nom: z.mijoz, izoh: `#${z.raqam} · ${z.liboslar[0] || 'libos'} · avans yo'q`, tur: 'vaqt', belgi: soat < 48 ? `${soat} soat` : `${Math.round(soat / 24)} kun` }
@@ -117,7 +121,7 @@ function DiqqatTalab({ n, onZakaz, onBolim }) {
       <KartaBosh nom="Diqqat talab" ikon="diqqat">
         <button type="button" className="havola" onClick={() => onBolim?.('zakazlar')}>Barchasi →</button>
       </KartaBosh>
-      {q && qatorlar.length === 0 && <p className="malumot">Hammasi joyida: kechikkan zakaz ham, bo'shab qoladigan bron ham yo'q.</p>}
+      {q && qatorlar.length === 0 && <p className="malumot">Hammasi joyida: kechikkan va olib ketilmagan zakaz ham, bo'shab qoladigan bron ham yo'q.</p>}
       {qatorlar.length > 0 && (
         <ul className="dash-bron-royxat">
           {qatorlar.map((x) => (

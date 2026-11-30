@@ -226,6 +226,11 @@ class MalumotTahririTests(KatalogBase):
         self.assertIn('allaqachon bor', r.json()['detail'])
         self.assertEqual(self.patch(self.rahbar, {'nomi': '  '}).status_code, 400)  # DRF: bo'sh satr
         self.assertEqual(Libos.objects.get(id=self.libos.id).artikul, 'L1')
+        # yangi libos qo'shishda ham katta-kichik harf farq qilmaydi (sinov saloni, 2026-11-30: «test-002» o'tib ketgan)
+        r = self.yangi(self.api(self.rahbar), 'l2')
+        self.assertEqual(r.status_code, 409)
+        self.assertIn('allaqachon bor', r.json()['detail'])
+        self.assertEqual(Libos.objects.filter(artikul__iexact='L2').count(), 1)
 
     def test_kategoriya_tekshiriladi_va_sotuvchi_ozgartira_olmaydi(self):
         aks = Kategoriya.objects.create(salon=self.salon, nomi='Fata', turi='aksessuar')

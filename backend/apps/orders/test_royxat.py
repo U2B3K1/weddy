@@ -46,7 +46,7 @@ class RoyxatTests(TestCase):
                            qaytarish=bugun + timedelta(days=6), libos_idlari=[b.id])
         Zakaz.objects.filter(id=k.id).update(holat=Zakaz.Holat.BERILDI, qaytarish=bugun - timedelta(days=2))
         c = self.api(self.malika)
-        bugun_yoq = {'bugun_olib': 0, 'bugun_qaytar': 0, 'ertaga_olib': 0, 'ertaga_qaytar': 0, 'tolov_kutmoqda': 0}
+        bugun_yoq = {'bugun_olib': 0, 'bugun_qaytar': 0, 'ertaga_olib': 0, 'ertaga_qaytar': 0, 'tolov_kutmoqda': 0, 'olib_ketilmagan': 0}
         # setUp zakazi (bron) bugun olib ketiladi
         self.assertEqual(c.get('/api/zakazlar/sonlar/').json(), {'': 2, 'faol': 2, 'bron': 1, 'berildi': 1, 'kechikkan': 1,
                                                                 **bugun_yoq, 'bugun_olib': 1, 'tolov_kutmoqda': 1})

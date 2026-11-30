@@ -49,6 +49,16 @@ class PanelTests(Asos):
         self.assertEqual(sum(k['oldingi'] for k in t['kunlar']), 300_000)
         self.assertEqual(t['ozgarish_foiz'], 133)  # (700 000 − 300 000) / 300 000
 
+    def test_tushum_jarimani_ham_oladi(self):
+        # sinov saloni, 2026-11-30: «Bu oy» 2,8 mln, grafik 2,6 mln ko'rsatgan — grafik jarimani olmagan
+        z = self.yangi(self.a, 5, '+998901110009', avans=700_000)
+        tolov_qabul(salon=self.salon, xodim=self.malika, tur=Tolov.Tur.JARIMA, summa=200_000, zakaz=z)
+        t = self.panel(kun=30).json()['tushum']
+        bugun = timezone.localdate()
+        f = reports.foyda(self.salon, bugun - timedelta(days=29), bugun)
+        self.assertEqual(t['jami'], f['tushum'] + f['jarimalar'])
+        self.assertEqual((t['jami'], t['kunlar'][-1]['summa'], sum(k['summa'] for k in t['kunlar'])), (900_000, 900_000, 900_000))
+
     def test_kelmadi_va_qaytarilgan_tushumdan_ayiriladi(self):
         z = self.yangi(self.a, 5, '+998901110003', avans=1_000_000)
         Tolov.objects.filter(zakaz=z).update(tasdiq=Tolov.Tasdiq.KELMADI, tasdiq_vaqti=timezone.now())

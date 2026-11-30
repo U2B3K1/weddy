@@ -179,6 +179,16 @@ class ErtagaVaBoshEkranTests(Asos):
         bosh = self.api().get('/api/bosh-ekran/').json()
         self.assertEqual(([z['id'] for z in bosh['ertaga_olib']], [z['id'] for z in bosh['ertaga_qaytar']]), ([a.id], [b.id]))
 
+    def test_olib_ketilmagan_bron(self):
+        # sinov saloni, 2026-11-30: 8-noyabr broni 30-noyabrda ham olib ketilmagan, Dashboard «Hammasi joyida» degan
+        a = self.oddiy(1, olib=-3)                                   # bron, olib ketish kuni o'tgan
+        self.oddiy(2, olib=0)                                        # bugun — hali o'tmagan
+        self.oddiy(3, olib=-5, holat=Zakaz.Holat.BERILDI)            # olib ketilgan
+        self.oddiy(4, olib=-2, holat=Zakaz.Holat.BEKOR)              # bekor
+        v = self.oddiy(5, olib=-1, holat=Zakaz.Holat.VAQTINCHALIK)  # avanssiz bron ham
+        self.assertEqual(sorted(z['id'] for z in self.royxat(holat='olib_ketilmagan')), sorted([a.id, v.id]))
+        self.assertEqual(self.api().get('/api/zakazlar/sonlar/').json()['olib_ketilmagan'], 2)
+
     def test_bugun_olib_bir_xil_va_qoldiq(self):
         self.oddiy(1, holat=Zakaz.Holat.VAQTINCHALIK, olib=0, jami=1_500_000)
         self.oddiy(2, holat=Zakaz.Holat.BRON, olib=0, jami=2_500_000)

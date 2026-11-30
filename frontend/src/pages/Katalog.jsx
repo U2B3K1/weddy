@@ -235,7 +235,7 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi }) {
             ))}
           </div>
           {qoshishRejimi === 'kop' ? (
-            <OmmaviyForma kats={libosKats} rahbar={rahbar} onBekor={() => setOyna(null)}
+            <OmmaviyForma kats={libosKats} rahbar={rahbar} onBekor={() => setOyna(null)} serverXato={xabar.turi === 'xato' ? xabar.matn : ''}
               onYuborish={async (b) => {
                 let n = null
                 const ok = await bajar(async () => { n = await liboslarOmmaviy(b) }, '')
@@ -249,7 +249,7 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi }) {
                 return ok
               }} />
           ) : (
-          <LibosForma kats={libosKats} rahbar={rahbar} ybs={ybs} onBekor={() => setOyna(null)}
+          <LibosForma kats={libosKats} rahbar={rahbar} ybs={ybs} onBekor={() => setOyna(null)} xato={xabar.turi === 'xato' ? xabar.matn : ''}
             olchamlar={[...new Set(royxat.map((l) => l.olcham).filter(Boolean))].sort((a, b) => (Number(a) || 999) - (Number(b) || 999) || a.localeCompare(b)).slice(0, 8)}
             onYuborish={async (b, rasmlar) => {
               // libos saqlangach tanlangan rasmlar ketma-ket yuklanadi; birortasi o'tmasa — libos qoladi, xabarda aytiladi
@@ -350,7 +350,7 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi }) {
           </select>
           {rahbar && <button type="button" className="ikkinchi kichik" onClick={() => setOyna('kategoriya')}>Kategoriyalar</button>}
           {/* «Libos qo'shish» — kanvasdagidek bo'lim boshida, tablar qatorining o'ngida (BoshAmal) */}
-          <BoshAmal><button type="button" className="bosh-tugma" onClick={() => { setQoshishRejimi('bitta'); setOyna('yangi') }}><NavIkona nom="qosh" className="tugma-ikon" />Libos qo'shish</button></BoshAmal>
+          <BoshAmal><button type="button" className="bosh-tugma" onClick={() => { setQoshishRejimi('bitta'); setXabar({ turi: '', matn: '' }); setOyna('yangi') }}><NavIkona nom="qosh" className="tugma-ikon" />Libos qo'shish</button></BoshAmal>
         </div>
         {/* O'lcham chiplari: «44 o'lchamda nima bor?» — bir bosishda (2 va undan ko'p o'lcham bo'lsa) */}
         {olchamlar.length > 1 && (
@@ -583,7 +583,7 @@ function TasdiqForma({ libos, onYuborish, onRad, rahbar, onRasm }) {
   )
 }
 
-function LibosForma({ kats, rahbar, ybs = [], onYuborish, onBekor, olchamlar = [] }) {
+function LibosForma({ kats, rahbar, ybs = [], onYuborish, onBekor, olchamlar = [], xato = '' }) {
   const [f, setF] = useState({ kategoriya: '' })
   // Rasmlar libos saqlangach yuklanadi; oldindan ko'rish uchun brauzer ichidagi vaqtinchalik manzil
   const [rasmlar, setRasmlar] = useState([])
@@ -725,6 +725,8 @@ function LibosForma({ kats, rahbar, ybs = [], onYuborish, onBekor, olchamlar = [
       </fieldset>
       {!rahbar && <p className="malumot">Libos rahbar narx va tannarxni tasdiqlagach katalogga chiqadi.</p>}
       <div className="lf-past">
+        {/* server xatosi (masalan, «artikul allaqachon bor») — tugma yonida: sahifadagi xabar oyna orqasida qolib ketardi */}
+        {xato && <p className="xato r2-sabab" role="alert">{xato}</p>}
         {!tayyor && <p className="malumot r2-sabab">To'ldiring: {yetishmaydi.join(', ')}</p>}
         <div className="lf-tugmalar">
           {onBekor && <button type="button" className="ikkinchi" onClick={onBekor}>Bekor qilish</button>}
@@ -741,7 +743,7 @@ function LibosForma({ kats, rahbar, ybs = [], onYuborish, onBekor, olchamlar = [
 // Raqam yozilganidek olinadi: «001» dan boshlansa — LB001, LB002 … (oldidagi nollar bilan). Narx hammasiga bir xil;
 // rahbar ijara narxi va tannarxni kiritmasa, liboslar «Tasdiq kutmoqda» ga tushadi (tannarxsiz libos katalogga chiqmaydi).
 const OMMAVIY_MAKS = 500
-function OmmaviyForma({ kats, rahbar, onYuborish, onBekor }) {
+function OmmaviyForma({ kats, rahbar, onYuborish, onBekor, serverXato = '' }) {
   const [f, setF] = useState({ prefiks: '', dan: '', gacha: '', kategoriya: '', nomi: '' })
   const [band, setBand] = useState(false)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
@@ -831,6 +833,7 @@ function OmmaviyForma({ kats, rahbar, onYuborish, onBekor }) {
       </fieldset>
       <div className="lf-past">
         {xato ? <p className="xato r2-sabab">{xato}</p>
+          : serverXato ? <p className="xato r2-sabab" role="alert">{serverXato}</p>
           : yetishmaydi.length > 0 && <p className="malumot r2-sabab">To'ldiring: {yetishmaydi.join(', ')}</p>}
         <div className="lf-tugmalar">
           {onBekor && <button type="button" className="ikkinchi" onClick={onBekor}>Bekor qilish</button>}
