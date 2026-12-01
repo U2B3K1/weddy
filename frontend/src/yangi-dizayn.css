@@ -2911,3 +2911,22 @@
 @media (min-width: 1500px) {
   .ilova .dash-qator-2 { grid-template-columns: minmax(0, 480fr) minmax(0, 430fr) minmax(0, 340fr); }
 }
+/* «Oldinda»: olib ketish — tilla (bron), qaytish — ko'k (mijozda) */
+.ilova .holat-pill.berildi { color: var(--ber); background: rgba(121, 169, 242, .14); }
+
+/* Dashboard «vau» lahzasi (egasi, 2026-12-01: reel'dagi dashboard kabi jonli bo'lsin): ochilishda bir marta — tushum chizig'i
+   chizilib chiqadi, ostidagi nur paydo bo'ladi, reja va liboslar halqalari to'ladi, raqamlar sanab chiqadi (useSanoq).
+   Har daqiqadagi yangilanishda takrorlanmaydi (elementlar qayta yaratilmaydi). «Harakatni kamaytirish» — hammasi joyida. */
+.ilova .dash-reja { gap: 14px; }
+.ilova .dash-reja-son { font: 800 15px var(--sans); fill: var(--oq); font-variant-numeric: tabular-nums; }
+.ilova .dash-reja-matn b { font-size: 14px; }
+.ilova .dash-reja-nur { opacity: .55; }
+@media (prefers-reduced-motion: no-preference) {
+  .ilova .tc-asosiy { stroke-dasharray: 1 1; animation: tc-chiz 1.3s cubic-bezier(.3, .7, .2, 1) both; }
+  .ilova .tc-maydon { animation: tc-paydo .8s .5s ease-out both; }
+  .ilova .dash-reja-yoy { animation: halqa-tol 1.2s .15s cubic-bezier(.2, .8, .2, 1) both; }
+  .ilova .halqa circle:not(.halqa-iz) { animation: halqa-tol 1s .1s cubic-bezier(.2, .8, .2, 1) both; }
+}
+@keyframes tc-chiz { from { stroke-dashoffset: 1; } }
+@keyframes tc-paydo { from { opacity: 0; } }
+@keyframes halqa-tol { from { stroke-dasharray: 0 999; } }

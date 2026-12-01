@@ -101,8 +101,12 @@ export default function TushumChizigi({ kunlar, rang = '#B9833A', past = ENG_PAS
           </text>
         ))}
         <path d={yol('oldingi')} className="tc-oldingi" />
-        <path d={maydon} fill={`url(#${gradId})`} />
-        <path d={chiziq} fill="none" stroke={rang} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+        <path d={maydon} fill={`url(#${gradId})`} className="tc-maydon" />
+        {/* chiziq ostida nur (reel'dagi kabi yorug' chiziq) va ochilishda chizilib chiqish (pathLength=1) */}
+        <path d={chiziq} fill="none" stroke={rang} strokeWidth="9" strokeLinecap="round" opacity=".35" filter="url(#tushum-yorug)"
+          pathLength="1" className="tc-asosiy" />
+        <path d={chiziq} fill="none" stroke={rang} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"
+          pathLength="1" className="tc-asosiy" />
         {/* har kunda halqa — kunlar kam bo'lsa (ko'p bo'lsa chiziq ustida to'r bo'lib qoladi); oxirgi kun — nurli nuqta */}
         {n <= 16 && kunlar.slice(0, -1).map((d, i) => (
           <circle key={d.sana} cx={x(i)} cy={y(d.summa)} r="4" className="tc-halqa" stroke={rang} />
