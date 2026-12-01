@@ -136,7 +136,8 @@ export function ZakazJadvali({ royxat, onOch }) {
                   </button>
                 </td>
                 <td className="mijoz-katak">
-                  <b>{z.mijoz}</b>
+                  {/* ismsiz mijozda nom o'rnida telefon keladi — ikki marta chiqmasin (kartadagi kabi) */}
+                  {z.mijoz !== z.telefon && <b>{z.mijoz}</b>}
                   {/* qatorni bosish kartani ochadi; telefon — alohida, telefon ilovasiga (faol zakazda) */}
                   {z.telefon && (QONGIROQ.includes(z.holat) ? (
                     <a className="qongiroq-matn" href={`tel:${z.telefon}`} aria-label={`${z.mijoz} — qo'ng'iroq qilish`}
