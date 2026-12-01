@@ -399,6 +399,13 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
               onChange={(e) => e.target.value && set('kunlik_hisobot_vaqti', e.target.value)} />
           </SQator>
         )}
+        <SQator nomi="Oylik tushum rejasi"
+          izoh={Number(s.oylik_reja) > 0
+            ? "Dashboardda va kunlik hisobotda: shu oyda kirgan pul rejaning necha foizi, oy tugashiga necha kun qoldi."
+            : "0 — reja qo'yilmagan, Dashboardda chiqmaydi."}>
+          <Qadam qiymat={s.oylik_reja} onChange={(v) => set('oylik_reja', v)} nomi="Oylik reja, so'm" summa
+            qadam={1_000_000} max={100_000_000_000} birlik="so'm" />
+        </SQator>
         {almashQator('qoplamagan_royxat', "Uzoq bo'sh turgan liboslar ro'yxati",
           s.qoplamagan_royxat ? `${s.qoplamagan_kun} kundan beri berilmagan va o'zini oqlamagan libos Dashboardda chiqadi.` : "O'chiq: Dashboardda bu ro'yxat chiqmaydi.")}
         {s.qoplamagan_royxat && (

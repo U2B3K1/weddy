@@ -97,3 +97,46 @@ class QolganSozlamalarTests(TestCase):
         self.sozla(qoplamagan_royxat=False)
         self.assertIsNone(r.get('/api/dashbord/').data['qoplamagan'])
         self.assertNotIn('bosh-liboslar', [h['kalit'] for h in r.get('/api/hisobotlar/royxat/').data])
+
+
+class OylikRejaTests(TestCase):
+    """Oylik tushum rejasi (2026-12-01): sozlamada saqlanadi, Dashboard paneli va kunlik hisobot foizni ko'rsatadi."""
+
+    def setUp(self):
+        self.salon, self.malika, self.kat = salon_yarat()
+        self.rahbar = Xodim.objects.create(salon=self.salon, ism='Rahbar', rol=Xodim.Rol.RAHBAR)
+
+    def api(self, xodim):
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION='Bearer ' + make_staff_token(xodim))
+        return c
+
+    def test_reja_saqlanadi_va_standart_nol(self):
+        self.assertEqual(sozlama(self.salon).oylik_reja, 0)
+        r = self.api(self.rahbar).patch('/api/sozlamalar/', {'oylik_reja': 30_000_000}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(sozlama(self.salon).oylik_reja, 30_000_000)
+        r = self.api(self.rahbar).patch('/api/sozlamalar/', {'oylik_reja': -1}, format='json')
+        self.assertEqual(r.status_code, 400)
+
+    def test_reja_holati_va_hisobot_qatori(self):
+        from apps.cash.models import Tolov
+        from apps.cash.services import smena_ochish, tolov_qabul
+        from apps.finance.reports import reja_holati
+        from apps.notify.management.commands.kunlik_hisobot import kunlik_matn
+        bugun = timezone.localdate()
+        self.assertIsNone(reja_holati(self.salon, bugun))
+        self.assertNotIn('rejasi', kunlik_matn(self.salon, bugun))
+        soz = sozlama(self.salon)
+        soz.oylik_reja = 10_000_000
+        soz.save()
+        smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=0)
+        z = zakaz_yaratish(salon=self.salon, xodim=self.malika, telefon='+998901112233', olib_ketish=bugun + timedelta(days=5),
+                           qaytarish=bugun + timedelta(days=6), libos_idlari=[libos_yarat(self.salon, self.kat, 'A', ijara_narxi=5_000_000).id])
+        tolov_qabul(salon=self.salon, xodim=self.malika, tur=Tolov.Tur.AVANS, summa=2_000_000, zakaz=z)
+        tolov_qabul(salon=self.salon, xodim=self.malika, tur=Tolov.Tur.JARIMA, summa=500_000, zakaz=z)
+        r = reja_holati(self.salon, bugun)
+        self.assertEqual((r['reja'], r['kirdi'], r['foiz'], r['oy']), (10_000_000, 2_500_000, 25, bugun.month))
+        self.assertIn('rejasi: 25% (2 500 000 / 10 000 000 so\'m)', kunlik_matn(self.salon, bugun))
+        p = self.api(self.rahbar).get('/api/dashbord/panel/').json()
+        self.assertEqual(p['reja']['foiz'], 25)

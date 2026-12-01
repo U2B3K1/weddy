@@ -3,6 +3,7 @@ from django.db.models import Sum
 from django.utils import timezone
 
 from apps.cash.models import Smena, Tolov
+from apps.finance.reports import reja_holati
 from apps.notify.services import kutayotganlarni_yubor, rahbarlarga, som
 from apps.orders.models import QaytarishAkti, Zakaz, ZakazTarixi
 from apps.tenants.models import Salon, sozlama
@@ -43,6 +44,19 @@ def kunlik_raqamlar(salon, bugun):
     }
 
 
+OY_NOMLARI = ('yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr')
+
+
+def reja_qatori(salon, bugun):
+    """Oylik reja qo'yilgan bo'lsa: «Dekabr rejasi: 62% (18 600 000 / 30 000 000 so'm), 11 kun qoldi». Aks holda — bo'sh."""
+    r = reja_holati(salon, bugun)
+    if not r:
+        return ''
+    qoldi = f", {r['qolgan_kun']} kun qoldi" if r['qolgan_kun'] else ', oyning oxirgi kuni'
+    return (f"{OY_NOMLARI[r['oy'] - 1].capitalize()} rejasi: {r['foiz']}% "
+            f"({som(r['kirdi'])[:-5]} / {som(r['reja'])}){qoldi}\n")
+
+
 def kunlik_matn(salon, bugun, sarlavha='Kunlik hisobot'):
     """Kun raqamlari: tushum (naqdsiz qismi alohida — bank bilan solishtirish uchun), bronlar, liboslar, kassa farqi."""
     r = kunlik_raqamlar(salon, bugun)
@@ -50,6 +64,7 @@ def kunlik_matn(salon, bugun, sarlavha='Kunlik hisobot'):
     naqdsiz = ', '.join(f'{nom} {som(s)}' for nom, s in r['naqdsiz'])
     return (f"{sarlavha} · {bugun:%d.%m.%Y}\nTushum: {som(tushum)}\n"
             f"{filial_qatorlari(r['filiallar'])}"
+            f"{reja_qatori(salon, bugun)}"
             f"{'Shundan naqdsiz: ' + naqdsiz + chr(10) if naqdsiz else ''}"
             f"Yangi bronlar: {yangi}\nBerilgan liboslar: {berilgan}\nQaytarilgan: {qaytgan}\n"
             f"{'Bekor qilingan zakazlar: ' + str(r['bekor']) + chr(10) if r['bekor'] else ''}"

@@ -19,7 +19,7 @@ export const SOZLAMA_BOLIMLAR = [
   { id: 'kassa', izoh: "Kim pul qabul qiladi, terminal va o'tkazma", ikon: 'kassa', nomi: 'Kassa', guruh: 'Salon va xodimlar', sozlar: "kassir o'tkazma terminal sverka naqdsiz" },
   { id: 'filiallar', izoh: "Filial va alohida kassa", ikon: 'joy', nomi: 'Filiallar', guruh: 'Salon va xodimlar', sozlar: 'filial manzil alohida kassa' },
   { id: 'rekvizitlar', izoh: "Yuridik nom, manzil, telefon", ikon: 'bino', nomi: 'Rekvizitlar', guruh: 'Salon va xodimlar', sozlar: 'stir yuridik nom manzil telefon' },
-  { id: 'dashbord', izoh: "Dashboard ko'rsatkichlari va kunlik hisobot", ikon: 'bosh', nomi: 'Dashboard va hisobot', guruh: "Ko'rinish va xabarlar", sozlar: "kunlik hisobot telegram qoplamagan oqlamagan bo'sh liboslar" },
+  { id: 'dashbord', izoh: "Dashboard ko'rsatkichlari va kunlik hisobot", ikon: 'bosh', nomi: 'Dashboard va hisobot', guruh: "Ko'rinish va xabarlar", sozlar: "kunlik hisobot telegram oylik reja plan qoplamagan oqlamagan bo'sh liboslar" },
   { id: 'sms', izoh: "Mijozga SMS eslatma va kvitansiya", ikon: 'xabar', nomi: 'SMS eslatma', guruh: "Ko'rinish va xabarlar", sozlar: 'sms kvitansiya eskiz' },
   { id: 'integratsiyalar', izoh: "Telegram bot, Eskiz, Click va Payme", ikon: 'vilka', nomi: 'Integratsiyalar', guruh: "Ko'rinish va xabarlar", sozlar: 'telegram bot token eskiz click payme fiskal' },
   { id: 'qurilmalar', izoh: "Ruxsat berilgan qurilmalar va salon paroli", ikon: 'qurilma', nomi: 'Qurilmalar va parol', guruh: 'Xavfsizlik', sozlar: 'planshet ruxsat salon paroli login' },

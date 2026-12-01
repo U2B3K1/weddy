@@ -20,7 +20,7 @@ SOZLAMA_MAYDONLARI = ('bufer_kun', 'vaqtinchalik_bron_soat', 'zalog_pul', 'zalog
                       'promokod_tasdiqsiz', 'promokod_chegirma_birga', 'salonchi_kodlari',
                       'mavsumiy_narx', 'sotuvchi_bonusi', 'bonus_foiz', 'primerka', 'mijoz_bahosi',
                       'qulf_daqiqa', 'sotuvchi_libos_qoshadi', 'qoplamagan_royxat',
-                      'qoplamagan_kun', 'kunlik_hisobot', 'kunlik_hisobot_vaqti', 'promokodlar_bolimi', 'manekin', 'shartnoma_bandlari', 'filial_kassasi', 'sms_eslatma', 'kassa_rejimi', 'sms_kvitansiya', 'otkazma_tasdigi', 'terminal_sverkasi', 'qaytarish_tekshiruv_vaqti',
+                      'qoplamagan_kun', 'oylik_reja', 'kunlik_hisobot', 'kunlik_hisobot_vaqti', 'promokodlar_bolimi', 'manekin', 'shartnoma_bandlari', 'filial_kassasi', 'sms_eslatma', 'kassa_rejimi', 'sms_kvitansiya', 'otkazma_tasdigi', 'terminal_sverkasi', 'qaytarish_tekshiruv_vaqti',
                       'artikul_prefiks', 'artikul_avto', 'artikul_boshlanish', 'artikul_xona')
 
 
@@ -59,6 +59,7 @@ class SozlamaSerializer(serializers.Serializer):
     sotuvchi_libos_qoshadi = serializers.BooleanField(required=False)
     qoplamagan_royxat = serializers.BooleanField(required=False)
     qoplamagan_kun = serializers.IntegerField(min_value=1, max_value=730, required=False)
+    oylik_reja = serializers.IntegerField(min_value=0, max_value=100_000_000_000, required=False)
     kunlik_hisobot = serializers.BooleanField(required=False)
     kunlik_hisobot_vaqti = serializers.TimeField(required=False)
     promokodlar_bolimi = serializers.BooleanField(required=False)

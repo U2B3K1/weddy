@@ -42,6 +42,37 @@ function Trend({ foiz, oldingi }) {
   )
 }
 
+// Oylik tushum rejasi (Sozlama → «Dashboard va kunlik hisobot»): shu kalendar oyda kirgan pul rejaning necha foizi.
+// Reja qo'yilmagan bo'lsa — Sozlamaga kichik havola (filial ko'rinishida chiqmaydi: reja butun salonga).
+function OylikReja({ r, filial, onBolim }) {
+  if (!r) {
+    return !filial && onBolim
+      ? <button type="button" className="havola dash-reja-qoy" onClick={() => onBolim('sozlamalar:dashbord')}>Oylik reja qo'yish</button>
+      : null
+  }
+  const ol = 44, q = 5, rad = (ol - q) / 2, C = 2 * Math.PI * rad
+  const toldi = r.foiz >= 100
+  const qoldi = r.qolgan_kun ? `${r.qolgan_kun} kun qoldi` : 'oyning oxirgi kuni'
+  return (
+    <div className="dash-reja">
+      <svg width={ol} height={ol} viewBox={`0 0 ${ol} ${ol}`} role="img"
+        aria-label={`${OYLAR[r.oy - 1]} rejasi ${r.foiz}% bajarildi: ${som(r.kirdi)} / ${som(r.reja)}`}>
+        <circle cx={ol / 2} cy={ol / 2} r={rad} fill="none" strokeWidth={q} className="dash-reja-iz" />
+        {r.foiz > 0 && (
+          <circle cx={ol / 2} cy={ol / 2} r={rad} fill="none" strokeWidth={q} strokeLinecap="round"
+            stroke={toldi ? 'var(--yaxshi)' : GRAFIK_RANG} strokeDasharray={`${(Math.min(100, r.foiz) / 100) * C} ${C}`}
+            transform={`rotate(-90 ${ol / 2} ${ol / 2})`} />
+        )}
+        <text x="50%" y="50%" dy=".35em" textAnchor="middle" className="dash-reja-son">{r.foiz}%</text>
+      </svg>
+      <span className="dash-reja-matn">
+        <b>{OYLAR[r.oy - 1]} rejasi{toldi ? ' bajarildi' : ''}</b>
+        <small>{qisqaSumma(r.kirdi).replace(" so'm", '')} / {qisqaSumma(r.reja)} · {qoldi}</small>
+      </span>
+    </div>
+  )
+}
+
 function Kpi({ ikon, rang, nom, qiymat, trend, izoh, title }) {
   return (
     <div className="dash-kpi-karta" title={title}>
@@ -280,6 +311,7 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
                 </select>
               </div>
               <div className="tb-tushum-jami"><b>{som(p.tushum.jami)}</b><Trend foiz={p.tushum.ozgarish_foiz} oldingi={p.tushum.oldingi_jami} /></div>
+              <OylikReja r={p.reja} filial={filial} onBolim={onBolim} />
               <TushumChizigi kunlar={p.tushum.kunlar} rang={GRAFIK_RANG} past={160} />
               <p className="tb-legenda"><span><i className="joriy" aria-hidden="true" />Joriy davr ({p.kun} kun)</span><span><i className="otgan" aria-hidden="true" />O'tgan davr ({p.kun} kun)</span></p>
             </section>
@@ -387,6 +419,7 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
               <Trend foiz={p.tushum.ozgarish_foiz} oldingi={p.tushum.oldingi_jami} />
               <small className="malumot">{davrNomi} · uzuq chiziq — oldingi {p.kun} kun</small>
             </div>
+            <OylikReja r={p.reja} filial={filial} onBolim={onBolim} />
             <TushumChizigi kunlar={p.tushum.kunlar} rang={GRAFIK_RANG} />
           </section>
 

@@ -365,3 +365,18 @@ def oylik_qator(salon, yil, oy, soni=12, filial=None):
         natija.append({'oy': f'{y}-{m:02d}', 'tushum': r['tushum'], 'sof_foyda': r['sof_foyda'],
                        'kirdi': kirdi, 'chiqdi': kirdi - r['sof_foyda']})
     return natija
+
+
+def reja_holati(salon, bugun):
+    """Oylik tushum rejasi (sozlamadagi `oylik_reja`): shu kalendar oyda butun salonga kirgan pul (Dashboard'dagi
+    «Tushum» bilan bir xil ta'rif: avans + qoldiq + jarima − qaytarilgan) rejaning necha foizi. Reja 0 bo'lsa — None."""
+    import calendar
+    from apps.tenants.models import sozlama
+    reja = sozlama(salon).oylik_reja
+    if not reja:
+        return None
+    f = foyda(salon, bugun.replace(day=1), bugun)
+    kirdi = f['tushum'] + f['jarimalar']
+    oy_kunlari = calendar.monthrange(bugun.year, bugun.month)[1]
+    return {'reja': reja, 'kirdi': kirdi, 'foiz': int(kirdi * 100 // reja) if kirdi > 0 else 0,
+            'oy': bugun.month, 'qolgan_kun': oy_kunlari - bugun.day}

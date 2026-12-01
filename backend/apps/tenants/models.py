@@ -328,6 +328,8 @@ class SalonSozlamalari(models.Model):
     sotuvchi_libos_qoshadi = models.BooleanField(default=True)    # libos qo'shish huquqi: ikkalasi / faqat rahbar
     qoplamagan_royxat = models.BooleanField(default=True)         # FT-15.3
     qoplamagan_kun = models.PositiveSmallIntegerField(default=60)
+    # Oylik tushum rejasi (so'm): Dashboard va kunlik hisobotda «rejaning necha foizi bajarildi». 0 — reja qo'yilmagan
+    oylik_reja = models.PositiveBigIntegerField(default=0)
     kunlik_hisobot = models.BooleanField(default=True)            # FT-15.5
     kunlik_hisobot_vaqti = models.TimeField(default=datetime.time(21, 0))
     promokodlar_bolimi = models.BooleanField(default=True)        # 4.18

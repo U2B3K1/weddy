@@ -134,6 +134,8 @@ class DashbordPanelView(APIView):
                             _yangi_mijozlar(salon, oldin_boshi, oldin_oxiri, filial))
         return Response({
             'kun': kun, 'dan': boshi, 'gacha': bugun, 'oldingi': {'dan': oldin_boshi, 'gacha': oldin_oxiri},
+            # oylik reja butun salonga qo'yiladi — filial ko'rinishida chiqmaydi
+            'reja': None if filial else reports.reja_holati(salon, bugun),
             'tushum': {'kunlar': [{'sana': boshi + timedelta(days=i), 'summa': s, 'oldingi': oldin_kunlar[i]}
                                   for i, s in enumerate(hozir_kunlar)],
                        'jami': hozir_kirdi, 'oldingi_jami': oldin_kirdi,
