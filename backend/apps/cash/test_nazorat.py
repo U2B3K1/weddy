@@ -141,3 +141,23 @@ class SanoqEslatilmaydiTests(TestCase):
         libos_yarat(salon, kat, 'A')
         self.assertEqual(nazorat_eslatmalari(), 0)
         self.assertFalse(Xabar.objects.filter(tur='sanoq_eslatma').exists())
+
+
+class KopKunlikSmenaTests(TestCase):
+    def setUp(self):
+        self.salon, self.malika, self.kat = salon_yarat()
+
+    def test_kop_kun_ochiq_qolgan_smena_farqi_yopilgan_kuni_chiqadi(self):
+        # sinov saloni, 2026-12-01: 8-noyabrda ochilgan smena 1-dekabrda −50 000 bilan yopildi — «Kassada kamomad»
+        # «Yo'q», kunlik hisobotda «smena yopilmagan» degan edi (ochilgan kuni bo'yicha qidirilgan)
+        from apps.notify.management.commands.kunlik_hisobot import kunlik_raqamlar
+
+        from .models import Smena
+        from .nazorat import dashbord_nazorati
+        from .services import smena_yopish
+        bugun = timezone.localdate()
+        s = smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=100_000)
+        Smena.objects.filter(id=s.id).update(sana=bugun - timedelta(days=23))
+        smena_yopish(salon=self.salon, xodim=self.malika, fakt_qoldiq=50_000, izoh='sinov')
+        self.assertEqual(dashbord_nazorati(self.salon)['kamomad'], -50_000)
+        self.assertEqual(kunlik_raqamlar(self.salon, bugun)['farq'], -50_000)

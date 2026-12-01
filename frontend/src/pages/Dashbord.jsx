@@ -124,7 +124,7 @@ function EgasiSavollari({ d }) {
 const bosHarflar = (ism) => (ism || '?').trim().split(/\s+/).slice(0, 2).map((s) => s[0]).join('').toUpperCase()
 
 // Kanvas «Diqqat talab»: kechikkan zakazlar, tez bo'shab qoladigan avanssiz bronlar, «keldimi?» kutayotgan o'tkazmalar
-function DiqqatTalab({ n, onZakaz, onBolim }) {
+function DiqqatTalab({ n, yaqin = [], onZakaz, onBolim }) {
   const [q, setQ] = useState(null)
   const [hozir] = useState(() => Date.now())
   useEffect(() => {
@@ -147,12 +147,26 @@ function DiqqatTalab({ n, onZakaz, onBolim }) {
     }),
     ...(n?.otkazmalar ? [{ kalit: 'otkazma', nom: "O'tkazma tasdig'i", izoh: `${n.otkazmalar} ta to'lov «keldimi?» kutmoqda`, tur: 'kok', belgi: 'kassa', bolim: 'kassa' }] : []),
   ].slice(0, 4) : []
+  const band = new Set(qatorlar.map((x) => x.id))
+  const oldinda = q ? yaqin.filter((z) => !band.has(z.id)).slice(0, Math.max(0, 4 - qatorlar.length)) : []
+  const qachon = (iso) => {
+    const k = Math.round((new Date(iso).setHours(0, 0, 0, 0) - bugun) / 86400000)
+    return k <= 0 ? 'bugun' : k === 1 ? 'ertaga' : `${k} kundan keyin`
+  }
   return (
     <section className="blok dash-karta dash-bronlar dash-diqqat" aria-label="Diqqat talab">
       <KartaBosh nom="Diqqat talab" ikon="diqqat">
         <button type="button" className="havola" onClick={() => onBolim?.('zakazlar')}>Barchasi →</button>
       </KartaBosh>
-      {q && qatorlar.length === 0 && <p className="malumot">Hammasi joyida: kechikkan va olib ketilmagan zakaz ham, bo'shab qoladigan bron ham yo'q.</p>}
+      {q && qatorlar.length === 0 && (oldinda.length > 0
+        ? <p className="dash-joyida"><Ikona nom="qalqon" className="dash-joyida-ikon" />Hammasi joyida — kechikkan va olib ketilmagan zakaz yo'q</p>
+        : (
+          <div className="dash-bosh-holat">
+            <span className="dash-bosh-belgi" aria-hidden="true"><Ikona nom="qalqon" /></span>
+            <b>Hammasi joyida</b>
+            <small>Kechikkan va olib ketilmagan zakaz ham, bo'shab qoladigan bron ham yo'q.</small>
+          </div>
+        ))}
       {qatorlar.length > 0 && (
         <ul className="dash-bron-royxat">
           {qatorlar.map((x) => (
@@ -165,6 +179,23 @@ function DiqqatTalab({ n, onZakaz, onBolim }) {
             </li>
           ))}
         </ul>
+      )}
+      {/* muammo kam bo'lsa bo'sh joyda — yaqin bronlar (karta qo'shnilari bilan bir balandlikda, ichi bo'sh qolmasin) */}
+      {oldinda.length > 0 && (
+        <>
+          <h4 className="dash-ichki-sarlavha">Yaqin bronlar</h4>
+          <ul className="dash-bron-royxat">
+            {oldinda.map((z) => (
+              <li key={z.id}>
+                <button type="button" onClick={() => onZakaz?.(z.id)}>
+                  <span className="dash-avatar" aria-hidden="true">{bosHarflar(z.mijoz)}</span>
+                  <span className="dash-bron-matn"><b>{z.mijoz}</b><small>#{z.raqam} · {z.libos || 'libos'} · {qisqaSana(z.olib_ketish)}</small></span>
+                  <span className="dash-bron-ong"><span className="holat-pill bron">{qachon(z.olib_ketish)}</span></span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </section>
   )
@@ -203,15 +234,24 @@ function XodimlarKassasi({ royxat, davr }) {
   return (
     <section className="blok dash-karta dash-xodimlar" aria-label="Xodimlar">
       <KartaBosh nom="Xodimlar" ikon="mijoz"><span className="malumot">kassaga · {davr}</span></KartaBosh>
-      {royxat.length === 0 ? <p className="malumot">Bu davrda kassaga pul qabul qilinmagan.</p> : (
+      {royxat.length === 0 ? (
+        <div className="dash-bosh-holat">
+          <span className="dash-bosh-belgi" aria-hidden="true"><Ikona nom="kassa" /></span>
+          <small>Bu davrda kassaga pul qabul qilinmagan.</small>
+        </div>
+      ) : (
         <ul className="dash-xodim-royxat">
           {royxat.map((x) => (
             <li key={x.ism}>
-              <span>{x.ism}</span><b>{som(x.summa)}</b>
+              <span>{x.ism}{x.soni ? <small> · {x.soni} ta to'lov</small> : null}</span><b>{som(x.summa)}</b>
               <span className="dash-xodim-chiziq" aria-hidden="true"><span style={{ width: `${Math.round((x.summa * 100) / eng)}%` }} /></span>
             </li>
           ))}
         </ul>
+      )}
+      {/* jami — kartaning pastida: xodim bitta bo'lsa ham karta tepadan pastgacha to'ladi */}
+      {royxat.length > 0 && (
+        <p className="dash-xodim-jami"><span>Jami kassaga</span><b>{som(royxat.reduce((a, x) => a + x.summa, 0))}</b></p>
       )}
     </section>
   )
@@ -344,7 +384,7 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
         )}
         {tab === 'zakazlar' && (
           <>
-            <DiqqatTalab n={d.nazorat} onZakaz={onZakaz} onBolim={onBolim} />
+            <DiqqatTalab n={d.nazorat} yaqin={p.yaqin_bronlar?.royxat} onZakaz={onZakaz} onBolim={onBolim} />
             <ZakazVaMijoz p={p} d={d} />
             <KassaBugun b={d.bugun} onBolim={onBolim} />
             <XodimlarKassasi royxat={d.xodimlar_kassasi || []} davr={davrQisqa(d.davr.dan, d.davr.gacha)} />
@@ -444,7 +484,7 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
             )}
           </section>
 
-          <DiqqatTalab n={d.nazorat} onZakaz={onZakaz} onBolim={onBolim} />
+          <DiqqatTalab n={d.nazorat} yaqin={p.yaqin_bronlar?.royxat} onZakaz={onZakaz} onBolim={onBolim} />
           </div>
 
           <div className="dash-qator dash-qator-3">

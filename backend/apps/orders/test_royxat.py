@@ -89,7 +89,7 @@ class RoyxatTests(TestCase):
         self.assertEqual(d['shu_oy']['olingan_avans'], 500_000)
         self.assertEqual(d['shu_oy']['hozirgi_daromad'], 500_000)  # kassa usuli: avans olingan kuni tushum
         # kanvas Dashboard: xodimlar kassasi, qarzdorlar, o'tgan oy (shu kunlargacha) foydasi
-        self.assertEqual(d['xodimlar_kassasi'], [{'ism': self.malika.ism, 'summa': 500_000}])
+        self.assertEqual(d['xodimlar_kassasi'], [{'ism': self.malika.ism, 'summa': 500_000, 'soni': 1}])
         self.assertEqual(d['qarz'], {'soni': 0, 'jami': 0, 'eng_eski_kun': None})
         self.assertIn('oldingi_oy_foyda', d)
         self.assertIsNone(self.api(self.rahbar).get('/api/dashbord/', {'davr': 'hafta'}).json()['oldingi_oy_foyda'])

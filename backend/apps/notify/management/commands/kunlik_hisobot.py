@@ -39,7 +39,7 @@ def kunlik_raqamlar(salon, bugun):
         # zakaz o'zgarishi rahbarga ovozsiz keladi — bekor qilinganlar soni hisobotda ko'rinsin
         'bekor': ZakazTarixi.objects.filter(salon=salon, vaqt__date=bugun,
                                             harakat__in=['bekor_qilindi', 'avtomatik_bekor']).count(),
-        'farq': Smena.objects.filter(salon=salon, sana=bugun, yopilgan__isnull=False).aggregate(s=Sum('farq'))['s'],
+        'farq': Smena.objects.filter(salon=salon, yopilgan__date=bugun).aggregate(s=Sum('farq'))['s'],
         'ochiq': Smena.objects.filter(salon=salon, yopilgan__isnull=True).exists(),
     }
 

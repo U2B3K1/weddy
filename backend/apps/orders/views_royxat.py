@@ -471,9 +471,9 @@ class RahbarDashbordView(APIView):
             oldingi_oy_foyda = _davr_bloki(salon, o_boshi, o_boshi.replace(day=min(bugun.day, o_oxiri.day)), filial)['taxminiy_sof_foyda']
         from django.db.models import Min
         qz = qarz_jami(salon, zf)
-        xodimlar_kassasi = [{'ism': r['xodim__ism'], 'summa': r['s']} for r in Tolov.objects.filter(
+        xodimlar_kassasi = [{'ism': r['xodim__ism'], 'summa': r['s'], 'soni': r['n']} for r in Tolov.objects.filter(
             reports.tolov_filiali(filial), Tolov.HAQIQIY, salon=salon, vaqt__date__range=(davr_dan, bugun),
-            tur__in=[Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ, Tolov.Tur.JARIMA]).values('xodim__ism').annotate(s=Sum('summa')).order_by('-s')[:5]]
+            tur__in=[Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ, Tolov.Tur.JARIMA]).values('xodim__ism').annotate(s=Sum('summa'), n=Count('id')).order_by('-s')[:5]]
         # FT-19.5: o'chirilgan funksiya ko'rsatkichi chiqmaydi
         tugayotgan = (Promokod.objects.filter(salon=salon, holat=Promokod.Holat.FAOL, tugash__gte=bugun,
                                               tugash__lte=bugun + timedelta(days=7)).count()

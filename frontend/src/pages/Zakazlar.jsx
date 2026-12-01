@@ -4,6 +4,7 @@ import Hujjat from '../components/Hujjat'
 import CalendarPage from '../components/kalendar/CalendarPage'
 import Tasdiq from '../components/Tasdiq'
 import SmenaTugma from '../components/SmenaTugma'
+import AmalToast from '../components/AmalToast'
 import LibosSiluet from '../components/LibosSiluet'
 import NavIkona from '../components/NavIkona'
 import Tasma from '../components/Tasma'
@@ -448,13 +449,13 @@ function Karta({ id, amal, onOrqaga, onKassa }) {
     try {
       javob = await fn()
     } catch (e) {
-      setXabar({ turi: 'xato', matn: xatoMatni(e), kod: e.response?.data?.kod })
+      setXabar({ turi: 'xato', matn: xatoMatni(e), kod: e.response?.data?.kod, n: Date.now() })
       return false
     }
     setTarix(null); setTarixOchiq(false)
     let yangi = null
     try { yangi = await yukla() } catch { /* amal bajarildi, karta keyingi ochilishda yangilanadi */ }
-    setXabar({ turi: 'ok', matn: typeof ok === 'function' ? ok(javob, yangi, oldingi) : ok })
+    setXabar({ turi: 'ok', matn: typeof ok === 'function' ? ok(javob, yangi, oldingi) : ok, n: Date.now() })
     if (!MUHRLI.includes(oldingi?.holat) && MUHRLI.includes(yangi?.holat)) setMuhrBosildi(true)
     return true
   }
@@ -648,15 +649,13 @@ function Karta({ id, amal, onOrqaga, onKassa }) {
         {h === 'chegirma_kutilmoqda' && <p className="varaq-izoh">Chegirma tasdiqlanmaguncha shartnoma chop etilmaydi.</p>}
       </section>
       <div className="karta-ong">
-      {xabar.matn && (
-        <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`} role={xabar.turi === 'xato' ? 'alert' : 'status'}>
-          {xabar.matn}{' '}
-          {xabar.turi === 'xato' && (
-            <SmenaTugma kod={xabar.kod} onKassa={onKassa}
-              onTayyor={() => setXabar({ turi: 'ok', matn: "Smenaga qo'shildingiz. Amalni qayta bajaring." })} />
-          )}
-        </p>
-      )}
+      {/* suzuvchi xabar: «Libos berildi» qaytarish formasini pastga surmasin */}
+      <AmalToast xabar={xabar} onYop={() => setXabar({ turi: '', matn: '' })}>
+        {xabar.turi === 'xato' && (
+          <SmenaTugma kod={xabar.kod} onKassa={onKassa}
+            onTayyor={() => setXabar({ turi: 'ok', matn: "Smenaga qo'shildingiz. Amalni qayta bajaring.", n: Date.now() })} />
+        )}
+      </AmalToast>
 
       {h === 'chegirma_kutilmoqda' && z.chegirma_sorovi?.holat === 'kutilmoqda' && (
         <ChegirmaKutilmoqda z={z} bajar={bajar} />

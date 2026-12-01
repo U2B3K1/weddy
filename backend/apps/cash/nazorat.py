@@ -114,7 +114,8 @@ def dashbord_nazorati(salon, bugun=None, kun=7):
     dan = bugun - timedelta(days=kun - 1)
     kamomad = {}  # xodim id -> [ism, jami] (faqat manfiy farqlar)
     terminal = 0
-    for s in (Smena.objects.filter(salon=salon, sana__range=(dan, bugun), yopilgan__isnull=False)
+    # yopilgan kuni bo'yicha: ko'p kun ochiq qolgan smena (8-noyabrda ochilib 1-dekabrda yopilgan) farqi ham chiqsin
+    for s in (Smena.objects.filter(salon=salon, yopilgan__date__range=(dan, bugun))
               .prefetch_related('ishtirokchilar__xodim')):
         for i in s.ishtirokchilar.all():
             f = i.farq if i.farq is not None else (s.farq if i.chiqqan == s.yopilgan else None)

@@ -8,6 +8,7 @@ import { Bezak, IjaraSana, Muhr } from '../components/Varaq'
 import Oyna from '../components/Oyna'
 import Tasdiq from '../components/Tasdiq'
 import SmenaTugma from '../components/SmenaTugma'
+import AmalToast from '../components/AmalToast'
 import {
   inkassatsiyaQil, kassaZaloglar, smenaChiqish, smenaHolati, smenaOchishIzoh, smenaQoshilish, smenaTuzat, smenaYopish, smenalarRoyxat, som, sozlamalar,
   otkazmaTasdiq, tolovQabul, topshiriqQabul, xarajatModdalari, xarajatYarat, tolovKutayotganlar, xatoMatni, zalogBelgila,
@@ -20,6 +21,19 @@ import Sahifali from '../components/Sahifalash'
 import KpiFiltr from '../components/KpiFiltr'
 
 // Sotuvchi kassadan to'laydigan kundalik xarajatlar; salonning o'z moddalari ham chiqadi (FT-13.1)
+// Bitta bosish — bitta amal: so'rov ketayotganda tugma bloklanadi (jonli sinov, 2026-12-01: tez ikki bosilgan
+// «Xarajatni yozish» ikkita xarajat yozgan edi). `ishla(fn)` band paytida chaqirilsa hech narsa qilmaydi.
+function useBand() {
+  const [band, setBand] = useState(false)
+  const ref = useRef(false)
+  const ishla = useCallback(async (fn) => {
+    if (ref.current) return false
+    ref.current = true; setBand(true)
+    try { return await fn() } finally { ref.current = false; setBand(false) }
+  }, [])
+  return [band, ishla]
+}
+
 const KASSA_MODDALARI = ['tozalash', 'tamir', 'transport', 'kommunal', 'reklama', 'boshqa']
 // Click/Payme hozircha ishlatilmaydi (2026-11-01) — kerak bo'lsa ro'yxatga qaytariladi, server ularni qabul qiladi
 const USULLAR = [['naqd', 'Naqd'], ['karta', 'Terminal'], ['otkazma', "O'tkazma"]]
@@ -78,11 +92,11 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
     setXabar({ turi: '', matn: '' })
     try {
       const r = await fn()
-      setXabar({ turi: 'ok', matn: typeof ok === 'function' ? ok(r) : ok, bolim })
+      setXabar({ turi: 'ok', matn: typeof ok === 'function' ? ok(r) : ok, bolim, n: Date.now() })
       await yukla()
       return true
     } catch (e) {
-      setXabar({ turi: 'xato', matn: xatoMatni(e), kod: e.response?.data?.kod, bolim })
+      setXabar({ turi: 'xato', matn: xatoMatni(e), kod: e.response?.data?.kod, bolim, n: Date.now() })
       return false
     }
   }
@@ -93,7 +107,7 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
     try {
       const r = await fn(...a)
       setOyna(null)
-      setXabar({ turi: 'ok', matn: typeof ok === 'function' ? ok(r) : ok, bolim })
+      setXabar({ turi: 'ok', matn: typeof ok === 'function' ? ok(r) : ok, bolim, n: Date.now() })
       await yukla()
       return true
     } catch (e) {
@@ -122,7 +136,7 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
     return (
       <div className="pos kassa-tel kassa-uy">
         <span className={`ku-smena${s.ochiq ? ' ochiq' : ''}`}><i aria-hidden="true" />{s.ochiq ? 'Smena ochiq' : 'Smena yopiq'}</span>
-        {xabar.matn && <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`} role={xabar.turi === 'xato' ? 'alert' : 'status'}>{xabar.matn}</p>}
+        <AmalToast xabar={xabar} onYop={() => setXabar({ turi: '', matn: '' })} />
         {kutayotgan}
         <section className="blok tb-karta ku-naqd" aria-label="Kassadagi naqd">
           <h3><NavIkona nom="kassa" />Kassadagi naqd</h3>
@@ -162,7 +176,7 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
   if (!s.pul_oladi) {
     return (
       <div className="pos">
-        {xabar.matn && <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`} role={xabar.turi === 'xato' ? 'alert' : 'status'}>{xabar.matn}</p>}
+        <AmalToast xabar={xabar} onYop={() => setXabar({ turi: '', matn: '' })} />
         {kutayotgan}
         {bolim === 'yangi' ? yangiZakaz : (
           <section className="blok pos-bosh">
@@ -184,14 +198,13 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
         ochishTugmasi={!smenaYoq} onOch={() => ochOyna('ochish')} onQoshil={() => bajar(smenaQoshilish, "Smenaga qo'shildingiz.")}
         onChiq={() => ochOyna('chiqish')} onYop={() => ochOyna('yopish')} onHisobot={() => onBolim('hisobot')} />
       {kutayotgan}
-      {xabar.matn && xabar.bolim === bolim && (  // eski xabar boshqa bo'limga o'tganda qolib ketmasin
-        <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`} role={xabar.turi === 'xato' ? 'alert' : 'status'}>
-          {xabar.matn}{' '}
+      {xabar.bolim === bolim && (  // eski xabar boshqa bo'limga o'tganda qolib ketmasin
+        <AmalToast xabar={xabar} onYop={() => setXabar({ turi: '', matn: '' })}>
           {xabar.turi === 'xato' && (
             <SmenaTugma kod={xabar.kod} onKassa={() => ochOyna('ochish')}
-              onTayyor={() => { setXabar({ turi: 'ok', matn: "Smenaga qo'shildingiz. Amalni qayta bajaring.", bolim }); yukla() }} />
+              onTayyor={() => { setXabar({ turi: 'ok', matn: "Smenaga qo'shildingiz. Amalni qayta bajaring.", bolim, n: Date.now() }); yukla() }} />
           )}
-        </p>
+        </AmalToast>
       )}
 
       {smenaYoq ? (
@@ -432,6 +445,7 @@ function PulTopshirish({ s, xato, onYuborish }) {
   const [kimga, setKimga] = useState('')
   const [summa, setSumma] = useState('')
   const farq = summa === '' ? null : Number(summa) - s.mening_hisobim
+  const [band, ishla] = useBand()
   return (
     <div className="stack">
       <p className="malumot">Tizim bo'yicha sizda: <b>{som(s.mening_hisobim)}</b>. Pulni sanang va kimga berayotganingizni tanlang —
@@ -446,7 +460,7 @@ function PulTopshirish({ s, xato, onYuborish }) {
       <Farq farq={farq} />
       <Klaviatura qiymat={summa} onOzgar={setSumma} />
       <OynaXato matn={xato} />
-      <button className="pos-tugma" disabled={summa === '' || !kimga} onClick={() => onYuborish(Number(summa), Number(kimga))}>Topshirib chiqish</button>
+      <button className="pos-tugma" disabled={band || summa === '' || !kimga} onClick={() => ishla(() => onYuborish(Number(summa), Number(kimga)))}>Topshirib chiqish</button>
     </div>
   )
 }
@@ -504,6 +518,7 @@ function SmenaOchish({ seyfda, xato, onYuborish }) {
   const [summa, setSumma] = useState('')
   const [izoh, setIzoh] = useState('')
   const farq = summa === '' || seyfda == null ? null : Number(summa) - seyfda
+  const [band, ishla] = useBand()
   return (
     <div className="stack">
       <span className="malumot">{seyfda != null
@@ -514,8 +529,8 @@ function SmenaOchish({ seyfda, xato, onYuborish }) {
       <Klaviatura qiymat={summa} onOzgar={setSumma} />
       {!!farq && <label>Izoh (farq sababi — majburiy)<input value={izoh} maxLength={300} onChange={(e) => setIzoh(e.target.value)} /></label>}
       <OynaXato matn={xato} />
-      <button className="pos-tugma" disabled={summa === '' || (!!farq && !izoh.trim())}
-        onClick={() => onYuborish(Number(summa), farq ? izoh.trim() : '')}>Smenani ochish</button>
+      <button className="pos-tugma" disabled={band || summa === '' || (!!farq && !izoh.trim())}
+        onClick={() => ishla(() => onYuborish(Number(summa), farq ? izoh.trim() : ''))}>Smenani ochish</button>
     </div>
   )
 }
@@ -917,6 +932,7 @@ function XarajatPOS({ s, rahbar, onYuborish }) {
   const nom = moddalar.find((m) => m.kod === modda)?.nomi || 'Xarajat'
   const yetishmaydi = [!modda && 'modda', !(n > 0) && 'summa'].filter(Boolean)
   const bugungi = (s.harakatlar || []).filter((h) => h.tur === 'xarajat')
+  const [band, ishla] = useBand()
   return (
     <>
       <div className="kassa-ikki">
@@ -940,8 +956,8 @@ function XarajatPOS({ s, rahbar, onYuborish }) {
           <HisobSatrlari qatorlar={[['Kassada naqd', naqd], ['Yozilgandan keyin', naqd - n]]} />
           {kop && <p className="xato">Kassadagi naqddan ko'p bo'lishi mumkin emas.</p>}
           {!kop && yetishmaydi.length > 0 && <p className="malumot r2-sabab">Tanlang: {yetishmaydi.join(', ')}</p>}
-          <button className="pos-tugma" disabled={yetishmaydi.length > 0 || kop}
-            onClick={() => onYuborish({ modda, summa: n, izoh }).then((ok) => ok && (setSumma(''), setIzoh(''), setModda('')))}>
+          <button className="pos-tugma" disabled={band || yetishmaydi.length > 0 || kop}
+            onClick={() => ishla(() => onYuborish({ modda, summa: n, izoh })).then((ok) => ok && (setSumma(''), setIzoh(''), setModda('')))}>
             {n > 0 ? `${guruhla(n)} so'm xarajatni yozish` : 'Xarajatni yozish'}
           </button>
           {!rahbar && <p className="izoh-q"><NavIkona nom="yordam" className="tugma-ikon" /><span>Xodim yozgan xarajat rahbar tasdiqlaguncha «kutilmoqda» bo'lib turadi.</span></p>}
@@ -990,6 +1006,7 @@ function InkassatsiyaPOS({ s, rahbarlar, hamkasblar, smenada, onYuborish }) {
   const sizda = s.mening_hisobim ?? s.hisobot.hisobdagi_qoldiq
   const n = Number(summa) || 0
   const kop = n > sizda
+  const [band, ishla] = useBand()
   if (!tanlov.length) return <section className="blok pos-tor"><p className="malumot">Pul topshiradigan rahbar yoki smenadagi hamkasb yo'q.</p></section>
   const oxirgi = s.topshiriqlarim?.[0]
   return (
@@ -1024,8 +1041,8 @@ function InkassatsiyaPOS({ s, rahbarlar, hamkasblar, smenada, onYuborish }) {
           <Klaviatura qiymat={summa} onOzgar={setSumma} />
           <HisobSatrlari qatorlar={[['Sizda', sizda], ['Topshiriladi', n], ['Keyin sizda', sizda - n]]} />
           {kop && <p className="xato">Sizdagi naqddan ko'p topshirib bo'lmaydi.</p>}
-          <button className="pos-tugma" disabled={!kimga || !(n > 0) || kop}
-            onClick={() => onYuborish(n, izoh, kimga).then((ok) => ok && (setSumma(''), setIzoh('')))}>
+          <button className="pos-tugma" disabled={band || !kimga || !(n > 0) || kop}
+            onClick={() => ishla(() => onYuborish(n, izoh, kimga)).then((ok) => ok && (setSumma(''), setIzoh('')))}>
             {/* C-27: hamkasbga berish inkassatsiya emas — pul kassada qoladi */}
             {!kimga ? 'Topshirish' : kimga.rahbar ? `${kimga.ism}ga topshirish so'rovini yuborish` : `${kimga.ism}ga berish`}
           </button>
