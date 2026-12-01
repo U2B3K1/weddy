@@ -591,7 +591,7 @@ function Karta({ id, amal, onOrqaga, onKassa }) {
           <div className="km-mijoz-matn">
             {z.mijoz !== z.telefon && <p className="varaq-kimga">{z.mijoz}</p>}
             <span className="km-meta">
-              <a className="varaq-telefon" href={`tel:${z.telefon}`}>{z.telefon}</a>
+              <a className="varaq-telefon" href={`tel:${z.telefon}`}>{telefonMatni(z.telefon)}</a>
               {z.toy_sanasi && <span>to'y {sanaMatni(z.toy_sanasi)}</span>}
               {z.manba && <span>{z.manba}</span>}
             </span>

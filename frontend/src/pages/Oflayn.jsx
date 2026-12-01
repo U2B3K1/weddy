@@ -1,4 +1,4 @@
-import { oflaynKesh, som } from '../api'
+import { oflaynKesh, som, telefonMatni } from '../api'
 
 const HOLAT = {
   vaqtinchalik: 'vaqtinchalik bron', chegirma_kutilmoqda: 'chegirma kutilmoqda', bron: 'bron', berildi: 'mijozda',
@@ -22,7 +22,7 @@ export default function Oflayn() {
       {royxat.length === 0 && <p className="malumot">Yo'q</p>}
       {royxat.map((b) => (
         <p key={`${sarlavha}-${b.raqam}`} className="qator-matn">
-          <b>#{b.raqam}</b> {b.mijoz || '—'} · <a href={`tel:${b.telefon}`}>{b.telefon}</a><br />
+          <b>#{b.raqam}</b> {b.mijoz || '—'} · <a href={`tel:${b.telefon}`}>{telefonMatni(b.telefon)}</a><br />
           {b.liboslar.join(', ')}{b.aksessuarlar.length > 0 ? ` + ${b.aksessuarlar.join(', ')}` : ''} · {HOLAT[b.holat] || b.holat}
           {qoldiqBilan && b.qoldiq != null && <> · <b>{b.qoldiq > 0 ? `qoldiq ${som(b.qoldiq)}` : "to'langan"}</b></>}
         </p>
@@ -43,7 +43,7 @@ export default function Oflayn() {
         {d.zaloglar.length === 0 && <p className="malumot">Yo'q</p>}
         {d.zaloglar.map((g) => (
           <p key={g.yorliq} className="qator-matn">
-            <b>{g.yorliq}</b> {g.turi} · zakaz #{g.zakaz} · {g.mijoz || '—'} · <a href={`tel:${g.telefon}`}>{g.telefon}</a>
+            <b>{g.yorliq}</b> {g.turi} · zakaz #{g.zakaz} · {g.mijoz || '—'} · <a href={`tel:${g.telefon}`}>{telefonMatni(g.telefon)}</a>
           </p>
         ))}
       </section>

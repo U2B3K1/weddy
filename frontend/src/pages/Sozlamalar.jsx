@@ -11,10 +11,7 @@ import Tasdiq from '../components/Tasdiq'
 import { BoshAmal, SozlamaYon } from '../components/BoshJoy'
 import { Almash, BelgiKarta, Qadam, RadioKarta, SPanel, SQator, Yorliq } from '../components/SozlamaUI'
 import { ESKI_BOLIM, GURUHLAR, SOZLAMA_BOLIMLAR, sozlamaQidir } from './sozlamaBolimlari'
-import {
-  smsJurnali, filialOzgartir, filialQosh, filiallar, qurilmaFilial, qurilmaOchirish, qurilmaTasdiq, qurilmalar, salonParol, salonRekvizit, salonRekvizitSaqla, yordamBekor, yordamBer,
-  yordamRuxsati, sozlamalar, sozlamaSaqla, xatoMatni, guruhla, xodimOzgartir, xodimQosh, xodimTelegramUlash, xodimlarBoshqaruv,
-} from '../api'
+import { filiallar, filialOzgartir, filialQosh, guruhla, qurilmaFilial, qurilmalar, qurilmaOchirish, qurilmaTasdiq, salonParol, salonRekvizit, salonRekvizitSaqla, smsJurnali, sozlamalar, sozlamaSaqla, telefonMatni, xatoMatni, xodimlarBoshqaruv, xodimOzgartir, xodimQosh, xodimTelegramUlash, yordamBekor, yordamBer, yordamRuxsati } from '../api'
 
 // GET /sozlamalar/ javobidagi faqat o'qiladigan belgilar (integratsiyalardan) saqlashga yuborilmaydi
 const faqatSozlama = ({ fiskal_eslatma: _f, fiskal_izoh: _i, tolov_havolasi: _t, ...qolgan }) => qolgan
@@ -382,7 +379,7 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
               {sms.xabarlar.slice(0, 5).map((x, i) => (
                 <tr key={i}>
                   <td className="soz-mute">{vaqtMatni(x.vaqt)}</td>
-                  <td>{x.telefon}</td>
+                  <td>{telefonMatni(x.telefon)}</td>
                   <td className="ong">{x.holat === 'yuborildi' ? <Yorliq tur="yashil">yetkazildi</Yorliq>
                     : x.holat === 'xato' ? <Yorliq tur="qizil" title={x.xato}>xato</Yorliq> : <Yorliq tur="ogoh">kutilmoqda</Yorliq>}</td>
                 </tr>
