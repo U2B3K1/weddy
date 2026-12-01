@@ -400,7 +400,7 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
           </SQator>
         )}
         {almashQator('qoplamagan_royxat', "Uzoq bo'sh turgan liboslar ro'yxati",
-          s.qoplamagan_royxat ? `${s.qoplamagan_kun} kundan beri berilmagan va o'zini qoplamagan libos Dashboardda chiqadi.` : "O'chiq: Dashboardda bu ro'yxat chiqmaydi.")}
+          s.qoplamagan_royxat ? `${s.qoplamagan_kun} kundan beri berilmagan va o'zini oqlamagan libos Dashboardda chiqadi.` : "O'chiq: Dashboardda bu ro'yxat chiqmaydi.")}
         {s.qoplamagan_royxat && (
           <SQator nomi="Necha kundan keyin ro'yxatga tushadi">
             <Qadam qiymat={s.qoplamagan_kun} onChange={(v) => set('qoplamagan_kun', v)} nomi="Bo'sh turgan kun" min={1} max={730} qadam={5} birlik="kun" />

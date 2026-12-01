@@ -237,7 +237,7 @@ def bosh_liboslar(salon, dan, gacha, kun=None, kategoriya=None, filial=None, **_
         if bosh_kun >= kun and (l.tannarx is None or tushum < l.tannarx):
             qatorlar.append([f'{l.artikul} {l.nomi}', oxirgi.get(l.id), bosh_kun, tushum, l.tannarx])
     qatorlar.sort(key=lambda q: -q[2])
-    return {'sarlavha': "Qoplamagan va bo'sh liboslar", 'izoh': f"{kun} kundan beri berilmagan va tannarxini qoplamagan liboslar.",
+    return {'sarlavha': "O'zini oqlamagan bo'sh liboslar", 'izoh': f"{kun} kundan beri berilmagan va hali o'zini oqlamagan (tushumi tannarxidan kam) liboslar.",
             'ustunlar': _u(('Libos', 'matn'), ('Oxirgi berilgan', 'sana'), ("Bo'sh turgan kun", 'son'), ("Ijara narxi bo'yicha (jami)", 'pul'),
                            ('Tannarx', 'pul')),
             'qatorlar': qatorlar, 'jami': None}
@@ -518,7 +518,7 @@ HISOBOTLAR = {
 SARLAVHALAR = {
     'libos': "Qaysi libos o'zini oqladi", 'kategoriya': 'Kategoriyalar', 'sotuvchi': 'Sotuvchilar', 'salonchi': 'Salonchilar',
     'manba': 'Mijoz manbalari', 'zalog': 'Garovlar',
-    'bosh-liboslar': "Qoplamagan va bo'sh liboslar", 'bekor': 'Bekor qilingan zakazlar', 'kechikish': 'Kechikish va jarimalar',
+    'bosh-liboslar': "O'zini oqlamagan bo'sh liboslar", 'bekor': 'Bekor qilingan zakazlar', 'kechikish': 'Kechikish va jarimalar',
     'xarajat': 'Xarajatlar', 'pul-oqimi': 'Pul oqimi', 'kassa': 'Kunlik kassa', 'nazorat': 'Xodimlar nazorati',
     'bandlik': 'Bandlik',
     'kelgusi': 'Kelgusi bronlar', 'chegirma': 'Chegirmalar',
