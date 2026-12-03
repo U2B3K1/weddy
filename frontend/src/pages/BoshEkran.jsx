@@ -5,6 +5,7 @@ import SummaInput from '../components/SummaInput'
 import { Belgi, Qatorlar } from '../components/ZakazQatorlari'
 import KpiFiltr from '../components/KpiFiltr'
 import NavIkona from '../components/NavIkona'
+import StandartRasm from '../components/StandartRasm'
 import { BoshAmal, BoshXulosa } from '../components/BoshJoy'
 
 // FT-1.2: bosh sahifa. «Bugungi ishlar» — har tur alohida karta (qarorlar, bugun olib ketadi, qaytaradi, kechikkan,
@@ -330,7 +331,7 @@ function XodimBosh({ d, xato, qoldiqlar, pulOladi, onZakaz, onKassa, onBolim, on
                           <td><span className="soz-matn"><b>{z.mijoz}</b><small>#{z.raqam} · <span className={`xodim-holat ${hr}`}>{hn}</span></small></span></td>
                           <td>
                             <span className="xodim-libos">
-                              {z.rasm ? <img src={z.rasm} alt="" loading="lazy" /> : <span className="sanoq-plitka" aria-hidden="true"><Belgi nom="libos" className="tugma-ikon" /></span>}
+                              {z.rasm ? <img src={z.rasm} alt="" loading="lazy" /> : <span className="sanoq-plitka" aria-hidden="true"><StandartRasm /></span>}
                               <span className="soz-matn"><b>{(z.liboslar || [])[0] || '—'}</b>{z.olcham && <small>o'lcham {z.olcham}</small>}</span>
                             </span>
                           </td>
@@ -351,7 +352,7 @@ function XodimBosh({ d, xato, qoldiqlar, pulOladi, onZakaz, onKassa, onBolim, on
                   <div className="sanoq-panel-bosh"><h3 className="sanoq-panel-nom"><Belgi nom="kun" className="tugma-ikon" />Ertaga</h3><small>{ertaga.length} ta</small></div>
                   {ertaga.map(({ z, tur }) => (
                     <button key={`${tur}-${z.id}`} type="button" className="xodim-ertaga" onClick={() => onZakaz(z.id)}>
-                      {z.rasm ? <img src={z.rasm} alt="" loading="lazy" /> : <span className="sanoq-plitka" aria-hidden="true"><Belgi nom="libos" className="tugma-ikon" /></span>}
+                      {z.rasm ? <img src={z.rasm} alt="" loading="lazy" /> : <span className="sanoq-plitka" aria-hidden="true"><StandartRasm /></span>}
                       <span className="soz-matn"><b>{z.mijoz}</b><small>{tur === 'olib' ? 'olib ketadi' : 'qaytaradi'} · {(z.liboslar || [])[0] || '—'}</small></span>
                       <span className="soz-holat yopiq">#{z.raqam}</span>
                     </button>

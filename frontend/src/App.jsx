@@ -551,8 +551,8 @@ export default function App() {
             <button type="button" className="nav-orqaga" onClick={() => setAsosiyMenyu(true)}>
               <NavIkona nom="chap" /><span className="nav-nom">Asosiy</span>
             </button>
-            <p className="nav-bolim-nom">{navTekis.nomi}</p>
-            {/* tepadagi tablar o'rnida — vertikal tablar (sahifa mazmunini almashtiradi) */}
+            {/* bo'lim nomi («Kassa», «Hisobotlar»…) yozilmaydi — egasi, 2026-12-03: «boshqa bo'limlardan ham ol nomni»;
+                tepadagi tablar o'rnida — vertikal tablar (sahifa mazmunini almashtiradi) */}
             <div className="nav-tablar" role="tablist" aria-orientation="vertical" aria-label={`${navTekis.nomi} bo'limlari`}>
               {navTekis.royxat.map(([id, nomi, ikon]) => (
                 <button key={id} type="button" role="tab" aria-selected={navTekis.joriy === id} className={navTekis.joriy === id ? 'faol' : undefined}
@@ -565,11 +565,14 @@ export default function App() {
           </div>
         ) : sahifa === 'sozlamalar' && rahbar && kengPanel && !menyu && !asosiyMenyu ? (
           <div className="nav-asosiy nav-sozlama">
-            <button type="button" className="nav-orqaga" onClick={() => setAsosiyMenyu(true)}>
-              <NavIkona nom="chap" /><span className="nav-nom">Asosiy</span>
-            </button>
-            <p className="nav-bolim-nom">Sozlama</p>
-            {/* Sozlamalar.jsx shu yerga o'z ro'yxatini chizadi (e'tibor nuqtalari, faol bo'lim, guruh nomlari bilan) */}
+            {/* Sozlama ikki bosqichli (egasi, 2026-12-03): umumiy ko'rinishda — «‹ Asosiy» va guruhlar; guruh ochilganda
+                «‹ Asosiy» o'rnida Sozlamalar'ning «‹ Sozlama» tugmasi turadi (ikki qaytish tugmasi ustma-ust chiqmasin) */}
+            {sozlamaBolim === 'bosh' && (
+              <button type="button" className="nav-orqaga" onClick={() => setAsosiyMenyu(true)}>
+                <NavIkona nom="chap" /><span className="nav-nom">Asosiy</span>
+              </button>
+            )}
+            {/* Sozlamalar.jsx shu yerga o'z ro'yxatini chizadi (guruhlar yoki ochiq guruh bo'limlari, e'tibor nuqtalari bilan) */}
             <div className="nav-sozlama-joy" ref={setSozlamaYonJoy} />
           </div>
         ) : (

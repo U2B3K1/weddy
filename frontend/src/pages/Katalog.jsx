@@ -14,7 +14,7 @@ import {
 } from '../api'
 import { OYLAR, bugunIso, kunlarSoni } from '../components/kalendar/sana'
 import SummaInput from '../components/SummaInput'
-import LibosSiluet from '../components/LibosSiluet'
+import StandartRasm from '../components/StandartRasm'
 import KpiFiltr from '../components/KpiFiltr'
 import { Belgi } from '../components/ZakazQatorlari'
 import { BoshAmal, BoshXulosa } from '../components/BoshJoy'
@@ -380,7 +380,7 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi }) {
             <button type="button" className={`libos-karta ${tanlangan === l.id ? 'tanlandi' : ''}`} aria-expanded={tanlangan === l.id}
               onClick={() => { setTanlangan(tanlangan === l.id ? null : l.id); setXabar({ turi: '', matn: '' }) }}>
               <span className="libos-foto">
-                {l.rasm ? <img src={l.rasm} alt="" loading="lazy" /> : <LibosSiluet />}
+                {l.rasm ? <img src={l.rasm} alt="" loading="lazy" /> : <StandartRasm />}
               </span>
               {/* Shisha uslubi: surat chapda (yuz ochiq — belgi suratda emas), o'ngda artikul · kategoriya, nom, xususiyatlar,
                   ijara narxi va holat belgisi */}
@@ -632,7 +632,7 @@ function LibosForma({ kats, rahbar, ybs = [], onYuborish, onBekor, olchamlar = [
   return (
     <div className="stack libos-forma">
       <div className="lf-korinish">
-        {rasmlar[0] ? <img src={rasmlar[0].url} alt="" /> : <span className="aks-plitka katta" aria-hidden="true"><NavIkona nom="katalog" className="tugma-ikon" /></span>}
+        {rasmlar[0] ? <img src={rasmlar[0].url} alt="" /> : <StandartRasm />}
         <span className="lf-korinish-matn">
           <small>Katalogda shunday ko'rinadi</small>
           <b>{f.nomi?.trim() || 'Libos nomi'}</b>
@@ -789,7 +789,7 @@ function OmmaviyForma({ kats, rahbar, onYuborish, onBekor, serverXato = '' }) {
   return (
     <div className="stack libos-forma">
       <div className="lf-korinish">
-        <span className="aks-plitka katta" aria-hidden="true"><NavIkona nom="katalog" className="tugma-ikon" /></span>
+        <StandartRasm />
         <span className="lf-korinish-matn" aria-live="polite">
           <small>Qo'shiladi</small>
           <b>{soni && !xato ? `${soni} ta libos` : 'Oraliqni kiriting'}</b>

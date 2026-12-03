@@ -1,8 +1,7 @@
 import { useState } from 'react'
+import StandartRasm from './StandartRasm'
 
 // Bosh sahifa kartalari va Zakazlar → «Bugun» ustuni uchun umumiy qismlar: zakaz qatorlari (avatar) va karta belgilari.
-
-const bosHarf = (ism) => (ism || '?').trim().split(/\s+/).slice(0, 2).map((s) => s[0]).join('').toUpperCase()
 
 // Karta belgilari — ixcham stroke SVG (dashboard kartalari bilan bir xil uslub)
 const BELGI = {
@@ -47,9 +46,9 @@ export function Qatorlar({ royxat, onZakaz, ong, kop = 4 }) {
         {korinadi.map((z) => (
           <li key={z.id}>
             <button type="button" onClick={() => onZakaz(z.id)}>
-              {/* kanvas: qatorda libos surati (bo'lmasa — mijoz bosh harflari) */}
+              {/* kanvas: qatorda libos surati; bo'lmasa — standart rasm (egasi, 2026-12-03; avval mijoz bosh harflari edi) */}
               {z.rasm ? <span className="dash-avatar rasmli" aria-hidden="true"><img src={z.rasm} alt="" loading="lazy" /></span>
-                : <span className="dash-avatar" aria-hidden="true">{bosHarf(z.mijoz)}</span>}
+                : <span className="dash-avatar rasmli" aria-hidden="true"><StandartRasm /></span>}
               <span className="dash-bron-matn">
                 <b>{z.mijoz}</b>
                 <small>#{z.raqam} · {(z.liboslar || []).join(', ') || '—'}</small>

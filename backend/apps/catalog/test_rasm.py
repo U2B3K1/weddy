@@ -4,7 +4,9 @@ import shutil
 import tempfile
 from datetime import date
 
+from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 from PIL import Image
 from rest_framework.test import APIClient
@@ -15,6 +17,7 @@ from apps.tenants.auth import make_staff_token
 from apps.tenants.models import Xodim
 
 from .models import Rasm
+from .rasm import KATTA, KICHIK, _oq_fonda
 
 MEDIA = tempfile.mkdtemp(prefix='weddy-test-media-')
 
@@ -72,8 +75,9 @@ class RasmStandartTests(RasmBase):
             self.assertEqual(f.read(), asl_bayt)  # o'zgarmagan
         self.assertEqual(len({rasm.asl.name, rasm.katta.name, rasm.kichik.name}), 3)
 
-    def test_yotiq_rasm_oq_fonda_markazlanadi_va_standart_emas(self):
-        """30 × 20 yotiq rasm: libos kichik chiqadi (7.3) — qabul qilinadi, lekin «standart emas»."""
+    def test_yotiq_rasm_markazlanadi_va_standart_emas(self):
+        """30 × 20 yotiq rasm: libos kichik chiqadi (7.3) — qabul qilinadi, lekin «standart emas». Bo'sh chetlar
+        2026-12-03 dan oq emas — rasm chetidagi rangda (bir xil qizil rasmda — qizil)."""
         r = self.yukla(self.malika, rasm_fayl((1500, 1000), rang=(200, 30, 30)))
         self.assertEqual(r.status_code, 201)
         rasm = Rasm.objects.get()
@@ -81,9 +85,10 @@ class RasmStandartTests(RasmBase):
         with Image.open(rasm.katta.path) as im:
             im = im.convert('RGB')
             self.assertEqual(im.size, (800, 1200))
-            self.assertGreater(min(im.getpixel((400, 5))), 245)      # tepada oq fon
-            self.assertGreater(min(im.getpixel((400, 1195))), 245)   # pastda oq fon
-            self.assertGreater(im.getpixel((400, 600))[0], 150)      # o'rtada rasm (qizil)
+            for y in (5, 600, 1195):                                  # tepa chet, o'rta (rasm), past chet — hammasi qizil
+                q, y_, k = im.getpixel((400, y))
+                self.assertGreater(q, 150)
+                self.assertLess(max(y_, k), 80)
 
     def test_kichik_piksel_standart_emas(self):
         self.yukla(self.malika, rasm_fayl((200, 300), rang=(10, 10, 10)))
@@ -254,6 +259,116 @@ class AksessuarRasmTests(RasmBase):
         self.assertFalse(self.fata.rasm)
         self.assertFalse(os.path.exists(fayl))
         self.assertIsNone(self.api(self.rahbar).get(f'/api/aksessuarlar/{self.fata.id}/').data['rasm'])
+
+
+def _jpeg(img, nom='r.jpg'):
+    buf = io.BytesIO()
+    img.save(buf, 'JPEG', quality=95)
+    return SimpleUploadedFile(nom, buf.getvalue(), content_type='image/jpeg')
+
+
+class RasmKadrlashTests(RasmBase):
+    """2:3 ga sig'magan rasmning bo'sh chetlari rasmning o'sha tomondagi foni rangida (egasi, 2026-12-03: Dashboard
+    plitkasida to'q fonli rasm tepasida oq tasma ko'rinardi). Oq fonli rasmda — avvalgidek oq."""
+
+    def piksel(self, fayl, nuqta):
+        with Image.open(fayl.path) as im:
+            return im.convert('RGB').getpixel(nuqta)
+
+    def test_tepa_va_past_chetlari_oz_rangida(self):
+        img = Image.new('RGB', (1500, 1000), (120, 20, 20))
+        img.paste((20, 20, 30), (0, 0, 1500, 120))       # to'q osmon
+        img.paste((235, 230, 220), (0, 880, 1500, 1000))  # och pol
+        self.assertEqual(self.yukla(self.malika, _jpeg(img)).status_code, 201)
+        rasm = Rasm.objects.get()
+        for fayl, (w, h) in ((rasm.katta, KATTA), (rasm.kichik, KICHIK)):
+            self.assertLess(max(self.piksel(fayl, (w // 2, 3))), 60)           # tepada to'q — oq tasma yo'q
+            self.assertGreater(min(self.piksel(fayl, (w // 2, h - 3))), 200)   # pastda och
+
+    def test_oq_fonli_rasm_chetlari_oq_qoladi(self):
+        img = Image.new('RGB', (1500, 1000), 'white')
+        img.paste((10, 10, 10), (500, 300, 1000, 700))
+        self.assertEqual(self.yukla(self.malika, _jpeg(img)).status_code, 201)
+        self.assertGreater(min(self.piksel(Rasm.objects.get().katta, (400, 5))), 245)
+
+    def test_tor_tik_rasm_yonlari_chet_rangida(self):
+        self.assertEqual(self.yukla(self.malika, _jpeg(Image.new('RGB', (600, 1800), (30, 90, 30)))).status_code, 201)
+        r, g, b = self.piksel(Rasm.objects.get().katta, (5, 600))   # 400 × 1200 rasm, chap-o'ngda 200 px bo'sh joy
+        self.assertGreater(g, 60)
+        self.assertLess(max(r, b), 60)
+
+    def test_chetga_tekkan_etak_ostida_fon_rangi(self):
+        """Pastki chetning ko'p qismiga oq etak tegib tursa ham bo'sh joy rasmning foni (qora) — chetning o'rtacha
+        rangi (oq yoki kulrang) tasma bo'lib qolmaydi."""
+        img = Image.new('RGB', (1500, 1000), (12, 12, 12))
+        img.paste((235, 232, 228), (300, 700, 1200, 1000))   # etak pastki chetning 60 % ini egallaydi
+        self.assertEqual(self.yukla(self.malika, _jpeg(img)).status_code, 201)
+        rasm = Rasm.objects.get()
+        for fayl, (w, h) in ((rasm.katta, KATTA), (rasm.kichik, KICHIK)):
+            self.assertLess(max(self.piksel(fayl, (w // 2, h - 3))), 60)   # etak ostida ham to'q
+            self.assertLess(max(self.piksel(fayl, (w // 2, 3))), 60)
+
+    def test_yaxlitlashdan_qolgan_1px_chet_ham_fon_rangida(self):
+        """1000×1501 → 799×1200: markazlashda x = 0 bo'lsa ham o'ngdagi 1 px ustun oq chiziq bo'lib qolmaydi."""
+        self.assertEqual(self.yukla(self.malika, _jpeg(Image.new('RGB', (1000, 1501), (20, 20, 60)))).status_code, 201)
+        self.assertLess(max(self.piksel(Rasm.objects.get().katta, (KATTA[0] - 1, KATTA[1] // 2))), 90)
+
+
+class RasmQaytaIshlashTests(RasmBase):
+    """`rasmlarni_qayta_ishla`: eski (oq chetli) nusxalar asl nusxadan qayta yasaladi."""
+
+    def eski_usulda(self, rasm):
+        """Buyruqdan oldingi holat: bo'sh chetlar oq (avvalgi kadrlash)."""
+        with rasm.asl.open('rb') as f:
+            img = Image.open(f)
+            img.load()
+        oq = _oq_fonda(img)
+        for maydon, o in (('katta', KATTA), ('kichik', KICHIK)):
+            t = oq.copy()
+            t.thumbnail(o)
+            k = Image.new('RGB', o, 'white')
+            k.paste(t, ((o[0] - t.width) // 2, (o[1] - t.height) // 2))
+            buf = io.BytesIO()
+            k.save(buf, 'WEBP')
+            getattr(rasm, maydon).save(f'{maydon}.webp', ContentFile(buf.getvalue()), save=False)
+        rasm.save()
+        return rasm
+
+    def nomlar(self, rasm):
+        rasm.refresh_from_db()
+        return rasm.asl.name, rasm.katta.name, rasm.kichik.name
+
+    def test_bosh_chetli_rasm_qayta_yasaladi_eski_fayllar_ochiriladi(self):
+        self.yukla(self.malika, rasm_fayl((1500, 1000), rang=(200, 30, 30)))
+        rasm = self.eski_usulda(Rasm.objects.get())
+        with Image.open(rasm.katta.path) as im:
+            self.assertGreater(min(im.convert('RGB').getpixel((400, 5))), 245)   # oldin: tepada oq tasma
+        asl, katta, kichik = self.nomlar(rasm)
+        eski_yollar = [rasm.katta.path, rasm.kichik.path]
+        out = io.StringIO()
+        call_command('rasmlarni_qayta_ishla', stdout=out)
+        self.assertIn('qayta yasaladi: 1', out.getvalue())
+        yangi = self.nomlar(rasm)
+        self.assertEqual(yangi[0], asl)                                  # asl nusxa o'zgarmaydi
+        self.assertNotIn(katta, yangi)
+        self.assertNotIn(kichik, yangi)
+        self.assertFalse(any(os.path.exists(y) for y in eski_yollar))    # eski fayllar diskdan o'chdi
+        with Image.open(rasm.katta.path) as im:
+            q, y_, k = im.convert('RGB').getpixel((400, 5))
+            self.assertGreater(q, 150)                                   # endi tepada rasm cheti rangi (qizil)
+            self.assertLess(max(y_, k), 80)
+
+    def test_2_3_rasm_va_sinov_rejimi_tegilmaydi(self):
+        self.yukla(self.malika, rasm_fayl((800, 1200)))   # aynan 2:3 va kanvasdan kichik emas — bo'sh cheti yo'q
+        self.yukla(self.malika, rasm_fayl((1500, 1000), rang=(200, 30, 30)))
+        oldin = [self.nomlar(r) for r in Rasm.objects.order_by('id')]
+        out = io.StringIO()
+        call_command('rasmlarni_qayta_ishla', '--sinov', stdout=out)
+        self.assertIn("Ko'rildi: 2, qayta yasalardi (--sinov): 1", out.getvalue())   # faqat yotig'i
+        call_command('rasmlarni_qayta_ishla', stdout=io.StringIO())
+        keyin = [self.nomlar(r) for r in Rasm.objects.order_by('id')]
+        self.assertEqual(keyin[0], oldin[0])                             # 2:3 rasmga tegilmadi
+        self.assertNotEqual(keyin[1][1], oldin[1][1])
 
 
 class RasmKengaytmaTests(RasmBase):

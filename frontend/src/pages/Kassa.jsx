@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Info from '../components/Info'
 import Hujjat from '../components/Hujjat'
-import LibosSiluet from '../components/LibosSiluet'
+import StandartRasm from '../components/StandartRasm'
 import NavIkona from '../components/NavIkona'
 import Tasma from '../components/Tasma'
 import { Bezak, IjaraSana, Muhr } from '../components/Varaq'
@@ -707,7 +707,7 @@ function TolovPOS({ boshZakaz, onTolandi, onSmenaOchish, onZakaz }) {
                         <span className="pos-zakaz-raqam">#{x.raqam}</span>
                         <span className="pos-zakaz-mijoz"><b>{x.mijoz}</b><small>{telefonYashir(x.telefon)}</small></span>
                         <span className="pos-zakaz-libos">
-                          <span className="zakaz-eskiz">{x.rasm ? <img src={x.rasm} alt="" loading="lazy" /> : <LibosSiluet />}</span>
+                          <span className="zakaz-eskiz">{x.rasm ? <img src={x.rasm} alt="" loading="lazy" /> : <StandartRasm />}</span>
                           <span><b>{x.liboslar.join(', ') || '—'}</b>
                             <small className={iz.tur || undefined}>{iz.matn ?? <><IjaraSana dan={x.olib_ketish} gacha={x.qaytarish} />{iz.bugun && ' · bugun'}</>}</small></span>
                         </span>
@@ -754,7 +754,7 @@ function TolovPOS({ boshZakaz, onTolandi, onSmenaOchish, onZakaz }) {
           <>
             {/* Maket: «#13 · Ism» serif sarlavha, ostida artikul, keyin libos · o'lcham · holat */}
             <div className="pos-chek-bosh">
-              <span className="pos-chek-rasm" aria-hidden="true">{z.rasm ? <img src={z.rasm} alt="" /> : <LibosSiluet />}</span>
+              <span className="pos-chek-rasm" aria-hidden="true">{z.rasm ? <img src={z.rasm} alt="" /> : <StandartRasm />}</span>
               <div className="pos-chek-matn">
                 <p className="varaq-kimga">#{z.raqam} · {z.mijoz}</p>
                 {z.artikul && <small>{z.artikul}</small>}

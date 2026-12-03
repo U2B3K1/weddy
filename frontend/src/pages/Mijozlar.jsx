@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Salonchilar from './Salonchilar'
 import NavIkona from '../components/NavIkona'
+import StandartRasm from '../components/StandartRasm'
 import Tasma from '../components/Tasma'
 import KpiFiltr from '../components/KpiFiltr'
 import { BoshAmal } from '../components/BoshJoy'
@@ -404,7 +405,7 @@ function Karta({ id, rahbar, onOrqaga, onZakaz, onYangiZakaz }) {
           <section className="blok mijoz-keyingi" aria-label="Keyingi ish">
             <h3>Keyingi ish</h3>
             <button type="button" className="mk-zakaz" onClick={() => onZakaz(keyingi.id)}>
-              <span className="mk-rasm" aria-hidden="true">{keyingi.rasm ? <img src={keyingi.rasm} alt="" /> : <NavIkona nom="katalog" />}</span>
+              <span className="mk-rasm" aria-hidden="true">{keyingi.rasm ? <img src={keyingi.rasm} alt="" /> : <StandartRasm />}</span>
               <span className="mk-matn"><b>{keyingi.liboslar[0] || 'Zakaz'} {keyingi.holat === 'berildi' ? 'mijozda' : 'beriladi'}</b>
                 <small>#{keyingi.raqam} · {sanaMatni(keyingi.olib_ketish)} – {sanaMatni(keyingi.qaytarish)}</small></span>
             </button>
@@ -489,7 +490,7 @@ function Karta({ id, rahbar, onOrqaga, onZakaz, onYangiZakaz }) {
                 {m.tarix.map((z) => (
                   <tr key={z.id} className="tarix-qator" onClick={() => onZakaz(z.id)}>
                     <td><button type="button" className="mk-raqam">#{z.raqam}</button></td>
-                    <td><span className="mk-libos"><span className="mk-rasm" aria-hidden="true">{z.rasm ? <img src={z.rasm} alt="" loading="lazy" /> : <NavIkona nom="katalog" />}</span>
+                    <td><span className="mk-libos"><span className="mk-rasm" aria-hidden="true">{z.rasm ? <img src={z.rasm} alt="" loading="lazy" /> : <StandartRasm />}</span>
                       <span className="zakaz-nom"><b>{z.liboslar.join(', ') || '—'}</b>{z.olcham && <small>o'lcham {z.olcham}</small>}</span></span></td>
                     <td className="tor-yashir">{sanaMatni(z.olib_ketish).slice(0, 5)}{z.qaytarish && z.qaytarish !== z.olib_ketish ? ` – ${sanaMatni(z.qaytarish).slice(0, 5)}` : ''}</td>
                     <td><span className={`holat ${holatSinfi(z.holat)}`}>{ZAKAZ_HOLATLARI[z.holat] || z.holat}</span></td>

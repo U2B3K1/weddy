@@ -77,16 +77,24 @@ test('rahbar: barcha bo\'limlar va ichki bo\'limlar ochiladi', async ({ page }) 
     await page.setViewportSize({ width: 1280, height: 860 })
     await markaz.getByRole('button', { name: /^Bron va garov/ }).click()
     await expect(page.getByRole('heading', { name: 'Bron va garov' })).toBeVisible()  // guruh sahifasi: har bo'lim — panel (kanvas)
+    // chap ro'yxat ikki bosqichli (egasi, 2026-12-03): guruh ochiq — faqat uning bo'limlari va «‹ Sozlama» (umumiy ko'rinishga)
     const sozMenyu = page.getByRole('navigation', { name: 'Sozlama menyusi' })
-    await sozMenyu.getByRole('button', { name: 'Barcha sozlamalar', exact: true }).click()  // sahifadagi chap ro'yxatdan umumiy ko'rinishga qaytish
+    await expect(sozMenyu.getByRole('button', { name: 'Kechikish jarimasi', exact: true })).toBeVisible()
+    await expect(sozMenyu.getByRole('button', { name: 'Xodimlar', exact: true })).toHaveCount(0)
+    await sozMenyu.getByRole('button', { name: 'Sozlama', exact: true }).click()
     await expect(markaz).toBeVisible()
+    await expect(sozMenyu.getByRole('button')).toHaveCount(GURUHLAR.length)  // umumiy ko'rinishda — faqat guruhlar
     for (const g of GURUHLAR) {
-      for (const b of SOZLAMA_BOLIMLAR.filter((x) => x.guruh === g.nomi)) {
-        await test.step(b.nomi, async () => {
-          await sozMenyu.getByRole('button', { name: b.nomi, exact: true }).click()
-          await page.waitForLoadState('networkidle')
-        })
-      }
+      await test.step(g.nomi, async () => {
+        await sozMenyu.getByRole('button', { name: g.nomi, exact: true }).click()
+        for (const b of SOZLAMA_BOLIMLAR.filter((x) => x.guruh === g.nomi)) {
+          await test.step(b.nomi, async () => {
+            await sozMenyu.getByRole('button', { name: b.nomi, exact: true }).click()
+            await page.waitForLoadState('networkidle')
+          })
+        }
+        await sozMenyu.getByRole('button', { name: 'Sozlama', exact: true }).click()
+      })
     }
   })
   expect(xatolar).toEqual([])

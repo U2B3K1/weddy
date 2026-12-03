@@ -4,6 +4,7 @@ import KpiFiltr from '../components/KpiFiltr'
 import { BoshAmal } from '../components/BoshJoy'
 import Info from '../components/Info'
 import Manekin from '../components/Manekin'
+import StandartRasm from '../components/StandartRasm'
 import NavIkona from '../components/NavIkona'
 import Tasma from '../components/Tasma'
 import { OYLAR } from '../components/kalendar/sana'
@@ -152,7 +153,7 @@ export default function AksessuarBolimi({ rahbar }) {
                       <tr key={a.id} className={joriyId === a.id ? 'tanlangan' : ''} onClick={() => { setOchiq(a.id); setXabar({ turi: '', matn: '' }) }}>
                         <td>
                           <button type="button" className="zakaz-katak" aria-pressed={joriyId === a.id}>
-                            {a.rasm ? <img className="aks-eskiz" src={a.rasm} alt="" /> : <span className="aks-plitka" aria-hidden="true">{a.kod}</span>}
+                            {a.rasm ? <img className="aks-eskiz" src={a.rasm} alt="" /> : <StandartRasm className="aks-eskiz" />}
                             <span className="zakaz-nom"><b>{a.nomi}</b><small>{a.kod} · {a.donalar_soni} dona{a.holat === 'arxiv' ? ' · arxivda' : ''}</small></span>
                           </button>
                         </td>
@@ -221,7 +222,7 @@ function Tafsilot({ id, rahbar, bajar, ybs = [], xabar, onYop }) {
       )}
       {xabar.matn && <p className={`aks-xabar amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`} role="status">{xabar.matn}</p>}
       <div className="aks-t-bosh">
-        {a.rasm_katta ? <img className="aks-rasm" src={a.rasm_katta} alt={a.nomi} /> : <span className="aks-plitka katta" aria-hidden="true">{a.kod}</span>}
+        {a.rasm_katta ? <img className="aks-rasm" src={a.rasm_katta} alt={a.nomi} /> : <StandartRasm className="aks-rasm" />}
         <div>
           <h3>{a.nomi}</h3>
           <p>{a.kod} · {a.donalar.length} dona · {a.kategoriya}{a.holat === 'arxiv' ? ' · arxivda' : ''}</p>

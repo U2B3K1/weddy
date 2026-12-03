@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { som } from '../api'
-import LibosSiluet from './LibosSiluet'
+import StandartRasm from './StandartRasm'
 
 // Rahbar Dashboard'ining maket (2026-12-02, egasi yuborgan uch rasm: kompyuter, planshet, telefon) bloklari.
 // Hamma raqam — haqiqiy ma'lumot (`/api/dashbord/panel/`): maketdagi tizimda yo'q ko'rsatkichlar (mijoz qoniqishi,
@@ -341,7 +341,7 @@ export function TopLiboslar({ royxat, onBolim }) {
         <ol className="dm-top-plitkalar">
           {royxat.slice(0, 3).map((l) => (
             <li key={l.id} title={`${l.nomi}${l.artikul ? ` #${l.artikul}` : ''}: ${l.ijara_soni} marta ijaraga berilgan`}>
-              <span className="dm-top-rasm">{l.rasm ? <img src={l.rasm} alt="" loading="lazy" /> : <LibosSiluet />}</span>
+              <span className="dm-top-rasm">{l.rasm ? <img src={l.rasm} alt="" loading="lazy" /> : <StandartRasm />}</span>
               <b>{l.nomi}{l.artikul && <small> #{l.artikul}</small>}</b>
               <span className="dm-top-son">{l.ijara_soni} marta</span>
             </li>

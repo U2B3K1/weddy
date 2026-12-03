@@ -498,10 +498,6 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
         o'zida chapda; telefon va planshetda — ☰ menyu */}
     <SozlamaYon>
       <nav className="sozlama-yon" aria-label="Sozlama menyusi">
-        <div className="sozlama-guruh">
-          <button type="button" className={bolim === 'bosh' ? 'faol' : ''} aria-current={bolim === 'bosh' ? 'page' : undefined}
-            onClick={() => onBolim('bosh')}><NavIkona nom="bosh" /><span>Barcha sozlamalar</span></button>
-        </div>
         <BolimRoyxati bolim={joriyId} guruh={guruh} onTanla={onBolim} diqqat={diqqat} />
       </nav>
     </SozlamaYon>
@@ -515,10 +511,6 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
         </button>
         {menuOchiq && (
           <div className="sozlama-menu-rohat">
-            <div className="sozlama-guruh">
-              <button type="button" className={bolim === 'bosh' ? 'faol' : ''} aria-current={bolim === 'bosh' ? 'page' : undefined}
-                onClick={() => { onBolim('bosh'); setMenuOchiq(false) }}><NavIkona nom="bosh" /><span>Barcha sozlamalar</span></button>
-            </div>
             <BolimRoyxati bolim={joriyId} guruh={guruh} diqqat={diqqat} onTanla={(id) => { onBolim(id); setMenuOchiq(false) }} />
           </div>
         )}
@@ -654,50 +646,73 @@ function QurilmaFiliali({ q, fil, onSaqla }) {
 // «Barcha sozlamalar» (kanvas SozlamaBolimShisha): 6 guruh — ikki ustunda kartalar, har qator — bo'lim nomi va joriy qiymati
 // (tilla), bosilsa bo'lim ochiladi. Qisqa izoh — sichqoncha ostida (title). E'tibor talab qiladigan holatlar (Telegram ulamagan xodim,
 // ruxsat kutayotgan qurilma) — qo'ng'iroqchada (foydalanuvchi so'rovi); bu yerda faqat qiymat rangi va chap ro'yxatdagi nuqta.
+// Kartalar bitta to'rda, ustunma-ustun (chapda birinchi uchtasi): yonma-yon kartalar bir qatorda — tepasi va pasti bir chiziqda
+// (egasi, 2026-12-03: «bloklarni tekisla»); qatorlar soni — `--qator`
 function SozlamaMarkazi({ onTanla, qiymat, diqqat }) {
-  const ustunlar = [GURUHLAR.slice(0, 3), GURUHLAR.slice(3)]
   return (
     <div className="sozlama-umumiy">
-      <div className="sozlama-tor ikki-ustun" role="group" aria-label="Sozlama bo'limlari">
-        {ustunlar.map((guruhlar, i) => (
-          <div key={i} className="sozlama-ustun">
-            {guruhlar.map(({ nomi: g, ikon }) => (
-              <section key={g} className="blok dash-karta sozlama-guruh-karta" aria-label={g}>
-                <div className="dash-karta-bosh"><h3><NavIkona nom={ikon} className="tugma-ikon" />{g}</h3></div>
-                <ul className="sozlama-qatorlar">
-                  {SOZLAMA_BOLIMLAR.filter((b) => b.guruh === g).map((b) => (
-                    <li key={b.id}>
-                      <button type="button" title={b.izoh} onClick={() => onTanla(b.id)}>
-                        <span className="sozlama-matn"><b>{b.nomi}</b></span>
-                        {qiymat[b.id] && <span className={`sozlama-qiymat${diqqat.has(b.id) ? ' diqqat' : ''}`}>{qiymat[b.id]}</span>}
-                        <NavIkona nom="ong" className="tugma-ikon sozlama-ong" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
+      <div className="sozlama-tor ikki-ustun" role="group" aria-label="Sozlama bo'limlari" style={{ '--qator': Math.ceil(GURUHLAR.length / 2) }}>
+        {GURUHLAR.map(({ nomi: g, ikon }) => (
+          <section key={g} className="blok dash-karta sozlama-guruh-karta" aria-label={g}>
+            <div className="dash-karta-bosh"><h3><NavIkona nom={ikon} className="tugma-ikon" />{g}</h3></div>
+            <ul className="sozlama-qatorlar">
+              {SOZLAMA_BOLIMLAR.filter((b) => b.guruh === g).map((b) => (
+                <li key={b.id}>
+                  <button type="button" title={b.izoh} onClick={() => onTanla(b.id)}>
+                    <span className="sozlama-matn"><b>{b.nomi}</b></span>
+                    {qiymat[b.id] && <span className={`sozlama-qiymat${diqqat.has(b.id) ? ' diqqat' : ''}`}>{qiymat[b.id]}</span>}
+                    <NavIkona nom="ong" className="tugma-ikon sozlama-ong" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         ))}
       </div>
     </div>
   )
 }
 
-// Chap ro'yxat: ochiq guruhning hamma bo'limlari belgilanadi (guruh sahifasida hammasi ko'rinib turadi); e'tibor kerak bo'lsa — tilla nuqta
+// Bo'limlar ro'yxati — ikki bosqichli (egasi, 2026-12-03: «asosiy bo'limlar qolsin, tanlangani ochiladi qaytish knopkasi bilan»):
+// umumiy ko'rinishda faqat guruhlar (Zakaz qoidalari, Narx va chegirma…); guruh bosilsa uning sahifasi ochiladi, ro'yxatda esa
+// «‹ Sozlama» (umumiy ko'rinishga qaytaradi) va shu guruhning bo'limlari — tanlangani belgilanadi. E'tibor kerak bo'lsa — tilla nuqta
+// (guruhlar ro'yxatida — shu guruh yonida). Keng ekranda «‹ Sozlama» chap paneldagi «‹ Asosiy» o'rnida turadi (App)
 function BolimRoyxati({ bolim, guruh, onTanla, diqqat }) {
-  return GURUHLAR.map(({ nomi: g }) => (
-    <div key={g} className="sozlama-guruh">
-      <h4>{g}</h4>
-      {SOZLAMA_BOLIMLAR.filter((b) => b.guruh === g).map((b) => (
-        <button key={b.id} type="button" className={`${b.id === bolim ? 'faol' : ''}${g === guruh ? ' guruhda' : ''}`.trim()}
-          aria-current={b.id === bolim ? 'page' : undefined} onClick={() => onTanla(b.id)}>
-          <NavIkona nom={b.ikon} /><span>{b.nomi}</span>
-          {diqqat?.has(b.id) && <i className="soz-nuqta" aria-hidden="true" title="e'tibor kerak" />}
-        </button>
-      ))}
-    </div>
-  ))
+  if (!guruh) {
+    return (
+      <div className="sozlama-guruh soz-guruhlar">
+        {GURUHLAR.map(({ nomi: g, ikon }) => {
+          const ichida = SOZLAMA_BOLIMLAR.filter((b) => b.guruh === g)
+          return (
+            <button key={g} type="button" onClick={() => onTanla(PANEL_TARTIBI[g]?.flat()[0] || ichida[0].id)}>
+              <NavIkona nom={ikon} /><span>{g}</span>
+              {ichida.some((b) => diqqat?.has(b.id)) && <i className="soz-nuqta" aria-hidden="true" title="e'tibor kerak" />}
+            </button>
+          )
+        })}
+      </div>
+    )
+  }
+  // ochiq guruh bo'limlari sahifadagi panellar tartibida — ro'yxatda birinchisi sahifada ham birinchi (guruhga kirilganda u belgilanadi)
+  const tartib = PANEL_TARTIBI[guruh]?.flat() || []
+  const orni = (id) => (tartib.includes(id) ? tartib.indexOf(id) : tartib.length)
+  const ichida = SOZLAMA_BOLIMLAR.filter((b) => b.guruh === guruh).sort((a, b) => orni(a.id) - orni(b.id))
+  return (
+    <>
+      <button type="button" className="nav-orqaga soz-orqaga" onClick={() => onTanla('bosh')}>
+        <NavIkona nom="chap" /><span className="nav-nom">Sozlama</span>
+      </button>
+      <div className="sozlama-guruh soz-ochiq" role="group" aria-label={guruh}>
+        {ichida.map((b) => (
+          <button key={b.id} type="button" className={b.id === bolim ? 'faol' : undefined}
+            aria-current={b.id === bolim ? 'page' : undefined} onClick={() => onTanla(b.id)}>
+            <NavIkona nom={b.ikon} /><span>{b.nomi}</span>
+            {diqqat?.has(b.id) && <i className="soz-nuqta" aria-hidden="true" title="e'tibor kerak" />}
+          </button>
+        ))}
+      </div>
+    </>
+  )
 }
 
 function FilialQator({ f, qurilma, onFaol, onSaqla }) {

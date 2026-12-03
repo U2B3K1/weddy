@@ -10,8 +10,9 @@ import XodimMenyu from './XodimMenyu'
 const OYLAR = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr']
 const bugunMatn = () => { const d = new Date(); return `${d.getDate()} ${OYLAR[d.getMonth()]}, ${d.getFullYear()}` }
 
-// Kontent ustidagi yuqori panel (barcha sahifalarda): chapda sahifa nomi, o'ngda zakaz qidiruvi,
-// bildirishnomalar (rahbarga: qaror kutayotganlar va ogohlantirishlar) va xodim menyusi.
+// Kontent ustidagi yuqori panel (barcha sahifalarda): sahifa nomi, bildirishnomalar (rahbarga: qaror kutayotganlar va
+// ogohlantirishlar) va xodim menyusi. Zakaz qidiruvi faqat telefonda (shapkadagi lupa) — planshet va kompyuterda yo'q
+// (egasi, 2026-12-03: «tepadagi qidiruv kerak emas»): Zakazlar va Mijozlar sahifalarining o'z qidiruvi bor.
 // `dashbord` — rahbar Dashboard'i: bugungi sana o'rnida sahifaning o'z davr tanlovi turadi (ikki sana ko'rinmasin),
 // qurilma filiali xodim menyusida; zakaz qidiruvi yo'q (egasi, 2026-12-03: «dashboardga bu qism kerak emas»)
 // `shapkaJoy` — Shapka'dagi joy: telefonda (≤699) lupa va qo'ng'iroqcha logo qatorida chiziladi (egasining maketi, 2026-12-03),
@@ -29,7 +30,7 @@ export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, 
     return () => m.removeEventListener('change', h)
   }, [])
   const tepada = tor ? shapkaJoy : null  // lupa va qo'ng'iroqcha shapkada (portal)
-  const qidiruvBor = !dashbord
+  const qidiruvBor = !dashbord && tor
   // Qo'ng'iroqcha menyusi ekrandan chiqmasin. U qo'ng'iroqchaning o'ng chetiga tekislangan; planshetdagi Dashboard'da
   // qo'ng'iroqcha qatorning chap tomonida (qidiruv yo'q) — 440 px menyu chap chetdan chiqib ketardi (700 px da −251 px).
   // Ochilganda o'lchanadi va sahifa mazmuni chegarasiga suriladi; kengligi o'zgarsa (qarorlar yuklandi) qayta o'lchanadi

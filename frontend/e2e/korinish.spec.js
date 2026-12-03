@@ -3,14 +3,11 @@
 // kassa-topshirish.spec.js dan keyin ishlaydi (alifbo tartibi, workers: 1) — o'sha testning smena va to'lovlari ko'rinadi.
 // Skrinshotlar: test-results/korinish/*.png (ko'z bilan tekshirish uchun).
 import { expect, test } from '@playwright/test'
-import { bolimga, QURILMA_HOLATI, kirish, xatolarniKuzat } from './yordam.js'
+import { asosiyMenyuga, bolimga, QURILMA_HOLATI, kirish, sozlamaga, xatolarniKuzat } from './yordam.js'
 
 const nav = (page) => page.getByRole('navigation', { name: "Bo'limlar" })
 // Sozlama ochiq bo'lsa keng ekranda chap panel Sozlama ro'yxatiga aylanadi (2026-11-10) — boshqa bo'limga «‹ Asosiy» orqali
-const asosiyga = async (page) => {
-  const asosiy = nav(page).getByRole('button', { name: 'Asosiy', exact: true })
-  if (await asosiy.isVisible()) await asosiy.click()
-}
+const asosiyga = (page) => asosiyMenyuga(page)
 const TELEFON = { width: 390, height: 844 }
 const KENG = { width: 1280, height: 860 }
 const iso = (kun) => { const t = new Date(); t.setDate(t.getDate() + kun); return t.toLocaleDateString('sv-SE') }
@@ -278,8 +275,7 @@ test('yetkazib beruvchi: libos qisman to\'lab olinadi, qarz to\'lanadi', async (
 
   await test.step('libos artikuli: sozlamada prefiks va avto raqam, formada «i»', async () => {
     try {
-      await bolimga(page, 'Sozlama')
-      await page.getByRole('navigation', { name: 'Sozlama menyusi' }).getByRole('button', { name: 'Libos artikuli', exact: true }).click()  // B-36: «Liboslar» guruhida
+      await sozlamaga(page, 'Liboslar', 'Libos artikuli')  // B-36: «Liboslar» guruhida
       await page.getByLabel('Prefiks').fill('E-')
       await page.getByLabel("Raqam avtomatik qo'yilsin").check()
       await page.getByLabel('Sanoq nechidan boshlansin').fill('5')

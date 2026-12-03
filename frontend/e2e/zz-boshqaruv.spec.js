@@ -1,12 +1,11 @@
 // R2 «Boshqaruv» (D2): libos pasporti, birlashgan «Garovlar» hisoboti, Sozlamada yagona saqlash usuli (rekvizitlar),
 // mijoz kartasidan «Yangi zakaz». Ma'lumot yaratilmaydi (rekvizit manzili o'zgaradi va asliga qaytariladi).
 import { expect, test } from '@playwright/test'
-import { QURILMA_HOLATI, kirish, xatolarniKuzat } from './yordam.js'
+import { asosiyMenyuga, QURILMA_HOLATI, kirish, sozlamaga, xatolarniKuzat } from './yordam.js'
 
 const nav = (page) => page.getByRole('navigation', { name: "Bo'limlar" })
 const bolim = async (page, nom) => {
-  const asosiy = nav(page).getByRole('button', { name: 'Asosiy', exact: true })
-  if (await asosiy.isVisible()) await asosiy.click()
+  await asosiyMenyuga(page)
   await nav(page).getByRole('button', { name: nom, exact: true }).click()
   await page.waitForLoadState('networkidle')
 }
@@ -92,10 +91,7 @@ test('hisobot: ikki garov hisoboti bitta — «Garovlar», ostida turi bo\'yicha
 test('sozlama: rekvizitlar umumiy «Saqlash» paneli orqali (B-37); kassada «sverka» yo\'q', async ({ page }) => {
   const xatolar = xatolarniKuzat(page)
   await kirish(page, 'Rahbar', '1111')
-  const sozlama = async (_guruh, nom) => {  // bo'limlar Sozlama sahifasidagi chap ro'yxatda (Ndiz)
-    await bolim(page, 'Sozlama')
-    await page.getByRole('navigation', { name: 'Sozlama menyusi' }).getByRole('button', { name: nom, exact: true }).click()
-  }
+  const sozlama = (guruh, nom) => sozlamaga(page, guruh, nom)  // chap ro'yxatda: guruh → bo'lim (2026-12-03)
   await sozlama('Salon va xodimlar', 'Kassa')
   await expect(page.getByText('Smena yopishda terminal hisobotini solishtirish')).toBeVisible()
   await expect(page.locator('.sozlama-mazmun')).not.toContainText('sverka')
@@ -202,8 +198,7 @@ test("C-11: Kunlik kassa va Xodimlar nazoratida «Seyf farqi» ustuni", async ({
 test("C-21: Sozlama › Avans qaytarish — «Avans qancha» (foiz va misol), umumiy panel bilan saqlanadi", async ({ page }) => {
   const xatolar = xatolarniKuzat(page)
   await kirish(page, 'Rahbar', '1111')
-  await bolim(page, 'Sozlama')
-  await page.getByRole('navigation', { name: 'Sozlama menyusi' }).getByRole('button', { name: 'Avans qaytarish', exact: true }).click()
+  await sozlamaga(page, 'Zakaz qoidalari', 'Avans qaytarish')
   const avans = page.locator('fieldset', { hasText: 'Avans qancha' })
   await expect(avans.getByLabel("Birinchi to'lov to'liq avans")).toBeChecked()
   await avans.getByRole('radio').nth(1).check()

@@ -1,7 +1,7 @@
 // Brauzerda hali sinalmagan tahrirlash/qo'shish/o'chirish amallari (PROGRESS: 33–41-qismlar).
 // Fayl nomi «zz-» bilan — eng oxirida ishlaydi: filial qo'shadi, sozlamalarni o'zgartiradi, boshqa testlarga xalaqit bermasin.
 import { expect, test } from '@playwright/test'
-import { bolimga, QURILMA_HOLATI, kirish, xatolarniKuzat } from './yordam.js'
+import { asosiyMenyuga, QURILMA_HOLATI, kirish, sozlamaga, xatolarniKuzat } from './yordam.js'
 
 const nav = (page) => page.getByRole('navigation', { name: "Bo'limlar" })
 const iso = (kun) => { const t = new Date(); t.setDate(t.getDate() + kun); return t.toLocaleDateString('sv-SE') }
@@ -19,20 +19,13 @@ const boshqaAmallar = async (page) => {
   if (!(await d.evaluate((e) => e.open))) await d.locator('summary.havola-tugma').click()
 }
 const bolim = async (page, nom) => {
-  const asosiy = nav(page).getByRole('button', { name: 'Asosiy', exact: true })
-  if (await asosiy.isVisible()) await asosiy.click()  // Sozlama menyusidan chiqish
+  await asosiyMenyuga(page)  // Sozlama (va uning guruhi) menyusidan chiqish
   await nav(page).getByRole('button', { name: nom, exact: true }).click()
   await page.waitForLoadState('networkidle')
 }
 
-// _guruh — faqat o'qish uchun: guruhlar doim ochiq. Keng ekranda Sozlama ro'yxati chap panelda — Sozlama ichida bo'lsak,
-// asosiy menyudagi «Sozlama» tugmasi yo'q, to'g'ridan-to'g'ri ro'yxatdan tanlanadi
-async function sozlama(page, _guruh, nom) {
-  const menyu = page.getByRole('navigation', { name: 'Sozlama menyusi' })
-  if (!(await menyu.isVisible())) await bolimga(page, 'Sozlama')
-  await menyu.getByRole('button', { name: nom, exact: true }).click()
-  await page.waitForLoadState('networkidle')
-}
+// Keng ekranda Sozlama ro'yxati chap panelda, ikki bosqichli: guruh → bo'lim (yordam.js `sozlamaga`)
+const sozlama = (page, guruh, nom) => sozlamaga(page, guruh, nom)
 
 test('sozlama: filial, mavsumiy narx, tayyor chegirma, SMS shabloni', async ({ page }) => {
   const xatolar = xatolarniKuzat(page)

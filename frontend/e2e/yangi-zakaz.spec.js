@@ -114,10 +114,10 @@ test('yangi zakaz: har qadam ikki kenglikda', async ({ page }) => {
     await apiSorov(page, 'POST', '/kassa/smena/yopish/', { summa: tolandi, izoh: '' })
   }
 
-  // bekor qilingan zakaz (seed: «Storno Mijoz»): muhr o'rniga kulrang shtamp
-  const qidiruv = page.getByRole('searchbox', { name: 'Zakaz qidirish' }).first()
-  await qidiruv.fill('Storno Mijoz')
-  await qidiruv.press('Enter')
+  // bekor qilingan zakaz (seed: «Storno Mijoz»): muhr o'rniga kulrang shtamp. Yuqoridagi umumiy zakaz qidiruvi kompyuterda yo'q
+  // (egasi, 2026-12-03) — Zakazlar ro'yxatining o'z qidiruvi
+  await bolimga(page, 'Zakazlar')
+  await page.locator('.zakaz-qidiruv').getByRole('searchbox', { name: 'Zakaz qidirish' }).fill('Storno Mijoz')
   await page.locator('.zakaz-jadval tbody tr', { hasText: 'Storno Mijoz' }).first().click()  // ism — «Mijoz» ustunida (kanvas)
   await expect(page.locator('.karta-asosiy .shtamp')).toHaveText('Bekor qilindi')
   await suratlar(page, '7-karta-bekor')

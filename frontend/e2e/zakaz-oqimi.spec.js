@@ -67,8 +67,8 @@ test('sotuvchi: zakazdan smena yopilishigacha', async ({ page }) => {
   })
 
   await test.step('libosni berish: pul garov, muddatidan oldin — tasdiq bilan', async () => {
-    await page.getByRole('searchbox', { name: 'Zakaz qidirish' }).first().fill(raqam)
-    await page.getByRole('searchbox', { name: 'Zakaz qidirish' }).first().press('Enter')
+    await bolimga(page, 'Zakazlar')  // yuqoridagi umumiy qidiruv kompyuterda yo'q (2026-12-03) — ro'yxatning o'z qidiruvi
+    await page.locator('.zakaz-qidiruv').getByRole('searchbox', { name: 'Zakaz qidirish' }).fill(raqam)
     await page.locator('.zakaz-katak', { hasText: `#${raqam}` }).click()
     await expect(page.getByRole('heading', { name: `Zakaz #${raqam}` })).toBeVisible()
     await page.getByLabel('Garov summasi').fill('500000')

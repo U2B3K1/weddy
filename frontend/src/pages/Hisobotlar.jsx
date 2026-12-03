@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import Info from '../components/Info'
 import NavIkona from '../components/NavIkona'
+import StandartRasm from '../components/StandartRasm'
 import Tasma from '../components/Tasma'
 import Xarajatlar from '../components/Xarajatlar'
 import { BoshAmal } from '../components/BoshJoy'
@@ -349,7 +350,7 @@ function LibosQoplash({ h, oldingi, kunlar, taf, och, children }) {
                   <tr key={h.kalitlar[i]} className={`bosiladi ${taf?.i === i ? 'ochiq' : ''}`} onClick={() => och(i)}>
                     <td>
                       <span className="mk-libos">
-                        <span className="mk-rasm" aria-hidden="true">{h.rasmlar?.[i] ? <img src={h.rasmlar[i]} alt="" loading="lazy" /> : <NavIkona nom="katalog" />}</span>
+                        <span className="mk-rasm" aria-hidden="true">{h.rasmlar?.[i] ? <img src={h.rasmlar[i]} alt="" loading="lazy" /> : <StandartRasm />}</span>
                         <span className="zakaz-nom">
                           <button type="button" className="havola" aria-expanded={taf?.i === i}>{nom.join(' ') || sku}</button>
                           <small>{sku} · {q[1]}</small>

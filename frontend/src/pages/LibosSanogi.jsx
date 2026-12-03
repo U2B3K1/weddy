@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Tasdiq from '../components/Tasdiq'
 import KpiFiltr from '../components/KpiFiltr'
 import NavIkona from '../components/NavIkona'
-import { Belgi } from '../components/ZakazQatorlari'
+import StandartRasm from '../components/StandartRasm'
 import { OYLAR, bugunIso } from '../components/kalendar/sana'
 import { filiallar, sanoq, sanoqBekor, sanoqBelgila, sanoqBoshla, sanoqYakunla, xatoMatni } from '../api'
 
@@ -259,9 +259,7 @@ function OchiqSanoq({ s, tarix, onYangila, onYakun, onBekor }) {
                 {k === 'boshqa' && <small>Javonda bo'lsa belgilang — bo'lmasa ham xato emas.</small>}</h4>
               {(toliq ? guruh : guruh.slice(0, PANEL_SONI)).map((q) => (
                 <div key={qatorKaliti(q)} className={`sanoq-q${q.topildi ? ' bajarilgan' : ''}`}>
-                  {q.rasm ? <img className="sanoq-rasm" src={q.rasm} alt="" /> : (
-                    <span className="sanoq-plitka" aria-hidden="true"><Belgi nom={q.tur === 'libos' ? 'libos' : 'toj'} className="tugma-ikon" /></span>
-                  )}
+                  {q.rasm ? <img className="sanoq-rasm" src={q.rasm} alt="" /> : <StandartRasm className="sanoq-rasm" />}
                   <span className="soz-matn">
                     <b>{q.artikul} · {q.nomi}</b>
                     <small>{q.kategoriya}{q.olcham && ` · ${q.olcham}`}{q.topildi && q.xodim && ` · belgiladi: ${q.xodim}`}</small>

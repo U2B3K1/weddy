@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { kalendar, xatoMatni } from '../api'
 import NavIkona from '../components/NavIkona'
 import KpiFiltr from '../components/KpiFiltr'
-import LibosSiluet from '../components/LibosSiluet'
+import StandartRasm from '../components/StandartRasm'
 import { HAFTA, OYLAR, bugunIso, isoOch, kunQosh, kunlarSoni, ustun } from '../components/kalendar/sana'
 
 // Tayyor davrlar; «dan» va «gacha» sanalari bilan istalgan davr (3 oygacha — server chegarasi) tanlanadi
@@ -258,7 +258,7 @@ export default function Kalendar({ onZakaz, onYangi }) {
                     <th className="libos-katak" scope="row">
                       <span className="libos-katak-ichi">
                         {/* kanvas: libos surati (bo'lmasa — siluet) */}
-                        <span className="bandlik-rasm" aria-hidden="true">{l.rasm ? <img src={l.rasm} alt="" loading="lazy" /> : <LibosSiluet />}</span>
+                        <span className="bandlik-rasm" aria-hidden="true">{l.rasm ? <img src={l.rasm} alt="" loading="lazy" /> : <StandartRasm />}</span>
                         <span className="libos-katak-matn">
                           <b>{l.nomi}</b>
                           <small>{l.holat !== 'bosh' ? <em>{l.holat === 'tamirda' ? "ta'mirda" : 'tozalashda'}</em> : `${l.artikul}${l.olcham ? ` · ${l.olcham}` : ''}`}</small>
@@ -343,7 +343,7 @@ function KunTartibi({ kun, qatorlar, onZakaz, bugun }) {
           {royxat.map(({ b, turi, bolim, liboslar }) => {
             const l = liboslar[0]
             const ichi = <>
-              <span className="zt-rasm">{l.rasm ? <img src={l.rasm} alt="" loading="lazy" /> : <LibosSiluet />}</span>
+              <span className="zt-rasm">{l.rasm ? <img src={l.rasm} alt="" loading="lazy" /> : <StandartRasm />}</span>
               <span className="zt-matn">
                 <b>{b.zakaz_raqami ? `#${b.zakaz_raqami} · ` : ''}{l.nomi || l.artikul}{liboslar.length > 1 ? ` +${liboslar.length - 1}` : ''}</b>
                 <small>{TARTIB[bolim]}{b.mijoz ? ` · ${b.mijoz}` : ''}</small>

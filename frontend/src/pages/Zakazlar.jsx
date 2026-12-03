@@ -5,7 +5,7 @@ import CalendarPage from '../components/kalendar/CalendarPage'
 import Tasdiq from '../components/Tasdiq'
 import SmenaTugma from '../components/SmenaTugma'
 import AmalToast from '../components/AmalToast'
-import LibosSiluet from '../components/LibosSiluet'
+import StandartRasm from '../components/StandartRasm'
 import NavIkona from '../components/NavIkona'
 import Tasma from '../components/Tasma'
 import TolovTanlov, { ChekKorish, ChekMaydoni, UsulTanlov } from '../components/TolovTanlov'
@@ -132,7 +132,7 @@ export function ZakazJadvali({ royxat, onOch }) {
                 <td>
                   {/* tugma — klaviatura uchun; bosish hodisasi qatorga ko'tariladi */}
                   <button type="button" className="zakaz-katak" aria-label={`Zakaz #${z.raqam}, ${z.mijoz}`}>
-                    <span className="zakaz-eskiz">{z.rasm ? <img src={z.rasm} alt="" loading="lazy" /> : <LibosSiluet />}</span>
+                    <span className="zakaz-eskiz">{z.rasm ? <img src={z.rasm} alt="" loading="lazy" /> : <StandartRasm />}</span>
                     <span className="zakaz-nom"><b>#{z.raqam}</b><small>{z.liboslar.join(', ')}</small></span>
                   </button>
                 </td>
@@ -208,7 +208,7 @@ function TelefonZakazlar({ boshTab, onOch, onYangi, yangiYopiq, onBandlik }) {
           return (
             <li key={z.id}>
               <button type="button" className="blok zt-karta" aria-label={`Zakaz #${z.raqam}, ${z.mijoz}`} onClick={() => onOch(z.id)}>
-                <span className="zt-rasm">{z.rasm ? <img src={z.rasm} alt="" loading="lazy" /> : <LibosSiluet />}</span>
+                <span className="zt-rasm">{z.rasm ? <img src={z.rasm} alt="" loading="lazy" /> : <StandartRasm />}</span>
                 <span className="zt-matn">
                   <b>{z.mijoz}</b>
                   <small>#{z.raqam} · {z.liboslar.join(', ') || 'libos'}</small>
@@ -309,15 +309,16 @@ export default function Zakazlar({ tanlangan, onTanla, onYangi, onKassa, boshQ, 
                 </button>
               ))}
             </div>
-            {/* QA-06: qidiruv va asosiy amal birga — tablar ko'p bo'lsa ham bir qatorda, o'ngda */}
+            {/* Qidiruv tablar qatorining o'ng chetida (egasi, 2026-12-03: «qidiruvni shu yerga joylashtir akuratniy qilib»);
+                qator sig'masa — tablar ostida, yana o'ng chetda */}
             <div className="zakaz-asboblar-ong">
               <label className="qidiruv-maydon zakaz-qidiruv">
                 <NavIkona nom="qidiruv" className="tugma-ikon" />
                 <input type="search" className="jadval-qidiruv" placeholder="Raqam, telefon yoki ism" aria-label="Zakaz qidirish"
                   value={q} onChange={(e) => qidir(e.target.value)} />
+                {/* topilgan zakazlar soni — maydon ichida, o'ngda; faqat qidirilganda (aks holda tanlangan tabdagi son bilan bir xil) */}
+                <span className="zakaz-son" aria-live="polite">{royxat && qKech ? `${jami} ta` : ''}</span>
               </label>
-              {/* kanvas: qidiruv yonida topilgan zakazlar soni */}
-              {royxat && <span className="zakaz-son" aria-live="polite">{jami} ta zakaz</span>}
               {/* «Yangi zakaz» — kanvasdagidek bo'lim boshida, tablar qatorining o'ngida (BoshAmal) */}
               {onYangi && (
                 <BoshAmal>
@@ -537,7 +538,7 @@ function Karta({ id, amal, onOrqaga, onKassa }) {
           keng ekranda yashirin (u yerda varaq va o'ng ustun bor) */}
       <div className="zk-tel">
         <section className="blok tb-karta zk-bosh" aria-label="Zakaz qisqacha">
-          <span className="zk-rasm">{z.libos_qatorlari[0]?.rasm ? <img src={z.libos_qatorlari[0].rasm} alt="" /> : <LibosSiluet />}</span>
+          <span className="zk-rasm">{z.libos_qatorlari[0]?.rasm ? <img src={z.libos_qatorlari[0].rasm} alt="" /> : <StandartRasm />}</span>
           <span className="zk-matn">
             <b>{z.mijoz}</b>
             {z.mijoz !== z.telefon && <a href={`tel:${z.telefon}`}><NavIkona nom="telefon" />{telefonMatni(z.telefon)}</a>}
@@ -603,7 +604,7 @@ function Karta({ id, amal, onOrqaga, onKassa }) {
         <div className="karta-liboslar">
           {z.libos_qatorlari.map((p) => (
             <figure key={p.id} className="karta-libos">
-              <span className="karta-libos-foto">{p.rasm ? <img src={p.rasm} alt="" /> : <LibosSiluet />}</span>
+              <span className="karta-libos-foto">{p.rasm ? <img src={p.rasm} alt="" /> : <StandartRasm />}</span>
               <figcaption><b>{p.nomi}</b><small>{p.artikul}{p.olcham ? ` · o'lcham ${p.olcham}` : ''}</small>
                 <span className="km-narx"><span>Ijara narxi</span><b>{som(p.narx)}</b></span></figcaption>
             </figure>

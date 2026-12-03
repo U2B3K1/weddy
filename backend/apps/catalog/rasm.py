@@ -1,10 +1,14 @@
-"""Libos rasmini standartlashtirish (7.3): 2:3 tik kadr, oq fon, WebP, hajm chegarasi."""
+"""Libos rasmini standartlashtirish (7.3): 2:3 tik kadr, WebP, hajm chegarasi.
+
+Shaffof joy oq fonga o'tadi; 2:3 ga sig'magan rasmning bo'sh chetlari esa rasmning o'z fonidan olingan rang bilan
+to'ldiriladi (2026-12-03 dan, avval oq edi — to'q fonli rasm ustida oq tasma ko'rinardi)."""
 import io
+from statistics import median
 
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.db import transaction
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps, ImageStat, UnidentifiedImageError
 
 from .models import Aksessuar, Libos, Rasm
 from .services import KatalogXatosi
@@ -53,13 +57,82 @@ def _oq_fonda(img):
     return img.convert('RGB')
 
 
-def _kadrlash(img, olcham):
-    """Rasmni nisbatini saqlab sig'dirib, markazga qo'yadi, ortiqcha joyni oq fon bilan to'ldiradi."""
+def _sigdir(img, olcham):
+    """Nisbatni saqlab `olcham` ichiga sig'diradi (kattalashtirmaydi) — nusxa qaytaradi."""
     img = img.copy()
     img.thumbnail(olcham, Image.LANCZOS)
+    return img
+
+
+def _chet(img, yon):
+    """Rasm chetidagi ingichka tasma (~2 %)."""
+    w, h = img.size
+    q = max(1, min(w, h) // 50)
+    return img.crop({'tepa': (0, 0, w, q), 'past': (0, h - q, w, h), 'chap': (0, 0, q, h), 'ong': (w - q, 0, w, h)}[yon])
+
+
+def _uchlari(tasma):
+    """Tasmaning ikki uchi (har biri ~10 %) bitta rasmda: rasm burchaklari odatda fon — libos o'rtada turadi."""
+    w, h = tasma.size
+    if w >= h:
+        e = max(1, w // 10)
+        u = Image.new('RGB', (2 * e, h))
+        u.paste(tasma.crop((0, 0, e, h)), (0, 0))
+        u.paste(tasma.crop((w - e, 0, w, h)), (e, 0))
+    else:
+        e = max(1, h // 10)
+        u = Image.new('RGB', (w, 2 * e))
+        u.paste(tasma.crop((0, 0, w, e)), (0, 0))
+        u.paste(tasma.crop((0, h - e, w, h)), (0, e))
+    return u
+
+
+def _median(img):
+    return tuple(int(v) for v in ImageStat.Stat(img).median)
+
+
+def _bosh_joy_ranglari(img):
+    """Har tomondagi bo'sh joy rangi. Chet bir xil bo'lsa (o'rtasi uchlari bilan bir rangda) — o'sha chet rangi. Chetga
+    libos yoki bosh tegib tursa (o'rtasi boshqa rangda: qora pol ustida oq etak) — rasmning umumiy foni, ya'ni bir xil
+    chetlar rangi; aks holda chetning o'rtacha rangi rasmda yo'q kulrang tasma bo'lib qolardi."""
+    ranglar, bir_xil = {}, {}
+    for yon in ('tepa', 'past', 'chap', 'ong'):
+        tasma = _chet(img, yon)
+        ranglar[yon] = _median(tasma)
+        bir_xil[yon] = max(abs(a - b) for a, b in zip(ranglar[yon], _median(_uchlari(tasma)))) <= 40
+    tayanch = [r for yon, r in ranglar.items() if bir_xil[yon]] or list(ranglar.values())
+    fon = tuple(int(median(r[i] for r in tayanch)) for i in range(3))
+    return {yon: ranglar[yon] if bir_xil[yon] else fon for yon in ranglar}
+
+
+def _kadrlash(img, olcham):
+    """Rasmni nisbatini saqlab sig'dirib, 2:3 kanvas markaziga qo'yadi. Ortiqcha joy (tepa-past yoki yonlar) rasmning
+    o'sha tomondagi foni rangida: to'q fonli rasm ustida oq tasma qolmaydi (egasi, 2026-12-03 — Dashboard plitkasida
+    rasm tepasida oq tasma ko'rinardi). Oq fonli rasmda — avvalgidek oq."""
+    img = _sigdir(img, olcham)
+    kw, kh = olcham
+    x, y = (kw - img.width) // 2, (kh - img.height) // 2
     kanvas = Image.new('RGB', olcham, 'white')
-    kanvas.paste(img, ((olcham[0] - img.width) // 2, (olcham[1] - img.height) // 2))
+    if img.size != olcham:
+        rang = _bosh_joy_ranglari(img)
+        # har chet alohida: toq farqda pastki/o'ng chet 1 px qalinroq, yaxlitlashdan x yoki y 0 bo'lsa ham
+        # (masalan 1000×1501 → 799×1200) o'sha 1 px oq chiziq bo'lib qolmasin
+        past, ong = kh - y - img.height, kw - x - img.width
+        if y:       # tepa va past — butun en bo'ylab
+            kanvas.paste(rang['tepa'], (0, 0, kw, y))
+        if past:
+            kanvas.paste(rang['past'], (0, y + img.height, kw, kh))
+        if x:       # yonlar — rasm bo'yi oralig'ida (kichik rasmda burchaklar tepa-past rangida qoladi)
+            kanvas.paste(rang['chap'], (0, y, x, y + img.height))
+        if ong:
+            kanvas.paste(rang['ong'], (x + img.width, y, kw, y + img.height))
+    kanvas.paste(img, (x, y))
     return kanvas
+
+
+def bosh_joyi_bor(img):
+    """Kadrlashda bo'sh chet qoladimi (rasm 2:3 kanvasni to'liq egallamaydimi) — katta yoki kichik nusxada."""
+    return any(_sigdir(img, o).size != o for o in (KATTA, KICHIK))
 
 
 def _webp(img, maks_bayt):

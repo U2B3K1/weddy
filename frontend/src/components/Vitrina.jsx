@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { pinTekshir, som, xatoMatni } from '../api'
-import LibosSiluet from './LibosSiluet'
+import StandartRasm from './StandartRasm'
 
 // FT-23.1: «Mijozga ko'rsatish» — planshet mijozga buriladi. Faqat katta rasmlar, libos nomi va ijara narxi;
 // menyular, boshqa mijozlar va ichki ma'lumot yashirin. Xodim rejimiga qaytish faqat o'sha xodimning PIN kodi bilan.
@@ -69,7 +69,7 @@ export default function Vitrina({ liboslar, onChiqish }) {
           {rasmlar.length > 0
             ? <img key={rasmlar[rakurs]} src={rasmlar[rakurs]} alt={l.nomi}
               onClick={() => setRakurs((rakurs + 1) % rasmlar.length)} />
-            : <LibosSiluet className="vitrina-siluet" />}
+            : <StandartRasm className="vitrina-standart" />}
           {rasmlar.length > 1 && (
             <div className="vitrina-nuqtalar" aria-label={`Rakurs ${rakurs + 1} / ${rasmlar.length}`}>
               {rasmlar.map((r, i) => (

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Info from '../components/Info'
 import Vitrina from '../components/Vitrina'
 import NavIkona from '../components/NavIkona'
-import LibosSiluet from '../components/LibosSiluet'
+import StandartRasm from '../components/StandartRasm'
 import { SalonchiForma } from './Salonchilar'
 import Manekin from '../components/Manekin'
 import CalendarPage from '../components/kalendar/CalendarPage'
@@ -62,7 +62,7 @@ function VaraqRoyxat({ liboslar, aksessuarlar, aksSoni, ustama, ustamaSumma }) {
     <ul className="varaq-royxat">
       {liboslar.map((l) => (
         <li key={l.id}>
-          {l.rasm ? <img src={l.rasm} alt="" /> : <span className="varaq-siluet"><LibosSiluet /></span>}
+          {l.rasm ? <img src={l.rasm} alt="" /> : <span className="varaq-siluet"><StandartRasm /></span>}
           <span><b>{l.artikul}</b> {l.nomi}</span>
           <span className="varaq-narx">{som(l.ijara_narxi)}</span>
         </li>
@@ -496,7 +496,7 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
                 return (
                   <li key={l.id} className={`${yopiq ? 'band' : ''} ${tanlandi ? 'tanlandi' : ''}`}>
                     <span className="libos-rasm">
-                      {l.rasm ? <img className="eskiz" src={l.rasm} alt="" /> : <span className="eskiz bosh-eskiz"><LibosSiluet /></span>}
+                      {l.rasm ? <img className="eskiz" src={l.rasm} alt="" /> : <StandartRasm className="eskiz" />}
                       {/* kanvas: rasm ustida holat yorlig'i (bo'sh yoki band) */}
                       <span className={`yz-holat ${yopiq ? 'band' : 'bosh'}`}>{l.qulflangan ? 'Rasmiylashtirilmoqda' : l.band ? 'Band' : "Bo'sh"}</span>
                       {tanlandi && <span className="tanlov-belgi" aria-hidden="true">✓</span>}
@@ -539,7 +539,7 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
                     return (
                       <li key={a.id} className={n > 0 ? 'tanlandi' : ''}>
                         <span className="libos-rasm">
-                          {a.rasm ? <img className="eskiz" src={a.rasm} alt="" /> : <span className="eskiz bosh-eskiz" aria-hidden="true">{a.kod}</span>}
+                          {a.rasm ? <img className="eskiz" src={a.rasm} alt="" /> : <StandartRasm className="eskiz" />}
                           {n > 0 && <span className="tanlov-belgi" aria-hidden="true">{n}</span>}
                         </span>
                         <span className="matn-ustun">
@@ -666,7 +666,7 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
           </div>
           {qadam === 3 && tanlangan[0] && (
             <div className="yz-bosh-libos">
-              {tanlangan[0].rasm ? <img src={tanlangan[0].rasm} alt="" /> : <span className="varaq-siluet"><LibosSiluet /></span>}
+              {tanlangan[0].rasm ? <img src={tanlangan[0].rasm} alt="" /> : <span className="varaq-siluet"><StandartRasm /></span>}
               <span><b>{tanlangan[0].nomi}</b><small>{[tanlangan[0].artikul, tanlangan[0].kategoriya, tanlangan[0].olcham && `o'lcham ${tanlangan[0].olcham}`].filter(Boolean).join(' · ')}</small></span>
             </div>
           )}
@@ -682,7 +682,7 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
               <ul className="varaq-royxat yz-tanlanganlar">
                 {tanlangan.map((l) => (
                   <li key={l.id}>
-                    {l.rasm ? <img src={l.rasm} alt="" /> : <span className="varaq-siluet"><LibosSiluet /></span>}
+                    {l.rasm ? <img src={l.rasm} alt="" /> : <span className="varaq-siluet"><StandartRasm /></span>}
                     <span className="soz-matn"><b>{l.nomi}</b><small>{l.artikul}{l.olcham ? ` · o'lcham ${l.olcham}` : ''}</small></span>
                     <span className="varaq-narx">{guruhla(l.ijara_narxi)}</span>
                     <button type="button" className="yz-olib" aria-label={`${l.artikul} ${l.nomi}: olib tashlash`} onClick={() => tanlash(l)}><NavIkona nom="yop" className="tugma-ikon" /></button>

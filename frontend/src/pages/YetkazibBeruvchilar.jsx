@@ -3,6 +3,7 @@ import SummaInput from '../components/SummaInput'
 import Tasdiq from '../components/Tasdiq'
 import Oyna from '../components/Oyna'
 import NavIkona from '../components/NavIkona'
+import StandartRasm from '../components/StandartRasm'
 import KpiFiltr from '../components/KpiFiltr'
 import { BoshAmal } from '../components/BoshJoy'
 import { Belgi } from '../components/ZakazQatorlari'
@@ -154,7 +155,7 @@ function Tafsilot({ id, bajar, xabar, onYop }) {
               <tr key={l.id}>
                 <td className="soz-mute">{sanaQisqa(l.sana)}</td>
                 <td><span className="yb-libos">
-                  {l.rasm ? <img src={l.rasm} alt="" /> : <span className="sanoq-plitka" aria-hidden="true"><Belgi nom="libos" className="tugma-ikon" /></span>}
+                  {l.rasm ? <img src={l.rasm} alt="" /> : <span className="sanoq-plitka" aria-hidden="true"><StandartRasm /></span>}
                   <span className="soz-matn"><b>{l.nomi}</b><small>{l.artikul}</small></span>
                 </span></td>
                 <td><span className={`soz-holat ${HOLAT_RANG[l.holat] || 'yopiq'}`}>{l.holat_nomi}</span></td>

@@ -3,7 +3,7 @@
 // sotuvchi yopib pulni rahbarga beradi (seyfda 0 qoladi). Keyin «Alohida kassir» rejimida sotuvchi ekrani.
 // Skrinshotlar: test-results/kassa/*.png (ko'z bilan tekshirish uchun).
 import { expect, test } from '@playwright/test'
-import { bolimga, QURILMA_HOLATI, kirish, xatolarniKuzat } from './yordam.js'
+import { bolimga, QURILMA_HOLATI, kirish, sozlamaga, xatolarniKuzat } from './yordam.js'
 
 const rasm = (page, nom) => page.screenshot({ path: `test-results/kassa/${nom}.png`, fullPage: true })
 // Sahifa yangilansa Dashboard ochiladi — kassa holatini qayta yuklash uchun yangilab, Kassaga o'tamiz
@@ -147,8 +147,7 @@ test('pul topshirish: rahbar → sotuvchi → rahbar; kassir rejimi', async ({ p
   })
 
   await test.step('«Alohida kassir» rejimi: sozlama va sotuvchi ekrani', async () => {
-    await bolimga(page, 'Sozlama')
-    await page.getByRole('navigation', { name: 'Sozlama menyusi' }).getByRole('button', { name: 'Kassa', exact: true }).click()  // B-36: «Salon va xodimlar» guruhida
+    await sozlamaga(page, 'Salon va xodimlar', 'Kassa')  // B-36: «Salon va xodimlar» guruhida
     await page.getByLabel('Alohida kassir').check()
     await rasm(page, '5-sozlama-kassa')
     await page.getByRole('region', { name: "Saqlanmagan o'zgarishlar" }).getByRole('button', { name: 'Saqlash' }).click()
