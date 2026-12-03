@@ -76,9 +76,9 @@ export default function Kalendar({ onZakaz, onYangi }) {
   const [tanlangan, setTanlangan] = useState(null)
   const bugun = bugunIso()
   // Telefon (maket): hafta tasmasi va tanlangan kunning ish tartibi; to'liq jadval — «Jadval» tugmasi ortida
-  const [telefon, setTelefon] = useState(() => window.matchMedia('(max-width: 767px)').matches)
+  const [telefon, setTelefon] = useState(() => window.matchMedia('(max-width: 699px)').matches)
   useEffect(() => {
-    const m = window.matchMedia('(max-width: 767px)'); const h = (e) => setTelefon(e.matches)
+    const m = window.matchMedia('(max-width: 699px)'); const h = (e) => setTelefon(e.matches)
     m.addEventListener('change', h); return () => m.removeEventListener('change', h)
   }, [])
   const [jadval, setJadval] = useState(false)

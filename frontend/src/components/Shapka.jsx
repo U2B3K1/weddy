@@ -1,6 +1,6 @@
 import { BELGI_D } from '../pages/ezazBelgi'
 
-// Ilova shapkasi. Telefonda (767px gacha) bosh sahifadagidek: chapda «menyu» tugmasi va logo, o'ngda — children;
+// Ilova shapkasi. Telefonda (699px gacha) bosh sahifadagidek: chapda «menyu» tugmasi va logo, o'ngda — children;
 // menyu tugmasi chapdan chiqadigan navni (.pastki) ochadi. Keng ekranda nav doim chap panelda turadi, shuning uchun
 // tugma va logo yashirin — faqat children ko'rinadi.
 // `tugmaJoy` (ixtiyoriy, ref) — telefonda yuqori panelning qidiruv va qo'ng'iroqcha tugmalari shu joyga chiziladi (UstkiPanel

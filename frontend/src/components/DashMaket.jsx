@@ -8,7 +8,9 @@ import LibosSiluet from './LibosSiluet'
 
 export const qisqa = (n) => {
   const a = Math.abs(n || 0)
-  if (a >= 1e9) return `${(n / 1e9).toLocaleString('uz-UZ', { maximumFractionDigits: 2 })} mlrd`
+  // mlrd — bitta kasr («1.3 mlrd», mln dagidek): planshetda to'rt KPI bir qatorda, karta tor (2026-12-03). Hamma joyda shunday:
+  // KPI, halqa markazi, reja qatori, filiallar ro'yxati
+  if (a >= 1e9) return `${(n / 1e9).toLocaleString('uz-UZ', { maximumFractionDigits: 1 })} mlrd`
   if (a >= 1e6) return `${(n / 1e6).toLocaleString('uz-UZ', { maximumFractionDigits: a >= 1e8 ? 0 : 1 })} mln`
   if (a >= 1e3) return `${Math.round(n / 1e3)} ming`
   return String(n || 0)
@@ -187,10 +189,13 @@ export function Tuzilma({ t, kun }) {
 }
 
 // Liboslar holati (egasining yangi maketi, 2026-12-02: «Bugungi nazorat» dan yuqori bloklarga): halqa, markazda faol liboslar
-// soni, legendada holat, soni va ulushi. Ranglar — ilovadagi holat tokenlari (boshqa sahifalardagi bilan bir xil).
-// `children` — ostidagi oxirgi sanoq qatori.
-const HOLATLAR = [['bosh', "Bo'sh", 'var(--h-bron)'], ['mijozda', 'Mijozda', 'var(--h-berildi)'],
-  ['tozalashda', 'Tozalashda', 'var(--h-vaqt)'], ['tamirda', "Ta'mirda", 'var(--h-qarz)']]
+// soni, legendada holat, soni va ulushi. `children` — ostidagi oxirgi sanoq qatori.
+// Ranglar — maketdagidek (egasi, 2026-12-03): bo'sh — tilla, mijozda — krem, tozalashda — kulrang, ta'mirda — qizil. Faqat shu
+// halqa uchun: boshqa sahifalardagi holat belgilari (`--h-*` tokenlari) o'zgarmaydi. Maketdan o'lchangan va dataviz
+// tekshiruvidan o'tgan (qorong'i karta foni #1E1712): qo'shni qismlar oddiy ko'zda ΔE ≥ 17, rang ajratolmaslikda ≥ 12, fonga
+// kontrast ≥ 3:1; krem va kulrang ataylab xira (asosiy urg'u — tilla). Holat rang bilan yolg'iz emas — legendada nom va son bor.
+const HOLATLAR = [['bosh', "Bo'sh", '#E9A94A'], ['mijozda', 'Mijozda', '#F8E6C4'],
+  ['tozalashda', 'Tozalashda', '#B8AFA6'], ['tamirda', "Ta'mirda", '#E4604E']]
 export function LiboslarHolati({ l, children }) {
   const ol = 140, q = 20, r = (ol - q) / 2, C = 2 * Math.PI * r
   const qismlar = HOLATLAR.map(([k]) => (l.jami ? (l[k] / l.jami) * C : 0))
@@ -204,7 +209,7 @@ export function LiboslarHolati({ l, children }) {
           aria-label={`Liboslar holati, jami ${l.jami} ta: ${HOLATLAR.map(([k, n]) => `${n} ${l[k]}`).join(', ')}`}>
           <circle cx={ol / 2} cy={ol / 2} r={r} fill="none" strokeWidth={q} className="dm-halqa-iz" />
           {HOLATLAR.map(([k, , rang], i) => (qismlar[i] > 0 && (
-            <circle key={k} cx={ol / 2} cy={ol / 2} r={r} fill="none" strokeWidth={q} style={{ stroke: rang }} className="dm-halqa-qism"
+            <circle key={k} cx={ol / 2} cy={ol / 2} r={r} fill="none" strokeWidth={q} style={{ stroke: rang, color: rang }} className="dm-halqa-qism"
               strokeDasharray={`${Math.max(0.5, qismlar[i] - 2)} ${C}`} strokeDashoffset={-boshlar[i]} transform={`rotate(-90 ${ol / 2} ${ol / 2})`} />
           )))}
           <text x="50%" y="50%" textAnchor="middle" className="dm-halqa-son">{l.jami} ta</text>

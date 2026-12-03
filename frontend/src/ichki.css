@@ -146,7 +146,7 @@ label > input, label > select { color: var(--oq); }
 .oyna h3 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: 22px; }
 .oyna p { margin: 0; }
 .oyna-tugmalar { display: flex; flex-direction: column-reverse; gap: 10px; }
-@media (min-width: 768px) {
+@media (min-width: 700px) {
   .oyna-parda { align-items: center; }
   .oyna { border-radius: 24px; }
   .oyna-tugmalar { flex-direction: row; justify-content: flex-end; }
@@ -165,9 +165,10 @@ label > input, label > select { color: var(--oq); }
 :where(.ilova) .ichki-segment button.faol { color: var(--oq); border-bottom-color: var(--tilla); }
 
 /* ---------- Navigatsiya ----------
-   T (<768): pastki tab-bar + chapdan chiqadigan «Ko'proq» menyusi.
-   P (768–1199): chapda 80px ikonka paneli.
+   T (<700): pastki tab-bar + chapdan chiqadigan «Ko'proq» menyusi.
+   P (700–1199): chapda 80px ikonka paneli.
    K (>=1200): chapda 240px matnli panel.
+   Chegara 700 px (2026-12-03 gacha 768 edi): egasining plansheti tik holatda ~733 px — telefon ko'rinishiga tushardi.
    Panel doim bir xil asosiy bo'limlarni ko'rsatadi; ichki bo'limlar faqat sahifa tepasidagi segmentda. */
 .nav-ikon { width: 22px; height: 22px; flex: none; }
 .nav-asosiy { display: flex; flex-direction: column; gap: 6px; }
@@ -183,7 +184,7 @@ label > input, label > select { color: var(--oq); }
 .nav-brend-matn b { font-family: var(--serif); font-weight: 400; font-size: 17px; letter-spacing: 5px; }
 .nav-brend-matn small { font-size: var(--t-meta); color: var(--matn-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .shapka-menyu { display: none; }
   .ilova > main { padding-bottom: 104px; }
   .jami { bottom: 84px; }
@@ -209,7 +210,7 @@ label > input, label > select { color: var(--oq); }
   .karta-tolovlar { order: 5; }
 }
 
-@media (min-width: 768px) {
+@media (min-width: 700px) {
   .shapka-ong { justify-content: flex-end; gap: 16px; }
   .ilova > main { max-width: 900px; padding: 24px 24px 40px; }
   .pastki { background: var(--yuza-1); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-right: 1px solid var(--chegara); }
@@ -224,7 +225,7 @@ label > input, label > select { color: var(--oq); }
 }
 
 /* P: ikonka paneli */
-@media (min-width: 768px) and (max-width: 1199px) {
+@media (min-width: 700px) and (max-width: 1199px) {
   .ilova { padding-left: 80px; }
   .pastki { width: 80px; padding: 12px 6px; align-items: stretch; }
   .pastki button { flex-direction: column; justify-content: center; gap: 4px; width: 100%; padding: 8px 2px; text-align: center; font-size: 13px; line-height: 1.15; border-radius: 14px; }
@@ -267,7 +268,7 @@ label > input, label > select { color: var(--oq); }
 :where(.ilova) .libos-filtr .jadval-qidiruv, :where(.ilova) .libos-filtr .narx-filtr { min-height: 34px; font-size: 14px; background-color: var(--yuza-1); }
 :where(.ilova) .libos-filtr .narx-filtr { width: 112px; padding: 0 var(--o-3); }
 .filtr-amal { flex: none; }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .libos-filtr .qidiruv-maydon { flex-basis: 100%; }  /* qidiruv alohida qatorda, tanlovlar ostida teng bo'linadi */
   .libos-filtr .kichik-tanlov, :where(.ilova) .libos-filtr .narx-filtr { flex: 1 1 0; min-width: 0; width: auto; }
   .filtr-amal, .filtr-amal button { width: 100%; }
@@ -337,7 +338,7 @@ label > input, label > select { color: var(--oq); }
 .varaq .zakaz-tugmalar button.ikkinchi { flex: 0 0 auto; }
 
 .zakaz-joy { display: flex; flex-direction: column; gap: 16px; }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* Telefonda varaq — pastki tasma: sanalar, jami va tugmalar; ro'yxat va bezaklar ekranni yopmasin */
   .zakaz-joy > .varaq { position: sticky; bottom: 84px; z-index: 2; gap: 10px; padding: 14px 16px; background: rgba(16, 26, 44, .96); }
   .zakaz-joy > .varaq::after, .zakaz-joy > .varaq :is(.varaq-kimga, .varaq-bezak, .varaq-royxat, .varaq-sana small, .varaq-sana em),
@@ -353,10 +354,18 @@ label > input, label > select { color: var(--oq); }
   .varaq-yakun { padding: 62px 20px 22px; }
   .varaq-yakun .varaq-sana b { font-size: 44px; }
 }
-@media (min-width: 768px) {
+@media (min-width: 700px) {
   .zakaz-joy { display: grid; grid-template-columns: minmax(0, 1fr) 340px; align-items: start; gap: 24px; }
   .varaq { position: sticky; top: 16px; }
   .libos-grid { grid-template-columns: repeat(3, 1fr); }
+}
+/* planshetning tor qismi (700–899): o'ng varaq ensizroq — chap ustundagi kalendar sig'sin; libos kartalari ustun kengligiga qarab
+   (2026-12-03, chegara 768 dan 700 ga tushgach 700 px da kalendar 190 px ga qisilib qolardi) */
+@media (min-width: 700px) and (max-width: 899px) {
+  .zakaz-joy { grid-template-columns: minmax(0, 1fr) 290px; gap: 16px; }
+}
+@media (min-width: 700px) and (max-width: 1199px) {
+  .zakaz-joy .libos-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 }
 @media (min-width: 1200px) {
   .zakaz-joy { grid-template-columns: minmax(0, 1fr) 360px; }
@@ -444,7 +453,7 @@ label > input, label > select { color: var(--oq); }
 .pin-nuqtalar i.to-liq { background: var(--tilla); }
 .pin-klaviatura { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; justify-items: center; }
 .pin-tugma { width: 100%; max-width: 96px; height: 64px; min-height: 64px; padding: 0; font-size: 24px; font-family: var(--serif); }
-@media (min-width: 768px) {
+@media (min-width: 700px) {
   .xodim-kartalar > .xodim-karta { flex-basis: calc((100% - 24px) / 3); }
   .pin-tugma { height: 72px; min-height: 72px; }
 }
@@ -469,7 +478,7 @@ label > input, label > select { color: var(--oq); }
   animation: nur-nafas 6s ease-in-out infinite alternate;
 }
 @keyframes nur-nafas { from { filter: brightness(.9); } to { filter: brightness(1.15); } }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .pf-nur { background:
     radial-gradient(ellipse 30% 14% at 50% 3%, rgba(255, 240, 215, .7), transparent 70%),
     radial-gradient(ellipse 70% 70% at 50% 0%, rgba(228, 193, 150, .42), rgba(228, 193, 150, .14) 45%, transparent 75%),
@@ -489,7 +498,7 @@ label > input, label > select { color: var(--oq); }
 .sozlama-guruh button:hover { background: rgba(255, 255, 255, .05); }
 .sozlama-guruh button.faol { background: rgba(228, 193, 150, .16); color: var(--tilla); }
 .sozlama-yon { display: none; }
-@media (min-width: 768px) {
+@media (min-width: 700px) {
   .ilova main:has(.sozlama-joy) { max-width: 1180px; }
   .sozlama-joy { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 20px; align-items: start; }
   .sozlama-yon { display: block; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; padding: 12px 8px; background: var(--yuza-1); border: 1px solid var(--chegara); border-radius: var(--r-panel); }
@@ -504,7 +513,7 @@ label > input, label > select { color: var(--oq); }
 .diqqat-blok > h3 { color: var(--oq); }
 .diqqat-blok .havola.qator-matn { color: var(--oq); text-align: left; }
 /* Keng ekranda shapka (xodim nomi, almashtirish) o'ng yuqori burchakda */
-@media (min-width: 768px) {
+@media (min-width: 700px) {
   .yuqori { max-width: none; justify-content: flex-end; padding: 12px 32px 0; }
 }
 
@@ -513,7 +522,7 @@ label > input, label > select { color: var(--oq); }
 /* ---------- Katalog: libos kartochkalari to'ri ---------- */
 /* dense: tafsilot butun qatorni egallaganda tanlangan qatordagi bo'sh kataklarni keyingi kartochkalar to'ldiradi */
 .libos-tor { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); grid-auto-flow: row dense; gap: 14px; }
-@media (max-width: 767px) { .libos-tor { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+@media (max-width: 699px) { .libos-tor { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
 .libos-karta {
   display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; min-height: 0; overflow: hidden; text-align: left;
   background: var(--yuza-1); color: var(--oq); border: 1px solid var(--chegara); border-radius: 14px; box-shadow: none; font-weight: 400;
@@ -572,7 +581,7 @@ label > input, label > select { color: var(--oq); }
 .vitrina-pin input { text-align: center; font-size: 26px; letter-spacing: 8px; }
 .vitrina-pin-tugmalar { display: flex; gap: 10px; }
 .vitrina-pin-tugmalar button { flex: 1; }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .vitrina-strelka { display: none; }  /* telefonda barmoq bilan suriladi */
   .vitrina-malumot h2 { font-size: 26px; }
 }
@@ -650,7 +659,7 @@ label > input, label > select { color: var(--oq); }
 .qongiroq:focus-visible { outline: 2px solid var(--tilla); outline-offset: 2px; }
 @media (pointer: coarse) { .qongiroq { width: 40px; height: 40px; } }
 /* Telefon: jadval qatori ikki qatorli kartochka — tepada zakaz, ostida holat va summa (gorizontal aylantirishsiz) */
-@media (max-width: 767px) {  /* pastki paneldagi «+» bor; boshqa bo'limlar tugmalari qoladi */
+@media (max-width: 699px) {  /* pastki paneldagi «+» bor; boshqa bo'limlar tugmalari qoladi */
   :where(.ilova) .jadval-qidiruv { flex: 1 1 100%; }
   .tezkor-tablar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; width: 100%; }
   .tezkor-tablar button { flex: none; white-space: nowrap; }  /* siqilib bir necha qatorga bo'linmasin — tablar suriladi */
@@ -685,7 +694,7 @@ label > input, label > select { color: var(--oq); }
 .xodim-chip > span { display: flex; flex-direction: column; line-height: 1.2; }
 .xodim-chip b { font-size: 14px; font-weight: 600; }
 .xodim-chip small { font-size: var(--t-meta); color: var(--matn-3); }
-@media (max-width: 767px) { .xodim-chip > span { display: none; } }
+@media (max-width: 699px) { .xodim-chip > span { display: none; } }
 
 /* =================== Professional qobiq (ish dasturi) =================== */
 /* Bitta sans shrift: serif faqat logo, salom banneri va mijozga ko'rsatish (vitrina) rejimida */
@@ -704,7 +713,7 @@ label > input, label > select { color: var(--oq); }
 /* Kontent maydoni: kengroq va bir xil chekka */
 @media (min-width: 1200px) { .ilova > main { max-width: 1240px; padding: 32px 40px 56px; } }
 /* Keng ekranda yuqoridagi suzib turgan shapka yo'q — xodim chap panel pastida */
-@media (min-width: 768px) { .yuqori { display: none !important; } }
+@media (min-width: 700px) { .yuqori { display: none !important; } }
 
 /* Tugma va maydonlar: sichqonchada ixcham (36–40px), sensorli ekranda 44px */
 :where(.ilova) button { min-height: 40px; padding: 0 var(--o-4); font-size: 14px; font-weight: 600; }
@@ -741,7 +750,7 @@ label > input, label > select { color: var(--oq); }
 .qidiruv-maydon { position: relative; flex: 0 1 260px; display: block; }
 .qidiruv-maydon .tugma-ikon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--matn-3); pointer-events: none; }
 :where(.ilova) .qidiruv-maydon input { width: 100%; padding-left: 34px; }
-@media (max-width: 767px) { .qidiruv-maydon { flex: 1 1 100%; } }
+@media (max-width: 699px) { .qidiruv-maydon { flex: 1 1 100%; } }
 
 /* =================== Point uslubidagi joylashuv =================== */
 /* Yuqori panel: kontent ustidagi yaxlit chiziq — chapda nom, o'ngda qidiruv, qo'ng'iroqcha, xodim */
@@ -789,7 +798,7 @@ label > input, label > select { color: var(--oq); }
 :where(.ilova) .xabar-qarorlar .tasdiq-tugmalar button { justify-content: center; min-height: 32px; }
 :where(.ilova) .xabar-qarorlar .tasdiq-tugmalar button.kichik:not(.ikkinchi):not(.xavfli) { background: var(--tilla); color: #1a1408; }
 :where(.ilova) .xabar-qarorlar .tasdiq-tugmalar button.ikkinchi { border: 1px solid var(--chegara-kuchli); background: var(--yuza-3); }
-@media (max-width: 767px) { .xabar-menyu.keng { width: min(440px, calc(100vw - 32px)); } }
+@media (max-width: 699px) { .xabar-menyu.keng { width: min(440px, calc(100vw - 32px)); } }
 /* «Salonni sozlash» — menyu tepasida ixcham: nom, n / jami, progress, qolgan qadamlar */
 .xabar-sozlash { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; padding: 4px 8px 10px; border-bottom: 1px solid var(--chegara); }
 .xabar-sozlash-bosh { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }
@@ -803,7 +812,7 @@ label > input, label > select { color: var(--oq); }
 :where(.ilova) .xabar-telegram .telegram-blok button { justify-content: center; border: 1px solid var(--chegara-kuchli); background: var(--yuza-3); }
 .nuqta { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--matn-3); }
 .nuqta.vaqt { background: var(--h-vaqt); } .nuqta.qarz { background: var(--h-qarz); } .nuqta.yopildi { background: var(--h-yopildi); }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .ustki { padding: 8px 8px 8px 12px; margin-bottom: var(--o-4); }
   .ustki-qidiruv, .ustki-xodim { display: none !important; }  /* telefonda: shapkada avatar, zakaz qidiruvi Zakazlarda */
   .xabar-menyu { width: min(320px, calc(100vw - 32px)); }
@@ -843,14 +852,14 @@ label > input, label > select { color: var(--oq); }
 .tasdiq-tugmalar { display: flex; align-items: center; gap: var(--o-2); flex: none; }
 :where(.ilova) .tasdiq-tugmalar input { min-height: 34px; width: 180px; }
 :where(.ilova) button.havola-qator { width: 100%; justify-content: flex-start; min-height: 44px; background: transparent; color: var(--tilla); border: 0; border-radius: 0; font-weight: 600; }
-@media (max-width: 767px) { .tasdiq-qator { flex-direction: column; align-items: stretch; } }
+@media (max-width: 699px) { .tasdiq-qator { flex-direction: column; align-items: stretch; } }
 
 /* ---------- Katalog (Point uslubi): kichik ko'rsatkichlar, asboblar paneli ichida to'r ---------- */
 .stat-qator { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--o-3); }
 .stat { display: flex; flex-direction: column; gap: 4px; padding: var(--o-3) var(--o-4); background: var(--yuza-1); border: 1px solid var(--chegara); border-radius: var(--r-2); }
 .stat span { font-size: 13px; color: var(--matn-2); }
 .stat b { font-size: 22px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
-@media (max-width: 767px) { .stat-qator { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stat b { font-size: 18px; } }
+@media (max-width: 699px) { .stat-qator { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stat b { font-size: 18px; } }
 .libos-tor.panel-ichi { padding: var(--o-4); }
 .libos-holat.holat { position: absolute; left: 8px; top: 8px; background: rgba(11, 15, 23, .86); }
 .kategoriya-forma { display: flex; flex-wrap: wrap; gap: var(--o-2); }
@@ -879,7 +888,7 @@ label > input, label > select { color: var(--oq); }
 .ixcham-forma { display: flex; align-items: flex-end; gap: var(--o-2); }
 .ixcham-forma label { flex: 1; }
 .dona { background: var(--yuza-2); border-color: var(--chegara); }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .aks-tafsilot { grid-template-columns: 1fr; }
   .aks-jadval tr.tafsilot-qator { display: block; }
   .aks-jadval tr.tafsilot-qator > td { display: block; }
@@ -967,7 +976,7 @@ label > input, label > select { color: var(--oq); }
 .kassa-kirimlar { display: flex; flex-wrap: wrap; gap: var(--o-2) var(--o-4); margin: 0; padding: var(--o-3) var(--o-4); border-top: 1px solid var(--chegara);
   color: var(--matn-3); font-size: 13.5px; }
 .kassa-kirimlar b { color: var(--matn-2); font-weight: 600; }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .smena-naqd { margin-left: 0; }
   .pos-usullar { grid-template-columns: repeat(3, 1fr); }
   .pos-chek { position: static; }
@@ -978,7 +987,7 @@ label > input, label > select { color: var(--oq); }
 
 /* =================== Sozlama: professional sozlamalar sahifasi =================== */
 /* Chap bo'limlar ro'yxati — asosiy menyu uslubida (quti emas) */
-@media (min-width: 768px) {
+@media (min-width: 700px) {
   .sozlama-joy { grid-template-columns: 220px minmax(0, 1fr); gap: var(--o-6); }
   .sozlama-yon { padding: 0; background: transparent; border: 0; }
 }
@@ -1002,7 +1011,7 @@ label > input, label > select { color: var(--oq); }
 .sozlama-mazmun > section.blok > h3 + label { border-top: 0; }
 .sozlama-mazmun > section.blok > .malumot { margin: var(--o-1) 0 var(--o-3); color: var(--matn-3); }
 .sozlama-mazmun > section.blok > button { align-self: flex-start; margin: var(--o-3) 0; }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .sozlama-mazmun > section.blok { padding: var(--o-4) var(--o-4) var(--o-2); }
   .sozlama-mazmun > section.blok > label:not(.qator) { grid-template-columns: 1fr; }
 }
@@ -1024,7 +1033,7 @@ label > input, label > select { color: var(--oq); }
   padding: var(--o-2) var(--o-2) var(--o-2) var(--o-4); background: var(--yuza-2); border: 1px solid var(--chegara-kuchli); border-radius: var(--r-2);
   box-shadow: 0 16px 40px -18px rgba(0, 0, 0, .8); }
 .sozlama-saqlash span { margin-right: auto; font-size: 14px; color: var(--h-vaqt); }
-@media (max-width: 767px) { .sozlama-saqlash { bottom: 84px; } }
+@media (max-width: 699px) { .sozlama-saqlash { bottom: 84px; } }
 
 /* Bo'lim sarlavhasi + amal (masalan, «Xodimlar» va «+ Xodim qo'shish») */
 /* Xodim qatori: avatar, ism/telefon, rol va holat belgilari, menyu */
@@ -1050,18 +1059,18 @@ label > input, label > select { color: var(--oq); }
 .sozlama-guruh button.faol .nav-ikon { color: var(--tilla); }
 .sozlama-guruh { gap: 6px; }
 .sozlama-guruh h4 { margin: 0 var(--o-3) 2px; font-size: 12.5px; font-weight: 600; color: var(--matn-3); }
-@media (min-width: 768px) { .sozlama-joy { grid-template-columns: 240px minmax(0, 1fr); } }
+@media (min-width: 700px) { .sozlama-joy { grid-template-columns: 240px minmax(0, 1fr); } }
 .sozlama-yon { scrollbar-width: thin; scrollbar-color: var(--yuza-3) transparent; }
 .sozlama-yon::-webkit-scrollbar { width: 6px; }
 .sozlama-yon::-webkit-scrollbar-thumb { background: var(--yuza-3); border-radius: 3px; }
 
 /* =================== Chap panel: Sozlama menyusi (akkordeon) =================== */
 /* Keng ekranda sozlama bo'limlari chap panelda — sahifa ichida faqat mazmun */
-@media (min-width: 768px) { .sozlama-joy { display: block; } }
+@media (min-width: 700px) { .sozlama-joy { display: block; } }
 :where(.ilova) .pastki button.nav-orqaga { color: var(--oq); margin-bottom: var(--o-1); }
 .nav-bolim-nom { margin: var(--o-2) var(--o-3) var(--o-1); font-size: 12.5px; font-weight: 600; color: var(--matn-3); }
 /* Planshet: Sozlama rejimida 80px ikonka paneli 240px matnli panelga kengayadi — uzun nomlar bo'linmaydi */
-@media (min-width: 768px) and (max-width: 1199px) {
+@media (min-width: 700px) and (max-width: 1199px) {
   .ilova:has(.nav-sozlama) { padding-left: 240px; }
   .pastki:has(.nav-sozlama) { width: 240px; padding: 12px; }
   .pastki:has(.nav-sozlama) button { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 var(--o-3); text-align: left; line-height: 1.3; border-radius: var(--r-1); }
@@ -1070,9 +1079,9 @@ label > input, label > select { color: var(--oq); }
 }
 
 /* Hisobot: keng ekranda bo'limlar chap panelda — tepadagi segment faqat telefonda */
-@media (min-width: 768px) { .ichki-segment.faqat-telefon { display: none; } }
+@media (min-width: 700px) { .ichki-segment.faqat-telefon { display: none; } }
 /* Sozlama menyusi chap panelda ochiq bo'lsa sahifa tepasidagi ☰ menyu takrorlanmaydi («← Asosiy» bosilsa qaytadi) */
-@media (min-width: 768px) { .ilova[data-nav="sozlamalar"] .sozlama-menu { display: none; } }
+@media (min-width: 700px) { .ilova[data-nav="sozlamalar"] .sozlama-menu { display: none; } }
 
 /* Libos sanog'i: artikul (skaner) maydoni — telefonda ham to'liq kenglikda, tugma yonida */
 .sanoq-kiritish { display: flex; flex-direction: row; gap: var(--o-2); align-items: stretch; }  /* umumiy form ustun — bu yerda bir qatorda */
@@ -1129,7 +1138,7 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
 /* ---------- Zakaz kartasi: «Yangi zakaz» dagi varaq (qog'oz) — mijoz, sanalar, liboslar, hisob ----------
    Muhr burchakda: bron tasdiqlangan zakazda bosilgan, vaqtinchalikda bo'sh joy, bekorda kulrang shtamp. */
 .holat-ip { max-width: none; }
-@media (max-width: 767px) { .holat-ip li:not(.joriy) .ip-nom { display: none; } }  /* telefonda faqat joriy bosqich nomi */
+@media (max-width: 699px) { .holat-ip li:not(.joriy) .ip-nom { display: none; } }  /* telefonda faqat joriy bosqich nomi */
 .karta-asosiy.varaq { gap: var(--o-3); padding: 34px 28px 24px; text-align: center; }
 .muhr-karta { top: -18px; left: auto; right: 22px; margin: 0; width: 84px; height: 84px; padding-top: 25px; font-size: 27px; transform: rotate(-8deg); }
 .muhr-karta.muhr-bosildi { animation-name: muhr-karta-bosildi; animation-delay: .1s; }
@@ -1160,7 +1169,7 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
 .varaq-hisob .varaq-qarz { color: var(--h-qarz); font-weight: 600; }
 .varaq a { color: var(--siyoh-q); }
 .karta-asosiy .hujjat-havolalar { justify-content: center; flex-wrap: wrap; margin-top: var(--o-2); }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .karta-asosiy.varaq { padding: 30px 18px 20px; }
   .karta-asosiy .varaq-kimga { padding: 0 56px; font-size: 34px; }
   .muhr-karta { right: 10px; width: 72px; height: 72px; padding-top: 21px; font-size: 23px; }
@@ -1286,7 +1295,7 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
 .kun-zakaz b { color: var(--tilla); font-weight: 600; }
 .kun-zakaz small { color: var(--matn-3); font-size: 13px; }
 .kun-zakaz.vaqtinchalik { border-style: dashed; }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .kalendar-nav { flex-wrap: wrap; width: 100%; }
   .davr-nomi { flex: 1 0 auto; min-width: 0; font-size: 18px; }
   .davr-sanalar { width: 100%; }
@@ -1445,7 +1454,7 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
 @media (max-width: 899px) {
   .dash-qator-2, .dash-qator-3 { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
 }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .dash-kpi { gap: var(--o-3); }
   .dash-kpi-karta { flex-direction: column; gap: var(--o-2); padding: var(--o-3); }
   .kpi-plitka { width: 40px; height: 40px; border-radius: 12px; }
@@ -1467,13 +1476,13 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
 .kun-varaq-bosh h4 { font-size: 24px; }
 .kun-varaq-bosh h4 b { font-size: 40px; line-height: 1; vertical-align: -4px; margin-right: 2px; }
 .pnl td:last-child b { font-weight: 400; }  /* Forum faqat 400 — qalin so'ralsa brauzer soxta qalin chizadi */
-@media (max-width: 767px) { :where(.ilova) .jadval-asboblar .panel-nom { font-size: 21px; } }
+@media (max-width: 699px) { :where(.ilova) .jadval-asboblar .panel-nom { font-size: 21px; } }
 /* Ko'rsatkichlar (Liboslar, Sanoq): nomi kursiv, son serif — kun varaqasidagi summalar kabi; panel ramkasi umumiy */
 :where(.ilova) .stat { border-color: rgba(228, 193, 150, .22); outline: 1px solid rgba(228, 193, 150, .09); outline-offset: -6px; }
 :where(.ilova) .stat span { font: italic 500 16px/1.2 var(--kursiv); color: var(--matn-2); }
 :where(.ilova) .stat b { font: 400 28px/1.1 var(--serif); letter-spacing: .01em; font-variant-numeric: tabular-nums lining-nums; }
 .libos-nom b { font-size: 1.12em; }
-@media (max-width: 767px) { :where(.ilova) .stat b { font-size: 22px; } }
+@media (max-width: 699px) { :where(.ilova) .stat b { font-size: 22px; } }
 
 /* =================== Shrift tizimi butun ilovada ===================
    Bitta qoida hamma bo'limga (har sahifani alohida emas): sarlavhalar va bo'lim nomlari — Forum (serif, 400),
@@ -1584,14 +1593,14 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
 .dash-bron-ong small { font-size: 12px; color: var(--matn-3); }
 .holat-pill.kok { color: var(--h-berildi); background: rgba(141, 180, 232, .14); }
 .holat-pill.qarz { color: var(--h-qarz); background: rgba(255, 155, 146, .12); }
-@media (min-width: 768px) { .bugungi-ishlar { scroll-margin-top: 16px; } }
+@media (min-width: 700px) { .bugungi-ishlar { scroll-margin-top: 16px; } }
 
 /* A-11: bosh ekranda to'liq to'langan zakaz — summa o'rniga belgi */
 
 /* A-26 (ichki.css:1243-1244): qadam ipi — joriy qadam ostida bir qator (qoldiq, muddat); telefonda ham hamma nom ko'rinadi */
 .qadam-ip .ip-matn { display: inline-flex; flex-direction: column; gap: 1px; line-height: 1.2; }
 .qadam-ip .ip-izoh { font-size: 12px; font-weight: 500; color: var(--tilla); white-space: nowrap; }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .karta .qadam-ip li .ip-nom { display: inline; }
   .karta .qadam-ip li > span { gap: 4px; font-size: 12.5px; }
   .karta .qadam-ip li:not(:last-child)::after { margin: 0 5px; min-width: 6px; }
@@ -1616,7 +1625,7 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
 .tarix-royxat .tarix-kim, .tarix-royxat .tarix-sabab { font-size: var(--t-meta); color: var(--matn-2); }
 .tarix-royxat b { font-weight: 600; }
 
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* A-07 (ichki.css:705-706): telefonda tablar suriladi va yashirinadi — o'raladi; ixcham chip */
   .ilova .tezkor-tablar { flex-wrap: wrap; overflow-x: visible; gap: 2px 0; }
   .ilova .tezkor-tablar button { flex: none; padding: 0 10px; font-size: 13.5px; }
@@ -1663,7 +1672,7 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
 .r2-xarajat-jadval td.r2-amallar { white-space: normal; }  /* ichki.css:412 yopishqoq ustun shart emas */
 .r2-xarajat-jadval .r2-summa { width: 9.5em; text-align: right; }
 .r2-sabab { font-size: 13px; color: var(--matn-2); }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* telefon: kartochka — tepada sana/izoh, ostida tur, summa, holat va tugmalar */
   .r2-xarajat-jadval tbody tr { grid-template-columns: minmax(0, 1fr) auto; }
   .r2-xarajat-jadval tr.r2-kutmoqda { box-shadow: inset 3px 0 0 var(--h-vaqt); }
@@ -1742,7 +1751,7 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
 .smena-amallar { flex-wrap: wrap; align-items: center; }
 .smena-izoh { color: var(--matn-3); font-size: 13px; }
 /* «Yangi zakaz»da telefonda smena bir qator: holat va naqd (ishtirokchilar va amallar — Kassaning boshqa bo'limlarida) */
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .smena-panel.ixcham { flex-wrap: nowrap; gap: var(--o-3); padding: 8px 12px; }
   .smena-panel.ixcham .smena-kim, .smena-panel.ixcham .smena-amallar, .smena-panel.ixcham .malumot { display: none; }
   /* ichki.css:967, 1048 — naqd ustun emas, bir qatorda */
@@ -1771,7 +1780,7 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
   .pos-royxat.yigilgan .pos-boshqa { display: inline-flex; margin-left: auto; }
   .pos-chek { scroll-margin-top: 72px; }
 }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .pos-chek .varaq-kimga { font-size: 28px; }
   :where(.ilova) .pos-chek .klaviatura button { min-height: 48px; }
 }
@@ -1783,13 +1792,13 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
 .kun-yakuni .tayyor .tasdiq-matn b { color: var(--matn-2); font-weight: 500; }
 .kun-yakuni-oxir { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--o-3);
   padding: var(--o-3) var(--o-4); border-top: 1px solid var(--chegara); }
-@media (max-width: 767px) { .kun-yakuni-oxir button { width: 100%; } }
+@media (max-width: 699px) { .kun-yakuni-oxir button { width: 100%; } }
 
 /* ---------- Yangi zakaz: 2-qadam filtrlari (A-14, A-24) ---------- */
 /* keng ekranda qo'shimcha filtrlar qidiruv bilan bir qatorda; telefonda «Filtr» tugmasi ortida */
 .filtr-tugma { display: none; }
 .filtr-qoshimcha { display: contents; }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* ichki.css:281, 823 — qidiruv alohida qatorda edi; endi yonida «Filtr» */
   .libos-filtr .jadval-asboblar .qidiruv-maydon { flex: 1 1 0; min-width: 0; }
   :where(.ilova) .filtr-tugma { display: inline-flex; flex: none; gap: 6px; min-height: 44px; }
@@ -1807,7 +1816,7 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
 
 /* QA-02: joriy qadam izohi — keng ekranda ip ichida, telefonda ip ostida alohida qatorda (qo'shni qadam ustiga chiqmaydi) */
 .qadam-izoh-tel { display: none; }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .karta .qadam-ip .ip-izoh { display: none; }
   .qadam-izoh-tel { display: block; margin: -4px 0 0; font-size: 13px; color: var(--tilla); }
   .qadam-izoh-tel b { font-weight: 600; color: var(--oq); }
@@ -1816,7 +1825,7 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
 /* QA-06 (ichki.css:680, 703): qidiruv va «+ Yangi zakaz» bitta guruh — tablar ko'p bo'lsa ham birga, o'ng chetda */
 .zakaz-asboblar-ong { display: flex; align-items: center; justify-content: flex-end; gap: var(--o-3); flex: 1 1 380px; margin-left: auto; }
 .zakaz-asboblar-ong .qidiruv-maydon.zakaz-qidiruv { flex: 1 1 220px; max-width: 360px; }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .zakaz-asboblar-ong { flex-basis: 100%; }
   .zakaz-asboblar-ong .qidiruv-maydon.zakaz-qidiruv { max-width: none; }  /* pastki paneldagi «+» bor */
 }
@@ -1856,7 +1865,7 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
 .r2p-band > button.havola { align-self: flex-start; }
 .r2p-qoplash { height: 3px; margin-top: var(--o-1); border-radius: 3px; background: var(--yuza-3); overflow: hidden; max-width: 240px; }
 .r2p-qoplash i { display: block; height: 100%; width: var(--foiz); background: var(--tilla); }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .r2p-band + .r2p-band { border-left: 0; border-top: 1px solid var(--chegara); }
   .r2p-band { padding: var(--o-3) 0; }
 }
@@ -1876,7 +1885,7 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
 .r2s-jadval tr.r2s-nofaol td { color: var(--matn-3); }
 .r2s-jadval a { color: var(--oq); }
 .r2s-qoshimcha { flex-wrap: wrap; gap: var(--o-3); align-items: center; }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .r2s-jadval tbody tr { grid-template-columns: minmax(0, 1fr) auto auto; }
 }
 
@@ -1897,7 +1906,7 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
 
 /* C-01 (ichki.css:368): `.varaq { position: sticky }` — Yangi zakaz varaqasi uchun. Zakaz kartasida va dashbordda varaq
    yopishqoq bo'lsa, ostidagi bloklar uning ustiga chiqib, hujjat tugmalari va hisob qatorlari yopilib qolardi */
-@media (min-width: 768px) {
+@media (min-width: 700px) {
   .karta > .karta-asosiy.varaq { position: relative; top: auto; }
 }
 
@@ -1916,8 +1925,8 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
 .ilova .hujjat-oyna .hujjat-tugmalar button.ikkinchi { background: #fff; color: #1d2433; border: 1px solid #8d94a1; box-shadow: none; }
 .ilova .hujjat-oyna .hujjat-tugmalar button.ikkinchi:hover:not(:disabled) { background: #eceaf0; filter: none; }
 
-/* C-30 (ichki.css: ikonka paneli 768–1199 px): «Dashboard» so'z o'rtasidan sinmasin */
-@media (min-width: 768px) and (max-width: 1199px) {
+/* C-30 (ichki.css: ikonka paneli 700–1199 px): «Dashboard» so'z o'rtasidan sinmasin */
+@media (min-width: 700px) and (max-width: 1199px) {
   .pastki .nav-asosiy button .nav-nom { overflow-wrap: normal; word-break: normal; hyphens: none; font-size: 12px; letter-spacing: -0.01em; }
 }
 
@@ -1960,7 +1969,7 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
 .chegirma-qaror { flex-wrap: wrap; }
 .qaror-maydon { display: flex; flex-direction: column; gap: 4px; margin-top: var(--o-2); font-size: 13.5px; color: var(--matn-2); max-width: 420px; }
 .qaror-maydon small { color: var(--tilla); }
-@media (max-width: 767px) { .chegirma-qaror .tasdiq-tugmalar { width: 100%; justify-content: flex-end; flex-wrap: wrap; } }
+@media (max-width: 699px) { .chegirma-qaror .tasdiq-tugmalar { width: 100%; justify-content: flex-end; flex-wrap: wrap; } }
 
 /* ===== Ichki qism yaxshilash, 3-tur (2026-11-07) — Boshqaruv: avans sozlamasi, seyf farqi hisobotda, libos tasdig'i. TZ: docs/ICHKI_YAXSHILASH_TZ.md ===== */
 
@@ -1978,7 +1987,7 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
 .zakaz-tor { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--o-4); align-items: start; }
 @media (min-width: 1440px) { .zakaz-tor { grid-template-columns: minmax(0, 1fr) 340px; } }
 /* telefonda ko'rsatkich kartalari-filtr ixcham (belgi yonida, kichik son) — ro'yxat pastga surilib ketmasin (Zakazlar, Liboslar, Mijozlar) */
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .kpi-filtrlar .dash-kpi-karta { flex-direction: row; align-items: center; gap: var(--o-2); padding: 10px; }
   .kpi-filtrlar .kpi-plitka { width: 36px; height: 36px; border-radius: 10px; }
   .kpi-filtrlar .kpi-plitka .kpi-ikon { width: 18px; height: 18px; }
@@ -2059,9 +2068,9 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
 @media (max-width: 1439px) { .hisobot-kpi, .pnl-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* =================== Sozlama → «Barcha sozlamalar» — maket uslubi ===================
-   6 guruh kartalar to'rida (≥1280 px: 3 ustun, ≥768: 2, telefonda 1); har qator — belgi, nom, qisqa izoh; bosilsa bo'lim formasi. */
+   6 guruh kartalar to'rida (≥1280 px: 3 ustun, ≥700: 2, telefonda 1); har qator — belgi, nom, qisqa izoh; bosilsa bo'lim formasi. */
 .sozlama-tor { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--o-4); align-items: start; }
-@media (min-width: 768px) { .sozlama-tor { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 700px) { .sozlama-tor { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1280px) { .ilova main:has(.sozlama-tor) { max-width: 1440px; } .sozlama-tor { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .sozlama-guruh-karta .dash-karta-bosh .tugma-ikon { width: 20px; height: 20px; color: var(--tilla); }
 .sozlama-qatorlar { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }

@@ -1,16 +1,19 @@
 // Navigatsiya belgilari — ixcham stroke SVG (Lucide uslubi), yangi bog'liqlik talab qilmaydi.
 const YOLLAR = {
   dashbord: (<><rect x="3" y="3" width="7" height="9" rx="1" /><rect x="14" y="3" width="7" height="5" rx="1" /><rect x="14" y="12" width="7" height="9" rx="1" /><rect x="3" y="16" width="7" height="5" rx="1" /></>),
-  // Dashboard — kataklar (avval «uy» edi; bo'lim nomi Dashboard bo'ldi)
-  bosh: (<><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>),
+  // Asosiy bo'limlar — egasining maketidagi belgilar (2026-12-03): Dashboard — uy (ravoqli eshik), Zakazlar — belgili daftarcha,
+  // Liboslar — libos, Kassa — pul qutisi, Hisobotlar — to'rt ustun; chap panel va telefon pastki paneli bir xil
+  bosh: (<><path d="M2.5 10.8 12 3l9.5 7.8" /><path d="M5 9.2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9.2" /><path d="M10 21v-4.2a2 2 0 0 1 4 0V21" /></>),
   yangi: (<><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></>),
-  zakazlar: (<><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" /><path d="M3 6h18" /><path d="M16 10a4 4 0 0 1-8 0" /></>),
+  zakazlar: (<><rect x="8" y="2" width="8" height="4" rx="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="m9 14 2 2 4-4" /></>),
   mijozlar: (<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.2a6.5 6.5 0 0 1 3.5 5.8" /></>),
   kalendar: (<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>),
-  // Katalog — yotgan yopiq kitob (muqova, qalinlik va varaq qatlami); chiziq oralig'i qalinlikdan katta — 22px'da qo'shilib ketmaydi
-  katalog: (<><path d="M3.2 8.6 11.4 4.6a1.4 1.4 0 0 1 1.2 0l8.2 4a.6.6 0 0 1 0 1.1l-8.2 4a1.4 1.4 0 0 1-1.2 0l-8.2-4a.6.6 0 0 1 0-1.1Z" fill="currentColor" fillOpacity=".16" /><path d="M3 9.2v3.4c0 .3.2.6.4.7l8 3.9a1.4 1.4 0 0 0 1.2 0l8-3.9c.3-.1.4-.4.4-.7V9.2" /><path d="M3 16.4l8.4 4.1a1.4 1.4 0 0 0 1.2 0l8.4-4.1" /><path d="M9 9.4l5-2.5" /><path d="M10.6 10.5l3.8-1.9" /></>),
-  kassa: (<><path d="M2 8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z" /><circle cx="12" cy="12" r="2" /></>),
-  hisobotlar: (<><path d="M3 3v18h18" /><path d="M7 15l4-4 3 3 5-6" /></>),
+  // Liboslar — yelkasi ingichka bog'ichli, beli tor, etagi kengaygan libos
+  katalog: (<><path d="M9.3 2.5l.5 4M14.7 2.5l-.5 4" /><path d="M9.8 6.5Q12 8.6 14.2 6.5L13.5 11Q16.8 14.6 19 20Q12 22 5 20Q7.2 14.6 10.5 11Z" /><path d="M10.5 11h3" /></>),
+  // Kassa — pul qutisi: qopqoq chizig'i, ostida osilgan belgi va tutqich
+  kassa: (<><rect x="2.5" y="4.5" width="19" height="15" rx="2" /><path d="M2.5 9.5h19" /><path d="m10 9.5 2 2.3 2-2.3" /><path d="M10.5 15.5h3" /></>),
+  // Hisobotlar — asos chizig'ida o'sib boruvchi to'rt ustun (ustunlar ingichkaroq — 22px'da bir-biriga qo'shilmaydi)
+  hisobotlar: (<><path d="M3 21h18" /><g strokeWidth="1.4"><rect x="4" y="15" width="3" height="4" rx=".5" /><rect x="8.5" y="11.5" width="3" height="7.5" rx=".5" /><rect x="13" y="8" width="3" height="11" rx=".5" /><rect x="17.5" y="4.5" width="3" height="14.5" rx=".5" /></g></>),
   sozlamalar: (<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" /></>),
   koproq: (<><circle cx="5" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="19" cy="12" r="1.2" /></>),
   // Interfeys ikonkalari — matnli belgilar (✓ ○ ‹ › +) o'rniga

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { chegirmaSorovlari, xarajatlar } from '../api'
 import { Tasdiqlar } from '../pages/BoshEkran'
@@ -13,10 +13,10 @@ const bugunMatn = () => { const d = new Date(); return `${d.getDate()} ${OYLAR[d
 // Kontent ustidagi yuqori panel (barcha sahifalarda): chapda sahifa nomi, o'ngda zakaz qidiruvi,
 // bildirishnomalar (rahbarga: qaror kutayotganlar va ogohlantirishlar) va xodim menyusi.
 // `dashbord` — rahbar Dashboard'i: bugungi sana o'rnida sahifaning o'z davr tanlovi turadi (ikki sana ko'rinmasin),
-// filial belgisi «Bu qurilma: …» deb yoziladi (Dashboard'dagi ko'rsatkichlar filtri bilan adashtirilmasin)
-// `shapkaJoy` — Shapka'dagi joy: telefonda (≤767) lupa va qo'ng'iroqcha logo qatorida chiziladi (egasining maketi, 2026-12-03),
+// qurilma filiali xodim menyusida; zakaz qidiruvi yo'q (egasi, 2026-12-03: «dashboardga bu qism kerak emas»)
+// `shapkaJoy` — Shapka'dagi joy: telefonda (≤699) lupa va qo'ng'iroqcha logo qatorida chiziladi (egasining maketi, 2026-12-03),
 // qidiruv maydoni esa shu panelda ochiladi; keng ekranda hammasi shu panelda
-const TOR = '(max-width: 767px)'
+const TOR = '(max-width: 699px)'
 export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, xulosaRef, amal, asbob, xodim, rahbar, xabarlar, sozlash, qarorSoni, onQarorOzgardi, onQidir, onBolim, onChiqish, onRasm, onRasmOchir, onKassa, onFilialOzgardi, shapkaJoy = null, dashbord = false }) {
   const [q, setQ] = useState('')
   const [ochiq, setOchiq] = useState(null) // 'xabar' | null
@@ -29,6 +29,29 @@ export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, 
     return () => m.removeEventListener('change', h)
   }, [])
   const tepada = tor ? shapkaJoy : null  // lupa va qo'ng'iroqcha shapkada (portal)
+  const qidiruvBor = !dashbord
+  // Qo'ng'iroqcha menyusi ekrandan chiqmasin. U qo'ng'iroqchaning o'ng chetiga tekislangan; planshetdagi Dashboard'da
+  // qo'ng'iroqcha qatorning chap tomonida (qidiruv yo'q) — 440 px menyu chap chetdan chiqib ketardi (700 px da −251 px).
+  // Ochilganda o'lchanadi va sahifa mazmuni chegarasiga suriladi; kengligi o'zgarsa (qarorlar yuklandi) qayta o'lchanadi
+  const menyuRef = useRef(null)
+  useLayoutEffect(() => {
+    const m = menyuRef.current
+    if (ochiq !== 'xabar' || !m) return undefined
+    const joyla = () => {
+      m.style.translate = ''
+      const r = m.getBoundingClientRect()
+      const main = m.closest('main')?.getBoundingClientRect()
+      const chap = Math.max(0, main ? main.left : 0) + 8
+      const ong = Math.min(window.innerWidth, main ? main.right : window.innerWidth) - 8
+      const s = r.left < chap ? chap - r.left : r.right > ong ? Math.max(ong - r.right, chap - r.left) : 0
+      if (s) m.style.translate = `${Math.round(s)}px 0`
+    }
+    joyla()
+    const kuzat = new ResizeObserver(joyla)
+    kuzat.observe(m)
+    window.addEventListener('resize', joyla)
+    return () => { kuzat.disconnect(); window.removeEventListener('resize', joyla) }
+  }, [ochiq])
   useEffect(() => {
     if (!ochiq) return undefined
     // menyu ichidan ochilgan tasdiq oynasi (portal, body'da) — tashqariga bosish hisoblanmaydi; telefonda qo'ng'iroqcha shapkada
@@ -72,7 +95,7 @@ export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, 
         {soni > 0 && <span className="ustki-son">{soni > 99 ? '99+' : soni}</span>}
       </button>
       {ochiq === 'xabar' && (
-        <div className={`ustki-menyu xabar-menyu${qarorKorinadi ? ' keng' : ''}`}>
+        <div className={`ustki-menyu xabar-menyu${qarorKorinadi ? ' keng' : ''}`} ref={menyuRef}>
           {sozlash && (
             <div className="xabar-sozlash" aria-label="Salonni sozlash">
               <div className="xabar-sozlash-bosh">
@@ -116,7 +139,7 @@ export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, 
   return (
     <header className="ustki" ref={joy}>
       <div className="ustki-nom">
-        {/* Telefon (maket): sarlavha oldida bo'lim belgisi; rahbar bosh sahifasida salom o'rnida «Rahbar paneli» */}
+        {/* Telefon (maket): sarlavha oldida bo'lim belgisi; `telefonNomi` — telefondagi sarlavha va izoh (rahbar Dashboard'ida salom, Kassa bo'limlari) */}
         <h1>{ikon && <NavIkona nom={ikon} className="ustki-nom-ikon" />}
           {telefonNomi ? <><span className="nom-keng">{sarlavha}</span><span className="nom-tor">{telefonNomi[0]}</span></> : sarlavha}</h1>
         {telefonNomi && <p className="nom-tor nom-tor-izoh">{telefonNomi[1]}</p>}
@@ -125,13 +148,15 @@ export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, 
         <div className="ustki-xulosa" ref={xulosaRef}>{xulosa && <span>{xulosa}</span>}</div>
         {amal}
       </div>
-      {!tepada && lupa}
-      <form className={`qidiruv-maydon ustki-qidiruv${qidirOchiq ? ' ochiq' : ''}`} role="search"
-        onSubmit={(e) => { e.preventDefault(); if (q.trim()) { onQidir(q.trim()); setQ(''); setQidirOchiq(false) } }}>
-        <NavIkona nom="qidiruv" className="tugma-ikon" />
-        <input type="search" placeholder="Zakaz: raqam, telefon yoki ism" aria-label="Zakaz qidirish" value={q} onChange={(e) => setQ(e.target.value)} />
-      </form>
-      {tepada ? createPortal(<>{lupa}{qongiroq}</>, tepada) : qongiroq}
+      {!tepada && qidiruvBor && lupa}
+      {qidiruvBor && (
+        <form className={`qidiruv-maydon ustki-qidiruv${qidirOchiq ? ' ochiq' : ''}`} role="search"
+          onSubmit={(e) => { e.preventDefault(); if (q.trim()) { onQidir(q.trim()); setQ(''); setQidirOchiq(false) } }}>
+          <NavIkona nom="qidiruv" className="tugma-ikon" />
+          <input type="search" placeholder="Zakaz: raqam, telefon yoki ism" aria-label="Zakaz qidirish" value={q} onChange={(e) => setQ(e.target.value)} />
+        </form>
+      )}
+      {tepada ? createPortal(<>{qidiruvBor && lupa}{qongiroq}</>, tepada) : qongiroq}
       {/* Salon nomi o'rnida — shu qurilma filiali (rahbar almashtiradi); bugungi sana — ma'lumot belgisi.
           Rahbar Dashboard'ida ikkalasi ham yo'q (egasining maketi, 2026-12-02): o'rnida sahifaning filial va davr tanlovlari
           (`asbob` joyi), qurilma filiali esa xodim menyusida */}

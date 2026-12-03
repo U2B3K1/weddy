@@ -72,9 +72,9 @@ function MijozlarRoyxati({ rahbar, onZakaz, onYangiZakaz }) {
   }
   const bugun = bugunIso()
   // Telefon (maket telefon/11.webp): qidiruv, ikki son, keyin mijoz qatorlari (bosh harflar, ism, telefon, «N zakaz»)
-  const [telefon, setTelefon] = useState(() => window.matchMedia('(max-width: 767px)').matches)
+  const [telefon, setTelefon] = useState(() => window.matchMedia('(max-width: 699px)').matches)
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 767px)'); const h = (e) => setTelefon(e.matches)
+    const mq = window.matchMedia('(max-width: 699px)'); const h = (e) => setTelefon(e.matches)
     mq.addEventListener('change', h); return () => mq.removeEventListener('change', h)
   }, [])
 

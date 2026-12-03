@@ -27,6 +27,9 @@ const GRAFIK_RANG = '#F3BF70'  // shisha uslubi: yorqin tilla (to'q shisha ustid
 const DAVRLAR = [7, 30, 90, 365]
 // egasining savollari kartalarida: 1 mln dan boshlab qisqa («4 mln so'm») — «4 000 000 so'…» tor kartada qirqilardi
 const qisqaSumma = (n) => (Math.abs(n) >= 1e6 ? `${(n / 1e6).toLocaleString('uz-UZ', { maximumFractionDigits: 1 })} mln so'm` : som(n))
+// karta qiymati: «so'm» alohida — planshetda to'rt karta bir qatorda turganda (karta 200 px dan tor) yashirinadi:
+// «148.6 mln», yuqoridagi KPI'dagi «50 mln» kabi (CSS `.sav-birlik`)
+const qisqaSummaQiymat = (n) => <>{qisqaSumma(n).replace(/ so'm$/, '')}<span className="sav-birlik"> so'm</span></>
 // «1–9 noy» (bir oy ichida) yoki «28 okt – 3 noy»
 const davrQisqa = (dan, gacha) => { const a = isoOch(dan), b = isoOch(gacha); return a.m === b.m ? `${a.d}–${b.d} ${OYLAR[b.m].slice(0, 3).toLowerCase()}` : `${qisqaSana(dan)} – ${qisqaSana(gacha)}` }
 const qisqaSana = (iso) => { const s = isoOch(iso); return `${s.d} ${OYLAR[s.m].slice(0, 3).toLowerCase()}` }
@@ -94,12 +97,12 @@ function EgasiSavollari({ d }) {
     t.liboslar && `${t.liboslar} ta yangi libos`, t.otkazmalar && `${t.otkazmalar} ta o'tkazma`].filter(Boolean).join(', ')
   return (
     <section className="dash-kpi" aria-label="Egasining savollari">
-      <Kpi ikon="tushum" rang="tilla" nom="Bu oy qancha ishladim" qiymat={<SanabChiq n={foyda} f={qisqaSumma} />}
+      <Kpi ikon="tushum" rang="tilla" nom="Bu oy qancha ishladim" qiymat={<SanabChiq n={foyda} f={qisqaSummaQiymat} />}
         trend={foyz != null ? <Trend foiz={foyz} oldingi={oldF} /> : null}
         izoh={oldF != null ? `o'tgan oy: ${qisqaSumma(oldF)}` : 'sof foyda, kassa usulida'}
         title={`Shu oydagi sof foyda: ${som(foyda)}${oldF != null ? `; o'tgan oyning shu kunlarigacha: ${som(oldF)}` : ''}. Kassa usuli: kirgan pul minus xarajat va bonus — batafsili Hisobotlar → «Oylik foyda».`} />
       {n && (
-        <Kpi ikon="qalqon" rang={n.kamomad ? 'qizil' : 'yashil'} nom="Kassada kamomad" qiymat={n.kamomad ? qisqaSumma(n.kamomad) : "Yo'q"}
+        <Kpi ikon="qalqon" rang={n.kamomad ? 'qizil' : 'yashil'} nom="Kassada kamomad" qiymat={n.kamomad ? qisqaSummaQiymat(n.kamomad) : "Yo'q"}
           trend={<span className={`trend-pill ${n.kamomad ? 'tushish' : 'osish'}`}>{n.kun} kun</span>}
           izoh={n.kamomad_xodimlar.length ? n.kamomad_xodimlar.map((x) => `${x.ism} ${som(x.summa)}`).join(', ') : `oxirgi ${n.kun} kunda farq yo'q`}
           title={`Oxirgi ${n.kun} kunda xodimlar pulni topshirganda yoki smenani yopganda kam chiqqan naqd. Batafsil: Hisobotlar → «Kunlik kassa».`} />
@@ -108,7 +111,7 @@ function EgasiSavollari({ d }) {
         trend={qarorlar ? <span className="trend-pill yangi">yangi</span> : null}
         izoh={qarorIzoh || 'tasdiq kutayotgan narsa yo\'q'}
         title="Rahbar qarori kerak: chegirma so'rovlari, xarajatlar, yangi liboslar, o'tkazmalar — qo'ng'iroqcha menyusida hal qilinadi." />
-      <Kpi ikon="mijoz" rang="qizil" nom="Qarzdorlar" qiymat={d.qarz.jami ? qisqaSumma(d.qarz.jami) : "Yo'q"}
+      <Kpi ikon="mijoz" rang="qizil" nom="Qarzdorlar" qiymat={d.qarz.jami ? qisqaSummaQiymat(d.qarz.jami) : "Yo'q"}
         izoh={d.qarz.soni ? `${d.qarz.soni} mijoz · ${d.qarz.eng_eski_kun} kun` : "qarz yo'q"}
         title="Libos qaytarilgandan keyin to'lanmagan jarima va zarar (Umumiy hisobot → qarzdorlar)." />
     </section>
@@ -250,9 +253,10 @@ function KartaBosh({ nom, ikon, children }) {
   )
 }
 
-// Kompyuter (≥1024): sahifaning filial va davr tanlovlari yuqori qatorda (egasining maketi), kichikroq ekranda — salom ostida.
+// Planshet va kompyuter (≥700): sahifaning filial va davr tanlovlari yuqori qatorda (egasining maketi; zakaz qidiruvi Dashboard'dan
+// olib tashlangach planshetda ham sig'adi, 2026-12-03), telefonda — salom ostida.
 // Bitta joyda chiziladi (ikki nusxa bo'lmasin: bir xil «Davr» yorlig'i ikki marta chiqardi).
-function useKeng(sorov = '(min-width: 1024px)') {
+function useKeng(sorov = '(min-width: 700px)') {
   const [k, setK] = useState(() => window.matchMedia(sorov).matches)
   useEffect(() => {
     const m = window.matchMedia(sorov)
@@ -263,7 +267,7 @@ function useKeng(sorov = '(min-width: 1024px)') {
   return k
 }
 
-// Telefonda (≤767, `tor`) kartalar yonma-yon suriladi (scroll-snap): bitta karta ko'rinadi, keyingisi chetdan chiqib turadi,
+// Telefonda (≤699, `tor`) kartalar yonma-yon suriladi (scroll-snap): bitta karta ko'rinadi, keyingisi chetdan chiqib turadi,
 // ostida nuqtalar — nechanchi karta. Egasi: telefonda sahifa juda uzun (2026-12-02); matn kichraytirilmaydi. Kattaroq
 // ekranda o'ram ko'rinmaydi (CSS: tahlil — `display: contents`, kartalar panjara joylarida; nazorat — grid), nuqtalar yo'q.
 function Surish({ className, nom, tor, children }) {
@@ -342,7 +346,10 @@ function yigindi(kunlar) {
 // (grafikdagi H/O/Ch/Y tugmalari ikkinchi maketda yo'q — olib tashlandi).
 export default function Dashbord({ orta = null, onBolim, onZakaz }) {
   const keng = useKeng()
-  const tor = useKeng('(max-width: 767px)')
+  const tor = useKeng('(max-width: 699px)')
+  // tik planshet (egasiniki ~711 px): maketdagi bloklardan keyin «Bugungi nazorat» — to'rt karta bir qatorda, maketdan
+  // tashqari nazorat kartalari (diqqat talab, bosqich + xodimlar, filiallar) telefondagidek yonga suriladigan bitta qatorda
+  const planshet = useKeng('(min-width: 700px) and (max-width: 1023px)')
   const [d, setD] = useState(null)
   const [p, setP] = useState(null)
   const [kun, setKun] = useState(30)
@@ -382,7 +389,7 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
     </div>
   )
 
-  // tanlovlar yuqori panelda (kompyuterda yuqori qatorda, telefon va planshetda salom ostida) — sahifada alohida qator olmaydi
+  // tanlovlar yuqori panelda (planshet va kompyuterda yuqori qatorda, telefonda salom ostida) — sahifada alohida qator olmaydi
   if (!p || !d) {
     return (
       <div className="dm">
@@ -410,6 +417,9 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
   const m = p.mijozlar
   const faolYangi = m.faol_yangi ?? m.faol - m.qaytgan
   const kopFilial = p.filiallar.filter((f) => f.id != null).length >= 2  // «Filialsiz» qatori filial emas
+  // filiallar kartasi: telefonda va ≥1024 da tahlil kartalari qatorida; tik planshetda — pastdagi suriladigan qatorda
+  // (maketda yo'q blok maket tartibini bo'lmasin — egasi, 2026-12-03: «sahifani qisqartirish»)
+  const filialKartasi = kopFilial && <Filiallar royxat={p.filiallar} kun={p.kun} />
   // grafik sarlavhasidagi davr summalari (maketdagidek) — KPI'dagi raqamlarning o'zi, qayta yig'ilmaydi
   const tushumda = olchov === 'tushum'
   const joriyJami = tushumda ? qisqa(p.tushum.jami) : `${p.zakazlar.soni} ta`
@@ -426,7 +436,7 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
       {/* egasining yangi maketi (2026-12-02, ikkinchi): KPI; ijara tuzilmasi va dinamika; oylik taqqoslash (oylik reja bilan),
           liboslar holati va eng ko'p ijaraga berilganlar; filiallar (2 tadan ko'p bo'lsa). O'sish kartalari va ko'rsatkich
           yoylari olib tashlandi (foizlar KPI va oylik taqqoslashda) */}
-      <div className={`dm-panjara${kopFilial ? ' filialli' : ''}${tor ? ' savolli' : ''}`}>
+      <div className={`dm-panjara${kopFilial && !planshet ? ' filialli' : ''}${tor ? ' savolli' : ''}`}>
         <div className="dm-kpilar">
           <DmKpi ikon="kalendar" nom="Yangi zakazlar" qiymat={<SanabChiq n={p.zakazlar.soni} f={String} />}
             oz={<Ozgarish foiz={p.zakazlar.ozgarish_foiz} oldingi={p.zakazlar.oldingi} />} qator={uchqunZ.qator} oldingi={uchqunZ.oldingi}
@@ -479,7 +489,7 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
             reja={p.reja} onRejaQoy={!p.reja && !filial ? () => onBolim?.('sozlamalar:dashbord') : undefined} />
           <LiboslarHolati l={p.liboslar}><Sanoq s={d.nazorat?.sanoq} /></LiboslarHolati>
           <TopLiboslar royxat={p.top_liboslar} onBolim={onBolim} />
-          {kopFilial && <Filiallar royxat={p.filiallar} kun={p.kun} />}
+          {!planshet && filialKartasi}
         </Surish>
       </div>
 
@@ -488,14 +498,17 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
           olib tashlandi — Kassa → «Smena hisoboti» */}
       {!tor && savollar}
       {orta}
-      <Surish className="dm-nazorat" nom="Nazorat kartalari" tor={tor}>
+      {/* telefonda va tik planshetda — yonga suriladigan qator (planshetda ham bitta karta, keyingisi chetdan ko'rinadi):
+          maketda bu kartalar yo'q, lekin egasi «nazorat qolsin» degan (2026-12-02) — sahifani cho'zmasdan turadi */}
+      <Surish className="dm-nazorat" nom="Nazorat kartalari" tor={tor || planshet}>
         <DiqqatTalab n={d.nazorat} yaqin={p.yaqin_bronlar?.royxat} onZakaz={onZakaz} onBolim={onBolim} />
-        {/* telefonda bitta slayd — ikkalasi ustma-ust, bo'yi «Diqqat talab» bilan teng (ostida bo'sh joy qolmaydi);
-            kattaroq ekranda o'ram yo'qdek (`display: contents`), kartalar nazorat panjarasida */}
+        {/* suriladigan qatorda bitta slayd — ikkalasi ustma-ust, bo'yi «Diqqat talab» bilan teng (ostida bo'sh joy qolmaydi);
+            ≥1024 da o'ram yo'qdek (`display: contents`), kartalar nazorat panjarasida */}
         <div className="dm-juft">
           <Bosqichlar b={p.bosqich} onBolim={onBolim} />
           <XodimlarKassasi royxat={d.xodimlar_kassasi || []} davr={davrQisqa(d.davr.dan, d.davr.gacha)} />
         </div>
+        {planshet && filialKartasi}
       </Surish>
     </div>
   )

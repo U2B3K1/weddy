@@ -157,9 +157,19 @@
   content: ''; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: var(--yaxshi); box-shadow: 0 0 0 2px var(--fon);
 }
 .ilova .ustki-nom { order: 5; flex: 0 0 100%; padding-top: 14px; }
+/* Yuqori qator (planshet va kompyuter): qo'ng'iroqcha, tanlovlar va xodim belgisi — bir xil quti (egasi, 2026-12-03: «teng qil
+   birbiriga»): 46 px, burchak 14 px, bir xil chet va fon, oralig'i 10 px. Avval qo'ng'iroqcha — dumaloq, xodim — qutisiz edi.
+   Xodim rasmi qutiga sig'adi (36 px). Rang — sahifaniki (Dashboard'da tanlovlardagidek tilla — quyida `.dm` bo'limida) */
+@media (min-width: 700px) {
+  .ilova .ustki .ustki-tugma { border-radius: 14px; }
+  .ilova .ustki .ustki-xodim { min-height: 46px; padding: 0 10px 0 4px; border-radius: 14px; background: rgba(10, 14, 22, .38);
+    border: 1px solid rgba(255, 255, 255, .16); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+  .ilova .ustki .ustki-xodim:hover:not(:disabled) { background: rgba(10, 14, 22, .38); border-color: rgba(255, 255, 255, .32); }
+  .ilova .ustki .ustki-xodim .xodim-chip > i { width: 36px; height: 36px; }
+}
 
 /* ---------- Chap panel: shaffof shisha (ortidan zal ko'rinadi), tepada logo — belgi, «LIBOSA» va salon nomi ---------- */
-@media (min-width: 768px) {
+@media (min-width: 700px) {
   .ilova .pastki {
     background: var(--sh-yalt), rgba(14, 19, 30, .42);
     -webkit-backdrop-filter: var(--sh-filtr); backdrop-filter: var(--sh-filtr);
@@ -177,11 +187,14 @@
 .ilova .pastki .nav-asosiy button { color: var(--matn-yorug); }
 .ilova .pastki .nav-ikon { color: #C9CCD4; }
 .ilova .pastki .nav-asosiy button:hover { background: rgba(255, 255, 255, .04); color: var(--oq); }
+/* Faol bo'lim — maketdagidek tilla bilan to'ldirilgan yumaloq to'rtburchak: ingichka tilla chet va yumshoq nur, belgi oq.
+   Chapdagi qalin tilla chiziq olib tashlandi (egasi, 2026-12-03: «shu joyi ham kerak emas») */
 .ilova .pastki .nav-asosiy button.faol {
-  color: var(--oq); background: linear-gradient(90deg, rgba(243, 191, 112, .30), rgba(243, 191, 112, .22) 35%, rgba(243, 191, 112, .05));
-  box-shadow: inset 5px 0 var(--tilla);
+  color: var(--oq);
+  background: linear-gradient(160deg, rgba(243, 191, 112, .46), rgba(190, 132, 66, .30) 55%, rgba(130, 88, 44, .26));
+  box-shadow: inset 0 0 0 1px rgba(243, 191, 112, .62), inset 0 1px 0 rgba(255, 236, 205, .40), 0 0 18px rgba(243, 191, 112, .24);
 }
-.ilova .pastki .nav-asosiy button.faol .nav-ikon { color: var(--tilla); }
+.ilova .pastki .nav-asosiy button.faol .nav-ikon { color: #FFF4E2; }
 
 /* pastki qism: faqat «Chiqish» (keng ekranda; bezak surat va xodim kartasi foydalanuvchi so'rovi bilan olib tashlangan) */
 .yon-past { display: none; }
@@ -198,7 +211,7 @@
 .ilova .pastki .yon-chiqish .tugma-ikon { width: 20px; height: 20px; }
 
 /* ---------- Telefon ---------- */
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .ilova .ustki-qidiruv { flex: 1 1 100%; max-width: none; }
   .ilova .ustki > .ustki-joy:not(:last-child) { margin-left: 0; }
   .ilova .ustki-pill { display: none; }
@@ -354,7 +367,7 @@
 .ilova .tezkor-tablar button.faol { border-color: var(--tilla); background: rgba(243, 191, 112, .16); color: var(--oq); }
 .ilova .tezkor-tablar .tab-son { margin-left: 6px; padding: 0; min-width: 0; background: none; color: var(--matn-3); }
 /* Zakazlar: chiplar bir qatorda, ostida qidiruv butun enda (kanvasdagidek) */
-@media (min-width: 768px) {
+@media (min-width: 700px) {
   .ilova .jadval-asboblar > .tezkor-tablar:has(+ .zakaz-asboblar-ong) { flex: 1 1 100%; margin-right: 0; }
   .ilova .zakaz-asboblar-ong { flex: 1 1 100%; justify-content: flex-start; }
   .ilova .zakaz-asboblar-ong .qidiruv-maydon.zakaz-qidiruv { flex: 1 1 auto; max-width: none; }
@@ -381,7 +394,7 @@
 .libos-qator { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; color: #C9CCD4; }
 .libos-qator b { color: var(--oq); font-weight: 700; font-variant-numeric: tabular-nums; }
 .ilova .libos-qator .libos-narx { margin: 0; font: 700 13.5px/1.35 var(--sans); color: var(--oq); }
-@media (min-width: 768px) {
+@media (min-width: 700px) {
   .ilova .libos-tor { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; }
   .ilova .libos-karta { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; padding: 12px; align-items: start; }
   .ilova .libos-foto { aspect-ratio: auto; height: 186px; border-radius: 12px; overflow: hidden; }
@@ -404,7 +417,7 @@
 .mijoz-qator { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid rgba(255, 255, 255, .07); font-size: 13.5px; }
 .mijoz-qator > span { flex: none; color: var(--matn-3); }
 .mijoz-qator > b { font-weight: 600; text-align: right; }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .ilova .mijoz-sarlavha h2 { font-size: 32px; }
   .mijoz-avatar { width: 56px; height: 56px; font-size: 22px; }
   .ilova .karta > .mijoz-kpi { grid-template-columns: minmax(0, 1fr); }
@@ -489,7 +502,7 @@
 /* =================== Libos kartasi (foydalanuvchi: «kartochka dizayni ustida ishlash kerak») =================== */
 /* surat chapda — toza (belgi yuzni yopmaydi); o'ngda: artikul · kategoriya, nom, xususiyatlar (chiziqlar orasida),
    ijara narxi — yirik tilla, holat belgisi — pastda */
-@media (min-width: 768px) {
+@media (min-width: 700px) {
   .ilova .libos-tor { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
   .ilova .libos-karta { grid-template-columns: 128px minmax(0, 1fr); gap: 16px; padding: 12px; min-height: 200px; align-items: stretch; }
   .ilova .libos-foto { height: auto; min-height: 176px; border-radius: 12px; }
@@ -510,7 +523,7 @@
 .ilova .libos-matn .libos-holat.holat.berildi { background: rgba(121, 169, 242, .16); }
 .ilova .libos-matn .libos-holat.holat.qarz { background: rgba(240, 128, 137, .16); }
 .ilova .libos-matn .libos-holat.holat.vaqtinchalik { background: transparent; }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .ilova .libos-nom { font-size: 19px; }
   .ilova .libos-narx-qator .libos-narx { font-size: 15px; }
   .libos-qatorlar { padding: 6px 0; }
@@ -530,7 +543,7 @@
 }
 
 /* Yuqori panel: «Filial: …» — salon nomi o'rnida (foydalanuvchi so'rovi); rahbarda tugma + menyu, boshqalarda belgi.
-   Telefonda boshqa belgilar kabi yashirin (≤767 px). */
+   Telefonda boshqa belgilar kabi yashirin (≤699 px). */
 .ilova .ustki > .filial-joy { order: 3; margin-left: 0; }
 .ilova button.filial-pill { cursor: pointer; }
 .ilova button.filial-pill:hover:not(:disabled) { border-color: var(--sh-chet); background: rgba(10, 14, 22, .5); filter: none; }
@@ -544,13 +557,13 @@
 .ilova .filial-menyu button[aria-checked="true"] { background: var(--tilla-xira); }
 .ilova .filial-menyu button[aria-checked="true"] b { color: var(--tilla); }
 .ilova .filial-menyu .tugma-ikon { flex: none; width: 18px; height: 18px; color: var(--tilla); }
-@media (max-width: 767px) { .ilova .ustki > .filial-joy { display: none; } }
+@media (max-width: 699px) { .ilova .ustki > .filial-joy { display: none; } }
 
 /* Barcha bo'limlarda bitta konteyner (foydalanuvchi: «har bo'limda har xil» — kanvasdagidek bir qolip).
    Avval: Dashboard/Zakazlar/Liboslar 1720, Sozlama 1440, Kassa va boshqalar 1240, Hisobot/Kalendar/Sozlama bo'limlari 1180 —
    tor sahifa o'rtaga surilib, bo'lim almashganda kontent sakrardi. Endi hammasi chap panel yonidan bir xil chekinish bilan
    boshlanadi va bir xil enda (1720 gacha; undan keng ekranda markazda). */
-@media (min-width: 768px) {
+@media (min-width: 700px) {
   .ilova > main,
   .ilova > main:is(:has(.dashbord-sahifa), :has(.hisobot-sahifa), :has(.sozlama-joy), :has(.sozlama-mazmun), :has(.sozlama-tor),
     :has(.kalendar-sahifa), :has(.dash-tor), :has(.zakaz-sahifa), :has(.libos-sahifa)) { max-width: 1720px; }
@@ -600,7 +613,7 @@
 .ilova .pos-chek .pos-tugma { display: inline-flex; align-items: center; justify-content: center; gap: 10px; font: 600 20px/1.2 var(--serif); }
 .ilova .pos-chek .pos-tugma .tugma-ikon { width: 20px; height: 20px; }
 /* bir ustunli ekran (telefon/planshet): qator ixcham — raqam va ism birga, libos qatori ostida */
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .ilova .pos-jadval-bosh { display: none; }
   .ilova .pos-zakaz { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'raqam mijoz summa' 'libos libos libos'; row-gap: 6px; }
   .ilova .pos-zakaz-raqam { grid-area: raqam; font-size: 16px; }
@@ -612,7 +625,7 @@
 .ilova .pos-zakaz-libos small .ijara-sana, .ilova .pos-zakaz-libos small .ijara-sana :is(b, i, span, small) {
   font: 500 12.5px/1.3 var(--sans); color: inherit; letter-spacing: 0; }
 /* telefonda smena qatori ixcham (kanvasdagi telefon doskasidagidek): usullar va ajratgich yo'q, faqat holat, naqd va amal */
-@media (max-width: 767px) { .ilova .smena-usullar, .ilova .smena-ajratgich { display: none; } }
+@media (max-width: 699px) { .ilova .smena-usullar, .ilova .smena-ajratgich { display: none; } }
 
 /* =================== Bo'lim boshi — kanvas «sarlavha» qolipi (foydalanuvchi: «kanvas bilan ikki xil») =================== */
 /* sarlavha ostida bir qatorli xulosa: 15 px, kulrang-oq (Kassa'dagi bo'lim nomi — boshqa, serif) */
@@ -633,7 +646,7 @@
 }
 .ilova .bosh-tugma:hover:not(:disabled) { filter: brightness(1.06); }
 .ilova .bosh-tugma .tugma-ikon { width: 18px; height: 18px; }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .ilova .bolim-qator { margin-bottom: 14px; }
   .ilova .bolim-amal { margin-left: 0; width: 100%; }
   .ilova .bosh-tugma { width: 100%; justify-content: center; }
@@ -692,7 +705,7 @@
 /* qatorlarda libos surati (kanvas «Bugun» paneli) */
 .ilova .dash-avatar.rasmli { overflow: hidden; padding: 0; background: var(--yuza-2); }
 .ilova .dash-avatar.rasmli img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 14%; }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .ilova .zakaz-jadval tbody tr:has(> .ijara-katak) { grid-template-areas: 'zakaz holat' 'mijoz mijoz' 'ijara tolov'; }
   .ilova .zakaz-jadval .mijoz-katak { grid-area: mijoz; padding-left: calc(34px + var(--o-3)); }
   .ilova .zakaz-jadval .tolov-katak { grid-area: tolov; align-self: end; }
@@ -740,14 +753,19 @@
 .km-sanalar b { color: var(--oq); font-size: 14.5px; font-weight: 700; }
 .ilova .karta-asosiy .varaq-hisob, .ilova .karta-asosiy .varaq-jami { text-align: left; }
 .ilova .karta-asosiy .hujjat-havolalar { justify-content: flex-start; }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .ilova .karta-bosh h2 { font-size: 30px; }
   .ilova .karta-bosh-izoh { margin-left: 0; }
   .km-mijoz { padding-right: 64px; }
   .km-sanalar { grid-template-columns: 1fr 1fr; }
 }
 .ilova .karta-asosiy .km-mijoz-matn { align-items: flex-start; text-align: left; }
-.ilova .karta-asosiy .km-mijoz-matn .varaq-kimga { align-self: flex-start; width: auto; text-align: left !important; }
+/* eski chek uslubidagi ikki yondagi 72 px chekinish (ichki.css, «ism muhr ostiga kirmasin») bu yerda kerak emas — muhrga joyni
+   .km-mijoz o'ngdagi chekinishi beradi; aks holda planshetda ism harfma-harf tik qatorga tushardi */
+.ilova .karta-asosiy .km-mijoz-matn .varaq-kimga { align-self: flex-start; width: auto; padding: 0; text-align: left !important; }
+/* o'ng ustun planshetda tor (~240 px): bir qatordagi tanlov va tugma sig'masa tugma keyingi qatorga tushadi (sahifa yonga surilmasin) */
+.ilova .karta-ong .qator { flex-wrap: wrap; }
+.ilova .karta-ong .qator > :is(select, input:not([type="checkbox"]):not([type="radio"])) { flex: 1 1 140px; min-width: 0; }
 
 /* =================== Bandlik kalendari — kanvas (BandlikShisha) =================== */
 .bandlik-sahifa { display: flex; flex-direction: column; gap: 16px; }
@@ -795,7 +813,7 @@
 /* kalendar kunida «N bo'sh» */
 .kuz-kun .kuz-bosh-son { display: block; margin-top: 2px; font-size: 11px; font-weight: 500; line-height: 1; color: var(--matn-3); }
 .kuz-kun[aria-pressed="true"] .kuz-bosh-son { color: inherit; opacity: .8; }
-@media (max-width: 767px) { .ilova .yz-qadamlar .ip-matn small { display: none; } .kuz-kun .kuz-bosh-son { font-size: 10.5px; } }
+@media (max-width: 699px) { .ilova .yz-qadamlar .ip-matn small { display: none; } .kuz-kun .kuz-bosh-son { font-size: 10.5px; } }
 .ilova .yz-qadamlar .zakaz-ip { width: 100%; max-width: none; }
 .ilova .yz-qadamlar .zakaz-ip li { margin: 0; padding: 0; flex: none; }
 .ilova .yz-qadamlar .zakaz-ip li::before, .ilova .yz-qadamlar .zakaz-ip li::after, .ilova .yz-qadamlar .zakaz-ip::before { display: none; }
@@ -853,7 +871,7 @@
 .ilova .mijoz-zakazlar .mk-libos { display: flex; align-items: center; gap: 10px; }
 .ilova .karta-tolovlar.jadval-panel > h3 { padding: 0 4px; }
 /* kanvas: chapda zakazlar jadvali, o'ngda «Keyingi ish» va «Profil haqida» — bir qatorda (dense: jadval bo'sh chap ustunni to'ldiradi) */
-@media (min-width: 768px) {
+@media (min-width: 700px) {
   .ilova .mijoz-karta { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); grid-auto-flow: row dense; }
   .ilova .mijoz-karta > :is(.karta-bosh, .mijoz-ogoh, .mijoz-kpi) { grid-column: 1 / -1; }
   .ilova .mijoz-karta > .karta-ong { grid-column: 2; order: 0; }
@@ -1058,7 +1076,7 @@
   .ilova main:has(.sozlama-joy) .bolim-qator:not(:has(> .ichki-segment)) { margin-top: -70px; margin-bottom: 30px; pointer-events: none; }
   .ilova main:has(.sozlama-joy) .bolim-qator:not(:has(> .ichki-segment)) > .bolim-amal { pointer-events: auto; }
 }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .ilova .sozlama-tor.ikki-ustun { grid-template-columns: minmax(0, 1fr); }
   .ilova .bolim-amal .r2-sozlama-qidiruv { width: 100%; }
 }
@@ -1189,7 +1207,7 @@
 .ilova .bank-sahifa .bank-izoh { margin-bottom: 12px; }
 .ilova .bank-sahifa .bank-tarix { margin: 6px 0; }
 @media (max-width: 1100px) { .ilova .bank-kpi { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* telefon: 3 qadam sig'sin — nomi o'raladi, tugun kichikroq (aks holda sahifa 16 px yonga surilardi) */
   .ilova .yz-qadamlar { padding: 12px 12px; }
   .ilova .yz-qadamlar .zakaz-ip { gap: 8px; }
@@ -1974,7 +1992,10 @@
   .ilova .dash-tushum .dash-tanlovlar select { flex: 1 1 0; min-width: 0; }
   /* salom bir qatorda: «Xayrli tong, Nodira!» */
   .ilova .ustki-nom h1 br { display: none; }
-  /* egasining 4 savoli — bir ustunli qatorlar: nom, katta qiymat, izoh; o'ngda trend */
+}
+/* egasining 4 savoli (telefon) — asos: nom, katta qiymat, izoh; trend ostida (Dashboard'dagi 2×2 to'ri — `.dm` qoidalarida).
+   Avval 760 px gacha edi — 700–760 dagi planshetda ham kartalar ustma-ust tushardi; planshetda — bitta qatorda (`.dm` bo'limi) */
+@media (max-width: 699px) {
   .ilova section.dash-kpi[aria-label="Egasining savollari"] { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .ilova section.dash-kpi[aria-label="Egasining savollari"] .dash-kpi-karta { display: flex; flex-direction: row; align-items: center; gap: 12px; min-height: 0; padding: 14px 16px; }
   .ilova section.dash-kpi[aria-label="Egasining savollari"] .kpi-plitka { display: none; }
@@ -2013,7 +2034,7 @@
 .ilova .oyna[role="alertdialog"] .oyna-tugmalar button.ikkinchi { border-color: rgba(243, 191, 112, .5); background: transparent; color: var(--oq); }
 .ilova .oyna[role="alertdialog"] .oyna-tugmalar button.xavfli { border: 1px solid rgba(240, 128, 137, .6); background: rgba(240, 128, 137, .14); color: var(--xavf); }
 .ilova .oyna[role="alertdialog"] .oyna-tugmalar button.xavfli:hover:not(:disabled) { background: rgba(240, 128, 137, .24); filter: none; }
-@media (min-width: 768px) {
+@media (min-width: 700px) {
   .ilova .oyna:not(.oyna-yon) { border-radius: 22px; }
   .ilova .oyna[role="alertdialog"] { padding: 28px; }
 }
@@ -2045,7 +2066,7 @@
 .ilova .dash-diqqat .dash-bron-matn :is(b, small) { white-space: normal; text-overflow: clip; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 /* Dashboard «Xodimlar» va «Zakaz va mijoz»: sarlavha yonidagi davr sig'masa ikkinchi qatorga o'tadi (karta chetiga chiqmaydi) */
 .ilova :is(.dash-xodimlar, .dash-zm) .dash-karta-bosh { flex-wrap: wrap; row-gap: 2px; }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* KPI kartalari (Dashboard'dagi egasining savollaridan tashqari): belgi kichik va nom yonida, summa kartaning butun enida —
      ikki ustunli to'rda «41 800 000 so'm» endi «41 800 …» bo'lib kesilmaydi; sig'masa «so'm» keyingi qatorga o'tadi */
   .ilova .dash-kpi-karta:not([aria-label="Egasining savollari"] *) {
@@ -2099,7 +2120,7 @@
 .ilova .ustki-qidir-tugma, .ilova .ustki-nom-ikon, .ilova .nom-tor, .ilova-logo-matn small { display: none; }
 .ilova-logo-matn { display: contents; }
 .ilova-logo-matn b { font-weight: inherit; }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* 1-qator: logo va shior; sahifa bilan birga suriladi */
   .ilova .yuqori { position: relative; z-index: 4; height: 64px; padding: 14px 16px 0; align-items: flex-start; background: none; border: 0;
     -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
@@ -2149,7 +2170,7 @@
 
 
 /* =================== Telefon (maket 2026-11-10): iliq ohang va Rahbar paneli =================== */
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* iliq jigarrang shisha — salon surati ohangida (kompyuterdagi ko'k-to'q o'rniga) */
   .ilova {
     --fon: #17120F; --yuza-1: rgba(38, 29, 23, .58); --fon-chuqur: rgba(20, 15, 12, .42);
@@ -2214,7 +2235,7 @@
 }
 
 
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* Zakazlar (telefon): rasmli kartalar, pastda «Yangi zakaz»; Ro'yxat/Bandlik tablari o'rnida — pastdagi havola */
   .ilova main:has(.zt) .bolim-qator, .ilova main:has(.kassa-tel) .bolim-qator { display: none; }
   .zt { display: flex; flex-direction: column; gap: 12px; }
@@ -2261,11 +2282,11 @@
   .ilova .kassa-orqaga { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; margin: -6px 0 10px; padding: 6px 4px; text-decoration: none; color: var(--tilla); font: 600 16px/1 var(--sans); }
   .ilova .kassa-orqaga .tugma-ikon { width: 18px; height: 18px; }
 }
-@media (min-width: 768px) { .ilova .kassa-orqaga, .ku-smena { display: none; } }
+@media (min-width: 700px) { .ilova .kassa-orqaga, .ku-smena { display: none; } }
 
 /* --- maketga yaqinlashtirish (1:1 so'rovi, 2026-11-10) --- */
 .logo-tor { display: none; }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .logo-keng { display: none; }
   .logo-tor { display: inline; }
   .ilova-logo-matn b { font: 500 30px/1 var(--serif); letter-spacing: .01em; }
@@ -2278,8 +2299,11 @@
   .ilova .ustki-nom h1 { font-size: 26px; }
   .ilova .ustki-nom h1 + p, .ilova .ustki-nom .ustki-xulosa, .ilova .ustki-nom p { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* pastki panel: chetlardan ajralgan yumaloq to'rtburchak */
+  /* soyalar: 1) panelning pastga surilgan to'q nusxasi — panel bilan ekran cheti orasidagi tirqishni yopadi (sahifa mazmuni u yerda
+     kesilib ko'rinmasin); 2) yumshoq to'q nur — yon tomonlarda ham mazmun panel atrofida asta so'nadi */
   .ilova .tab-bar { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); height: 82px; padding: 0 8px; border-radius: 20px;
-    border: 1px solid rgba(255, 255, 255, .22); background: rgba(30, 24, 20, .92); }
+    border: 1px solid rgba(255, 255, 255, .22); background: rgba(30, 24, 20, .92);
+    box-shadow: 0 48px 0 0 rgba(14, 10, 7, .97), 0 10px 26px 10px rgba(14, 10, 7, .88); }
   .ilova .tab-bar button .nav-ikon { width: 30px; height: 30px; stroke-width: 1.6; }
   .ilova .tab-bar button.faol { text-shadow: 0 0 14px rgba(243, 191, 112, .55); }
   .ilova > main { padding-bottom: 112px; }
@@ -2287,7 +2311,7 @@
   .tb-legenda { flex-wrap: nowrap; gap: 16px; font-size: 12.5px; }
   .tb-tushum-jami b { font-size: 31px; }
 }
-@media (max-width: 767px) { .ilova .tb-tushum .tushum-chizigi { flex: none; height: 160px; min-height: 0; } }
+@media (max-width: 699px) { .ilova .tb-tushum .tushum-chizigi { flex: none; height: 160px; min-height: 0; } }
 /* tor telefonda (360 px) logo va uchta tugma bir qatorga sig'sin — shior maydaroq; 350 px dan torida shior yashirin */
 @media (max-width: 374px) { .ilova-logo-matn small { font-size: 12px; } }
 @media (max-width: 349px) {
@@ -2295,7 +2319,7 @@
   .ilova .shapka-ong, .ilova .shapka-tugmalar { gap: 8px; }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* Profil sahifasi (maket): xodim kartasi, bo'limlar ro'yxati, Chiqish */
   .ilova main:has(.profil-sahifa) .ustki-nom { display: none; }
   .profil-sahifa { display: flex; flex-direction: column; gap: 12px; }
@@ -2317,10 +2341,10 @@
     border: 1px solid rgba(255, 255, 255, .24); background: var(--sh-yalt), var(--yuza-1); color: #F2A7AD; font: 600 19px/1.2 var(--sans); box-shadow: none; }
   .ilova .profil-chiqish .yon-chiqish .tugma-ikon { width: 30px; height: 30px; color: #F08089; }
 }
-@media (max-width: 767px) { .ilova .profil-karta { flex-direction: row; } }
-@media (max-width: 767px) { .ilova .profil-chiqish .yon-chiqish { justify-content: flex-start; } }
+@media (max-width: 699px) { .ilova .profil-karta { flex-direction: row; } }
+@media (max-width: 699px) { .ilova .profil-chiqish .yon-chiqish { justify-content: flex-start; } }
 
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* telefon sarlavhasi berilgan bo'lsa (maket) — kompyuterdagi izoh/xulosa takrorlanmaydi */
   .ilova .ustki-nom:has(.nom-tor-izoh) > p:not(.nom-tor), .ilova .ustki-nom:has(.nom-tor-izoh) .ustki-xulosa { display: none; }
   /* panel sarlavhalari — serif o'rniga qalin sans (maket) */
@@ -2334,7 +2358,7 @@
   .ilova .kassa-tel .smena-panel .smena-amallar button { min-height: 36px; padding: 0 12px; font-size: 13.5px; }
   .ilova .kassa-orqaga { margin: -8px 0 6px; }
 }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* bo'lim tablari (Liboslar, Mijozlar, Hisobotlar…): maketdagi to'rtburchak tasma, faoli tilla; sig'masa yonga aylanadi */
   .ilova main > .bolim-qator > .ichki-segment { display: flex; overflow-x: auto; scrollbar-width: none; width: 100%; }
   .ilova main > .bolim-qator > .ichki-segment::-webkit-scrollbar { display: none; }
@@ -2346,7 +2370,7 @@
   .ilova .bosh-tugma { min-height: 58px; border-radius: 14px; font-size: 18px; background: linear-gradient(120deg, #E9C685, #C79A4F); border-color: #EAC98E; color: #1B1510; }
   .ilova .sozlama-tor.ikki-ustun .dash-karta-bosh h3 { font: 600 18px/1.25 var(--sans); }
 }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* Zakaz kartasi (telefon, maket): sarlavha — «‹ Zakaz #…», varaq bezaklari (muhr, kursiv) yo'q, hammasi sans */
   .ilova main:has(.stack.karta) .ustki-nom { display: none; }
   .ilova .stack.karta .karta-bosh h2, .ilova .stack.karta .karta-bosh h3 { font: 700 26px/1.15 var(--sans); }
@@ -2356,12 +2380,12 @@
   .ilova .stack.karta .varaq-jami b { font-weight: 800; font-size: 26px; }
   .ilova .stack.karta .blok.amal > summary, .ilova .stack.karta details > summary { font: 600 17px/1.3 var(--sans); }
 }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* maket: telefonda butun matn — bitta sans shrift (serif faqat logoda); kursiv yo'q */
   .ilova > main, .ilova > main *, .ilova .oyna, .ilova .oyna * { font-family: var(--sans) !important; font-style: normal !important; }
 }
 .zk-tel { display: none; }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* Zakaz kartasi (telefon, maket): rasmli bosh karta, qatorlar, keyin asosiy amal; tafsilotlar pastda */
   .ilova .stack.karta { gap: 12px; }
   .ilova .stack.karta > .karta-bosh { order: -4; }
@@ -2383,7 +2407,7 @@
   .zk-qiymat { margin-left: auto; font-size: 15.5px; font-weight: 600; color: var(--oq); text-align: right; background: none !important; border: 0 !important; padding: 0 !important; min-width: 0 !important; }
   .ilova .zk-tel .tb-qator span { flex: 0 0 auto; }
 }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* eski to'q ko'k elementlar — telefonda iliq jigarrang ohangga (foydalanuvchi: «eski dizayn elementlarini to'g'irla») */
   .ilova .bandlik-ora { --bandlik-fon: #2A211B; }
   .ilova .bandlik thead th, .ilova .bandlik tbody th, .ilova .bandlik .bandlik-libos { background: #2A211B; }
@@ -2396,7 +2420,7 @@
   .ilova .pastki { background: #211A15; }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* Yangi zakaz (telefon, maket): smena qatori va «‹ Kassa» yo'q; kalendar ixcham; sanalar va «Davom etish» — kalendar ostida (ekranni yopmaydi) */
   .ilova .kassa-yangi > .kassa-orqaga, .ilova .kassa-yangi > .smena-panel { display: none; }
   .ilova .kuz { padding: 14px 12px 12px; border-radius: 16px; }
@@ -2414,20 +2438,20 @@
   .ilova .zakaz-joy > .varaq .zakaz-tugmalar button, .ilova .yz-xulosa .zakaz-tugmalar button:not(.ikkinchi) { width: 100%; min-height: 60px; border-radius: 14px; font-size: 18px; font-weight: 700;
     background: linear-gradient(120deg, #E9C685, #C79A4F); border: 1px solid #EAC98E; color: #1B1510; }
 }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* sanalar: Olib ketish │ Qaytarish yonma-yon, ostida muddat qatori */
   .ilova .zakaz-joy > .varaq .varaq-sana > :nth-child(2):not(:last-child) { grid-column: 1 / -1; order: 3; flex-direction: row !important; justify-content: space-between; align-items: center !important;
     font-size: 17px; }
   .ilova .zakaz-joy > .varaq .varaq-sana > :nth-child(2):not(:last-child)::before { content: 'Ijara muddati'; font-weight: 600; color: var(--oq); }
 }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .ilova .zakaz-joy > .varaq .varaq-sana > :nth-child(2):not(:last-child) { display: flex; padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .24);
     background: var(--sh-yalt), var(--yuza-1); color: var(--tilla); font-weight: 700; }
   .ilova .zakaz-joy > .varaq .varaq-sana > :nth-child(2):not(:last-child)::after { display: none; }
 }
 /* Yangi zakaz filtrlari: `.libos-filtr` nomi Liboslar sahifasidagi yon ustun bilan to'qnashib, 1280 dan torda yashirinib qolgan edi */
 @media (max-width: 1279px) { .ilova section.jadval-panel.libos-filtr { display: block; } }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* Yangi zakaz, 2-qadam (telefon, maket): qidiruv va kategoriya chiplari, rasmda tanlov doirasi, pastda yopishgan «jami + Davom etish» */
   .ilova section.jadval-panel.libos-filtr { padding: 0; border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; display: flex; flex-direction: column-reverse; gap: 10px; }
   .ilova .libos-filtr .jadval-asboblar { padding: 0; border: 0; gap: 8px; flex-wrap: wrap; }
@@ -2457,7 +2481,7 @@
   .ilova aside.yz-q3 .yz-tugmalar .ikkinchi { min-height: 52px; border-radius: 14px; font-size: 16px; }
 }
 .yz-jami-son { display: none; }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .ilova .libos-filtr .tezkor-tablar { flex-wrap: nowrap !important; }
   .ilova .libos-filtr .filtr-tugma { align-items: center; justify-content: center; }
   .ilova .libos-filtr .qidiruv-maydon .tugma-ikon { left: 14px; width: 20px; height: 20px; color: var(--tilla); z-index: 1; }
@@ -2465,7 +2489,7 @@
   .ilova aside.yz-q2 .yz-jami > span { display: none; }
   .ilova aside.yz-q2 .yz-jami-son { display: block; font-size: 13.5px; font-weight: 500; color: #E6E2DA; order: -1; }
 }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* Kassa ichki ekranlari (telefon): smena qatori — bitta ingichka qator (asosiy ish ekranning yuqorisida boshlansin) */
   .ilova .kassa-tel > .smena-panel:not(.yopiq) { flex-wrap: nowrap; min-height: 52px; padding: 6px 8px 6px 14px; }
   .ilova .kassa-tel > .smena-panel:not(.yopiq) .smena-holat { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2484,7 +2508,7 @@
   /* Smena hisoboti: to'rt ko'rsatkichda summa bir qatorga sig'adi */
   .ilova .smena-kpi .kpi-matn b { font-size: 19px; white-space: nowrap; letter-spacing: -.01em; }
 }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .ilova .kassa-tel > .smena-panel:not(.yopiq) .smena-holat i { flex: none; }
   .ilova .dash-kpi.zalog-kpi .dash-kpi-karta .kpi-matn { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; }
   .ilova .dash-kpi.zalog-kpi .dash-kpi-karta .kpi-matn .kpi-nom { grid-column: 1; grid-row: 1; }
@@ -2492,7 +2516,7 @@
   .ilova .dash-kpi.zalog-kpi .dash-kpi-karta .kpi-matn small { grid-column: 1; grid-row: 2; }
   .ilova .dash-kpi.smena-kpi .dash-kpi-karta .kpi-matn b { font-size: 18px !important; white-space: nowrap; letter-spacing: -.01em; }
 }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* Bandlik (telefon, maket): hafta tasmasi + tanlangan kunning ish tartibi; to'liq jadval — «Jadval» ortida */
   .ilova .bandlik-tel { display: flex; flex-direction: column; gap: 12px; }
   .bt-korinish { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .24); background: var(--sh-yalt), var(--yuza-1); margin-bottom: 12px; }
@@ -2533,12 +2557,12 @@
   .bt-holat:is(.toza, .vaqt) { border-color: rgba(243, 191, 112, .6); background: rgba(243, 191, 112, .16); color: #F6DDB0; }
   .bt-holat:is(.toza, .vaqt) i { background: #F3BF70; }
 }
-@media (min-width: 768px) { .bt-korinish { display: none; } }
-@media (max-width: 767px) {
+@media (min-width: 700px) { .bt-korinish { display: none; } }
+@media (max-width: 699px) {
   /* Bandlik (telefon): «Yangi zakaz» tugmasi Zakazlar ro'yxatida bor — bu yerda hafta tasmasi birinchi ekranda tursin */
   .ilova main:has(> .bandlik-sahifa) > .bolim-qator > .bolim-amal { display: none; }
 }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* Mijozlar (telefon, maket telefon/11.webp): qidiruv, ikki son, mijoz qatorlari; «+ Yangi zakaz» bu yerda yo'q */
   .ilova main:has(.mijoz-tel) > .bolim-qator > .bolim-amal { display: none; }
   .ilova .mijoz-tel { gap: 12px; }
@@ -2569,7 +2593,7 @@
   .mt-zakaz { flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, .22); font-size: 14.5px; font-weight: 600; white-space: nowrap; }
   .mt-zakaz .nav-ikon { width: 18px; height: 18px; color: var(--tilla); }
 }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .mt-matn small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* Mijoz profili (telefon, maket): «‹ Mijoz profili», bosh karta (bosh harflar, ism, telefon, belgilar), keng «Yangi zakaz»; ko'rsatkichlar — qatorlar */
   .ilova .mijoz-karta > .mijoz-sarlavha { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 12px 14px; padding: 12px 14px 14px; border-radius: 16px;
@@ -2593,14 +2617,14 @@
   .ilova .mijoz-karta > .mijoz-kpi .dash-kpi-karta .kpi-matn b { grid-column: 2; grid-row: 1 / span 2; font-size: 18px !important; white-space: nowrap; text-align: right; }
   .ilova .mijoz-karta > .mijoz-kpi .kpi-matn small { grid-column: 1; grid-row: 2; font-size: 13.5px; }
 }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .ilova .mijoz-sarlavha > .karta-orqaga { width: auto !important; max-width: none; height: auto; white-space: nowrap; }
   .ilova .mijoz-karta > .mijoz-kpi .dash-kpi-karta { flex-direction: row !important; }
   .ilova button.mt-qator { gap: 10px; padding: 10px 8px 10px 12px; }
   .mt-zakaz .nav-ikon { display: none; }
   .mt-zakaz { padding: 6px 9px; font-size: 14px; }
 }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* Ko'rsatkich kartalari (telefon): Aksessuarlar, Sanoq, Salonchilar, Yetkazib beruvchilar, Xarajatlar, sotuvchi bosh ekrani —
      yirik kartalar o'rniga bitta kartada ixcham qatorlar (ro'yxat birinchi ekranda ko'rinsin) */
   .ilova .dash-kpi.libos-kpi:not(.kpi-filtrlar) { display: flex; flex-direction: column; gap: 0; border-radius: 16px; border: 1px solid rgba(255, 255, 255, .24); border-top-color: rgba(255, 236, 205, .38);
@@ -2643,7 +2667,7 @@
   .ilova .yb-royxat .yb-qarz b { order: 2; font-size: 17px; white-space: nowrap; }
   .ilova .yb-royxat .yb-qarz small { order: 1; font-size: 14.5px; color: #E6E2DA; }
 }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* Sanoq (yopiq holat): matn to'liq kenglikda, ostida filial tanlovi va keng tugma */
   .ilova .sanoq-holat { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; padding: 16px; }
   .ilova .sanoq-holat .sanoq-nuqta { margin-top: 6px; }
@@ -2652,7 +2676,7 @@
   .ilova .sanoq-holat > select, .ilova .sanoq-holat > button { grid-column: 1 / -1; width: 100%; min-height: 52px; }
   .ilova .sanoq-holat > .bosh-tugma { min-height: 58px; }
 }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* Liboslar (telefon): ko'rsatkich-filtrlar — yonga suriladigan ixcham tasma; filtrlar: qidiruv tepada, kategoriya va o'lcham chiplari bir qatorda */
   .ilova .libos-sahifa > .dash-kpi.libos-kpi.kpi-filtrlar { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px; }
   .ilova .libos-sahifa > .libos-kpi.kpi-filtrlar::-webkit-scrollbar { display: none; }
@@ -2677,17 +2701,17 @@
   .ilova .libos-sahifa .r2-olcham-chiplar.tor-filtr > * { flex: none; }
   .ilova .libos-sahifa .r2-katalog-eslatma { font-size: 14px; }
 }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .ilova .oyna.oyna-yon > .oyna-bosh { background: #241C17; border-bottom: 1px solid rgba(255, 255, 255, .14); padding: 14px 16px; }
   .ilova .oyna.oyna-yon > .oyna-bosh .oyna-bosh-matn p { font-size: 14px; color: #E6E2DA; }
   .ilova .libos-sahifa > .dash-kpi.libos-kpi.kpi-filtrlar { display: flex !important; flex-direction: row !important; flex-wrap: nowrap; grid-template-columns: none; }
   .ilova .libos-sahifa > .libos-kpi.kpi-filtrlar .dash-kpi-karta { width: auto; }
 }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .ilova .libos-sahifa > .libos-kpi.kpi-filtrlar .dash-kpi-karta { min-height: 0 !important; height: auto; }
   .ilova .libos-sahifa > .libos-kpi.kpi-filtrlar .dash-kpi-karta .kpi-matn { display: flex !important; flex-direction: column; align-items: flex-start; }
 }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* sotuvchi: filial — tanlov emas, oddiy belgi; u ham moslashuvchan bo'lsin (qo'ng'iroqcha ikkinchi qatorga tushib qolgan edi) */
   .ilova .ustki > .filial-pill { flex: 1 1 0; min-width: 0; width: auto; max-width: 200px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   /* Sotuvchi bosh ekrani (maket «Bugungi ishlar»): ko'rsatkichlar — 2×2 plitkalar; ishlar jadvali — kartalar */
@@ -2721,14 +2745,14 @@
   .ilova .xodim-ish-jadval .xodim-amal { min-height: 40px; padding: 0 14px; border-radius: 10px; font-size: 14.5px; white-space: nowrap; }
   .ilova .xodim-jadval { padding: 14px 12px; }
 }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .ilova .xodim-ish-jadval td:nth-child(2) { grid-column: 2 / 4; }
   .ilova .xodim-ish-jadval td:nth-child(4) { grid-column: 2 / 4; grid-row: 3; text-align: left; }
   .ilova .xodim-ish-jadval td:nth-child(4):has(> .soz-mute) { display: none; }
   .ilova .xodim-ish-jadval td:nth-child(4) b::before { content: 'Qoldiq '; font-weight: 500; color: #E6E2DA; }
 }
 .mk-tablar, .yz-tel-bosh { display: none; }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* Mijoz profili: tablar (maket) */
   .mk-tablar { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .24); background: var(--sh-yalt), var(--yuza-1); }
   .ilova .mk-tablar button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; border: 0; border-radius: 10px; background: none; box-shadow: none; color: var(--oq); font-size: 16px; font-weight: 600; }
@@ -2749,7 +2773,7 @@
   .ilova .dash-kpi.pnl-kpi .kpi-matn b { font-size: 17px !important; white-space: nowrap; letter-spacing: -.01em; }
   .ilova .dash-kpi.pnl-kpi .kpi-matn small { font-size: 12.5px; }
 }
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* Bo'lim amali («+ … qo'shish», maket): tablar tepada qoladi, keng tilla tugma — sahifa oxirida */
   .ilova > main { display: flex; flex-direction: column; }
   .ilova > main > * { flex: none; min-width: 0; }
@@ -2782,7 +2806,7 @@
 .ilova .dash-kassa-royxat b { font: 700 14.5px/1.2 var(--sans); font-variant-numeric: tabular-nums; }
 
 /* ---------- Telefon: dizayn ko'rigi tuzatishlari (2026-11-11) ---------- */
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   /* sahifa nomi ostidagi izoh bir qatorda kesilardi («25 ta libos · 20 tasi ijaraga tayyor, 4 t…») — ikki qatorgacha */
   .ilova .ustki-nom h1 + p, .ilova .ustki-nom .ustki-xulosa, .ilova .ustki-nom p { white-space: normal; text-overflow: clip;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
@@ -2805,7 +2829,7 @@
   font: 700 14px/1 var(--sans); text-decoration: none; transform: translateY(-200%); }
 .mazmunga-otish:focus-visible { transform: none; outline: 2px solid var(--oq); outline-offset: 2px; }
 .ilova > main:focus { outline: none; }
-@media (max-width: 767px) { .mt-matn small { white-space: normal; } }
+@media (max-width: 699px) { .mt-matn small { white-space: normal; } }
 /* oylik ustunli grafik: klaviatura fokusi (← → bilan oyma-oy) */
 .grafik svg:focus-visible { outline: 2px solid var(--tilla); outline-offset: 4px; border-radius: 6px; }
 /* Kassa › to'lov kutayotgan zakazlar: uzun ism «…» bilan kesilmasin (planshet kengligida «Kamola Abdullay…») — ikki qatorgacha */
@@ -2819,7 +2843,7 @@
 .ilova .mijoz-oldindan .km-sanalar b { white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* Telefon › Kassa: «Smena ochiq» belgisi sarlavha ostidagi izoh ustiga chiqib qolardi — izoh belgigacha joyda ikki qatorga o'tadi
    (2026-12-03: lupa va qo'ng'iroqcha shapkaga ko'chgach sarlavha qatori to'liq kenglikda — belgi kengligi + 8 px) */
-@media (max-width: 767px) { .ilova main:has(.kassa-uy .ku-smena) .ustki-nom :is(.ustki-xulosa, p) { margin-right: 148px; } }
+@media (max-width: 699px) { .ilova main:has(.kassa-uy .ku-smena) .ustki-nom :is(.ustki-xulosa, p) { margin-right: 148px; } }
 
 /* Platforma paneli › salon kartasi › obuna to'lovlari tarixi: tor ustunga sig'adigan qatorlar (jadval emas) */
 .ilova .obuna-tolovlar { display: grid; gap: 8px; min-width: 0; }
@@ -2876,7 +2900,7 @@
 .amal-toast-yop:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @keyframes toast-kel { from { opacity: 0; transform: translate(-50%, -8px); } }
 @keyframes toast-ket { to { opacity: 0; visibility: hidden; } }
-@media (max-width: 767px) { .amal-toast { top: calc(12px + env(safe-area-inset-top)); } }
+@media (max-width: 699px) { .amal-toast { top: calc(12px + env(safe-area-inset-top)); } }
 @media (prefers-reduced-motion: reduce) {
   .amal-toast { animation: toast-ket 0s var(--toast-turadi, 5s) forwards; }
   .amal-toast.xato { animation: none; }
@@ -2943,7 +2967,7 @@
 @keyframes halqa-tol { from { stroke-dasharray: 0 999; } }
 
 /* =================== Dashboard — egasining maketlari (2026-12-02): kompyuter, planshet (tik), telefon ===================
-   Bitta blok: 1) mavzu; 2) yuqori panel; 3) asos (telefon birinchi); 4) planshet ≥768; 5) keng planshet ≥1024; 6) kompyuter
+   Bitta blok: 1) mavzu; 2) yuqori panel; 3) asos (telefon birinchi); 4) planshet ≥700; 5) keng planshet ≥1024; 6) kompyuter
    ≥1280 va ≥1600; 7) harakat. Panjara — 24 ustun. Bloklar ikkinchi maketdan (egasi: «taklifing bo'yicha qil»): KPI; ijara
    tuzilmasi va dinamika; oylik taqqoslash (oylik reja bilan), liboslar holati, eng ko'p ijaraga berilganlar; filiallar (2 tadan
    ko'p bo'lsa); pastda «Bugungi nazorat» — egasining savollari, diqqat talab, zakazlar bosqichi, xodimlar. */
@@ -2970,23 +2994,44 @@
   mix-blend-mode: normal;
   background: linear-gradient(rgba(14, 10, 7, .76), rgba(14, 10, 7, .76)), url(/kelinlar/saroy.jpg) center bottom / 100% auto no-repeat;
 }
-@media (min-width: 768px) { .ilova:has(.dm) .pastki { background: var(--sh-yalt), rgba(18, 13, 9, .55); } }
-@media (min-width: 768px) { .ilova > main:has(.dm) { max-width: 1720px; } }
+@media (min-width: 700px) { .ilova:has(.dm) .pastki { background: var(--sh-yalt), rgba(18, 13, 9, .55); } }
+/* Chap panel pastidagi tilla nur tasmasi (maket; App.jsx `.nav-tolqin`) — barcha sahifalarda (egasi, 2026-12-03: «tilla tasma
+   barcha sahifalarda»; avval faqat Dashboard'da). Panel (backdrop-filter, fixed) o'z qatlamini hosil qiladi: z-index: -1 bilan
+   tasma panel foni ustida, tugmalar ostida turadi; bosishga xalaqit bermaydi. Telefonda (chapdan chiqadigan menyu) — yo'q */
+.nav-tolqin { display: none; }
+@media (min-width: 700px) {
+  .ilova .pastki .nav-tolqin {
+    display: block; position: absolute; left: 0; bottom: 40px; width: 100%; height: 180px; z-index: -1; pointer-events: none; overflow: visible;
+  }
+  .nav-tolqin path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+  .nav-tolqin .tasma { fill: url(#nav-tolqin-tasma); }
+  .nav-tolqin .nur { stroke: url(#nav-tolqin-ip); stroke-width: 7; opacity: .22; }
+  .nav-tolqin .ip { stroke: url(#nav-tolqin-ip); stroke-width: 1.4; }
+  .nav-tolqin .ikkinchi { stroke-width: 1; opacity: .55; }
+}
+@media (min-width: 1200px) { .ilova .pastki .nav-tolqin { bottom: 92px; height: 230px; } }
+@media (min-width: 700px) { .ilova > main:has(.dm) { max-width: 1720px; } }
 /* ---- 2. Yuqori panel ---- */
 /* sarlavha: «Assalomu alaykum, …! 👋» — yo'g'on sans, ostida bir qator izoh (maket); sig'masa o'raladi, qirqilmaydi */
 .ilova main:has(.dm) .ustki-nom h1 { font: 800 32px/1.15 var(--sans); text-shadow: 0 2px 18px rgba(0, 0, 0, .65); white-space: normal; }
 .ilova main:has(.dm) .ustki-nom h1 + p, .ilova main:has(.dm) .ustki-nom > p { margin-top: 6px; font: 500 15px/1.4 var(--sans); color: #E4DED3;
   text-shadow: 0 1px 10px rgba(0, 0, 0, .7); }
 .ilova .salom-qol { font-size: .85em; }
-/* Sahifaning filial va davr tanlovlari: kompyuterda (≥1024) yuqori qatorda — `BoshAsbob`, qo'ng'iroqcha va xodim orasida
-   (maketdagidek); kichikroq ekranda salom ostida — `BoshNomAmal`. Qurilma filiali tugmasi Dashboard'da yuqori qatorda yo'q —
+/* Sahifaning filial va davr tanlovlari: planshet va kompyuterda (≥700) yuqori qatorda — `BoshAsbob`, qo'ng'iroqcha va xodim orasida
+   (maketdagidek); telefonda salom ostida — `BoshNomAmal`. Qurilma filiali tugmasi Dashboard'da yuqori qatorda yo'q —
    xodim menyusida. */
 .ilova .ustki-nom-amal:empty, .ilova .ustki-asbob:empty { display: none; }
 .ilova main:has(.dm) .ustki-nom-amal { margin-top: 12px; }
 .ilova .ustki-asbob { order: 3; display: flex; align-items: center; }
 .ilova .ustki-asbob .dm-tanlov { height: 46px; }
-/* qidiruv tor boshlanadi — tanlovlar va xodim belgisi bitta qatorga sig'sin (aks holda xodim alohida qatorga tushadi) */
-@media (min-width: 768px) { .ilova main:has(.dm) .ustki-qidiruv { flex-basis: 200px; } }
+/* Dashboard yuqori qatori — hammasi bir xil quti («teng qil birbiriga»): qo'ng'iroqcha va xodim belgisi ham tanlovlardagidek
+   tilla chet va iliq shisha fonda; tanlovlar orasi ham qatordagidek 10 px */
+@media (min-width: 700px) {
+  .ilova main:has(.dm) .ustki :is(.ustki-tugma, .ustki-xodim) { border: 1px solid var(--sh-chet); background: var(--sh-yalt), var(--yuza-1);
+    -webkit-backdrop-filter: var(--sh-filtr); backdrop-filter: var(--sh-filtr); }
+  .ilova main:has(.dm) .ustki :is(.ustki-tugma, .ustki-xodim):hover:not(:disabled) { border-color: rgba(255, 214, 140, .75); background: var(--sh-yalt), var(--yuza-1); }
+  .ilova .ustki-asbob .dm-asboblar { gap: 10px; }
+}
 /* xodim menyusidagi «Shu qurilma filiali» */
 .ilova .xodim-filial { display: grid; gap: 2px; margin: 0 0 6px; padding: 0 0 8px; border-bottom: 1px solid rgba(255, 255, 255, .10); }
 .ilova .xodim-filial > b { padding: 6px 10px 4px; font-size: 12.5px; color: var(--matn-2); }
@@ -3055,12 +3100,16 @@
 .ilova .dm-skelet { height: 520px; border-radius: 18px; background: var(--sh-yalt), var(--yuza-1); opacity: .6; }
 
 /* panjara: telefonda — KPI, «Bugungi nazorat» va egasining savollari (n, e — `.savolli`), dinamika, keyin suriladigan
-   «tahlil» qatori (s) va uning nuqtalari (z); ≥768 da o'ram `display: contents` — kartalar o'z joylarida (t, u, h, l, f),
+   «tahlil» qatori (s) va uning nuqtalari (z); ≥700 da o'ram `display: contents` — kartalar o'z joylarida (t, u, h, l, f),
    savollar panjaradan keyin */
 .ilova .dm-panjara { position: relative; z-index: 1; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "k" "d" "s" "z"; }
 .ilova .dm-tahlil { grid-area: s; }
 .ilova .dm-panjara > .dm-nuqtalar { grid-area: z; }
+/* suriladigan qator ostidagi nuqtalar (nechanchi karta) — faqat `Surish` `tor` bo'lganda chiziladi: telefon, tik planshetda nazorat */
+.ilova .dm-nuqtalar { display: flex; justify-content: center; gap: 6px; margin-top: -2px; }
+.ilova .dm-nuqtalar i { width: 6px; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, .28); }
+.ilova .dm-nuqtalar i.faol { width: 18px; background: var(--tilla); box-shadow: 0 0 8px rgba(243, 191, 112, .6); }
 .ilova .dm-kpilar { grid-area: k; display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ilova .dm-tuzilma { grid-area: t; display: flex; flex-direction: column; }
 .ilova .dm-dinamika { grid-area: d; display: flex; flex-direction: column; }
@@ -3099,6 +3148,8 @@
 .ilova .dm-halqa { flex: none; width: 112px; height: 112px; overflow: visible; }
 .ilova .dm-halqa-iz { stroke: rgba(255, 255, 255, .08); }
 .ilova .dm-halqa-qism { filter: drop-shadow(0 0 9px rgba(243, 191, 112, .6)); }
+/* liboslar holati: har qism o'z rangida nur sochadi (kulrang va qizil qismda tilla nur bo'lmasin; rang — `color` da) */
+.ilova .dm-holat .dm-halqa-qism { filter: drop-shadow(0 0 7px color-mix(in srgb, currentColor 50%, transparent)); }
 .ilova .dm-halqa-son { fill: var(--oq); font: 800 22px var(--sans); }
 .ilova .dm-halqa-izoh { fill: var(--matn-2); font: 600 13px var(--sans); }
 .ilova .dm-legenda { flex: 1; display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; min-width: 0; }
@@ -3205,7 +3256,7 @@
 
 /* telefon: salom bir qatorda va belgisiz (maket), ikki tanlov bir qatorda; bloklar ixcham — lekin matn 11 px dan, tugmalar
    32 px dan, tanlovlar 40 px dan kichraymaydi; egasining savollari 2×2 */
-@media (max-width: 767px) {
+@media (max-width: 699px) {
   .ilova main:has(.dm) .ustki-nom h1 { font-size: 21px; }
   .ilova main:has(.dm) .ustki-nom-ikon { display: none; }
   .ilova main:has(.dm) .ustki-nom :is(h1 + p, p) { margin-left: 0; font-size: 14px; }
@@ -3278,9 +3329,6 @@
   .ilova .dm-surish::-webkit-scrollbar { display: none; }
   .ilova .dm-surish > * { flex: 0 0 90%; min-width: 0; scroll-snap-align: start; }
   .ilova .dm-surish:focus-visible { outline: 2px solid var(--tilla); outline-offset: -2px; border-radius: 16px; }
-  .ilova .dm-nuqtalar { display: flex; justify-content: center; gap: 6px; margin-top: -2px; }
-  .ilova .dm-nuqtalar i { width: 6px; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, .28); }
-  .ilova .dm-nuqtalar i.faol { width: 18px; background: var(--tilla); box-shadow: 0 0 8px rgba(243, 191, 112, .6); }
   /* qatorda: bosqich plitkalari cho'zilmaydi; liboslar holati ixcham (kichik halqa, legenda bir qatorda — nomlar qisqa) */
   .ilova .dm-surish .dm-bosqich-qator { flex: none; }
   .ilova .dm-surish .dm-holat .dm-halqa { width: 88px; height: 88px; }
@@ -3289,8 +3337,8 @@
   .ilova .dm-surish .dm-holat .dm-legenda li > * { grid-area: auto; }
 }
 
-/* ---- 4. Planshet (≥768) ---- */
-@media (min-width: 768px) {
+/* ---- 4. Planshet (≥700) ---- */
+@media (min-width: 700px) {
   .ilova .dm { gap: 14px; }
   .ilova .dm-k { padding: 14px 16px; border-radius: 18px; }
   .ilova .dm-sarlavha h3 { font-size: 17px; }
@@ -3317,6 +3365,62 @@
   /* tahlil o'rami kattaroq ekranda ko'rinmaydi — kartalar panjaraning o'z joylarida */
   .ilova .dm-tahlil { display: contents; }
 }
+
+/* ---- 4a. Tik planshet (700–1023; egasiniki ~711 px) — maket 29 (egasi, 2026-12-03: «KPI 4 tasi bir qatorda», «sahifani
+   qisqartirish»): KPI va «Bugungi nazorat» to'rttadan bir qatorda, eng ko'p ijaraga berilganlar yotiq plitkada, maketdan
+   tashqari nazorat kartalari (diqqat talab, bosqich + xodimlar, filiallar) — yonga suriladigan bitta qatorda ---- */
+@media (min-width: 700px) and (max-width: 1023px) {
+  /* KPI: karta ~135–215 px — belgi chapda tursa nomga ~50 px qolardi. Nom tepada butun enda, belgi va raqam bir qatorda
+     (raqam qisqa — «50 mln»: karta 250 px dan tor), ostida o'zgarish va kichik grafik. Belgi 28 px, oraliq 6 px — 700 px da
+     «385 mln» raqamga ~78 px qoladi; eng tor kartada (ichi 150 px dan kam) raqam 18 px — uch xonali mln ham sig'adi */
+  .ilova .dm-kpilar { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .ilova .dm-kpi { grid-template-columns: auto minmax(0, 1fr); gap: 6px; min-height: 0; padding: 12px; }
+  .ilova .dm-kpi-matn { display: contents; }
+  .ilova .dm-kpi-nom { grid-column: 1 / -1; grid-row: 1; }
+  .ilova .dm-kpi-ikon { grid-column: 1; grid-row: 2; width: 28px; height: 28px; }
+  .ilova .dm-kpi-ikon .dm-belgi { width: 15px; height: 15px; }
+  .ilova .dm-kpi-son { grid-column: 2; grid-row: 2; font-size: 20px; }
+  .ilova .dm-kpi-pas { grid-column: 1 / -1; grid-row: 3; }
+  .ilova .dm-uchqun { height: 24px; }
+  /* eng ko'p ijaraga berilgan: rasm chapda, nom va necha marta o'ngda (maketdagi planshetdagidek) — karta ancha pastroq */
+  .ilova .dm-top-plitkalar li { display: grid; grid-template-columns: 72px minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr;
+    gap: 2px 10px; align-items: center; text-align: left; }
+  .ilova .dm-top-rasm { grid-column: 1; grid-row: 1 / -1; width: 72px; height: 96px; }
+  .ilova .dm-top-plitkalar b { grid-column: 2; grid-row: 2; margin: 0; font-size: 14px; white-space: normal; overflow-wrap: anywhere; }
+  .ilova .dm-top-son { grid-column: 2; grid-row: 3; font-size: 14px; }
+  /* nazorat kartalari — telefondagidek yonga suriladigan qator: bitta karta 88% enda, keyingisi chetdan ko'rinadi;
+     qator main chekinishigacha (24 px). Kartalar bir xil bo'yda; qisqasida mazmun tepada, sarlavha ostida (kompyuter va
+     telefondagidek) — markazga qo'yilganda sarlavha mazmundan ajralib qolardi */
+  .ilova .dm-nazorat { display: flex; align-items: stretch; gap: 14px; margin: 0 -24px; padding: 0 24px; overflow-x: auto;
+    scroll-snap-type: x mandatory; scroll-padding-inline: 24px; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .ilova .dm-nazorat::-webkit-scrollbar { display: none; }
+  .ilova .dm-nazorat > * { flex: 0 0 88%; min-width: 0; scroll-snap-align: start; }
+  .ilova .dm-nazorat:focus-visible { outline: 2px solid var(--tilla); outline-offset: -2px; border-radius: 18px; }
+  .ilova .dm-nazorat > .dm-juft { display: flex; flex-direction: column; gap: 14px; }
+  .ilova .dm-nazorat .dm-juft > :last-child { flex: 1; }
+  .ilova .dm-nazorat .dm-bosqich-qator { flex: none; }
+}
+/* «Bugungi nazorat» — egasining savollari ≥700 da bitta qatorda (maket 28, 29; avval 700–1279 da 2×2 yoki ustma-ust).
+   1280 dan tor — karta ~135–245 px: belgisiz; nom ikki qatorgacha (joyi doim ikki qator — qiymatlar bir chiziqda); qiymat;
+   izoh to'liq (kesilmaydi — planshetda `title` ko'rinmaydi); trend kartaning pastida. Karta 200 px dan tor bo'lsa «so'm»
+   yashirinadi («148.6 mln») */
+@media (min-width: 700px) and (max-width: 1279px) {
+  .ilova .dm section.dash-kpi[aria-label="Egasining savollari"] { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .ilova .dm section.dash-kpi[aria-label="Egasining savollari"] .dash-kpi-karta { container: savol / inline-size;
+    flex-direction: column; align-items: stretch; gap: 6px; min-height: 0; padding: 12px; }
+  .ilova .dm section.dash-kpi[aria-label="Egasining savollari"] .kpi-plitka { display: none; }
+  .ilova .dm section.dash-kpi[aria-label="Egasining savollari"] .kpi-matn { flex: none; width: 100%; gap: 4px; }
+  .ilova .dm section.dash-kpi[aria-label="Egasining savollari"] .kpi-nom { min-height: 2.6em; padding-right: 0; font-size: 13px; }
+  .ilova .dm section.dash-kpi[aria-label="Egasining savollari"] .kpi-matn b { font-size: 20px; }
+  .ilova .dm section.dash-kpi[aria-label="Egasining savollari"] .kpi-matn small { display: block; -webkit-line-clamp: unset; }
+  .ilova .dm section.dash-kpi[aria-label="Egasining savollari"] .dash-kpi-karta > .trend-pill { position: static; align-self: flex-start; margin-top: auto; }
+}
+@container savol (max-width: 199px) { .ilova .sav-birlik { display: none; } }
+@media (min-width: 700px) and (max-width: 1023px) {
+  @container (max-width: 149px) { .ilova .dm-kpi-son { font-size: 18px; } }
+}
+/* kassada kamomad yo'q — yashil «Yo'q» (maketlardagidek); kamomad bo'lsa — oddiy rangda summa */
+.ilova .dm .dash-kpi-karta:has(> .kpi-plitka.yashil) .kpi-matn > b { color: var(--yaxshi); }
 
 /* ---- 5. Keng planshet (≥1024): KPI bitta qatorda; ijara tuzilmasi | dinamika; uchta karta yonma-yon ---- */
 @media (min-width: 1024px) {

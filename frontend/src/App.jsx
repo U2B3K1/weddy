@@ -55,7 +55,7 @@ export default function App() {
   const [navRejim, setNavRejim] = useState(null)
   // Sozlama ochiq bo'lsa keng ekranda (≥1200, matnli chap panel) chap panel Sozlama bo'limlari ro'yxatiga aylanadi (foydalanuvchi
   // qarori, 2026-11-10). «‹ Asosiy» — asosiy menyuni ko'rsatadi (boshqa bo'limga o'tilganda yana avvalgidek).
-  // 768–1199 px da panel 80 px'lik belgilar — ro'yxat sig'maydi, u sahifaning o'zida qoladi.
+  // 700–1199 px da panel 80 px'lik belgilar — ro'yxat sig'maydi, u sahifaning o'zida qoladi.
   const [kengPanel, setKengPanel] = useState(() => window.matchMedia('(min-width: 1200px)').matches)
   useEffect(() => {
     const m = window.matchMedia('(min-width: 1200px)'); const h = (e) => setKengPanel(e.matches)
@@ -511,7 +511,7 @@ export default function App() {
             onClick={() => setSahifa('kassa:uy')}><NavIkona nom={k} /><span>{nom}</span></button>
         ) : (
           <button key={k} type="button" className={sahifa === k || (k === 'zakazlar' && sahifa === 'kassa' && kassaBolim === 'yangi') ? 'faol' : ''} onClick={() => setSahifa(k)}>
-            <NavIkona nom={k === 'bosh' ? 'uy' : k === 'zakazlar' ? 'kalendar' : k} /><span>{nom}</span></button>
+            <NavIkona nom={k} /><span>{nom}</span></button>
         ))}
         <button type="button" className={profilda ? 'faol' : ''} onClick={() => setSahifa('profil')}><NavIkona nom="profil" /><span>Profil</span></button>
       </nav>
@@ -521,6 +521,27 @@ export default function App() {
       {menyu && <div className="menyu-parda" onClick={() => setMenyu(false)} />}
       {/* Chap panel (planshet va kompyuter) / telefonda chapdan chiqadigan menyu — doim bir xil asosiy bo'limlar */}
       <nav className={`pastki ${menyu ? 'ochiq' : ''}`} aria-label="Bo'limlar">
+        {/* chap panel pastidagi tilla nur tasmasi — faqat bezak (egasining maketi, 2026-12-03: «shu effekt menga yoqdi»,
+            keyin «tilla tasma barcha sahifalarda»); planshet va kompyuterda, telefon menyusida CSS yashiradi */}
+        <svg className="nav-tolqin" viewBox="0 0 200 220" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="nav-tolqin-ip" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stopColor="#F3BF70" stopOpacity="0" />
+              <stop offset=".3" stopColor="#F3BF70" stopOpacity=".45" />
+              <stop offset=".7" stopColor="#FFE2B0" stopOpacity=".95" />
+              <stop offset="1" stopColor="#F3BF70" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id="nav-tolqin-tasma" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0" stopColor="#F3BF70" stopOpacity="0" />
+              <stop offset=".55" stopColor="#F3BF70" stopOpacity=".16" />
+              <stop offset="1" stopColor="#F3BF70" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path className="tasma" d="M-10 190C40 185 80 150 115 118C150 86 175 62 210 52L210 80C185 88 165 110 130 135C95 160 50 196-10 205Z" />
+          <path className="nur" d="M-10 190C40 185 80 150 115 118C150 86 175 62 210 52" />
+          <path className="ip" d="M-10 190C40 185 80 150 115 118C150 86 175 62 210 52" />
+          <path className="ip ikkinchi" d="M-10 205C50 196 95 160 130 135C165 110 185 88 210 80" />
+        </svg>
         <div className="nav-brend">
           <svg viewBox="-60 -40 640 640" aria-hidden="true"><path d={BELGI_D} fill="currentColor" /></svg>
           <span className="nav-brend-matn"><b>LIBOSA</b></span>{/* salon nomi bu yerda ortiqcha (foydalanuvchi) — xodim menyusida bor */}

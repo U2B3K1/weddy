@@ -249,7 +249,7 @@ export default function Zakazlar({ tanlangan, onTanla, onYangi, onKassa, boshQ, 
   const [sahifa, setSahifa] = useState(1)  // raqamli sahifa (20 tadan); kartadan qaytganda shu sahifa qayta yuklanadi
   const skroll = useRef(null)
   const uchUstun = useMedia(UCH_USTUN)
-  const telefon = useMedia('(max-width: 767px)')
+  const telefon = useMedia('(max-width: 699px)')
 
   useEffect(() => {
     const t = setTimeout(() => setQKech(q.trim()), 300)
@@ -860,9 +860,9 @@ function SalonchiTanlash({ z, bajar }) {
   )
 }
 
-// Keng ekranda asosiy amal o'ng panelda ochiq turadi (katta tugma yashirin — ichki.css dagi 768px bilan bir xil);
+// Keng ekranda asosiy amal o'ng panelda ochiq turadi (katta tugma yashirin — ichki.css dagi 700px bilan bir xil);
 // telefonda tugma shu blokka olib boradi. Ekran burilib kengaysa blok ochiladi, aks holda tugmasiz yopiq qolardi.
-const KENG = '(min-width: 768px)'
+const KENG = '(min-width: 700px)'
 
 function Amal({ sarlavha, children, id }) {
   const ref = useRef(null)

@@ -295,7 +295,7 @@ textarea:focus {
 }
 
 /* Tor ekranda sozlama bo'limlarini almashish — yuqorida «☰» menyu belgisi ochiladigan ro'yxat.
-   Keng ekranda (768px+) bo'limlar chap paneldagi sidebar'da turadi, shu sababli menyu yashirin. */
+   Keng ekranda (700px+) bo'limlar chap paneldagi sidebar'da turadi, shu sababli menyu yashirin. */
 .sozlama-menu { position: relative; }
 .sozlama-menu-tugma {
   display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px;
@@ -322,7 +322,7 @@ textarea:focus {
 
 /* Keng ekranda: pastdagi nav chap tarafdagi panel (sidebar) bo'ladi — ChatGPT uslubi.
    Tor ekranlarda (telefon) avvalgi pastki nav saqlanib qoladi. */
-@media (min-width: 768px) {
+@media (min-width: 700px) {
   .ilova { padding-left: 240px; }
   .ilova > main { padding-bottom: 24px; }
   .pastki {
@@ -391,8 +391,8 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 .shapka-menyu, .ilova-logo { display: none; }
 .yuqori:has(> .shapka-ong:empty) { display: none; }
 
-/* ---------- Telefon (767px gacha) ---------- */
-@media (max-width: 767px) {
+/* ---------- Telefon (699px gacha) ---------- */
+@media (max-width: 699px) {
   .faqat-keng { display: none; }
 
   /* Shapka bosh sahifadagidek: chapda menyu tugmasi va logo; aylantirganda tepada yopishib turadi */
