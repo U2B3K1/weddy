@@ -270,7 +270,7 @@
 /* Dashboard'dan kelin portreti, izoh va «Yangi zakaz» tugmasi olib tashlandi (foydalanuvchi: «ortiqcha», «kerak emas», 2026-11-09) */
 
 /* ---------- Dashboard: kartalar ichi ---------- */
-.ilova .tc-halqa { fill: #151A24; stroke-width: 2; }
+.ilova .tc-halqa { fill: #1E1712; stroke-width: 2; }  /* iliq to'q (Dashboard foni) — avval to'q ko'k edi (222) */
 .ilova .dash-orin { padding: 1px 8px; border: 0; color: #1A140C; font: 800 12px/22px var(--sans); background: linear-gradient(135deg, #FFD58C, #E8AD5C); }
 .ilova .dash-mashhur-tor li:nth-child(2) .dash-orin { background: linear-gradient(135deg, #F4F4F4, #B9BDC6); }
 .ilova .dash-mashhur-tor li:nth-child(3) .dash-orin { background: linear-gradient(135deg, #F2B07C, #B8703F); }
@@ -479,6 +479,13 @@
   .ilova .sozlama-menu-rohat > .soz-orqaga { display: flex; align-items: center; gap: 10px; font-weight: 600; }
   .ilova .sozlama-menu-rohat > .soz-orqaga .nav-ikon { width: 18px; height: 18px; color: var(--tilla); }
 }
+/* ☰ menyu ro'yxati (telefon va planshetda sahifa tepasida): eski to'q ko'k fon (`index.css`) o'rniga boshqa ochiladigan
+   menyulardek (`.ustki-menyu`; telefonda — iliq jigarrang, pastdagi telefon bloki) — egasi, 2026-12-04: rasm bilan «fkring».
+   Tanlangan band — chap ro'yxatdagidek (tilla chiziq), butun tilla quyma emas */
+.ilova .sozlama-menu-rohat { background: rgba(16, 21, 32, .96); border-color: var(--sh-chet); }
+.ilova .sozlama-menu-rohat button.faol { color: var(--oq); background: linear-gradient(90deg, rgba(243, 191, 112, .28), rgba(243, 191, 112, .06));
+  box-shadow: inset 3px 0 var(--tilla); }
+.ilova .sozlama-menu-rohat button.faol .nav-ikon { color: var(--tilla); }
 
 /* ---------- Yangi zakaz kalendari: toza shisha to'r (kanvasdagidek) — fasl rasmi va qo'lyozma oy nomi yo'q ---------- */
 .ilova .kalendar-fon { display: none; }
@@ -2468,7 +2475,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
   .ilova .bandlik-ora { --bandlik-fon: #2A211B; }
   .ilova .bandlik thead th, .ilova .bandlik tbody th, .ilova .bandlik .bandlik-libos { background: #2A211B; }
   .ilova .hisobot td:first-child, .ilova .hisobot th:first-child { background: rgba(42, 33, 27, .97); }
-  .ilova .ustki-menyu, .ilova .yuqori .ustki-menyu, .ilova .ustki .ustki-menyu { background: #2A211B; border-color: rgba(255, 255, 255, .22); }
+  .ilova .ustki-menyu, .ilova .yuqori .ustki-menyu, .ilova .ustki .ustki-menyu, .ilova .sozlama-menu-rohat { background: #2A211B; border-color: rgba(255, 255, 255, .22); }
   .ilova .oyna-parda { background: rgba(12, 9, 7, .7); }
   .ilova .oyna:not(.oyna-yon), .ilova .oyna.oyna-yon, .ilova .oyna-yon .oyna-bosh { background: #241C17; }
   .ilova .zakaz-joy > .varaq, .ilova .lf-past, .ilova .soz-past { background: rgba(36, 28, 23, .97); }
@@ -3256,6 +3263,21 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 /* dinamika: sarlavhada davr summalari (maketdagidek) va Tushum / Zakaz; izoh bosishni to'smaydi */
 .ilova .dm-dinamika .tushum-chizigi { flex: 1 1 auto; min-height: 150px; }
 .ilova .dm-dinamika .tc-izoh { pointer-events: none; z-index: 2; }
+/* Nuqta izohi — yangi dizaynda (egasi, 2026-12-04: «Eski dizayn elementi qolib ketibdi» — to'q ko'k fon va Cormorant kursiv
+   `ichki.css` dan qolgan edi): iliq to'q fon, tilla chet, Manrope; qatorlar oldida sarlavhadagi legenda belgilari (maket 29).
+   Matn — oq va kulrang, rang faqat belgida. Eni `TushumChizigi` dagi IZOH_ENI (236) bilan bir xil — joylashuv shunga hisoblanadi */
+.ilova .tc-izoh { display: grid; grid-template-columns: 14px minmax(0, 1fr); align-items: center; gap: 2px 7px; width: 236px; padding: 9px 12px 10px;
+  border: 1px solid var(--sh-chet); border-radius: 12px; background: rgba(36, 28, 23, .96);
+  box-shadow: inset 0 1px 0 rgba(255, 236, 205, .10), 0 14px 30px rgba(0, 0, 0, .5); }
+.ilova .tc-izoh small { grid-column: 1 / -1; margin-bottom: 1px; font: 600 12.5px/1.3 var(--sans); color: var(--matn-2); }
+.ilova .tc-izoh b { grid-column: 2; font: 800 16px/1.3 var(--sans); color: var(--oq); white-space: nowrap; }
+.ilova .tc-izoh .tc-q { grid-column: 2; font: 500 12.5px/1.35 var(--sans); color: var(--matn-2); }
+.ilova .tc-izoh .tc-qiymat { font-size: inherit; font-weight: 700; color: var(--oq); white-space: nowrap; }
+.ilova .tc-izoh .tc-belgi { grid-column: 1; justify-self: center; width: 8px; height: 8px; border-radius: 50%; background: var(--tilla);
+  box-shadow: 0 0 8px rgba(243, 191, 112, .7); }
+/* uzuq chiziq — birinchi qator o'rtasida (nomi uzun bo'lib summa ostiga o'tsa ham) */
+.ilova .tc-izoh .tc-belgi.otgan { align-self: start; width: 14px; height: 0; margin-top: 7.5px; border-radius: 0; background: none;
+  border-top: 2px dashed var(--matn-3); box-shadow: none; }
 .ilova .dm-dinamika-legenda { display: flex; align-items: center; gap: 4px 14px; flex-wrap: wrap; margin: 0; font-size: 12.5px; color: var(--matn-2); }
 .ilova .dm-dinamika-legenda span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .ilova .dm-dinamika-legenda b { color: var(--oq); font-weight: 800; }

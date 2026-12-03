@@ -388,10 +388,12 @@ class Integratsiya(models.Model):
     click_service_id = models.CharField(max_length=12, blank=True)
     click_merchant_id = models.CharField(max_length=12, blank=True)
     payme_merchant_id = models.CharField(max_length=32, blank=True)
-    # Manekin: fonni ajratish sezgirligi (salon rasmlariga moslash uchun, FT-5.6)
+    # Manekin: fonni ajratish sezgirligi (FT-5.6). 2026-12-04 dan Sozlamada ko'rsatilmaydi (egasi: «kerak emas») —
+    # saqlangan qiymat (standart 38) ishlayveradi
     manekin_fon_farqi = models.PositiveSmallIntegerField(default=38)
-    instagram = models.CharField(max_length=200, blank=True)
-    # Onlayn kassa / 1C bilan ulanish yo'q: yoqilsa, to'lovdan keyin sotuvchiga fiskal chek haqida eslatma chiqadi
+    instagram = models.CharField(max_length=200, blank=True)  # salon Instagram'i — 2026-12-04 dan ilovada ko'rsatilmaydi
+    # Fiskal chek eslatmasi — 2026-12-04 dan ilovada chiqmaydi va sozlanmaydi (egasi: «kerak emas»); maydonlar eski
+    # ma'lumot uchun qoldi
     fiskal_eslatma = models.BooleanField(default=False)
     fiskal_izoh = models.CharField(max_length=300, blank=True)
 

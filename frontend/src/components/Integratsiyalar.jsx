@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { integratsiyaSaqla, integratsiyalar, xatoMatni } from '../api'
 import NavIkona from './NavIkona'
-import { SPanel, SQator, Yorliq } from './SozlamaUI'
+import { SPanel, Yorliq } from './SozlamaUI'
 
 const MANBA = { salon: 'ulangan (salon hisobi)', platforma: 'ulangan (platforma hisobi)', yoq: 'ulanmagan' }
 
@@ -117,38 +117,7 @@ export default function Integratsiyalar() {
         </>
       ))}
 
-      {/* Kartalarga sig'magan ikki sozlama — oddiy qatorlar */}
-      <SQator nomi="Manekin: fonni ajratish" izoh={`Sezgirlik ${q('manekin_fon_farqi')} (standart ${d.standart.manekin_fon_farqi}). Libos chetlari kesilsa — kamaytiring, fon qolsa — oshiring.`}>
-        <button type="button" className="havola" aria-expanded={ochiq === 'manekin'} onClick={() => setOchiq(ochiq === 'manekin' ? null : 'manekin')}>Sozlash</button>
-      </SQator>
-      {forma('manekin', 'Manekin: fonni ajratish', (
-        <>
-          <label>Sezgirlik: {q('manekin_fon_farqi')} (standart {d.standart.manekin_fon_farqi})
-            <input type="range" min="8" max="120" value={q('manekin_fon_farqi')} onChange={(e) => setF({ ...f, manekin_fon_farqi: Number(e.target.value) })} />
-          </label>
-          <p className="malumot">O'zgartirgach rasmda «Manekinga» ni qayta bosing.</p>
-          <div className="soz-tugmalar">{saqlashTugma(['manekin_fon_farqi'])}</div>
-        </>
-      ))}
-      <SQator nomi="Instagram, onlayn kassa va 1C" izoh="Salon Instagram sahifasi va to'lovdan keyin fiskal chek eslatmasi. 1C bilan avtomatik almashinuv yo'q.">
-        <button type="button" className="havola" aria-expanded={ochiq === 'boshqa'} onClick={() => setOchiq(ochiq === 'boshqa' ? null : 'boshqa')}>Sozlash</button>
-      </SQator>
-      {forma('boshqa', 'Instagram, onlayn kassa va 1C', (
-        <>
-          <label>Salon Instagram sahifasi (@nomi yoki havola)<input value={q('instagram')} maxLength={200} onChange={set('instagram')} /></label>
-          <label className="qator">
-            <input type="checkbox" checked={!!q('fiskal_eslatma')} onChange={set('fiskal_eslatma')} />
-            To'lovdan keyin sotuvchiga fiskal chek haqida eslatma
-          </label>
-          <label>Eslatma matni (masalan: «Chekni onlayn kassada uring»)
-            <input value={q('fiskal_izoh')} maxLength={300} onChange={set('fiskal_izoh')} />
-          </label>
-          <p className="malumot">
-            Onlayn kassa va 1C bilan avtomatik almashinuv yo'q: fiskal chek alohida uriladi, buxgalteriya uchun raqamlar «Hisobot» bo'limidan olinadi.
-          </p>
-          <div className="soz-tugmalar">{saqlashTugma(['instagram', 'fiskal_eslatma', 'fiskal_izoh'])}</div>
-        </>
-      ))}
+      {/* «Manekin: fonni ajratish» va «Instagram, onlayn kassa va 1C» qatorlari yo'q — egasi, 2026-12-04: «kerak emas» */}
     </SPanel>
   )
 }

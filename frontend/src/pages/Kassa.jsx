@@ -734,7 +734,6 @@ function TolovPOS({ boshZakaz, onTolandi, onSmenaOchish, onZakaz }) {
             {tolandi.usul === 'otkazma' && soz?.otkazma_tasdigi !== false && (
               <p className="ogohlantirish">{som(tolandi.summa)} o'tkazma rahbar tasdig'ini kutmoqda.</p>
             )}
-            {soz?.fiskal_eslatma && <p className="ogohlantirish">{soz.fiskal_izoh || 'Fiskal chekni urishni unutmang.'}</p>}
             {onZakaz && tolandi.berish && (
               <button className="pos-tugma" onClick={() => onZakaz(tolandi.zakaz.id, 'berish')}>Libosni berish →</button>
             )}

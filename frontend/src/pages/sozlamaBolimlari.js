@@ -21,7 +21,7 @@ export const SOZLAMA_BOLIMLAR = [
   { id: 'rekvizitlar', izoh: "Yuridik nom, manzil, telefon", ikon: 'bino', nomi: 'Rekvizitlar', guruh: 'Salon va xodimlar', sozlar: 'stir yuridik nom manzil telefon' },
   { id: 'dashbord', izoh: "Dashboard ko'rsatkichlari va kunlik hisobot", ikon: 'bosh', nomi: 'Dashboard va hisobot', guruh: "Ko'rinish va xabarlar", sozlar: "kunlik hisobot telegram oylik reja plan qoplamagan oqlamagan bo'sh liboslar" },
   { id: 'sms', izoh: "Mijozga SMS eslatma va kvitansiya", ikon: 'xabar', nomi: 'SMS eslatma', guruh: "Ko'rinish va xabarlar", sozlar: 'sms kvitansiya eskiz' },
-  { id: 'integratsiyalar', izoh: "Telegram bot, Eskiz, Click va Payme", ikon: 'vilka', nomi: 'Integratsiyalar', guruh: "Ko'rinish va xabarlar", sozlar: 'telegram bot token eskiz click payme fiskal' },
+  { id: 'integratsiyalar', izoh: "Telegram bot, Eskiz, Click va Payme", ikon: 'vilka', nomi: 'Integratsiyalar', guruh: "Ko'rinish va xabarlar", sozlar: 'telegram bot token eskiz click payme' },
   { id: 'qurilmalar', izoh: "Ruxsat berilgan qurilmalar va salon paroli", ikon: 'qurilma', nomi: 'Qurilmalar va parol', guruh: 'Xavfsizlik', sozlar: 'planshet ruxsat salon paroli login' },
   { id: 'yordam', izoh: "Platforma egasiga muddatli ruxsat", ikon: 'yordam', nomi: 'Texnik yordam', guruh: 'Xavfsizlik', sozlar: 'platforma ruxsat' },
   { id: 'jurnal', izoh: "Kim nimani qachon o'zgartirgan", ikon: 'tarix', nomi: 'Jurnal', guruh: 'Xavfsizlik', sozlar: "amallar kim o'zgartirdi telegram xabarlari" },

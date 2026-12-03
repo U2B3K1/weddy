@@ -110,8 +110,9 @@ export default function TushumChizigi({ kunlar, rang = '#B9833A', past = ENG_PAS
     setTanlangan((t) => Math.min(n - 1, Math.max(0, (t ?? n - 1) + (e.key === 'ArrowRight' ? 1 : -1))))
   }
   const k = tanlangan != null ? kunlar[tanlangan] : null
-  // izoh nuqtaning yonida (sig'gan tomonida) — nuqtani o'zi yopib qo'ymasin; ikki tomonga ham sig'masa (tor grafik) — o'rtada
-  const IZOH_ENI = 190
+  // izoh nuqtaning yonida (sig'gan tomonida) — nuqtani o'zi yopib qo'ymasin; ikki tomonga ham sig'masa (tor grafik) — o'rtada.
+  // Eni CSS'dagi `.ilova .tc-izoh` eni bilan bir xil (yangi-dizayn.css)
+  const IZOH_ENI = 236
   const izohChap = (tx) => (tx + 14 + IZOH_ENI <= en ? tx + 14 : tx - 14 - IZOH_ENI >= 0 ? tx - 14 - IZOH_ENI
     : Math.min(en - IZOH_ENI, Math.max(0, tx - IZOH_ENI / 2)))
   const jami = yigma ? kunlar[n - 1].summa : kunlar.reduce((s, d) => s + d.summa, 0)
@@ -164,12 +165,16 @@ export default function TushumChizigi({ kunlar, rang = '#B9833A', past = ENG_PAS
           </g>
         )}
       </svg>
+      {/* izoh: sana, so'ng qatorlar oldida grafik sarlavhasidagi legenda belgilari — tilla nuqta (joriy davr), uzuq chiziq
+          (oldingi). Summa bo'linmaydi: sig'masa nomi ostiga butunligicha o'tadi */}
       {k && (
         <div className="tc-izoh" role="status" style={{ left: izohChap(x(tanlangan)) }}>
           <small>{yigma ? `${yorliq(kunlar[0].sana)} – ${yorliq(k.sana)}` : yorliq(k.sana)}</small>
-          <b>{f(k.summa)}</b>
-          {yigma && k.kunlik != null && <span>shu kuni: {ishora(k.kunlik)}{f(Math.abs(k.kunlik))}</span>}
-          {!oldingiYoq && <span>{oldingiNom}: {f(k.oldingi)}</span>}
+          <i className="tc-belgi" aria-hidden="true" /><b>{f(k.summa)}</b>
+          {yigma && k.kunlik != null && <span className="tc-q">shu kuni: <span className="tc-qiymat">{ishora(k.kunlik)}{f(Math.abs(k.kunlik))}</span></span>}
+          {!oldingiYoq && (
+            <><i className="tc-belgi otgan" aria-hidden="true" /><span className="tc-q">{oldingiNom}: <span className="tc-qiymat">{f(k.oldingi)}</span></span></>
+          )}
         </div>
       )}
     </div>

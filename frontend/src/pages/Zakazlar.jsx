@@ -668,7 +668,7 @@ function Karta({ id, amal, onOrqaga, onKassa }) {
         <TolovForma key={`tolov-${z.qoldiq}`} sarlavha={h === 'bron' ? "Qoldiq to'lov" : 'Avans qabul qilish'} maks={z.qoldiq} foizlar={h !== 'bron'}
           onYuborish={(summa, usul, chek) => bajar(
             () => tolovQabul({ zakaz: z.id, tur: h === 'bron' ? 'qoldiq' : 'avans', summa, usul, chek }),
-            `To'lov qabul qilindi.${soz?.fiskal_eslatma ? ` ${soz.fiskal_izoh || 'Fiskal chekni urishni unutmang.'}` : ''}`)} />
+            "To'lov qabul qilindi.")} />
       )}
       {!kassirda && (h === 'berildi' || h === 'qaytarildi') && z.qoldiq > 0 && (
         <TolovForma key={`qoldiq-${z.qoldiq}`} sarlavha="Qoldiq to'lov (o'tkazma kelmagan)" maks={z.qoldiq}
