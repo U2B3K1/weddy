@@ -583,10 +583,15 @@ export default function App() {
             ))}
           </div>
         )}
-        {/* Shisha uslubi: chap panel pastida faqat «Chiqish» — keng ekranda (CSS); xodim belgisi va menyusi yuqori panelda */}
+        {/* Chap panel pasti. Kompyuterda (≥1200) faqat «Chiqish» — xodim belgisi va menyusi yuqori panelda.
+            Planshetda (700–1199) xodim belgisi va ismi — menyusi panel yonida ochiladi (egasi, 2026-12-03: «Adminni chap panel
+            pastiga tushir»); yuqori qatordagi belgi u yerda yashirin. Qaysi biri ko'rinishini CSS hal qiladi */}
         <div className="yon-past">
           <XodimMenyu xodim={xodim} rol={rolNomi} onChiqish={chiqish} onRasm={rasmYukla} onRasmOchir={rasmOchir} yon
             onKassa={() => setSahifa('kassa:hisobot')} />
+          <XodimMenyu xodim={xodim} rol={rolNomi} onChiqish={chiqish} onRasm={rasmYukla} onRasmOchir={rasmOchir} panel
+            onKassa={() => setSahifa('kassa:hisobot')}
+            filialBolimi={sahifa === 'bosh' && rahbar} onFilialOzgardi={() => setFilialKalit((k) => k + 1)} />
         </div>
       </nav>
       </BoshJoyi.Provider>

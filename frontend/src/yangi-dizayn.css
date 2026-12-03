@@ -209,6 +209,41 @@
 }
 .ilova .pastki .yon-chiqish:hover:not(:disabled) { color: var(--oq); background: rgba(255, 255, 255, .04); filter: none; }
 .ilova .pastki .yon-chiqish .tugma-ikon { width: 20px; height: 20px; }
+/* Planshet (700–1199): chap panel pastida xodim belgisi va ismi (egasi, 2026-12-03: «Adminni chap panel pastiga tushir») —
+   nav tugmalaridek: belgi ustida, ism ostida; tepasida logodagidek ingichka chiziq. Yuqori qatordagi xodim qutisi bu oraliqda
+   yashirin. Menyu (`.panel-menyu`) panel o'ng yonida ochiladi — XodimMenyu `panel`. Kompyuterda pastda «Chiqish» qoladi */
+.panel-joy { display: none; }
+@media (min-width: 700px) and (max-width: 1199px) {
+  .yon-past { display: flex; flex-direction: column; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--chegara); }
+  .yon-past > .yon-joy { display: none; }
+  .panel-joy { display: block; }
+  .ilova .ustki > .ustki-joy:has(> .ustki-xodim) { display: none; }
+  .ilova .pastki .panel-xodim { gap: 6px; min-height: 0; padding: 6px 2px 4px; color: var(--matn-yorug); }
+  .ilova .pastki .panel-xodim:hover, .ilova .pastki .panel-xodim[aria-expanded='true'] { background: rgba(255, 255, 255, .06); color: var(--oq); }
+  .ilova .panel-xodim .xodim-chip { position: relative; }
+  .ilova .panel-xodim .xodim-chip > i { width: 40px; height: 40px; font: 700 15px/1 var(--sans); background: rgba(40, 30, 22, .72); color: #F6DDB0;
+    box-shadow: 0 0 0 2px rgba(243, 191, 112, .6); }
+  .ilova .panel-xodim[aria-expanded='true'] .xodim-chip > i { box-shadow: 0 0 0 2px var(--tilla); }
+  /* «ishda» nuqtasi — yuqori qatordagi belgidagidek; doira ichida emas (rasm `overflow: hidden` bilan qirqiladi) */
+  .ilova .panel-xodim .xodim-chip::after { content: ''; position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%;
+    background: var(--yaxshi); box-shadow: 0 0 0 2px #15110D; }
+  .ilova .pastki .panel-xodim .nav-nom { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; font-size: 12.5px; }
+}
+/* yotiq planshet (~1138×540): rahbarning 7 bo'limi + logo + xodim belgisi 600 px — panel ichida surilib, belgi ko'rinmay qolardi.
+   Past ekranda oraliqlar qisqaradi (tugma 56 → 49 px) — hammasi bir ekranga sig'adi */
+@media (min-width: 700px) and (max-width: 1199px) and (max-height: 660px) {
+  .ilova .pastki { padding-top: 8px; padding-bottom: 8px; }
+  .ilova .pastki .nav-brend { padding: 2px 0 8px; margin-bottom: 6px; }
+  .ilova .pastki .nav-asosiy { gap: 2px; }
+  .ilova .pastki .nav-asosiy button { gap: 2px; padding-top: 5px; padding-bottom: 5px; }
+  .yon-past { padding-top: 6px; }
+  .ilova .pastki .panel-xodim { gap: 3px; padding: 4px 2px 2px; }
+  .ilova .panel-xodim .xodim-chip > i { width: 34px; height: 34px; font-size: 14px; }
+}
+/* filiallar ko'p bo'lsa menyu yotiq planshetdan (540 px) baland chiqadi — tepasi ekrandan chiqmaydi (8 px qoladi), ichida suriladi.
+   `--past` — menyu pastining ekran pastidan masofasi (XodimMenyu) */
+.ilova .panel-menyu { position: fixed; top: auto; right: auto; z-index: 30; max-width: min(320px, calc(100vw - 100px));
+  max-height: calc(100vh - 8px - var(--past, 8px)); max-height: calc(100dvh - 8px - var(--past, 8px)); overflow-y: auto; overscroll-behavior: contain; }
 
 /* ---------- Telefon ---------- */
 @media (max-width: 699px) {
@@ -2301,12 +2336,16 @@
   /* pastki panel: chetlardan ajralgan yumaloq to'rtburchak */
   /* soyalar: 1) panelning pastga surilgan to'q nusxasi — panel bilan ekran cheti orasidagi tirqishni yopadi (sahifa mazmuni u yerda
      kesilib ko'rinmasin); 2) yumshoq to'q nur — yon tomonlarda ham mazmun panel atrofida asta so'nadi */
-  .ilova .tab-bar { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); height: 82px; padding: 0 8px; border-radius: 20px;
+  /* ixcham (egasi, 2026-12-03: «Ixchamlashtir»): 82 → 62 px, belgi 30 → 24 px, yozuv 14 → 12 px — maketdagi nisbat;
+     bosiladigan joy baribir ≥ 52 px balandlikda. Panel ustidagi joy (main pastki chekinishi, Yangi zakaz tasmasi) shunga mos */
+  .ilova .tab-bar { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); height: 62px; padding: 0 6px; border-radius: 18px;
     border: 1px solid rgba(255, 255, 255, .22); background: rgba(30, 24, 20, .92);
     box-shadow: 0 48px 0 0 rgba(14, 10, 7, .97), 0 10px 26px 10px rgba(14, 10, 7, .88); }
-  .ilova .tab-bar button .nav-ikon { width: 30px; height: 30px; stroke-width: 1.6; }
+  .ilova .tab-bar button { gap: 3px; min-height: 52px; }
+  .ilova .tab-bar button .nav-ikon { width: 24px; height: 24px; stroke-width: 1.7; }
+  .ilova .tab-bar button span { font-size: 12px; line-height: 1.1; }
   .ilova .tab-bar button.faol { text-shadow: 0 0 14px rgba(243, 191, 112, .55); }
-  .ilova > main { padding-bottom: 112px; }
+  .ilova > main { padding-bottom: 92px; }
   .ilova .tb-karta, .ilova button.zt-karta, .ilova .tb-tablar { border-color: rgba(255, 255, 255, .24); border-top-color: rgba(255, 236, 205, .38); }
   .tb-legenda { flex-wrap: nowrap; gap: 16px; font-size: 12.5px; }
   .tb-tushum-jami b { font-size: 31px; }
@@ -2467,7 +2506,7 @@
   .ilova .libos-grid > li:not(.band):not(.tanlandi):not(.libos-bosh) .libos-rasm::after { content: ''; position: absolute; top: 10px; right: 10px; width: 26px; height: 26px; border-radius: 50%;
     border: 2px solid rgba(255, 255, 255, .85); background: rgba(27, 21, 16, .35); }
   .ilova .zakaz-joy:has(> .yz-q2) { padding-bottom: 8px; }
-  .ilova aside.yz-q2 { position: sticky; bottom: calc(98px + env(safe-area-inset-bottom, 0px)); z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  .ilova aside.yz-q2 { position: sticky; bottom: calc(78px + env(safe-area-inset-bottom, 0px)); z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px;
     padding: 10px 10px 10px 16px; border-radius: 18px; background: rgba(36, 28, 23, .97); border: 1px solid rgba(243, 191, 112, .45); box-shadow: 0 10px 28px rgba(0, 0, 0, .45); }
   .ilova aside.yz-q2 > :not(.yz-jami):not(.yz-tugmalar) { display: none; }
   .ilova aside.yz-q2 .yz-jami { flex-direction: column; align-items: flex-start; gap: 3px; padding: 0; border: 0; min-width: 0; }
@@ -3010,6 +3049,8 @@
   .nav-tolqin .ikkinchi { stroke-width: 1; opacity: .55; }
 }
 @media (min-width: 1200px) { .ilova .pastki .nav-tolqin { bottom: 92px; height: 230px; } }
+/* planshet: pastda xodim belgisi (≈ 86 px) — tasma uning ustida, nav tugmalari bilan belgi orasidagi bo'sh joyda */
+@media (min-width: 700px) and (max-width: 1199px) { .ilova .pastki .nav-tolqin { bottom: 86px; } }
 @media (min-width: 700px) { .ilova > main:has(.dm) { max-width: 1720px; } }
 /* ---- 2. Yuqori panel ---- */
 /* sarlavha: «Assalomu alaykum, …! 👋» — yo'g'on sans, ostida bir qator izoh (maket); sig'masa o'raladi, qirqilmaydi */
@@ -3031,6 +3072,20 @@
     -webkit-backdrop-filter: var(--sh-filtr); backdrop-filter: var(--sh-filtr); }
   .ilova main:has(.dm) .ustki :is(.ustki-tugma, .ustki-xodim):hover:not(:disabled) { border-color: rgba(255, 214, 140, .75); background: var(--sh-yalt), var(--yuza-1); }
   .ilova .ustki-asbob .dm-asboblar { gap: 10px; }
+}
+/* Planshet (700–1199): salom yuqori qatorda — chapda; qo'ng'iroqcha va tanlovlar o'ngda, o'rtalari bir chiziqda (egasi, 2026-12-03:
+   «Yozuvni tepaga chiqarib tekisla» — xodim belgisi chap panel pastiga tushgach qatorning chap tomoni bo'sh qolgan edi).
+   Shrift ekran eniga qarab 22–32 px (711 da 22 — «Assalomu alaykum, …!» bir qatorga sig'adi); sig'masa o'raladi.
+   Ikki tanlov (filial + davr) bo'lsa tor planshetda (<1024) salomga joy qolmaydi — u holda avvalgidek qator ostida */
+@media (min-width: 700px) and (max-width: 1199px) {
+  .ilova main:has(.dm) .ustki-nom { order: 0; flex: 1 1 0; min-width: 0; padding-top: 0; }
+  .ilova main:has(.dm) .ustki-nom h1 { font-size: clamp(22px, 4.2vw - 8px, 32px); }
+  .ilova main:has(.dm) .ustki-nom h1 + p, .ilova main:has(.dm) .ustki-nom > p { margin-top: 3px; font-size: 14px; }
+}
+@media (min-width: 700px) and (max-width: 1023px) {
+  .ilova main:has(.dm) .ustki:has(.dm-asboblar > :nth-child(2)) .ustki-nom { order: 5; flex: 0 0 100%; padding-top: 14px; }
+  .ilova main:has(.dm) .ustki:has(.dm-asboblar > :nth-child(2)) .ustki-nom h1 { font-size: 32px; }
+  .ilova main:has(.dm) .ustki:has(.dm-asboblar > :nth-child(2)) .ustki-nom > p { margin-top: 6px; font-size: 15px; }
 }
 /* xodim menyusidagi «Shu qurilma filiali» */
 .ilova .xodim-filial { display: grid; gap: 2px; margin: 0 0 6px; padding: 0 0 8px; border-bottom: 1px solid rgba(255, 255, 255, .10); }
