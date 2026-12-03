@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import NavIkona from './NavIkona'
+import { QurilmaFilialiBolimi } from './FilialTanlov'
 import { akademiyaHavola, smenaHolati, som, xatoMatni, yordamHavola } from '../api'
 import { AKADEMIYA } from '../akademiya/host'
 
@@ -8,7 +9,9 @@ import { AKADEMIYA } from '../akademiya/host'
 // Kompyuterda yuqori panelda ism va rol bilan; telefonda (`ixcham`) shapkada faqat doira belgi.
 // `onKassa` (ixtiyoriy) — smenada naqd bilan chiqmoqchi bo'lganda «Kassaga o'tish» tugmasi shu bo'limni ochadi.
 // `yon` — chap panel pastida faqat «Chiqish» tugmasi (smena ogohlantirishi bilan); xodim belgisi va menyusi yuqori panelda.
-export default function XodimMenyu({ xodim, rol, onChiqish, onRasm, onRasmOchir, onKassa, ixcham = false, yon = false }) {
+// `filialBolimi` — menyu tepasida «Shu qurilma filiali» (rahbar Dashboard'ida yuqori panelda bu tugma yo'q).
+export default function XodimMenyu({ xodim, rol, onChiqish, onRasm, onRasmOchir, onKassa, ixcham = false, yon = false,
+  filialBolimi = false, onFilialOzgardi }) {
   const [ochiq, setOchiq] = useState(false)
   const [rasmXato, setRasmXato] = useState('')
   const [yuklanmoqda, setYuklanmoqda] = useState(false)
@@ -101,6 +104,7 @@ export default function XodimMenyu({ xodim, rol, onChiqish, onRasm, onRasmOchir,
         <div className="ustki-menyu" role="menu">
           {/* salon nomi bu yerda ham ortiqcha (foydalanuvchi) — telefonda faqat kim kirgani */}
           {ixcham && <p className="malumot"><b>{xodim.ism}</b>{xodim.ism?.trim() !== rol && ` · ${rol}`}</p>}
+          {filialBolimi && <QurilmaFilialiBolimi onOzgardi={() => { setOchiq(false); onFilialOzgardi?.() }} />}
           {/* profil rasmi — kirish ekranidagi kartochkada va shapkada ko'rinadi */}
           <button type="button" role="menuitem" disabled={yuklanmoqda} onClick={() => fayl.current?.click()}>
             <NavIkona nom="kamera" className="tugma-ikon" />

@@ -29,15 +29,26 @@ test('rahbar: barcha bo\'limlar va ichki bo\'limlar ochiladi', async ({ page }) 
   for (const nom of ['Bugun olib ketadi', 'Bugun qaytaradi', "Qo'ng'iroq qilish", "Qoldiq to'lanmagan"]) {
     await expect(page.getByRole('region', { name: new RegExp(`^${nom}:`) })).toHaveCount(0)
   }
-  for (const karta of ['Egasining savollari', 'Tushum dinamikasi', 'Diqqat talab', 'Liboslar holati', 'Zakaz va mijoz', 'Xodimlar']) {  // kanvas bloklari
+  // egasining maketi (2026-12-02, ikkinchisi): yuqorida maket bloklari, pastda «Bugungi nazorat» (egasining savollari, diqqat
+  // talab, zakazlar bosqichi, xodimlar); o'sish kartalari, ko'rsatkich yoylari va «Bugun kassada» yo'q
+  for (const karta of ['Ijara tuzilmasi', 'Tushum dinamikasi', 'Oylik taqqoslash', 'Liboslar holati', 'Egasining savollari',
+    'Diqqat talab', 'Zakazlar bosqichi', 'Xodimlar']) {
     await expect(page.getByRole('region', { name: karta })).toBeVisible()
   }
-  const [kpiY, torY] = await page.evaluate(() => ['.dash-kpi', '.dash-tor']
+  const [maketY, nazoratY] = await page.evaluate(() => ['.dm-panjara', '.dash-kpi']
     .map((s) => document.querySelector(s).getBoundingClientRect().top))
-  expect(kpiY).toBeLessThan(torY)
-  // davr — «Tushum dinamikasi» kartasidagi ixcham tanlov; ko'rsatkichlar shu davr bo'yicha qayta yuklanadi
-  await page.getByRole('region', { name: 'Tushum dinamikasi' }).getByLabel('Davr').selectOption('7')
-  await expect(page.getByRole('region', { name: 'Tushum dinamikasi' })).toContainText('oldingi 7 kun')
+  expect(maketY).toBeLessThan(nazoratY)
+  // davr — yuqori paneldagi tanlov (grafikdagi H/O/Ch/Y tugmalari ikkinchi maketda yo'q); ko'rsatkichlar shu davr bo'yicha
+  // qayta yuklanadi; grafik sarlavhasida davr summalari, yilda — oylar oralig'i
+  const dinamika = page.getByRole('region', { name: 'Tushum dinamikasi' })
+  await expect(page.locator('header.ustki').getByLabel('Davr', { exact: true })).toBeVisible()
+  await expect(dinamika.getByRole('group', { name: 'Grafik davri' })).toHaveCount(0)
+  await page.getByLabel('Davr', { exact: true }).selectOption('7')
+  await expect(dinamika).toContainText('Joriy davr')
+  await page.getByLabel('Davr', { exact: true }).selectOption('365')
+  await expect(dinamika).toContainText("to'liq oylar")
+  await expect(dinamika).not.toContainText('Joriy davr')  // yil — oylar bo'yicha (KPI 365 kun, grafik to'liq oylar)
+  await expect(page.getByLabel('Davr', { exact: true })).toHaveValue('365')
   // «+ Libos qo'shish» — Liboslar bo'limi boshida (kanvas; Dashboard'da «Tezkor amallar» yo'q): qo'shish oynasi ochiladi
   await och(page, 'Liboslar')
   await page.getByRole('button', { name: "Libos qo'shish" }).click()

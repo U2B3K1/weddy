@@ -407,7 +407,8 @@ test("kassa: garov tekshiruvi, inkassatsiya; rahbar: smena tuzatish, dashboard f
   })
   await test.step("dashboard: filial tanlovi", async () => {
     await bolim(rahbar, 'Dashboard')
-    const filial = rahbar.getByLabel('Filial', { exact: true })
+    // ko'rsatkichlar filiali (qurilma filiali emas — u xodim menyusida); 2026-12-02 dan yorlig'i shunday
+    const filial = rahbar.getByLabel("Ko'rsatkichlar filiali", { exact: true })
     await filial.selectOption({ label: 'Chilonzor filiali' })
     await rahbar.waitForLoadState('networkidle')
     await expect(filial).not.toHaveValue('')

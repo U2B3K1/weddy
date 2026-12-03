@@ -15,6 +15,18 @@ export function BoshAmal({ children }) {
   return amal ? createPortal(children, amal) : null
 }
 
+// Sarlavha (salom) ostidagi boshqaruvlar — matn uslubi va bir qatorga qirqish yo'q (xulosa joyidan farqi)
+export function BoshNomAmal({ children }) {
+  const { nomAmal } = useContext(BoshJoyi)
+  return nomAmal ? createPortal(children, nomAmal) : null
+}
+
+// Yuqori qatordagi boshqaruvlar (qidiruv va qo'ng'iroqchadan keyin, xodim belgisidan oldin)
+export function BoshAsbob({ children }) {
+  const { asbob } = useContext(BoshJoyi)
+  return asbob ? createPortal(children, asbob) : null
+}
+
 // Sozlama bo'limlari ro'yxati: keng ekranda (≥1200) chap panelga — App joy bersa; aks holda sahifaning o'zida (planshet, ☰)
 export function SozlamaYon({ children }) {
   const { sozlamaYon } = useContext(BoshJoyi)

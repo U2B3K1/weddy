@@ -96,3 +96,84 @@ class PanelTests(Asos):
         self.assertEqual(self.panel(kun=10).status_code, 400)
         self.assertEqual(self.panel(filial=999).status_code, 400)
         self.assertEqual(self.panel(kun=90).status_code, 200)
+        yil = self.panel(kun=365)
+        self.assertEqual(yil.status_code, 200)
+        self.assertEqual(len(yil.json()['tushum']['kunlar']), 365)
+
+    def test_maket_maydonlari(self):
+        """Dashboard maketi (2026-12-02): kunlik zakazlar va mijozlar jamiga teng, tuzilma, bosqich, faol mijozlar, o'sish."""
+        z1 = self.yangi(self.a, 0, '+998901110011', avans=2_000_000)
+        self.yangi(self.b, 6, '+998901110012', avans=200_000)
+        libos_berish(salon=self.salon, xodim=self.malika, zakaz=z1,
+                     zaloglar=[{'turi': 'hujjat', 'hujjat_turi': 'Pasport', 'hujjat_raqami': 'AA7654321'}])
+        Zakaz.objects.filter(id=z1.id).update(qaytarish=kun(-1))  # kechikkan
+        r = self.panel(kun=7).json()
+        self.assertEqual(sum(r['zakazlar']['kunlar']), r['zakazlar']['soni'])
+        self.assertEqual(len(r['zakazlar']['oldingi_kunlar']), 7)
+        self.assertEqual(sum(r['mijozlar']['kunlar']), r['mijozlar']['yangi'])
+        self.assertEqual((r['mijozlar']['faol'], r['mijozlar']['qaytgan'], r['mijozlar']['faol_yangi']), (2, 0, 2))
+        self.assertEqual(r['tuzilma']['jami'], 3_000_000)  # A 2 mln + B 1 mln (zakazdagi narx)
+        self.assertEqual(sum(x['summa'] for x in r['tuzilma']['qator']), r['tuzilma']['jami'])
+        self.assertEqual(r['bosqich'], {'bron': 1, 'mijozda': 0, 'kechikkan': 1, 'qaytdi': 0})
+        bugun = timezone.localdate()
+        f = reports.foyda(self.salon, bugun.replace(day=1), bugun)
+        self.assertEqual(r['osish']['joriy'], f['tushum'] + f['jarimalar'])  # kirgan pul — KPI bilan bir xil ta'rif
+        self.assertIn('rentabellik', r['foyda'])
+
+    def test_bosh_salon(self):
+        r = self.panel(kun=30).json()
+        self.assertEqual(r['tuzilma'], {'jami': 0, 'qator': []})
+        self.assertEqual(r['bosqich'], {'bron': 0, 'mijozda': 0, 'kechikkan': 0, 'qaytdi': 0})
+        self.assertEqual(r['mijozlar']['faol'], 0)
+        self.assertIsNone(r['osish']['oy']['foiz'])
+        self.assertEqual(r['filiallar'], [])  # filiallarga bo'linmagan salon — «Filialsiz» qatori ham yo'q
+
+    def test_qaytgan_faqat_davrdan_oldin_ijaraga_olgan(self):
+        """Sinov saloni (2026-12-02): «14 faol — 9 tasi yangi», «qaytgan 8/14» — yig'indi faoldan oshib ketgan. Davrda ikki marta
+        kelgan yangi mijoz qaytgan emas; qaytgan — davr boshlanishidan oldin ham ijaraga olgan. Yangi + qaytgan = faol."""
+        self.yangi(self.a, 5, '+998901110031', avans=100_000)
+        self.yangi(self.b, 8, '+998901110031', avans=100_000)  # o'sha yangi mijozning ikkinchi zakazi
+        eski = self.yangi(self.a, 12, '+998901110032', avans=100_000)
+        Zakaz.objects.filter(id=eski.id).update(yaratilgan=timezone.now() - timedelta(days=40))
+        self.yangi(self.b, 15, '+998901110032', avans=100_000)  # 40 kun oldin ham olgan mijoz qaytib keldi
+        m = self.panel(kun=30).json()['mijozlar']
+        self.assertEqual((m['faol'], m['qaytgan'], m['faol_yangi']), (2, 1, 1))
+
+    def test_filialsiz_qatori_jamini_kpi_ga_tenglaydi(self):
+        """Filialga bog'lanmagan pul «Filialsiz» qatorida: filiallar kartasining jami «Jami tushum» ga teng (sinov saloni,
+        2026-12-02: hamma zakaz filialsiz — kartada 0 so'm, KPI'da 59,1 mln)."""
+        from apps.tenants.models import Filial
+        chilonzor = Filial.objects.create(salon=self.salon, nomi='Chilonzor')
+        Filial.objects.create(salon=self.salon, nomi='Yunusobod')
+        z = self.yangi(self.a, 5, '+998901110041', avans=700_000)
+        Zakaz.objects.filter(id=z.id).update(filial=chilonzor)
+        self.yangi(self.b, 8, '+998901110042', avans=300_000)  # filialsiz zakaz
+        r = self.panel(kun=30).json()
+        self.assertEqual([(f['nomi'], f['tushum'], f['zakazlar']) for f in r['filiallar']],
+                         [('Chilonzor', 700_000, 1), ('Yunusobod', 0, 0), ('Filialsiz', 300_000, 1)])
+        self.assertIsNone(r['filiallar'][-1]['id'])
+        self.assertEqual(sum(f['tushum'] for f in r['filiallar']), r['tushum']['jami'])
+        self.assertEqual(sum(f['zakazlar'] for f in r['filiallar']), r['zakazlar']['soni'])
+
+    def test_daromadlilik_jarima_bilan_100_dan_oshmaydi(self):
+        """Sof foyda jarimani o'z ichiga oladi — maxraj ham jarimali kirgan pul (sinov saloni, 2026-12-02: «102%»)."""
+        z = self.yangi(self.a, 5, '+998901110021', avans=1_000_000)
+        tolov_qabul(salon=self.salon, xodim=self.malika, tur=Tolov.Tur.JARIMA, summa=200_000, zakaz=z)
+        f = self.panel(kun=30).json()['foyda']
+        self.assertIsNotNone(f['rentabellik'])
+        self.assertLessEqual(f['rentabellik'], 100)
+        self.assertGreater(f['rentabellik'], 0)
+
+    def test_oylar_kirgan_pul_qaytarilgani_bilan(self):
+        """Oylik qator (ustunlar va «Yil» grafigi) — kunlik grafik va KPI bilan bir xil: qaytarilgan pul ayiriladi."""
+        z = self.yangi(self.a, 5, '+998901110022', avans=700_000)
+        smena = Tolov.objects.filter(zakaz=z).first().smena
+        Tolov.objects.create(salon=self.salon, smena=smena, xodim=self.malika, tur=Tolov.Tur.VOZVRAT, summa=200_000, zakaz=z)
+        r = self.panel(kun=7).json()
+        self.assertEqual(len(r['oylar']), 25)
+        bugun = timezone.localdate()
+        self.assertEqual(r['oylar'][-1]['oy'], f'{bugun.year}-{bugun.month:02d}')
+        self.assertEqual(r['oylar'][-1]['tushum'], 500_000)
+        self.assertEqual(r['tushum']['kunlar'][-1]['summa'], 500_000)
+        self.assertEqual(r['tushum']['jami'], 500_000)
+        self.assertEqual(r['oylar'][-1]['zakazlar'], 1)

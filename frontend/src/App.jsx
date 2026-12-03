@@ -64,6 +64,7 @@ export default function App() {
   }, [])
   const [asosiyMenyu, setAsosiyMenyu] = useState(false)
   const [sozlamaYonJoy, setSozlamaYonJoy] = useState(null)  // chap paneldagi joy — Sozlamalar ro'yxatini portal orqali chizadi
+  const [shapkaTugmaJoy, setShapkaTugmaJoy] = useState(null)  // shapkadagi joy — telefonda qidiruv va qo'ng'iroqcha logo qatorida
   // Ichki bo'limlar faqat sahifa tepasidagi segmentda chiqadi; chap panel doim asosiy bo'limlarni ko'rsatadi.
   const [zakazlarBolim, setZakazlarBolim] = useState('royxat')
   // Dashboard «Tezkor amallar» → «Libos qo'shish»: Liboslar ochilib qo'shish oynasi ko'rinadi (n — har bosishda yangi)
@@ -83,7 +84,10 @@ export default function App() {
   // Bo'lim boshidagi joylar (xulosa va o'ngdagi tugma) — sahifalar BoshXulosa/BoshAmal bilan to'ldiradi
   const [xulosaJoy, setXulosaJoy] = useState(null)
   const [amalJoy, setAmalJoy] = useState(null)
-  const boshJoyi = useMemo(() => ({ xulosa: xulosaJoy, amal: amalJoy, sozlamaYon: sozlamaYonJoy }), [xulosaJoy, amalJoy, sozlamaYonJoy])
+  const [nomAmalJoy, setNomAmalJoy] = useState(null)
+  const [asbobJoy, setAsbobJoy] = useState(null)
+  const boshJoyi = useMemo(() => ({ xulosa: xulosaJoy, amal: amalJoy, sozlamaYon: sozlamaYonJoy, nomAmal: nomAmalJoy, asbob: asbobJoy }),
+    [xulosaJoy, amalJoy, sozlamaYonJoy, nomAmalJoy, asbobJoy])
   // «Davom etyapsizmi?» — chiqish vaqti (ms) yoki null; faollikRef — taymerni qayta boshlash (oynadagi «Davom etish»)
   const [uxlayapti, setUxlayapti] = useState(null)
   const faollikRef = useRef(null)
@@ -348,7 +352,7 @@ export default function App() {
   const hozir = new Date()
   const soat = hozir.getHours()
   const salom = soat < 11 ? 'Xayrli tong' : soat < 18 ? 'Xayrli kun' : 'Xayrli kech'
-  // Rahbar bosh sahifasi — maketdagidek ikki qatorli salom (birinchisi och tilla)
+  // Xodim bosh sahifasida vaqtga qarab salom; rahbar Dashboard'ida — «Assalomu alaykum» (egasining maketi, 2026-12-02)
   // Bo'lim boshi kanvasdagidek (foydalanuvchi: «har bo'limda har xil, kanvas bilan ishlanmagan»): sarlavha — ochiq tabning nomi,
   // ostida bir qatorli xulosa. `null` xulosa — sahifaning o'zi hisoblab qo'yadi (BoshXulosa: zakaz va libos sonlari).
   // Telefon (maket): Kassa ichki ekranlarining o'z sarlavhasi va izohi
@@ -383,13 +387,13 @@ export default function App() {
   }
   const bosh2 = BOSH[ichki && !(sahifa === 'zakazlar' && zakazId) ? `${sahifa}:${ichki.joriy}` : sahifa]
   const panelNomi = sahifa === 'bosh'
-    ? (rahbar ? <><span className="salom-birinchi">{salom},</span>{' '}<br />{xodim.ism}!</> : <><span className="salom-birinchi">{salom},</span> {xodim.ism}</>)
+    ? (rahbar ? <>Assalomu alaykum, {xodim.ism}! <span className="salom-qol" aria-hidden="true">👋</span></> : <><span className="salom-birinchi">{salom},</span> {xodim.ism}</>)
     : bosh2?.[0] || Object.fromEntries(bolimlar)[sahifa]
   const panelXulosa = bosh2?.[1] || null
-  // Rahbar Dashboard'ida salomdan keyin izoh ham, «Yangi zakaz» tugmasi ham yo'q (foydalanuvchi: «kerak emas», 2026-11-09) —
+  // Rahbar Dashboard'ida: salom va bir qator izoh (egasining maketi, 2026-12-02); «Yangi zakaz» tugmasi yo'q (2026-11-09) —
   // yangi zakaz «Tezkor amallar» va Kassa orqali ochiladi
   const panelIzoh = sahifa === 'bosh'
-    ? null
+    ? (rahbar ? 'Salon biznesining bugungi holati' : null)
     : sahifa === 'kassa' && !bosh2 ? kassaRoyxat.find(([id]) => id === kassaBolim)?.[1] || null : null
   // «Salonni sozlash» — qo'ng'iroqcha menyusining tepasida ixcham: progress va qolgan qadamlar (bosh sahifada emas)
   const sozlash = rahbar && bosh?.korsatilsin && bosh.qadamlar ? {
@@ -409,11 +413,12 @@ export default function App() {
       <a className="mazmunga-otish" href="#asosiy-mazmun" onClick={(e) => { e.preventDefault(); document.getElementById('asosiy-mazmun')?.focus() }}>Asosiy mazmunga o'tish</a>
       <SahifaNomi nom={sahifa === 'bosh' ? (rahbar ? 'Dashboard' : 'Bosh sahifa') : (typeof panelNomi === 'string' ? panelNomi : Object.fromEntries(bolimlar)[sahifa])} />
       <PlatformaFon nurli />
-      <Shapka ochiq={menyu} onMenyu={() => setMenyu(!menyu)}>
+      <Shapka ochiq={menyu} onMenyu={() => setMenyu(!menyu)} tugmaJoy={setShapkaTugmaJoy}>
         {/* Telefon shapkasi; keng ekranda xodim chap panel pastida */}
         {/* Telefon: belgi bosilsa — xodim menyusi (profil rasmi va «Chiqish»), kompyuterdagi bilan bir xil */}
         <XodimMenyu xodim={xodim} rol={rolNomi} onChiqish={chiqish} onRasm={rasmYukla} onRasmOchir={rasmOchir} ixcham
-          onKassa={() => setSahifa('kassa:hisobot')} />
+          onKassa={() => setSahifa('kassa:hisobot')}
+          filialBolimi={sahifa === 'bosh' && rahbar} onFilialOzgardi={() => setFilialKalit((k) => k + 1)} />
       </Shapka>
       {faqatKorish && (
         <p className="ogohlantirish obuna-banner" role="status">Obuna muddati tugagan: yangi zakaz, katalog va sozlamalar yopiq. Boshlangan zakazlarni yakunlash mumkin — to'lov, berish, qaytarish va smena ishlaydi.</p>
@@ -433,12 +438,13 @@ export default function App() {
       <BoshJoyi.Provider value={boshJoyi}>
       <main id="asosiy-mazmun" tabIndex={-1}>
         <UstkiPanel ikon={(sahifa === 'kassa' && kassaRoyxat.find(([id]) => id === kassaBolim)?.[2]) || { bosh: 'hisobotlar', zakazlar: 'kalendar' }[sahifa] || sahifa}
-          telefonNomi={sahifa === 'bosh' && rahbar ? ['Rahbar paneli', "Salon faoliyati bo'yicha asosiy ko'rsatkichlar"] : sahifa === 'kassa' ? KASSA_TELEFON[kassaBolim] || null : null}
+          telefonNomi={sahifa === 'bosh' && rahbar ? [`Assalomu alaykum, ${xodim.ism}!`, 'Salon biznesining bugungi holati'] : sahifa === 'kassa' ? KASSA_TELEFON[kassaBolim] || null : null}
           sarlavha={panelNomi} izoh={panelIzoh} xulosa={panelXulosa} xulosaRef={setXulosaJoy} xodim={xodim} rahbar={rahbar} xabarlar={xabarlar} sozlash={sozlash}
           qarorSoni={rahbar ? t : null} onQarorOzgardi={() => dashbord('oy', '').then(setXabarD).catch(() => {})}
           onBolim={xabargaOt} onChiqish={chiqish} onRasm={rasmYukla} onRasmOchir={rasmOchir} onKassa={() => setSahifa('kassa:hisobot')}
           onQidir={(q) => { setQidiruv({ q, n: Date.now() }); setZakazlarBolim('royxat'); setSahifa('zakazlar') }}
-          onFilialOzgardi={() => setFilialKalit((k) => k + 1)} />
+          onFilialOzgardi={() => setFilialKalit((k) => k + 1)} dashbord={sahifa === 'bosh' && rahbar} shapkaJoy={shapkaTugmaJoy}
+          amal={<div className="ustki-nom-amal" ref={setNomAmalJoy} />} asbob={<div className="ustki-asbob" ref={setAsbobJoy} />} />
         {!onlayn && <section className="oflayn-qatlam" aria-label="Saqlangan ma'lumot"><Oflayn /></section>}
         {/* Kanvas: tablar chapda, bo'limning asosiy tugmasi o'ngda (sahifa BoshAmal bilan qo'yadi) */}
         <div className="bolim-qator">
