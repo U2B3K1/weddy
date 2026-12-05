@@ -16,10 +16,11 @@
   /* shakl */
   --r-panel: 20px; --r-ichki: 14px; --r-tugma: 999px;
   --serif: 'Casagrande Deco', 'Forum', Georgia, serif;
+  /* «LIBOSA» yozuvi (logotip) — hamma joyda bitta shrift: ilova paneli, kirish ekrani, Telegram ilovasi */
+  --brend: 'Casagrande Deco', 'Forum', Georgia, serif;
   --kursiv: 'Cormorant Garamond', Georgia, serif;
-  /* Asosiy matn (forma, tugma, jadval): Spectral — ekran uchun chizilgan nafis serif, varaq uslubiga mos; reklama sahifasi
-     brendbuk bo'yicha Manrope'da qoladi (reklama.css). O'zgaruvchi nomi tarixiy — hamma joy shu orqali. */
-  --sans: 'Spectral', Georgia, 'Times New Roman', serif;
+  /* Asosiy matn — Manrope (2026-12-06 gacha Spectral edi; ilova, kirish, reklama — hammasi bitta shrift). */
+  --sans: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* ===== «Atelye» tizimi (ichki ekranlar). Yagona manba: komponentlar faqat shu tokenlardan foydalanadi. =====
      Ierarxiya ramka bilan emas, yuza tusi bilan: fon → yuza-1 (panel) → yuza-2 (panel ichidagi qator) → yuza-3 (faol). */
@@ -197,6 +198,8 @@ select option { color: #0e1a2b; background: #fff; }
 .hujjat { max-width: 800px; margin: 0 auto; padding: 32px; background: #fff; color: #000; font-family: 'Times New Roman', serif; font-size: 14px; line-height: 1.45; }
 .hujjat header { text-align: center; margin-bottom: 12px; }
 .hujjat h1 { margin: 0; font-size: 18px; color: #000; text-align: center; }
+/* Hujjat o'z shriftida (Times New Roman) qoladi: sarlavha ilovaning Manrope'ini olmaydi */
+.hujjat :is(h1, h2, h3, h4) { font-family: inherit; font-weight: 700; }
 .hujjat table { width: 100%; border-collapse: collapse; margin: 10px 0; }
 .hujjat-tomonlar td { width: 50%; vertical-align: top; padding: 4px 8px 4px 0; }
 .hujjat-jadval th, .hujjat-jadval td { border: 1px solid #000; padding: 4px 6px; text-align: left; }
@@ -224,7 +227,7 @@ select option { color: #0e1a2b; background: #fff; }
 .havola { padding: 0; background: none; color: var(--tilla); font-weight: 700; text-decoration: underline; }
 .bajarilgan { opacity: .55; }
 
-.kod { padding: 10px; border: 1px dashed var(--tilla); border-radius: 8px; font-family: monospace; font-size: 18px; text-align: center; user-select: all; }
+.kod { padding: 10px; border: 1px dashed var(--tilla); border-radius: 8px; font-family: var(--sans); font-weight: 700; letter-spacing: .06em; font-variant-numeric: tabular-nums; font-size: 18px; text-align: center; user-select: all; }
 .tugma-havola { display: block; padding: 12px; border-radius: 14px; background: linear-gradient(110deg, var(--tilla-toq), var(--tilla)); color: var(--siyoh); text-align: center; text-decoration: none; font-weight: 600; }
 
 /* Hisobotlar (6.6) */
@@ -407,7 +410,7 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
   .shapka-menyu i { width: 15px; height: 2px; border-radius: 2px; background: var(--siyoh); }
   .ilova-logo {
     display: flex; align-items: center; gap: 7px; color: var(--oq);
-    font-family: 'Casagrande Deco', 'Forum', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif; font-size: 16px; letter-spacing: 5px;
+    font-family: var(--brend); font-size: 16px; letter-spacing: 5px;
   }
   .ilova-logo svg { width: 26px; height: 26px; color: var(--tilla); }
   .shapka-ong { flex: none; margin-left: auto; font-size: 13px; }

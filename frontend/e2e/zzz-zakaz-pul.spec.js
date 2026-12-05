@@ -95,6 +95,15 @@ test("narx kamaysa farq qaytariladi, bekor qilishda backend hisobi (C-07, C-17, 
     await expect(tolovlar.locator('.tolov-qator', { hasText: 'Pulni qaytarish' })).toContainText('Terminal')
   })
 
+  // Egasi, 2026-12-06: libos almashganda chegirmalar olib tashlanadi — to'lov olingan zakazda ham qayta kiritish bandi ochiq
+  await test.step("almashgan to'lovli zakazda «Chegirma» bandi: boshqa chegirmani rahbar kiritadi", async () => {
+    await boshqaAmallar(page)
+    const band = await bandOch(page, /^Chegirma$/)
+    await expect(band).toContainText('Libos almashtirilganda chegirma olib tashlangan')
+    await expect(band).toContainText("rahbar o'z profilidan kiritadi")
+    await expect(band.getByRole('button', { name: "Rahbardan so'rash" })).toHaveCount(0)
+  })
+
   await test.step('bekor qilish: tasdiqdagi raqamlar backend oldindan hisobidan, natijada qaytariladigan summa', async () => {
     const h = await apiSorov(page, 'GET', `/zakazlar/${z.id}/bekor/`)
     expect(h.qaytariladi, JSON.stringify(h)).toBeGreaterThan(0)

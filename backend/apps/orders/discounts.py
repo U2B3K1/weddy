@@ -5,7 +5,7 @@ from django.utils import timezone
 from apps.cash.services import tolangan_summa
 from apps.tenants.models import Xodim, sozlama
 
-from .changes import _log
+from .changes import _log, almashgan_bron, tolov_holatini_mosla
 from .models import ChegirmaSorovi, TayyorChegirma, Zakaz
 from .pricing import narx_hisobla
 
@@ -28,8 +28,23 @@ def _qollash(zakaz, *, foiz=None, summa=None):
     return qolda
 
 
+def _avanssiz(zakaz):
+    return zakaz.holat == Zakaz.Holat.VAQTINCHALIK and tolangan_summa(zakaz) == 0
+
+
+def _tolovga_mosla(zakaz):
+    """To'lov olingan zakazda (libosi almashgach chegirma qayta kiritilganda) narx o'zgarishi to'lov holatiga
+    moslanadi. Chegirma to'langan summadan oshsa — to'xtatiladi: ortiqcha pul jimgina qolib ketmasin."""
+    tolangan = tolangan_summa(zakaz)
+    if tolangan > zakaz.jami:
+        raise ChegirmaXatosi(f"Chegirma to'langan summadan oshib ketadi: mijoz {tolangan:,} so'm to'lagan, chegirma bilan "
+                             f"jami {zakaz.jami:,} so'm bo'lardi.".replace(',', ' '))
+    tolov_holatini_mosla(zakaz, ChegirmaXatosi)
+
+
 def _tekshir(zakaz):
-    if zakaz.holat != Zakaz.Holat.VAQTINCHALIK or tolangan_summa(zakaz) > 0:
+    # libosi almashtirilgan bron: chegirmalar almashtirishda olib tashlangan — to'lovdan keyin ham qayta kiritiladi
+    if not _avanssiz(zakaz) and not almashgan_bron(zakaz):
         raise ChegirmaXatosi("Chegirmani faqat avans olinmagan zakazga berish mumkin.")
     if zakaz.promokod_id and not sozlama(zakaz.salon_id).promokod_chegirma_birga:
         raise ChegirmaXatosi("Promokod qo'llangan zakazga qo'shimcha chegirma berilmaydi.")  # FT-11.6
@@ -46,7 +61,8 @@ def tayyor_chegirma_qollash(*, salon, xodim, zakaz, tayyor):
     _tekshir(zakaz)
     eski_jami = zakaz.jami
     miqdor = _qollash(zakaz, foiz=tayyor.foiz, summa=tayyor.summa)
-    zakaz.save(update_fields=['chegirma', 'jami'])
+    _tolovga_mosla(zakaz)
+    zakaz.save(update_fields=['chegirma', 'jami', 'tolangan_sana'])
     _log(zakaz, xodim, 'chegirma_qarori', f'jami {eski_jami}', f'tayyor chegirma «{tayyor.nomi}»: −{miqdor}, jami {zakaz.jami}',
          "tayyor chegirma (tasdiqsiz)")
     return ChegirmaSorovi.objects.create(
@@ -68,8 +84,15 @@ def chegirma_sorash(*, salon, xodim, zakaz, sabab, foiz=None, summa=None, izoh='
         raise ChegirmaXatosi('Summa musbat bo\'lishi kerak.')
     zakaz = Zakaz.objects.select_for_update().get(id=zakaz.id, salon=salon)
     _tekshir(zakaz)
-    zakaz.holat = Zakaz.Holat.CHEGIRMA_KUTILMOQDA
-    zakaz.save(update_fields=['holat'])
+    # To'lov olingan (libosi almashgan) zakaz «tasdiq kutilmoqda» holatiga o'tmaydi — bron bo'lib qoladi; shu sababli
+    # unga boshqa chegirmani faqat rahbar (darhol) kiritadi, sotuvchi — tayyor chegirmani
+    tolovli = zakaz.holat == Zakaz.Holat.BRON
+    if tolovli and xodim.rol != Xodim.Rol.RAHBAR:
+        raise ChegirmaXatosi("To'lov olingan zakazga boshqa chegirmani rahbar o'zi kiritadi; sotuvchi tayyor chegirmani "
+                             "qo'llay oladi.")
+    if not tolovli:
+        zakaz.holat = Zakaz.Holat.CHEGIRMA_KUTILMOQDA
+        zakaz.save(update_fields=['holat'])
     sorov = ChegirmaSorovi.objects.create(salon=salon, zakaz=zakaz, sotuvchi=xodim, foiz=foiz, summa=summa,
                                           sabab=sabab, izoh=izoh)
     if xodim.rol == Xodim.Rol.RAHBAR:
@@ -103,7 +126,7 @@ def chegirmani_olib_tashlash(*, salon, xodim, zakaz):
         soralgan = f'{sorov.foiz}%' if sorov.foiz is not None else f'{sorov.summa}'
         _log(zakaz, xodim, 'chegirma_olib_tashlandi', f"so'ralgan {soralgan}", "so'rov qaytarib olindi")
         return zakaz
-    if zakaz.holat != Zakaz.Holat.VAQTINCHALIK or tolangan_summa(zakaz) > 0:
+    if not _avanssiz(zakaz) and not almashgan_bron(zakaz):
         raise ChegirmaXatosi("Chegirmani faqat avans olinmagan zakazdan olib tashlash mumkin.")
     tayyor = zakaz.chegirma_sorovlari.select_for_update().filter(holat=Holat.TAYYOR).order_by('-id').first()
     if tayyor is None or zakaz.chegirma <= zakaz.promokod_chegirma:
@@ -111,7 +134,8 @@ def chegirmani_olib_tashlash(*, salon, xodim, zakaz):
     eski = zakaz.chegirma - zakaz.promokod_chegirma
     zakaz.chegirma = zakaz.promokod_chegirma  # promokod chegirmasi (birga qo'llangan bo'lsa) qoladi
     zakaz.jami = zakaz.asosiy_narx + zakaz.ustama - zakaz.chegirma
-    zakaz.save(update_fields=['chegirma', 'jami'])
+    tolov_holatini_mosla(zakaz, ChegirmaXatosi)  # to'lovli zakazda qoldiq paydo bo'ladi — daromad sanasi tozalanadi
+    zakaz.save(update_fields=['chegirma', 'jami', 'tolangan_sana'])
     tayyor.holat, tayyor.rahbar_izohi = Holat.RAD, "Chegirma olib tashlandi"  # hisobotlarda qo'llangan deb sanalmasin
     tayyor.save(update_fields=['holat', 'rahbar_izohi'])
     _log(zakaz, xodim, 'chegirma_olib_tashlandi', f'tayyor chegirma «{tayyor.izoh}»: −{eski}', f'jami {zakaz.jami}')
@@ -148,8 +172,10 @@ def chegirma_qarori(*, salon, rahbar, sorov, tasdiqlash, foiz=None, summa=None, 
         else:
             ish.bekor = True  # kod yana bo'shaydi
         ish.save(update_fields=['summa', 'bekor'])
-    zakaz.holat = Zakaz.Holat.VAQTINCHALIK
-    zakaz.save(update_fields=['holat', 'chegirma', 'jami', 'promokod', 'promokod_chegirma'])
+    if zakaz.holat == Zakaz.Holat.CHEGIRMA_KUTILMOQDA:  # to'lovli zakaz (rahbarning o'zi kiritgan) bron bo'lib qoladi
+        zakaz.holat = Zakaz.Holat.VAQTINCHALIK
+    _tolovga_mosla(zakaz)
+    zakaz.save(update_fields=['holat', 'chegirma', 'jami', 'promokod', 'promokod_chegirma', 'tolangan_sana'])
     sorov.rahbar, sorov.rahbar_izohi, sorov.qaror_vaqti = rahbar, izoh, timezone.now()
     sorov.save()
     soralgan = f'{sorov.foiz}%' if sorov.foiz is not None else f'{sorov.summa}'

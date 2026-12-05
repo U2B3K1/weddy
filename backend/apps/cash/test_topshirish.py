@@ -213,7 +213,7 @@ class TopshirishAPITests(Base):
         self.assertEqual([x['ism'] for x in h['xodimlar']], ['Dilnoza'])
         self.assertEqual([x['ism'] for x in h['rahbarlar']], ['Rahbar'])
         r = m.post('/api/kassa/smena/chiqish/', {'summa': 1_500_000, 'kimga': self.dilnoza.id}, format='json')
-        self.assertEqual((r.status_code, r.data), (200, {'farq': 0, 'kimga': 'Dilnoza'}))
+        self.assertEqual((r.status_code, r.data), (200, {'farq': 0, 'kimga': 'Dilnoza', 'ozi': False}))
         kut = d.get('/api/kassa/smena/').data['kutayotgan']
         self.assertEqual((len(kut), kut[0]['kimdan'], kut[0]['summa']), (1, 'Malika', 1_500_000))
         self.assertEqual(d.post('/api/kassa/smena/yopish/', {'summa': 0}, format='json').data['kod'], 'topshiriq_kutilmoqda')
@@ -300,3 +300,44 @@ class RahbarOziOladiTests(Base):
         j = r.post('/api/kassa/inkassatsiya/', {'summa': 300_000, 'rahbar': self.rahbar.id}, format='json')
         self.assertEqual((j.status_code, j.data['holat'], j.data['ozi']), (201, 'qabul', True))
         self.assertEqual(r.get('/api/kassa/smena/').data['mening_hisobim'], 700_000)
+
+    # (228) rahbar kassada o'zi ishlaganda o'zi haqidagi ogohlantirish o'ziga yozilmaydi; boshqa rahbar oladi
+    def test_seyf_farqi_ochgan_rahbarning_oziga_yozilmaydi(self):
+        ikkinchi = Xodim.objects.create(salon=self.salon, ism='Sherik', rol=Xodim.Rol.RAHBAR, telegram_id=333)
+        self.rahbar_smenasi(800_000)
+        smena_yopish(salon=self.salon, xodim=self.rahbar, fakt_qoldiq=800_000)  # seyfda 800 000 qoldi
+        smena_ochish(salon=self.salon, xodim=self.rahbar, boshlangich_qoldiq=0, izoh='Pul topshirilgan')
+        self.assertEqual(list(Xabar.objects.filter(tur='seyf_farqi').values_list('xodim', flat=True)), [ikkinchi.id])
+        self.assertEqual(Smena.objects.order_by('-id').first().seyf_farq, -800_000)  # raqam hisobotda qoladi
+
+    def test_kassa_farqi_yopgan_rahbarning_oziga_yozilmaydi(self):
+        self.rahbar_smenasi(800_000)
+        smena_yopish(salon=self.salon, xodim=self.rahbar, fakt_qoldiq=700_000, izoh='sinov')
+        self.assertFalse(Xabar.objects.filter(tur='kassa_farqi').exists())
+        smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=700_000)
+        smena_yopish(salon=self.salon, xodim=self.malika, fakt_qoldiq=600_000, izoh='sinov')
+        self.assertEqual(Xabar.objects.get(tur='kassa_farqi').xodim_id, self.rahbar.id)  # sotuvchi yopsa — rahbarga
+
+    def test_yolgiz_rahbar_minusga_tushsa_oziga_yozilmaydi(self):
+        smena_ochish(salon=self.salon, xodim=self.rahbar, boshlangich_qoldiq=0)
+        self.tolov(self.rahbar, T.VOZVRAT, 100_000)
+        self.assertEqual(xodim_qoldigi(Smena.objects.get(), self.rahbar), -100_000)
+        self.assertFalse(Xabar.objects.filter(tur='manfiy_hisob').exists())
+
+    def test_yolgiz_sotuvchi_minusga_tushsa_boshqaning_puli_deyilmaydi(self):
+        smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=0)
+        self.tolov(self.malika, T.VOZVRAT, 100_000)
+        matn = Xabar.objects.get(tur='manfiy_hisob').matn
+        self.assertIn("tizimga yozilmagan pul", matn)
+        self.assertNotIn('boshqa xodim', matn)
+
+    def test_rahbar_smenadan_chiqishda_pulni_ozi_oladi(self):
+        self.rahbar_smenasi(800_000)
+        smenaga_qoshilish(salon=self.salon, xodim=self.malika)
+        ish = smena_chiqish(salon=self.salon, xodim=self.rahbar, sanalgan_summa=800_000, kimga=self.rahbar)
+        t = ish.topshirish
+        self.assertEqual((ish.farq, t.holat, t.rahbarga), (0, KassaTopshirish.Holat.QABUL, True))
+        self.assertFalse(Xabar.objects.filter(tur='kassa_topshirish').exists())
+        self.assertEqual(Tolov.objects.get(tur=T.INKASSATSIYA).summa, 800_000)  # pul kassadan chiqdi
+        j = api(self.rahbar).get('/api/kassa/smena/').data
+        self.assertEqual(j['pul_garov'], {'soni': 0, 'jami': 0})

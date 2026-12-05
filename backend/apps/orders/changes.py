@@ -242,10 +242,46 @@ def sanani_kochirish(*, salon, xodim, zakaz, olib_ketish, qaytarish, sabab=''):
     return zakaz
 
 
+ALMASHTIRILDI_IZOH = 'Libos almashtirildi'
+
+
+def almashgan_bron(zakaz):
+    """Avansi olingan, libosi almashtirilgan zakaz. Almashtirishda chegirmalar olib tashlanadi (egasi, 2026-12-06),
+    shuning uchun bunday zakazga chegirma va promokodni to'lovdan keyin ham qayta kiritish mumkin. Qolgan zakazlarda
+    qoida eski: chegirma faqat avans olinguncha."""
+    return zakaz.holat == Zakaz.Holat.BRON and zakaz.tarix.filter(harakat='libos_almashtirildi').exists()
+
+
+def _chegirmalarni_olib_tashla(zakaz, xodim):
+    """Libos almashganda zakazdagi chegirma, promokod va kutilayotgan chegirma so'rovi olib tashlanadi — ular eski libos
+    narxiga berilgan edi (egasi, 2026-12-06: «libos almashganida chegirmalar yo'qoladi, kerak bo'lsa qayta kiritadi»).
+    Avval chegirma so'mda qotib qolardi: 3 mln libosga 20% (600 ming) berilgan zakaz 1 mln libosga o'tsa, chegirma
+    600 ming (60%) bo'lib qolardi. Promokod qayta bo'shaydi; nima olib tashlangani tarixga yoziladi."""
+    Holat = ChegirmaSorovi.Holat
+    qismlar = []
+    for s in zakaz.chegirma_sorovlari.select_for_update().filter(holat=Holat.KUTILMOQDA):
+        s.holat, s.rahbar_izohi, s.qaror_vaqti = Holat.RAD, ALMASHTIRILDI_IZOH, timezone.now()
+        s.save(update_fields=['holat', 'rahbar_izohi', 'qaror_vaqti'])
+        qismlar.append(f"so'rov {s.foiz:g}%" if s.foiz is not None else f"so'rov {s.summa}")
+    if zakaz.holat == Zakaz.Holat.CHEGIRMA_KUTILMOQDA:  # so'rov faqat avans olinmagan zakazda kutadi
+        zakaz.holat = Zakaz.Holat.VAQTINCHALIK
+    qolda = zakaz.chegirma - zakaz.promokod_chegirma
+    if qolda > 0:
+        qismlar.append(f'chegirma −{qolda}')
+    if zakaz.promokod_id:
+        qismlar.append(f'promokod {zakaz.promokod.kod} −{zakaz.promokod_chegirma}')
+    zakaz.promokod_ishlatilishlari.filter(bekor=False).update(bekor=True)  # kod qayta bo'shaydi
+    # qo'llangan tayyor chegirma hisobotlarda qo'llangan deb sanalmasin (chegirmani_olib_tashlash bilan bir xil)
+    zakaz.chegirma_sorovlari.filter(holat=Holat.TAYYOR).update(holat=Holat.RAD, rahbar_izohi=ALMASHTIRILDI_IZOH)
+    zakaz.chegirma, zakaz.promokod, zakaz.promokod_chegirma = 0, None, 0
+    if qismlar:
+        _log(zakaz, xodim, 'chegirma_olib_tashlandi', '; '.join(qismlar), "libos almashtirildi — kerak bo'lsa qayta kiritiladi")
+
+
 @transaction.atomic
 def libosni_almashtirish(*, salon, xodim, zakaz, eski_libos, yangi_libos, sabab='', usul=None):
     """Narx farqi jamiga qo'shiladi yoki qoldiq to'lovdan ayiriladi (FT-17.2). To'langan summa yangi jamidan oshsa —
-    farq mijozga `usul` bilan qaytariladi (C-07)."""
+    farq mijozga `usul` bilan qaytariladi (C-07). Zakazdagi chegirmalar olib tashlanadi (`_chegirmalarni_olib_tashla`)."""
     zakaz = _ochiq_zakaz(salon, zakaz)
     poz = zakaz.pozitsiyalar.select_related('libos').filter(libos_id=eski_libos.id).first()
     if not poz:
@@ -256,6 +292,8 @@ def libosni_almashtirish(*, salon, xodim, zakaz, eski_libos, yangi_libos, sabab=
     if zakaz.pozitsiyalar.filter(libos=yangi).exists():
         raise OzgartirishXatosi('Bu libos zakazda allaqachon bor.')
 
+    eski_jami = zakaz.jami
+    _chegirmalarni_olib_tashla(zakaz, xodim)  # narx va qaytariladigan farq chegirmasiz narxdan hisoblanadi
     muddati = _vaqtinchalik_muddat(zakaz)  # almashtirish avanssiz bronni uzaytirmasin (FT-2.5)
     Bron.objects.filter(zakaz=zakaz, libos=poz.libos).delete()
     avans_bor = zakaz.holat == Zakaz.Holat.BRON
@@ -263,7 +301,6 @@ def libosni_almashtirish(*, salon, xodim, zakaz, eski_libos, yangi_libos, sabab=
                 xodim=xodim, avans_bor=avans_bor, zakaz=zakaz, muddati=muddati)
     poz.libos, poz.narx, poz.zalog = yangi, yangi.ijara_narxi, yangi.zalog
     poz.save()
-    eski_jami = zakaz.jami
     _narxni_hisobla(zakaz)
     qaytdi = _ortiqchani_qaytar(zakaz, xodim, usul)
     _qayta_hisobla(zakaz)  # qimmatroq libos: qoldiq paydo bo'lsa daromad sanasi tozalanadi

@@ -102,6 +102,27 @@ def _zalog_matni(z):
     return f"tillo {z.get('tavsif', '')} {z.get('ogirlik_gr', '')} g".strip()
 
 
+def _bronni_bugungacha(zakaz, bugun):
+    """Erta qaytarishda zakazning libos va aksessuar bronlari bugun (+ bufer) da tugaydi: quyi chegara o'zgarmaydi,
+    yuqori chegara reja bo'yicha qaytarish kunidan bugungacha bo'lgan kunlarga qisqaradi (bufer kunlari saqlanadi).
+
+    Aks holda 5 kunga olingan, 2-kuni qaytgan libos tozalashdan chiqib «bo'sh» tursa ham, reja bo'yicha qaytarish kuni +
+    bufer o'tguncha yangi zakazga «band» deb rad etilardi. Oraliq faqat qisqaradi — to'qnashuv bo'lishi mumkin emas.
+    """
+    from psycopg.types.range import Range
+
+    from apps.bookings.models import AksessuarBron, Bron
+
+    kun = zakaz.qaytarish - bugun
+    for model in (Bron, AksessuarBron):
+        for b in model.objects.filter(zakaz=zakaz):
+            yuqori = b.oraliq.upper - kun
+            if yuqori <= b.oraliq.lower:  # ehtiyot: oraliq bo'sh bo'lib qolmasin
+                continue
+            b.oraliq = Range(b.oraliq.lower, yuqori, b.oraliq.bounds)
+            b.save(update_fields=['oraliq'])
+
+
 def _bronni_bugundan(zakaz, bugun):
     """Erta berishda zakazning libos va aksessuar bronlari bugundan boshlanadi (yuqori chegarasi o'zgarmaydi).
 
@@ -205,6 +226,8 @@ def libos_qaytarish(*, salon, xodim, zakaz, tekshiruv=QaytarishAkti.Tekshiruv.BU
             z.holat, z.qaytarilgan = Zalog.Holat.QAYTARILDI, now
         z.save(update_fields=['holat', 'qaytarilgan'])
 
+    if bugun < zakaz.qaytarish:  # erta qaytdi — qolgan kunlar boshqa mijozga ochiladi
+        _bronni_bugungacha(zakaz, bugun)
     QaytarishAkti.objects.create(
         salon=salon, zakaz=zakaz, sana=bugun, tekshiruv=tekshiruv, jarima=jarima,
         ushlab_qolingan=ushlab, qarz=qarz, kechikish_kunlari=kechikish,

@@ -77,6 +77,9 @@ class SmenaHolatiView(APIView):
             # sverka o'chirilgan bo'lsa 0 — yopish oynasida terminal maydoni chiqmaydi
             'terminal_tizimda': services.terminal_tizimda(smena) if sozlama(request.salon).terminal_sverkasi else 0,
             'zalog_tekshirilmagan': tekshiruv.tekshirilmaganlar_soni(smena),
+            # kassadagi naqdning mijozlarga tegishli qismi (pul garovlar): inkassatsiya va yopishda eslatiladi — hammasi olib
+            # ketilsa, libos qaytgan kuni garovni qaytarishga naqd yetmay, hisob minusga tushadi
+            'pul_garov': tekshiruv.pul_zaloglar(smena),
             # kanvas: «smena 09:02 dan», «Pul harakatlari», «Bugungi topshirish» (mening so'rovlarim, holati bilan)
             'ochilgan': smena.ochilgan, 'ochgan': smena.ochgan.ism,
             'harakatlar': services.smena_harakatlari(smena),
@@ -139,7 +142,8 @@ class SmenaChiqishView(APIView):
                                          sanalgan_summa=ser.validated_data['summa'], filial=_filial(request))
         except KassaXatosi as e:
             return xato(e)
-        return Response({'farq': ish.farq, 'kimga': ish.topshirish.kimga.ism})
+        return Response({'farq': ish.farq, 'kimga': ish.topshirish.kimga.ism,
+                         'ozi': ish.topshirish.kimdan_id == ish.topshirish.kimga_id})  # rahbar pulini o'zi olib chiqdi
 
 
 class SmenaYopishView(APIView):

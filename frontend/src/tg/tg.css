@@ -3,7 +3,7 @@
 .tg {
   --tg-fon: #0D1320; --tg-oltin: #F3BF70; --tg-oq: #F5F2EE; --tg-xira: #C9CCD4; --tg-chet: rgba(236, 190, 120, .42);
   --tg-yashil: #62D4A3; --tg-qizil: #F08089; --tg-sariq: #F2C46D; --tg-kok: #79A9F2;
-  --tg-serif: 'Cormorant Garamond', Georgia, serif; --tg-sans: 'Manrope', system-ui, sans-serif;
+  --tg-serif: var(--tg-sans); --tg-sans: 'Manrope', system-ui, sans-serif;
   position: relative; min-height: 100vh; min-height: 100dvh; overflow-x: clip; box-sizing: border-box;
   padding: 18px 16px calc(28px + env(safe-area-inset-bottom)); color: var(--tg-oq); background: var(--tg-fon);
   font: 15px/1.45 var(--tg-sans);
@@ -22,9 +22,9 @@
 .tg .tg-salon-belgi { max-width: 60%; padding: 5px 12px; border: 1px solid rgba(243, 191, 112, .35); border-radius: 999px; font-size: 12.5px;
   font-weight: 700; color: #F6E7CC; background: rgba(243, 191, 112, .08); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tg .tg-izoh-sarlavha { margin: 2px 0 0; font-size: 14px; color: var(--tg-xira); }
-.tg .tg-brend { margin: 0; font: 600 13px/1 var(--tg-serif); letter-spacing: .32em; color: #F6E7CC; }
-.tg h1 { margin: 14px 0 0; text-align: left; font: 600 36px/1.05 var(--tg-serif); color: var(--tg-oq); letter-spacing: 0; text-transform: none; }
-.tg h2 { margin: 0 0 8px; font: 600 21px/1.2 var(--tg-serif); color: var(--tg-oq); }
+.tg .tg-brend { margin: 0; font: 400 13px/1 var(--brend); letter-spacing: .32em; color: #F6E7CC; }
+.tg h1 { margin: 14px 0 0; text-align: left; font: 800 28px/1.12 var(--tg-sans); color: var(--tg-oq); letter-spacing: 0; text-transform: none; }
+.tg h2 { margin: 0 0 8px; font: 700 18px/1.25 var(--tg-sans); color: var(--tg-oq); }
 .tg p { margin: 0; }
 
 .tg button { font: inherit; color: inherit; cursor: pointer; box-shadow: none; text-transform: none; letter-spacing: normal; -webkit-tap-highlight-color: transparent;
@@ -115,7 +115,7 @@
 .tg-chip { width: 44px; height: 32px; margin-top: 16px; border-radius: 7px; background: linear-gradient(135deg, #F6D9A0, #C99A52); border: 1px solid rgba(0, 0, 0, .25); }
 /* Karta raqami va uning yonida nusxalash tugmasi (alohida «nusxalash» bloki o'rniga) */
 .tg-raqam-qator { display: flex; align-items: center; gap: 2px; margin-top: auto; }
-.tg .tg-raqam { font: 600 clamp(15px, 5vw, 25px)/1 ui-monospace, 'SFMono-Regular', Menlo, monospace; letter-spacing: .05em;
+.tg .tg-raqam { font: 700 clamp(15px, 5vw, 25px)/1 var(--tg-sans); font-variant-numeric: tabular-nums; letter-spacing: .05em;
   white-space: nowrap; user-select: all; -webkit-user-select: all; }
 /* Belgi fonsiz va raqam bo'yida; bosish maydoni 44px (ko'rinmaydi, manfiy chekka bilan joy egallamaydi) */
 .tg .tg-nusxa { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -14px 0; padding: 0; border: 0;

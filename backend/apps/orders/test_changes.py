@@ -14,7 +14,9 @@ from apps.tenants.models import Xodim
 
 from .changes import (OzgartirishXatosi, libosni_almashtirish, qaytariladigan_foiz,
                       sanani_kochirish, zakazni_bekor_qilish)
-from .models import Primerka, Zakaz
+from .discounts import (ChegirmaXatosi, chegirma_qarori, chegirma_sorash, chegirmani_olib_tashlash,
+                        tayyor_chegirma_qollash)
+from .models import ChegirmaSorovi, Primerka, TayyorChegirma, Zakaz
 from .rental import libos_berish
 from .services import zakaz_yaratish
 
@@ -226,13 +228,106 @@ class AlmashtirishTests(ChangeBase):
                                  yangi_libos=self.b)
         self.assertEqual(Bron.objects.get(zakaz=z).libos, self.a)
 
-    def test_chegirma_saqlanadi(self):
+    def test_chegirma_olib_tashlanadi(self):
+        """Egasi, 2026-12-06: libos almashganda chegirma yo'qoladi (avval so'mda qotib qolardi: 100 000 saqlanardi)."""
         z = self.zakaz(kun(10))
         Zakaz.objects.filter(id=z.id).update(chegirma=100_000, jami=1_900_000)
         z.refresh_from_db()
         z = libosni_almashtirish(salon=self.salon, xodim=self.malika, zakaz=z, eski_libos=self.a,
                                  yangi_libos=self.b)
-        self.assertEqual((z.chegirma, z.jami), (100_000, 2_400_000))
+        self.assertEqual((z.chegirma, z.jami), (0, 2_500_000))
+        self.assertIn('chegirma −100000', z.tarix.get(harakat='chegirma_olib_tashlandi').eski)
+
+
+class AlmashtirishdaChegirmaTests(ChangeBase):
+    """Libos almashganda chegirmalar olib tashlanadi; kerak bo'lsa qayta kiritiladi — to'lov olingan zakazda ham."""
+
+    def setUp(self):
+        super().setUp()
+        self.t20 = TayyorChegirma.objects.create(salon=self.salon, nomi='20%', foiz=20)
+
+    def tayyor(self, z, xodim=None):
+        tayyor_chegirma_qollash(salon=self.salon, xodim=xodim or self.malika, zakaz=z, tayyor=self.t20)
+        return Zakaz.objects.get(id=z.id)
+
+    def almashtir(self, z, yangi, **kw):
+        return libosni_almashtirish(salon=self.salon, xodim=self.malika, zakaz=z, eski_libos=self.a, yangi_libos=yangi, **kw)
+
+    def tolovli(self, avans=500_000):
+        """A libos (2 mln) 20% chegirma bilan 1,6 mln; avans olingan — bron."""
+        z = self.tayyor(self.zakaz(kun(10)))
+        tolov_qabul(salon=self.salon, xodim=self.malika, tur=Tolov.Tur.AVANS, summa=avans, zakaz=z)
+        return Zakaz.objects.get(id=z.id)
+
+    def test_foizli_chegirma_yangi_narxga_otib_ketmaydi(self):
+        """2 mln libosga 20% (400 ming) berilgan zakaz 1 mln libosga o'tsa, chegirma 400 ming (40%) bo'lib qolmaydi."""
+        z = self.tayyor(self.zakaz(kun(10)))
+        self.assertEqual((z.chegirma, z.jami), (400_000, 1_600_000))
+        z = self.almashtir(z, self.c)
+        self.assertEqual((z.chegirma, z.jami, z.holat), (0, 1_000_000, Zakaz.Holat.VAQTINCHALIK))
+        # qo'llangan tayyor chegirma hisobotda «qo'llangan» bo'lib qolmaydi
+        self.assertEqual(ChegirmaSorovi.objects.get(zakaz=z).holat, ChegirmaSorovi.Holat.RAD)
+        z = self.tayyor(z)  # qayta kiritilsa — yangi narxdan
+        self.assertEqual((z.chegirma, z.jami), (200_000, 800_000))
+
+    def test_tolovli_zakazda_qayta_kiritiladi_va_libos_beriladi(self):
+        z = self.almashtir(self.tolovli(), self.b)
+        self.assertEqual((z.chegirma, z.jami, z.holat), (0, 2_500_000, Zakaz.Holat.BRON))
+        z = self.tayyor(z)  # avans olingan bo'lsa ham — libos almashgani uchun
+        self.assertEqual((z.chegirma, z.jami, z.holat), (500_000, 2_000_000, Zakaz.Holat.BRON))
+        tolov_qabul(salon=self.salon, xodim=self.malika, tur=Tolov.Tur.QOLDIQ, summa=1_500_000, zakaz=z)
+        z.refresh_from_db()
+        self.assertEqual(z.tolangan_sana, timezone.localdate())
+        self.assertEqual(Bron.objects.get(zakaz=z).turi, Bron.Turi.MUSTAHKAM)
+        libos_berish(salon=self.salon, xodim=self.malika, zakaz=z, zaloglar=[{'turi': 'pul', 'summa': 1_000_000}])
+        self.assertEqual(Zakaz.objects.get(id=z.id).holat, Zakaz.Holat.BERILDI)
+
+    def test_almashmagan_tolovli_zakazda_qoida_eski(self):
+        z = self.zakaz(kun(10), avans=500_000)
+        with self.assertRaises(ChegirmaXatosi):
+            self.tayyor(z)
+
+    def test_tolovli_zakazga_boshqa_chegirmani_rahbar_kiritadi(self):
+        z = self.almashtir(self.tolovli(), self.b)
+        with self.assertRaises(ChegirmaXatosi) as c:
+            chegirma_sorash(salon=self.salon, xodim=self.malika, zakaz=z, sabab='boshqa', foiz=10)
+        self.assertIn("rahbar o'zi kiritadi", str(c.exception))
+        self.assertEqual(Zakaz.objects.get(id=z.id).holat, Zakaz.Holat.BRON)  # «tasdiq kutilmoqda»ga o'tib qolmaydi
+        s = chegirma_sorash(salon=self.salon, xodim=self.rahbar, zakaz=z, sabab='boshqa', foiz=10)
+        z.refresh_from_db()
+        self.assertEqual((s.holat, z.chegirma, z.jami, z.holat),
+                         (ChegirmaSorovi.Holat.TASDIQLANDI, 250_000, 2_250_000, Zakaz.Holat.BRON))
+
+    def test_qayta_kiritilgan_tayyor_chegirma_olib_tashlanadi(self):
+        z = self.tayyor(self.almashtir(self.tolovli(), self.b))
+        z = chegirmani_olib_tashlash(salon=self.salon, xodim=self.malika, zakaz=z)
+        self.assertEqual((z.chegirma, z.jami, z.holat), (0, 2_500_000, Zakaz.Holat.BRON))
+
+    def test_chegirma_tolangan_summadan_oshsa_toxtatiladi(self):
+        """To'liq to'langan zakaz arzon libosga o'tgan: farq almashtirishda qaytarilgan — chegirma ortiqcha pul qoldirardi."""
+        z = self.almashtir(self.tolovli(avans=1_600_000), self.c, usul='naqd')
+        self.assertEqual((z.jami, z.qaytarildi_summa), (1_000_000, 600_000))
+        with self.assertRaises(ChegirmaXatosi) as c:
+            self.tayyor(z)
+        self.assertIn("to'langan summadan oshib ketadi", str(c.exception))
+        z.refresh_from_db()
+        self.assertEqual((z.chegirma, z.jami), (0, 1_000_000))
+
+    def test_chegirma_toliq_tolangan_qilsa_daromad_sanasi_qoyiladi(self):
+        z = self.almashtir(self.tolovli(avans=1_600_000), self.b)  # to'liq to'langan edi — endi qoldiq 900 000
+        self.assertEqual((z.jami, z.tolangan_sana), (2_500_000, None))
+        chegirma_sorash(salon=self.salon, xodim=self.rahbar, zakaz=z, sabab='boshqa', summa=900_000)
+        z.refresh_from_db()
+        self.assertEqual((z.jami, z.tolangan_sana, z.holat), (1_600_000, timezone.localdate(), Zakaz.Holat.BRON))
+
+    def test_kutilayotgan_sorov_bekor_boladi(self):
+        z = self.zakaz(kun(10))
+        s = chegirma_sorash(salon=self.salon, xodim=self.malika, zakaz=z, sabab='boshqa', summa=300_000)
+        z = self.almashtir(Zakaz.objects.get(id=z.id), self.b)
+        s.refresh_from_db()
+        self.assertEqual((z.holat, z.jami, s.holat), (Zakaz.Holat.VAQTINCHALIK, 2_500_000, ChegirmaSorovi.Holat.RAD))
+        with self.assertRaises(ChegirmaXatosi):  # eski narxga so'ralgan summa yangi narxga tasdiqlanib ketmaydi
+            chegirma_qarori(salon=self.salon, rahbar=self.rahbar, sorov=s, tasdiqlash=True)
 
 
 class ChangeAPITests(ChangeBase):

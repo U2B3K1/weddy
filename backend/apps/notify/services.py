@@ -167,11 +167,17 @@ def xabar_yoz(xodim, tur, matn, tugmalar=None, kalit='', darhol=True):
     return xabar
 
 
-def rahbarlarga(salon, tur, matn, tugmalar=None, kalit='', darhol=True):
-    """Salonning barcha faol rahbarlariga (FT-11.2, FT-12.10, FT-17.5, FT-1.7)."""
+def rahbarlarga(salon, tur, matn, tugmalar=None, kalit='', darhol=True, ozidan_tashqari=None):
+    """Salonning barcha faol rahbarlariga (FT-11.2, FT-12.10, FT-17.5, FT-1.7).
+
+    `ozidan_tashqari` — amalni bajargan xodim: u rahbar bo'lsa, o'zi qilgan ish haqidagi ogohlantirish o'ziga yozilmaydi
+    (egasi, 2026-12-05: kassada o'zi ishlagan rahbarga «Admin ochishda 0 so'm sanadi», «Admin hisobi minusga tushdi»
+    degan xabarlar o'ziga kelardi). Boshqa rahbarlar avvalgidek oladi; raqamlar hisobotlarda qoladi."""
     try:
-        return [xabar_yoz(x, tur, matn, tugmalar, kalit, darhol)
-                for x in Xodim.objects.filter(salon=salon, rol=Xodim.Rol.RAHBAR, faol=True)]
+        qs = Xodim.objects.filter(salon=salon, rol=Xodim.Rol.RAHBAR, faol=True)
+        if ozidan_tashqari is not None:
+            qs = qs.exclude(id=ozidan_tashqari.id)
+        return [xabar_yoz(x, tur, matn, tugmalar, kalit, darhol) for x in qs]
     except Exception:  # noqa: BLE001
         log.exception('Rahbarlarga xabar yozib bo\'lmadi')
         return []

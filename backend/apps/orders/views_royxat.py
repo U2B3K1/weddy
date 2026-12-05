@@ -18,7 +18,7 @@ from apps.tenants.models import IshonchliQurilma, Xodim
 from apps.tenants.permissions import IsRahbar, IsStaff, salon_yoza_oladimi, yozish_taqiqi
 
 from . import hujjatlar
-from .changes import muddati_otganlarni_bekor_qil
+from .changes import almashgan_bron, muddati_otganlarni_bekor_qil
 from .models import ChegirmaSorovi, Zakaz, ZakazTarixi, Zalog
 
 
@@ -335,6 +335,8 @@ class ZakazTafsilotView(APIView):
             'salonchi': ({'id': z.salonchi_id, 'ism': z.salonchi.ism, 'instagram': z.salonchi.instagram}
                          if z.salonchi_id else None),
             'chegirma_sorovi': _chegirma_sorovi(z),
+            # libosi almashtirilgan bron: chegirma va promokodni to'lovdan keyin ham qayta kiritish mumkin
+            'chegirma_qayta': almashgan_bron(z),
         })
 
 
@@ -401,7 +403,7 @@ def _oldinda(salon, bugun, kunlar=30, filial=None):
                                  **({'libos__filial_id': filial} if filial else {})).select_related('zakaz')):
         # zakaz sanalari (tozalash buferisiz): libos mijozda bo'lgan kunlar
         dan = max(b.zakaz.olib_ketish if b.zakaz else b.oraliq.lower, bugun)
-        gacha = min(b.zakaz.qaytarish if b.zakaz else b.oraliq.upper - timedelta(days=1), oxiri)
+        gacha = min(b.zakaz.qaytarish if b.zakaz else oxiri, b.oraliq.upper - timedelta(days=1), oxiri)  # erta qaytgan — bron qisqargan
         for i in range((gacha - dan).days + 1):
             band[dan + timedelta(days=i)] += 1
     eng_band = [{'sana': k, 'liboslar': n} for k, n in sorted(band.items(), key=lambda x: (-x[1], x[0]))[:3]]

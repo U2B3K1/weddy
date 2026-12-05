@@ -485,7 +485,27 @@ class BuyruqlarTests(Base):
         self.assertEqual(kunlik_hisobotlarni_yoz(hozir=time(22, 0)), 0)  # kuniga bir marta
         matn = Xabar.objects.get(tur='kunlik_hisobot').matn
         self.assertIn('Yangi bronlar: 1', matn)
-        self.assertIn('smena yopilmagan', matn)
+        self.assertIn('Kassa: bugun smena ochilmagan', matn)  # (228) smena umuman ochilmagan kun — «yopilmagan» emas
+
+    def test_kunlik_hisobot_kassa_qatori_va_haqiqiy_kun(self):
+        from apps.cash.models import Tolov
+        from apps.cash.services import smena_ochish, smena_yopish, tolov_qabul
+        from apps.notify.management.commands.kunlik_hisobot import kunlik_matn, kunlik_raqamlar
+        from apps.orders.rental import libos_berish
+        bugun = timezone.localdate()
+        z = self.zakaz(dan=bugun + timedelta(days=3))  # reja bo'yicha 3 kundan keyin olib ketiladi
+        smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=0)
+        self.assertIn('Kassa farqi: smena hali yopilmagan', kunlik_matn(self.salon, bugun))
+        tolov_qabul(salon=self.salon, xodim=self.malika, tur=Tolov.Tur.AVANS, summa=z.jami, zakaz=z)
+        libos_berish(salon=self.salon, xodim=self.malika, zakaz=z, erta=True,
+                     zaloglar=[{'turi': 'hujjat', 'hujjat_turi': 'pasport', 'hujjat_raqami': 'AA1'}])
+        self.assertEqual(kunlik_raqamlar(self.salon, bugun)['berilgan'], 1)  # erta berilgan zakaz bugungi hisobotda
+        tolov_qabul(salon=self.salon, xodim=self.malika, tur=Tolov.Tur.VOZVRAT, summa=100_000, zakaz=z)
+        smena_yopish(salon=self.salon, xodim=self.malika, fakt_qoldiq=z.jami - 100_000)
+        matn = kunlik_matn(self.salon, bugun)
+        self.assertIn("Mijozlarga qaytarilgan pul: 100 000 so'm", matn)
+        self.assertIn("Kassa farqi: 0 so'm", matn)
+        self.assertNotIn('Diqqat', matn)
 
     def test_kunlik_hisobot_ochirilgan_yoki_boshqa_vaqt(self):
         from datetime import time

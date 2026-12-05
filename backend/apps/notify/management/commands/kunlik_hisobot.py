@@ -33,8 +33,12 @@ def kunlik_raqamlar(salon, bugun):
         'filiallar': filial_tushumi(tushum_q, salon),
         'naqdsiz': [(str(nomlar.get(u, u)), s) for u, s in usullar.items() if u != Tolov.Usul.NAQD and s],
         'yangi': Zakaz.objects.filter(salon=salon, yaratilgan__date=bugun).exclude(holat=Zakaz.Holat.BEKOR).count(),
-        'berilgan': Zakaz.objects.filter(salon=salon, olib_ketish=bugun, holat__in=[
-            Zakaz.Holat.BERILDI, Zakaz.Holat.QAYTARILDI, Zakaz.Holat.YOPILDI]).count(),
+        # haqiqatda bugun berilganlar (tarixdagi «berildi»): reja sanasidan oldin yoki kech berilgan zakaz ham o'z kunida
+        'berilgan': ZakazTarixi.objects.filter(salon=salon, harakat='berildi', vaqt__date=bugun)
+                                .values('zakaz').distinct().count(),
+        # bugun mijozlarga qaytarilgan pul (bekor qilingan zakaz avansi, narx kamaygandagi farq) — «tushum» ichida emas
+        'qaytarilgan_pul': Tolov.objects.filter(salon=salon, vaqt__date=bugun, tur=Tolov.Tur.VOZVRAT
+                                                ).aggregate(s=Sum('summa'))['s'] or 0,
         'qaytgan': QaytarishAkti.objects.filter(salon=salon, sana=bugun).count(),
         # zakaz o'zgarishi rahbarga ovozsiz keladi — bekor qilinganlar soni hisobotda ko'rinsin
         'bekor': ZakazTarixi.objects.filter(salon=salon, vaqt__date=bugun,
@@ -62,14 +66,22 @@ def kunlik_matn(salon, bugun, sarlavha='Kunlik hisobot'):
     r = kunlik_raqamlar(salon, bugun)
     tushum, yangi, berilgan, qaytgan, farq, ochiq = (r[k] for k in ('tushum', 'yangi', 'berilgan', 'qaytgan', 'farq', 'ochiq'))
     naqdsiz = ', '.join(f'{nom} {som(s)}' for nom, s in r['naqdsiz'])
+    # Kassa qatori: farq faqat bugun yopilgan smenada bo'ladi. Smena umuman ochilmagan kunda «yopilmagan» deyilmaydi
+    # (egasi, 2026-12-05: kassa ishlamagan 03.12 va 04.12 da ham «smena yopilmagan» deb kelgan)
+    if farq is not None:
+        kassa = f"Kassa farqi: {som(farq)}" + (chr(10) + 'Diqqat: smena hali ochiq.' if ochiq else '')
+    elif ochiq:
+        kassa = 'Kassa farqi: smena hali yopilmagan'
+    else:
+        kassa = 'Kassa: bugun smena ochilmagan'
     return (f"{sarlavha} · {bugun:%d.%m.%Y}\nTushum: {som(tushum)}\n"
+            f"{'Mijozlarga qaytarilgan pul: ' + som(r['qaytarilgan_pul']) + chr(10) if r['qaytarilgan_pul'] else ''}"
             f"{filial_qatorlari(r['filiallar'])}"
             f"{reja_qatori(salon, bugun)}"
             f"{'Shundan naqdsiz: ' + naqdsiz + chr(10) if naqdsiz else ''}"
             f"Yangi bronlar: {yangi}\nBerilgan liboslar: {berilgan}\nQaytarilgan: {qaytgan}\n"
             f"{'Bekor qilingan zakazlar: ' + str(r['bekor']) + chr(10) if r['bekor'] else ''}"
-            f"Kassa farqi: {som(farq) if farq is not None else 'smena yopilmagan'}"
-            f"{chr(10) + 'Diqqat: smena hali ochiq.' if ochiq else ''}")
+            f"{kassa}")
 
 
 def kunlik_hisobotlarni_yoz(bugun=None, hozir=None):

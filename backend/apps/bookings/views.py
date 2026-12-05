@@ -175,13 +175,15 @@ class KalendarView(APIView):
         from datetime import timedelta
         from psycopg.types.range import Range
         bronlar = (Bron.faol().filter(salon=request.salon, oraliq__overlap=Range(dan, gacha, '[]'))
-                   .select_related('zakaz__mijoz'))
+                   .select_related('zakaz__mijoz', 'zakaz__qaytarish_akti'))
         by_libos = {}
         for b in bronlar:
             z = b.zakaz
+            # erta qaytarilgan zakaz haqiqatda qaytgan kunigacha chiziladi (bron ham qisqargan: rental._bronni_bugungacha)
+            akt = getattr(z, 'qaytarish_akti', None) if z else None
             by_libos.setdefault(b.libos_id, []).append({
                 'dan': z.olib_ketish if z else b.oraliq.lower,
-                'gacha': z.qaytarish if z else b.oraliq.upper - timedelta(days=1),
+                'gacha': (min(z.qaytarish, akt.sana) if akt else z.qaytarish) if z else b.oraliq.upper - timedelta(days=1),
                 'band_gacha': b.oraliq.upper - timedelta(days=1),  # bufer kun bilan (oxirgi band kun)
                 'turi': b.turi, 'zakaz_id': z.id if z else None, 'zakaz_raqami': z.raqam if z else None,
                 'holat': z.holat if z else None,

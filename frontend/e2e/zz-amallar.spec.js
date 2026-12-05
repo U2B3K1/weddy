@@ -183,6 +183,21 @@ test("zakaz kartasi: salonchi, libos almashtirish, summada chegirma va uning tas
     const d = await apiSorov(page, 'GET', `/zakazlar/${z.id}/`)
     expect([d.chegirma, d.holat, d.salonchi?.ism, d.libos_qatorlari.map((l) => l.artikul)]).toEqual([100_000, 'vaqtinchalik', 'Gulnora', [ikkinchi.artikul]])
   })
+
+  // Egasi, 2026-12-06: «libos almashganida chegirmalar yo'qoladi, kerak bo'lsa qayta kiritadi» — oynada oldindan aytiladi
+  await test.step('chegirmali zakazda libos almashsa chegirma olib tashlanadi', async () => {
+    await boshqaAmallar(page)
+    const sarlavha = page.locator('summary', { hasText: /^Libosni almashtirish$/ })
+    const forma = sarlavha.locator('..')
+    if (await forma.evaluate((e) => e.open)) await sarlavha.click()  // bo'sh liboslar ro'yxati band ochilganda yuklanadi
+    await sarlavha.click()
+    await forma.getByLabel('Yangi libos').selectOption(String(birinchi.id))
+    await expect(forma).toContainText("Chegirma (−100 000 so'm) olib tashlanadi")
+    await forma.getByRole('button', { name: 'Almashtirish' }).click()
+    await expect(page.locator('.karta-asosiy')).toContainText(birinchi.nomi)
+    const d = await apiSorov(page, 'GET', `/zakazlar/${z.id}/`)
+    expect([d.chegirma, d.jami, d.libos_qatorlari.map((l) => l.artikul)]).toEqual([0, d.asosiy_narx + d.ustama, [birinchi.artikul]])
+  })
   expect(xatolar).toEqual([])
 })
 

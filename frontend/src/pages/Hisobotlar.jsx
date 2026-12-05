@@ -738,11 +738,9 @@ function FoydaOylar({ oylik, oy, joriy, onOy, grafikRef }) {
                 return (
                   <g key={v}>
                     <line x1={X0} y1={y} x2={X1} y2={y} className={v === 0 ? 'fy-nol' : 'fy-panjara'} />
-                    <text x={X0 - 10} y={y + 4} textAnchor="end" className="fy-o">{mlnQ(v)}</text>
                   </g>
                 )
               })}
-              {toliq.map((o, i) => <text key={o.oy} x={X0 + i * qx} y={238} textAnchor="middle" className="fy-o">{oyQisqa(o.oy)}</text>)}
               {tanI >= 0 && <rect x={kp[tanI][0] - 30} y={Y1} width="60" height={Y0 - Y1} rx="10" className="fy-tanlangan" />}
               <path d={yop(silliq(kp))} fill="url(#fy-kirdi-g)" />
               <path d={yop(silliq(fp))} fill="url(#fy-foyda-g)" />
@@ -751,6 +749,10 @@ function FoydaOylar({ oylik, oy, joriy, onOy, grafikRef }) {
               {kp.map(([x, y], i) => <circle key={`k${i}`} cx={x} cy={y} r="3.5" className="fy-nuqta-kirdi" />)}
               {fp.map(([x, y], i) => <circle key={`f${i}`} cx={x} cy={y} r="3.5" className="fy-nuqta-foyda" />)}
             </svg>
+            {/* O'q yozuvlari SVG ichida emas: SVG kenglikka qarab cho'ziladi va matn ham kattalashib ketardi (keng ekranda 13 → 20 px,
+                telefonda 8 px). Bu yerda har doim bir xil o'lchamda — jadvaldagi oy nomlari bilan bir xil shrift */}
+            {panjara.map((v) => <span key={`y${v}`} className="fy-o fy-o-y" aria-hidden="true" style={{ left: `${((X0 - 10) / 560) * 100}%`, top: `${(xy(v, 0)[1] / 250) * 100}%` }}>{mlnQ(v)}</span>)}
+            {toliq.map((o, i) => <span key={`x${o.oy}`} className="fy-o fy-o-x" aria-hidden="true" style={{ left: `${((X0 + i * qx) / 560) * 100}%`, top: `${(234 / 250) * 100}%` }}>{oyQisqa(o.oy)}</span>)}
             {tanI >= 0 && (
               <div className="fy-izoh-oyna" style={{ left: `${(kp[tanI][0] / 560) * 100}%`, top: `${(kp[tanI][1] / 250) * 100}%` }}>
                 <b>{OyTanlash.nomi(oy)}</b>

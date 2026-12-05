@@ -226,6 +226,26 @@ class ErtaBerishTests(RentalBase):
         return self.erta.holat
 
 
+class ErtaQaytarishTests(RentalBase):
+    """(228) Erta qaytgan libos reja bo'yicha qaytarish kunigacha «band» turmaydi: bron bugun + bufer da tugaydi."""
+
+    def test_erta_qaytgan_libos_qolgan_kunlarga_bosh(self):
+        bugun = timezone.localdate()
+        self.tolash()
+        self.ber([PUL])
+        keyin = (bugun + timedelta(days=5), bugun + timedelta(days=7))
+        boshlar = lambda: [l for l, _ in bosh_liboslar(self.salon, *keyin)]  # noqa: E731
+        self.assertNotIn(self.libos, boshlar())  # reja bo'yicha 2099 gacha band
+        from apps.bookings.models import Bron
+        quyi = Bron.objects.get(zakaz=self.zakaz).oraliq.lower
+        self.qaytar()
+        b = Bron.objects.get(zakaz=self.zakaz)
+        self.assertEqual(b.oraliq.upper - timedelta(days=1), bugun + timedelta(days=1))  # bugun + 1 kun bufer
+        self.assertEqual(b.oraliq.lower, quyi)  # quyi chegara o'zgarmaydi
+        tozalash_tugadi(salon=self.salon, libos=self.libos)
+        self.assertIn(self.libos, boshlar())
+
+
 class TozalashAvtoTests(RentalBase):
     """Bufer kuni o'tgan «tozalashda» libos o'zi «bo'sh» bo'ladi (rahbar har safar «Tozalandi» bosmasin)."""
 

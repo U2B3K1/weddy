@@ -2,15 +2,16 @@
    Manba: dizayn kanvasi «Shisha — tanlangan uslub» (docs/maket-shablon/project/*Shisha.dc.html), qoidalar — docs/maket-shablon/KELISHUV.md «Shisha».
    ichki.css dan KEYIN yuklanadi va faqat ustidan bosadi — mantiq o'zgarmaydi; orqaga qaytarish: main.jsx dagi importni olib tashlash.
    Asosiy g'oya: bloklar shaffof shisha (asos .42 + blur 10 + orqa fon yorqinligi .8), ortida zal surati, uning aksi va iliq nurlar;
-   sarlavha — Cormorant Garamond 600, matn — Manrope, katta raqamlar — Manrope 800. Kirish va reklama sahifalariga tegmaydi (hammasi .ilova ichida). */
+   bitta shrift — Manrope (sarlavha 700, katta raqamlar 800; 2026-12-06 dan serif yo'q, faqat «LIBOSA» yozuvi va kirish sarlavhasi bezakli). Kirish va reklama sahifalariga tegmaydi (hammasi .ilova ichida). */
 
 /* ---------- Tokenlar ---------- */
 /* .kirish — salon, xodim, PIN va platforma kirish ekranlari (.ilova dan tashqarida): shrift va ranglar bir xil bo'lsin.
    Fon va blok ranglari — Dashboard'dagi to'q iliq mavzu, ilovada ham, kirish ekranlarida ham (egasi, 2026-12-05) */
 :is(.ilova, .kirish, .kirish-orqaga) {
   --sans: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --serif: 'Cormorant Garamond', Georgia, serif;
-  --kursiv: 'Cormorant Garamond', Georgia, serif;
+  --serif: var(--sans);   /* 2026-12-06: ish ekranlarida bitta shrift — Manrope; eski serif qoidalari ham shu orqali */
+  --kursiv: var(--sans);
+  --bezak: 'Cormorant Garamond', Georgia, serif;   /* faqat kirish ekrani sarlavhasi («Kim kirmoqda?») */
   --tilla: #F3BF70; --tilla-toq: #E8AD5C; --siyoh: #171717;
   --oq: #F5F2EE; --matn: #F5F2EE; --matn-2: #C9CCD4; --matn-yorug: #D4D7DE; /* ikkinchi darajali, lekin o'qilishi muhim matn (35 joyda qo'lda yozilgan edi) */ --matn-3: #B7BAC5;   /* shisha ustida ≥4.5:1 */
   --yaxshi: #62D4A3; --xavf: #F08089; --ogoh: #F2C46D; --ber: #79A9F2;
@@ -112,9 +113,9 @@
 .ilova .ustki-menyu { background: rgba(32, 21, 16, .96); border-color: var(--sh-chet); }
 
 /* ---------- Sarlavhalar va raqamlar ---------- */
-.ilova .ustki-nom h1 { font: 600 44px/1.05 var(--serif); letter-spacing: 0; text-shadow: 0 2px 20px rgba(0, 0, 0, .5); }
+.ilova .ustki-nom h1 { font: 800 30px/1.12 var(--sans); letter-spacing: 0; text-shadow: 0 2px 20px rgba(0, 0, 0, .5); }
 .ilova .ustki-nom p { font-size: 15px; color: #E4E1DA; text-shadow: 0 1px 10px rgba(0, 0, 0, .6); }
-.ilova :is(.blok h2, .karta-bosh h2) { font: 600 23px/1.2 var(--serif); letter-spacing: 0; }
+.ilova :is(.blok h2, .karta-bosh h2) { font: 700 18px/1.25 var(--sans); letter-spacing: 0; }
 .ilova :is(.blok h2, .karta-bosh h2) svg { color: var(--tilla); }
 .ilova .dash-karta-bosh h3 { font: 700 17px/1.2 var(--sans); }
 .ilova .dash-karta-ikon { width: 22px; height: 22px; }
@@ -257,7 +258,7 @@
 }
 /* Logo — main shoxidagidek (foydalanuvchi so'rovi): belgi chapda, yonida «LIBOSA» va salon nomi, ostida ingichka chiziq (ichki.css asl uslubi).
    Shisha qatlamida --serif Cormorant'ga almashgani uchun «LIBOSA» yozuvining asl shrifti qaytariladi */
-.ilova .nav-brend-matn b { font-family: 'Casagrande Deco', 'Forum', Georgia, serif; }
+.ilova .nav-brend-matn b { font-family: var(--brend); }
 /* qator o'lchami faqat keng (matnli) panelda; planshetdagi 80 px ikonka paneli ichki.css dagidek (ikonka ustida, yozuv ostida) */
 @media (min-width: 1200px) {
   .ilova .pastki .nav-asosiy button { gap: 14px; min-height: 48px; padding: 0 14px; border-radius: 12px; font-size: 14px; font-weight: 600; }
@@ -363,7 +364,7 @@
 .ilova .ichki-segment button .nav-ikon { width: 20px; height: 20px; }
 .ilova .ichki-segment:has(> button:nth-child(5)) { width: 100%; }
 .ilova .ichki-segment:has(> button:nth-child(5)) > button { flex: 1 1 auto; }
-.ilova .ustki-nom h1 + p { font-family: var(--serif); font-size: 24px; font-weight: 600; color: #E9E4DA; }   /* «Kassa» ostidagi bo'lim nomi */
+.ilova .ustki-nom h1 + p { font-family: var(--sans); font-size: 18px; font-weight: 700; color: #E9E4DA; }   /* «Kassa» ostidagi bo'lim nomi */
 
 /* ---------- Dashboard: qahramon qismi ---------- */
 .ilova .ustki-nom h1 .salom-birinchi { color: #F6DDB0; }
@@ -439,20 +440,20 @@
 .pos-chek-rasm img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 14%; }
 .pos-chek-matn { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ilova .pos-chek-bosh small { font: 600 13px/1.3 var(--sans); font-style: normal; color: var(--matn-3); }
-.ilova .pos-chek .varaq-kimga { font: 600 26px/1.1 var(--serif); text-align: left; color: var(--oq); }
+.ilova .pos-chek .varaq-kimga { font: 700 20px/1.2 var(--sans); text-align: left; color: var(--oq); }
 .ilova .pos-chek-bosh .pos-chek-matn > span { color: var(--matn-yorug); font-size: 13.5px; }
 .ilova .pos-hisob td { padding: 2px 0; border-bottom: 0; font: 500 14.5px/1.35 var(--sans); font-style: normal; color: var(--matn-yorug); }
 .ilova .pos-hisob td:last-child { font: 600 14.5px/1.35 var(--sans); }
 .ilova .pos-hisob tr:last-child td b { font-weight: 800; font-size: 16px; color: var(--tilla); }
 .pos-summa-qator { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
 .ilova .pos-summa { justify-content: center; padding: 8px 14px; border-radius: 12px; border: 1.5px solid rgba(243, 191, 112, .75); background: rgba(18, 11, 8, .36); }
-.ilova .pos-summa b { font: 600 30px/1.2 var(--serif); color: var(--oq); }
-.ilova .pos-summa span { font: 600 22px/1.2 var(--serif); font-style: normal; color: var(--oq); }
+.ilova .pos-summa b { font: 800 24px/1.2 var(--sans); color: var(--oq); }
+.ilova .pos-summa span { font: 700 17px/1.2 var(--sans); font-style: normal; color: var(--oq); }
 .ilova .pos-tez { flex-direction: column; flex-wrap: nowrap; gap: 6px; }
 .ilova .pos-tez button { min-height: 40px; border-color: var(--tilla); background: rgba(243, 191, 112, .08); color: var(--tilla); white-space: nowrap; }
 .ilova .klaviatura { gap: 6px; }
 .ilova .klaviatura button {
-  min-height: 42px; border: 1px solid rgba(255, 255, 255, .10); border-radius: 10px; color: var(--oq); font: 500 24px/1 var(--serif);
+  min-height: 42px; border: 1px solid rgba(255, 255, 255, .10); border-radius: 10px; color: var(--oq); font: 600 20px/1 var(--sans);
   background: linear-gradient(180deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .02)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12);
 }
 .ilova .klaviatura button:hover:not(:disabled) { background: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .04)); filter: none; }
@@ -463,7 +464,7 @@
 .ilova .pos-usullar button.tanlandi { color: var(--faol-rang); background: var(--faol-fon); box-shadow: var(--faol-nur); }
 .ilova .pos-usullar .tugma-ikon { width: 20px; height: 20px; }
 .ilova button.pos-tugma { min-height: 54px; border: 1px solid #FFD494; background: linear-gradient(120deg, #F9C97A, #E8AD5C); color: #171717;
-  font: 700 21px/1 var(--serif); box-shadow: 0 10px 26px -12px rgba(243, 191, 112, .8); }
+  font: 700 17px/1 var(--sans); box-shadow: 0 10px 26px -12px rgba(243, 191, 112, .8); }
 .pos-chek-izoh { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; color: var(--matn-3); font-size: 13px; }
 .pos-chek-izoh .tugma-ikon { width: 18px; height: 18px; }
 
@@ -511,7 +512,7 @@
   background: radial-gradient(120% 55% at 50% 0%, rgba(243, 191, 112, .10), transparent 65%), var(--sh-yalt), var(--yuza-1);
   -webkit-backdrop-filter: var(--sh-filtr); backdrop-filter: var(--sh-filtr); box-shadow: var(--sh-soya); }
 .ilova .varaq::before, .ilova .varaq::after { display: none; }
-.ilova .varaq-kimga { font: 600 34px/1.1 var(--serif); }
+.ilova .varaq-kimga { font: 700 26px/1.15 var(--sans); }
 
 /* ---------- Liboslar: gorizontal karta — surat chapda, o'ngda artikul, nom va qatorlar (kanvasdagidek) ---------- */
 .ilova .libos-karta { border: 1px solid rgba(243, 191, 112, .16); border-radius: 16px; background: rgba(30, 19, 14, .42);
@@ -519,7 +520,7 @@
 .ilova .libos-karta:hover:not(:disabled) { border-color: rgba(243, 191, 112, .45); filter: none; }
 .ilova .libos-karta.tanlandi { border-color: var(--tilla); box-shadow: 0 0 0 1px rgba(243, 191, 112, .25), 0 0 18px -6px rgba(243, 191, 112, .45); }
 .ilova .libos-kat { font-size: 12.5px; color: var(--matn-3); }
-.ilova .libos-nom { font: 600 23px/1.15 var(--serif); color: var(--oq); }
+.ilova .libos-nom { font: 700 17px/1.25 var(--sans); color: var(--oq); }
 .libos-qator { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; color: #C9CCD4; }
 .libos-qator b { color: var(--oq); font-weight: 700; font-variant-numeric: tabular-nums; }
 .ilova .libos-qator .libos-narx { margin: 0; font: 700 13.5px/1.35 var(--sans); color: var(--oq); }
@@ -534,15 +535,15 @@
 .ilova .mijoz-sarlavha { flex-wrap: wrap; align-items: center; gap: 16px; }
 .mijoz-avatar { flex: none; display: grid; place-items: center; width: 78px; height: 78px; border-radius: 50%;
   border: 1px solid rgba(243, 191, 112, .55); background: radial-gradient(circle at 30% 20%, rgba(243, 191, 112, .28), rgba(243, 191, 112, .06));
-  color: var(--tilla); font: 600 30px/1 var(--serif); }
+  color: var(--tilla); font: 700 24px/1 var(--sans); }
 .mijoz-sarlavha-matn { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.ilova .mijoz-sarlavha h2 { margin: 0; font: 600 44px/1.05 var(--serif); text-shadow: 0 2px 20px rgba(0, 0, 0, .5); }
+.ilova .mijoz-sarlavha h2 { margin: 0; font: 800 30px/1.12 var(--sans); text-shadow: 0 2px 20px rgba(0, 0, 0, .5); }
 .mijoz-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; color: var(--matn-yorug); font-size: 13.5px; }
 .mijoz-meta a { display: inline-flex; align-items: center; gap: 6px; color: var(--matn-yorug); text-decoration: none; }
 .mijoz-meta a:hover { color: var(--oq); }
 .mijoz-meta .tugma-ikon { width: 15px; height: 15px; color: var(--tilla); }
 .ilova .karta > .mijoz-kpi { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); min-height: 0; }
-.ilova .mijoz-varaq h3 { margin: 0 0 6px; font: 600 23px/1.2 var(--serif); }
+.ilova .mijoz-varaq h3 { margin: 0 0 6px; font: 700 17px/1.25 var(--sans); }
 .mijoz-qator { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid rgba(255, 255, 255, .07); font-size: 13.5px; }
 .mijoz-qator > span { flex: none; color: var(--matn-3); }
 .mijoz-qator > b { font-weight: 600; text-align: right; }
@@ -550,6 +551,17 @@
   .ilova .mijoz-sarlavha h2 { font-size: 32px; }
   .mijoz-avatar { width: 56px; height: 56px; font-size: 22px; }
   .ilova .karta > .mijoz-kpi { grid-template-columns: minmax(0, 1fr); }
+}
+/* Planshet va tor kompyuter: mijoz kartasidagi uch ko'rsatkichda summa («12 000 000 so'm») belgi yonidagi 93 px ga sig'may
+   «12 00…» bo'lib kesilardi — belgi kichik va nom yonida, summa kartaning butun enida (telefondagi tartib) */
+@media (min-width: 700px) and (max-width: 1279px) {
+  .ilova .karta > .mijoz-kpi:not(.kpi-filtrlar) .dash-kpi-karta { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; align-content: start; gap: 8px 10px; }
+  .ilova .karta > .mijoz-kpi:not(.kpi-filtrlar) .dash-kpi-karta .kpi-plitka { width: 30px; height: 30px; border-radius: 50%; }
+  .ilova .karta > .mijoz-kpi:not(.kpi-filtrlar) .dash-kpi-karta .kpi-plitka .kpi-ikon { width: 17px; height: 17px; }
+  .ilova .karta > .mijoz-kpi:not(.kpi-filtrlar) .dash-kpi-karta .kpi-matn { display: contents; }
+  .ilova .karta > .mijoz-kpi:not(.kpi-filtrlar) .dash-kpi-karta .kpi-matn > * { grid-column: 1 / -1; min-width: 0; }
+  .ilova .karta > .mijoz-kpi:not(.kpi-filtrlar) .dash-kpi-karta .kpi-matn > .kpi-nom { grid-column: 2; grid-row: 1; }
+  .ilova .karta > .mijoz-kpi:not(.kpi-filtrlar) .dash-kpi-karta .kpi-matn > b { font-size: 19px; white-space: normal; overflow: visible; text-overflow: clip; }
 }
 
 /* ---------- Sozlama: bo'limlar ro'yxati sahifaning o'zida chapda — shisha panel, guruh nomi tilla kursiv ---------- */
@@ -563,7 +575,7 @@
 }
 @media (max-width: 1023px) { .ilova .sozlama-yon { display: none; } }
 .ilova .sozlama-yon .sozlama-guruh { gap: 2px; }
-.ilova .sozlama-yon .sozlama-guruh h4 { margin: 4px 10px 2px; font: italic 600 15px/1.2 var(--kursiv); color: var(--tilla); }
+.ilova .sozlama-yon .sozlama-guruh h4 { margin: 4px 10px 2px; font: 700 13px/1.2 var(--sans); color: var(--tilla); }
 .ilova .sozlama-yon .sozlama-guruh button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-height: 36px; padding: 0 10px;
   border: 0; border-radius: 10px; background: none; color: var(--matn-yorug); font-size: 13.5px; font-weight: 600; box-shadow: none; }
 .ilova .sozlama-yon .sozlama-guruh button .nav-ikon { width: 18px; height: 18px; color: #C9CCD4; }
@@ -592,7 +604,7 @@
 .ilova .kalendar-fon { display: none; }
 .ilova .kuz { --k-tilla: #F3BF70; --k-urgu: #171717; max-width: 640px; border: 1px solid var(--k-chet); border-top-color: var(--k-chet-tepa);
   border-radius: 16px; background: var(--sh-yalt), var(--yuza-1); -webkit-backdrop-filter: var(--sh-filtr); backdrop-filter: var(--sh-filtr); box-shadow: var(--sh-soya); }
-.ilova .kuz .kuz-oy { padding: 0; transform: none; font: 600 30px/1.1 var(--serif); color: var(--oq); text-shadow: none; }
+.ilova .kuz .kuz-oy { padding: 0; transform: none; font: 700 22px/1.15 var(--sans); color: var(--oq); text-shadow: none; }
 .ilova .kuz-yil { font: 600 14px/1 var(--sans); letter-spacing: .2em; color: var(--matn-3); }
 .ilova .kuz-jadval { border-spacing: 6px; text-shadow: none; }
 .ilova .kuz-jadval th { font: 600 12.5px/1 var(--sans); color: var(--matn-3); }
@@ -652,7 +664,7 @@
 .ilova .libos-foto { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
 .ilova .libos-matn { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 4px 4px 2px 0; }
 .ilova .libos-kat { letter-spacing: .02em; }
-.ilova .libos-nom { font: 600 24px/1.1 var(--serif); }
+.ilova .libos-nom { font: 700 17px/1.25 var(--sans); }
 .libos-qatorlar { display: flex; flex-direction: column; gap: 5px; padding: 8px 0; border-top: 1px solid rgba(255, 255, 255, .08);
   border-bottom: 1px solid rgba(255, 255, 255, .08); }
 .libos-qatorlar:empty { display: none; }
@@ -750,8 +762,8 @@
 /* guruh nomi: bosh harflar va siyrak yozuv o'rniga oddiy kichik sarlavha — 11.5px bosh harf o'qilishi qiyin edi (ko'rik 2026-11-11) */
 .ilova .pos-guruh-nom { text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 700; color: var(--matn-3); }
 /* chek: «#13 · Ism» serif, artikul, libos · o'lcham · holat */
-.ilova .pos-chek .pos-chek-matn .varaq-kimga { font: 600 25px/1.15 var(--serif); }
-.ilova .pos-chek .pos-tugma { display: inline-flex; align-items: center; justify-content: center; gap: 10px; font: 600 20px/1.2 var(--serif); }
+.ilova .pos-chek .pos-chek-matn .varaq-kimga { font: 700 19px/1.2 var(--sans); }
+.ilova .pos-chek .pos-tugma { display: inline-flex; align-items: center; justify-content: center; gap: 10px; font: 700 16px/1.2 var(--sans); }
 .ilova .pos-chek .pos-tugma .tugma-ikon { width: 20px; height: 20px; }
 /* bir ustunli ekran (telefon/planshet): qator ixcham — raqam va ism birga, libos qatori ostida */
 @media (max-width: 699px) {
@@ -864,7 +876,7 @@
 /* =================== Zakaz kartasi — kanvas (ZakazKartaShisha) =================== */
 /* sarlavha: «Zakaz #13 [Bron]», ostida kim/qachon, o'ngda «Chop etish» */
 .ilova .karta-bosh { flex-wrap: wrap; row-gap: 4px; }
-.ilova .karta-bosh h2 { flex: 0 1 auto; font: 600 38px/1.1 var(--serif); }
+.ilova .karta-bosh h2 { flex: 0 1 auto; font: 800 28px/1.15 var(--sans); }
 .ilova .karta-bosh .karta-chop { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; padding: 0 16px; min-height: 38px; }
 .ilova .karta-bosh-izoh { flex: 1 1 100%; order: 5; margin: 0 0 0 52px; color: var(--matn-3); font-size: 14px; }
 /* bosqichlar — keng shisha panel, katta doiralar */
@@ -879,9 +891,9 @@
 .ilova .karta-asosiy .muhr-karta, .ilova .karta-asosiy .muhr-joy, .ilova .karta-asosiy .shtamp { transform: scale(.72); transform-origin: top right; }
 .km-mijoz { display: flex; align-items: center; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid rgba(255, 255, 255, .09); padding-right: 80px; }
 .km-avatar { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; border: 1px solid rgba(243, 191, 112, .6);
-  background: radial-gradient(circle at 30% 25%, rgba(243, 191, 112, .28), rgba(243, 191, 112, .06)); color: var(--tilla); font: 600 20px/1 var(--serif); }
+  background: radial-gradient(circle at 30% 25%, rgba(243, 191, 112, .28), rgba(243, 191, 112, .06)); color: var(--tilla); font: 700 16px/1 var(--sans); }
 .km-mijoz-matn { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.ilova .karta-asosiy .varaq-kimga { text-align: left; font: italic 600 26px/1.15 var(--serif); color: #F6DDB0; }
+.ilova .karta-asosiy .varaq-kimga { text-align: left; font: 700 20px/1.2 var(--sans); color: #F6DDB0; }
 .km-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--matn-3); font-size: 13.5px; }
 .ilova .karta-asosiy .varaq-telefon { margin: 0; color: var(--matn-yorug); text-decoration: none; font-variant-numeric: tabular-nums; }
 /* libos qatori: surat chapda, nom va artikul, ijara narxi */
@@ -889,7 +901,7 @@
 .ilova .karta-asosiy .karta-libos { flex: none; flex-direction: row; align-items: flex-start; gap: 16px; }
 .ilova .karta-asosiy .karta-libos-foto { flex: none; width: 92px; border-radius: 12px; }
 .ilova .karta-asosiy .karta-libos figcaption { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; text-align: left; }
-.ilova .karta-asosiy .karta-libos figcaption > b { font: 600 24px/1.15 var(--serif); color: var(--oq); }
+.ilova .karta-asosiy .karta-libos figcaption > b { font: 700 18px/1.2 var(--sans); color: var(--oq); }
 .ilova .karta-asosiy .karta-libos figcaption > small { color: var(--matn-3); font-size: 13px; }
 .km-narx { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; color: var(--matn-yorug); font-size: 14px; }
 .km-narx b { color: var(--oq); font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -952,15 +964,17 @@
 .ilova .yz-qadamlar .ip-matn small { color: var(--matn-3); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ilova .yz-qadamlar li:not(.joriy):not(.otdi) .ip-matn b { color: var(--matn-2); }
 /* o'ng varaq: sarlavha va bo'sh liboslar haqida yashil xabar */
-.ilova .yz-varaq-nom { display: flex; align-items: center; gap: 10px; margin: 0; font: 600 22px/1.2 var(--serif); color: var(--oq); }
+.ilova .yz-varaq-nom { display: flex; align-items: center; gap: 10px; margin: 0; font: 700 17px/1.25 var(--sans); color: var(--oq); }
 .ilova .yz-varaq-nom .tugma-ikon { width: 20px; height: 20px; color: var(--tilla); }
 .yz-bosh { margin: 0; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(98, 212, 163, .45); background: rgba(98, 212, 163, .10);
-  color: #BFF2DA; font: italic 600 18px/1.3 var(--serif); }
+  color: #BFF2DA; font: 600 15px/1.35 var(--sans); }
 .yz-bosh.yoq { border-color: rgba(240, 128, 137, .45); background: rgba(240, 128, 137, .10); color: #F6C2C6; }
 /* kalendar kunida «N bo'sh» */
 .kuz-kun .kuz-bosh-son { display: block; margin-top: 2px; font-size: 11px; font-weight: 500; line-height: 1; color: var(--matn-3); }
 .kuz-kun[aria-pressed="true"] .kuz-bosh-son { color: inherit; opacity: .8; }
 @media (max-width: 699px) { .ilova .yz-qadamlar .ip-matn small { display: none; } .kuz-kun .kuz-bosh-son { font-size: 10.5px; } }
+/* Planshet: birinchi qadam izohi («28 dek – 30 dek · 3 kun») 4 px ga sig'may «…» bilan kesilardi */
+@media (min-width: 700px) and (max-width: 1023px) { .ilova .yz-qadamlar .zakaz-ip li > :is(span, button) { gap: 10px; } .ilova .yz-qadamlar .ip-matn small { font-size: 12px; } }
 .ilova .yz-qadamlar .zakaz-ip { width: 100%; max-width: none; }
 .ilova .yz-qadamlar .zakaz-ip li { margin: 0; padding: 0; flex: none; }
 .ilova .yz-qadamlar .zakaz-ip li::before, .ilova .yz-qadamlar .zakaz-ip li::after, .ilova .yz-qadamlar .zakaz-ip::before { display: none; }
@@ -978,7 +992,7 @@
 .ilova .mijoz-oldindan { display: flex; flex-direction: column; gap: 14px; padding: 18px; }
 .mo-bosh { display: flex; align-items: center; gap: 14px; }
 .mo-ism { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.ilova .mo-ism h3 { margin: 0; font: 600 24px/1.15 var(--serif); color: var(--oq); }
+.ilova .mo-ism h3 { margin: 0; font: 700 18px/1.2 var(--sans); color: var(--oq); }
 .mo-ism small { color: var(--matn-3); font-size: 13px; font-variant-numeric: tabular-nums; }
 .mo-teglar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .ilova .mijoz-oldindan .km-sanalar b { font-size: 13.5px; }
@@ -1004,7 +1018,7 @@
   border-radius: 14px; border: 1px solid rgba(242, 196, 109, .55); background: rgba(242, 196, 109, .10); color: #F6DDB0; }
 .ilova .mijoz-ogoh b { color: var(--ogoh); }
 .ilova .mijoz-keyingi { display: flex; flex-direction: column; gap: 10px; }
-.ilova .mijoz-keyingi h3 { margin: 0; font: 600 22px/1.2 var(--serif); }
+.ilova .mijoz-keyingi h3 { margin: 0; font: 700 17px/1.25 var(--sans); }
 .ilova .mk-zakaz { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, .04);
   color: var(--oq); text-align: left; min-height: 0; box-shadow: none; }
 .ilova .mk-zakaz:hover { background: rgba(255, 255, 255, .08); filter: none; }
@@ -1053,7 +1067,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .ilova .hisobot-umumiy .hisobot-kpi { margin-bottom: 0; }
 .ilova .hisobot-panel { display: flex; flex-direction: column; gap: 12px; padding: 20px 22px; }
 .ilova .hisobot-panel-bosh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
-.ilova .hisobot-panel-bosh h3 { margin: 0; font: 600 25px/1.15 var(--serif); color: var(--oq); }
+.ilova .hisobot-panel-bosh h3 { margin: 0; font: 700 17px/1.25 var(--sans); color: var(--oq); }
 .ilova .hisobot-panel-bosh > .malumot { color: var(--matn-3); font-size: 13.5px; }
 .ilova .hisobot-panel-bosh > button { margin-left: auto; }
 .ilova .hisobot-izoh { margin: -4px 0 0; color: var(--matn-2); font-size: 14px; max-width: 80ch; }
@@ -1162,7 +1176,10 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .ilova .fy-grafik svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .ilova .fy-panjara { stroke: rgba(255, 255, 255, .07); }
 .ilova .fy-nol { stroke: rgba(243, 191, 112, .3); }
-.ilova .fy-o { fill: var(--matn-3); font: 500 13px var(--sans); }
+.ilova .fy-o { position: absolute; color: var(--matn-2); font: 600 13px/1 var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+.ilova .fy-o-y { transform: translate(-100%, -50%); }
+.ilova .fy-o-x { transform: translate(-50%, -50%); }
+@media (max-width: 699px) { .ilova .fy-o { font-size: 11px; } .ilova .fy-o-x { transform: translate(-50%, -25%); } }
 .ilova .fy-tanlangan { fill: rgba(243, 191, 112, .08); }
 .ilova .fy-chiziq-kirdi, .ilova .fy-chiziq-foyda { fill: none; stroke-width: 2.6; stroke-linecap: round; }
 .ilova .fy-chiziq-kirdi { stroke: var(--tilla); }
@@ -1214,7 +1231,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .ilova .sozlama-tor.ikki-ustun { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--qator, 3), auto);
   grid-auto-flow: column; gap: 16px; align-items: stretch; }
 .ilova .sozlama-tor.ikki-ustun .sozlama-guruh-karta { padding: 18px 20px 12px; }
-.ilova .sozlama-tor.ikki-ustun .dash-karta-bosh h3 { display: flex; align-items: center; gap: 10px; font: 600 24px/1.2 var(--serif); }
+.ilova .sozlama-tor.ikki-ustun .dash-karta-bosh h3 { display: flex; align-items: center; gap: 10px; font: 700 17px/1.25 var(--sans); }
 .ilova .sozlama-tor.ikki-ustun .sozlama-qatorlar li + li { border-top-color: rgba(255, 255, 255, .05); }
 .ilova .sozlama-tor.ikki-ustun .sozlama-qatorlar button { min-height: 46px; padding: 6px 4px; gap: 12px; }
 .ilova .sozlama-tor.ikki-ustun .sozlama-matn b { font: 500 14.5px/1.3 var(--sans); }
@@ -1248,10 +1265,21 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .ilova .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .ilova .kassa-ikki { display: grid; grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); gap: 16px; align-items: start; }
 .ilova .kassa-asosiy { display: grid; grid-template-columns: minmax(0, 70fr) minmax(0, 30fr); gap: 16px; align-items: start; }
-.ilova .kassa-smena-tor { display: grid; grid-template-columns: minmax(0, 45fr) minmax(0, 55fr); gap: 16px; align-items: start; }
+.ilova .kassa-smena-tor { display: grid; grid-template-columns: minmax(0, 45fr) minmax(0, 55fr); gap: 16px; align-items: stretch; }
+/* chap ustun: «Naqd pul hisobi» + «Kun yakuni» — bir xil enda; o'ngdagi «Pul harakatlari» shu ustun bo'yiga cho'ziladi */
+.ilova .kassa-smena-chap { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+/* harakatlar sahifasi (8 qator) chap ustundan baland bo'lsa — «Kun yakuni» pastgacha cho'ziladi: ikki ustun pasti bir chiziqda */
+.ilova .kassa-smena-chap > .kun-yakuni { flex: 1 0 auto; }
+.ilova .kun-yakuni .kun-yakuni-oxir { margin-top: auto; }
+.ilova .kun-yakuni .kassa-panel-bosh { margin-bottom: 4px; }
+.ilova .kun-yakuni .tasdiq-qator { flex-wrap: wrap; padding: 12px 0; border-bottom: 1px solid rgba(255, 255, 255, .05); }
+/* tor ustunda (1101–1300 px) matn siqilmaydi: tugma sig'masa matn ostiga tushadi */
+@media (min-width: 700px) { .ilova .kun-yakuni .kun-yakuni-band { flex: 1 1 260px; } .ilova .kun-yakuni .tasdiq-tugmalar { margin-left: auto; } }
+.ilova .kun-yakuni .tasdiq-qator:last-child { border-bottom: 0; }
+.ilova .kun-yakuni .kun-yakuni-oxir { padding: 14px 0 0; border-top: 0; }
 .ilova .kassa-panel { display: flex; flex-direction: column; gap: 0; padding: 20px 22px; }
 .ilova .kassa-panel-bosh { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 16px; }
-.ilova .kassa-panel-bosh h3 { display: flex; align-items: center; gap: 10px; margin: 0; font: 600 24px/1.2 var(--serif); color: var(--oq); }
+.ilova .kassa-panel-bosh h3 { display: flex; align-items: center; gap: 10px; margin: 0; font: 700 17px/1.25 var(--sans); color: var(--oq); }
 .ilova .kassa-panel-bosh h3 .tugma-ikon, .ilova .kassa-panel-bosh h3 .modda-belgi { width: 20px; height: 20px; color: var(--tilla); flex: none; }
 .ilova .kassa-panel-bosh > .malumot { color: var(--matn-3); font-size: 13.5px; }
 /* moddalar — belgili plitkalar */
@@ -1334,7 +1362,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .ilova .kassa-daftar .kassa-satr { padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, .05); }
 .ilova .kassa-final { display: flex; justify-content: space-between; align-items: baseline; margin: 12px 0; padding: 14px 16px; border-radius: 14px;
   border: 1px solid rgba(243, 191, 112, .5); background: rgba(243, 191, 112, .10); color: var(--tilla); }
-.ilova .kassa-final > span { font: 600 21px/1 var(--serif); }
+.ilova .kassa-final > span { font: 700 17px/1 var(--sans); }
 .ilova .kassa-final b { font: 800 26px/1 var(--sans); font-variant-numeric: tabular-nums; }
 .ilova .harakat-jadval td:last-child { white-space: nowrap; }
 /* smenalar tarixi */
@@ -1407,7 +1435,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .ilova .soz-plitka .tugma-ikon { width: 20px; height: 20px; }
 .ilova .soz-plitka.kichik { width: 40px; height: 40px; background: rgba(255, 255, 255, .05); border-color: transparent; color: var(--matn-yorug); }
 .ilova .soz-bosh-matn { min-width: 0; }
-.ilova .soz-bosh h2 { margin: 0; font: 600 25px/1.15 var(--serif); color: var(--oq); }
+.ilova .soz-bosh h2 { margin: 0; font: 700 17px/1.25 var(--sans); color: var(--oq); }
 .ilova .soz-bosh p { margin: 2px 0 0; color: var(--matn-3); font-size: 13.5px; line-height: 1.45; }
 .ilova .soz-bosh-ong { margin-left: auto; display: flex; align-items: center; gap: 10px; flex: none; }
 .ilova .soz-tana { display: flex; flex-direction: column; padding: 8px 24px 20px; }
@@ -1561,7 +1589,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .ilova input.soz-jurnal-qidiruv { width: 230px; }
 /* promokod kodlari */
 .ilova .soz-kodlar-bosh { flex-direction: row; align-items: center; gap: 10px; margin: 18px 0 2px; }
-.ilova .soz-kodlar-bosh h3 { flex: 1; margin: 0; font: italic 500 21px/1.2 var(--kursiv); color: var(--tilla); }
+.ilova .soz-kodlar-bosh h3 { flex: 1; margin: 0; font: 700 16px/1.25 var(--sans); color: var(--tilla); }
 .ilova .soz-kod { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; letter-spacing: .04em; }
 .ilova .soz-kod .tugma-ikon { width: 17px; height: 17px; color: var(--tilla); }
 .ilova .soz-jadval tr.soz-bosiladi { cursor: pointer; }
@@ -1674,7 +1702,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .ilova .blok.aks-tafsilot { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 14px; padding: 22px 24px; }
 .ilova .aks-t-bosh { display: flex; align-items: center; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid rgba(243, 191, 112, .1); }
 .ilova .aks-t-bosh .aks-rasm { width: 60px; height: 60px; border-radius: 14px; object-fit: cover; flex: none; }
-.ilova .aks-t-bosh h3 { margin: 0; font: 600 28px/1.1 var(--serif); color: var(--oq); }
+.ilova .aks-t-bosh h3 { margin: 0; font: 700 17px/1.25 var(--sans); color: var(--oq); }
 .ilova .aks-t-bosh p { margin: 3px 0 0; color: var(--matn-3); font-size: 13.5px; }
 .ilova .aks-t-bosh .ikon-tugma { margin-left: auto; }
 .ilova .aks-t-qatorlar { display: flex; flex-direction: column; gap: 8px; }
@@ -1727,7 +1755,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .ilova .blok.sanoq-panel { padding: 20px 24px; gap: 0; }
 .ilova .sanoq-panel-bosh { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .ilova .sanoq-panel-bosh small { color: var(--matn-3); font-size: 13px; }
-.ilova .sanoq-panel-nom { display: flex; align-items: center; gap: 10px; margin: 0; font: 600 25px/1.15 var(--serif); color: var(--oq); }
+.ilova .sanoq-panel-nom { display: flex; align-items: center; gap: 10px; margin: 0; font: 700 17px/1.25 var(--sans); color: var(--oq); }
 .ilova .sanoq-panel > .sanoq-panel-nom { margin-bottom: 12px; }
 .ilova .sanoq-panel-nom .tugma-ikon { width: 20px; height: 20px; color: var(--tilla); }
 .ilova .sanoq-panel .sanoq-kiritish { display: flex; gap: 10px; align-items: stretch; margin: 0; }
@@ -1829,7 +1857,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .ilova .yb-tolov small { color: var(--matn-3); font-size: 13px; }
 .ilova .yb-tolov small button.havola { padding: 0; min-height: 0; color: var(--tilla); font-weight: 700; text-decoration: none; font-size: 13px; }
 .ilova .yb-bolim-bosh { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 6px; }
-.ilova .yb-bolim-bosh h4 { margin: 0; font: italic 500 21px/1.2 var(--kursiv); color: var(--tilla); }
+.ilova .yb-bolim-bosh h4 { margin: 0; font: 700 16px/1.25 var(--sans); color: var(--tilla); }
 .ilova .yb-bolim-bosh small { color: var(--matn-3); font-size: 13px; }
 .ilova .yb-jadval { margin-top: 0; }
 .ilova .yb-libos { display: flex; align-items: center; gap: 10px; }
@@ -1976,7 +2004,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .ilova .sy-yorliq { color: var(--oq); font: 700 14px/1.3 var(--sans); }
 .ilova .sy-summa { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 16px; border-radius: 14px;
   border: 1.5px solid var(--tilla); background: rgba(18, 11, 8, .45); }
-.ilova .sy-summa b { color: var(--oq); font: 600 30px/1.1 var(--serif); font-variant-numeric: lining-nums tabular-nums; }
+.ilova .sy-summa b { color: var(--oq); font: 800 24px/1.1 var(--sans); font-variant-numeric: lining-nums tabular-nums; }
 .ilova .sy-summa span { color: var(--matn-2); font-size: 13.5px; }
 .ilova .sy-farq { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 12px 16px; border-radius: 12px; font-size: 14px; font-weight: 700; }
 .ilova .sy-farq.teng { border: 1px solid rgba(98, 212, 163, .4); background: rgba(98, 212, 163, .1); color: var(--yaxshi); }
@@ -1990,7 +2018,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .ilova .smena-yopish textarea { min-height: 64px; resize: vertical; }
 .ilova .smena-yopish .klaviatura { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .ilova .smena-yopish .klaviatura button { min-height: 50px; border-radius: 12px; background: rgba(18, 11, 8, .45); border: 1px solid rgba(255, 255, 255, .08);
-  color: var(--oq); font: 600 24px/1 var(--serif); font-variant-numeric: lining-nums; }
+  color: var(--oq); font: 600 20px/1 var(--sans); font-variant-numeric: lining-nums; }
 .ilova .sy-tugmalar { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
 .ilova .sy-tugmalar .pos-tugma { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; }
 .ilova .sy-tugmalar .sy-qaytish { min-height: 46px; border-radius: 999px; }
@@ -2009,7 +2037,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .ilova .yz-holat.band { color: var(--matn-2); }
 .ilova .zakaz-joy .libos-grid li .libos-nom { display: flex; flex-direction: row-reverse; align-items: baseline; justify-content: space-between; gap: 8px; }
 .ilova .zakaz-joy .libos-grid li .libos-nom > b { flex: none; color: var(--matn-2); font: 500 12.5px/1.2 var(--sans); letter-spacing: .02em; }
-.ilova .zakaz-joy .libos-grid li .libos-nom .yz-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--oq); font: 600 23px/1.15 var(--serif); }
+.ilova .zakaz-joy .libos-grid li .libos-nom .yz-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--oq); font: 700 16px/1.25 var(--sans); }
 .ilova .zakaz-joy .libos-grid li .libos-narx { color: var(--matn-2); font: 500 13px/1.3 var(--sans); }
 .ilova .zakaz-joy .libos-grid li .libos-narx b { color: var(--oq); font: 800 14.5px/1.3 var(--sans); }
 .ilova .zakaz-joy .libos-grid li button.yz-qosh { width: 100%; min-height: 40px; border-radius: 999px; border: 1px solid rgba(243, 191, 112, .5); background: transparent; color: var(--oq); font-weight: 700; }
@@ -2033,7 +2061,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .ilova button.yz-olib .tugma-ikon { width: 14px; height: 14px; }
 .ilova .yz-hisob { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
 .ilova .yz-jami { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid rgba(243, 191, 112, .2); }
-.ilova .yz-jami span { color: var(--tilla); font: italic 500 22px/1.2 var(--kursiv); }
+.ilova .yz-jami span { color: var(--tilla); font: 700 16px/1.25 var(--sans); }
 .ilova .yz-jami b { color: var(--tilla); font: 800 30px/1 var(--sans); font-variant-numeric: tabular-nums; }
 .ilova .yz-tugmalar { display: flex; flex-direction: column; gap: 10px; }
 .ilova .yz-tugmalar .pos-tugma, .ilova .yz-tugmalar .ikkinchi { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; border-radius: 999px; }
@@ -2043,7 +2071,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .ilova .yz-izoh .tugma-ikon { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--ogoh); }
 .ilova .yz-bosh-libos { display: flex; align-items: center; gap: 14px; }
 .ilova .yz-bosh-libos img, .ilova .yz-bosh-libos .varaq-siluet { width: 72px; height: 72px; border-radius: 12px; object-fit: cover; object-position: top; }
-.ilova .yz-bosh-libos b { display: block; color: var(--oq); font: 600 28px/1.1 var(--serif); }
+.ilova .yz-bosh-libos b { display: block; color: var(--oq); font: 700 20px/1.2 var(--sans); }
 .ilova .yz-bosh-libos small { color: var(--matn-3); font-size: 13px; }
 .ilova .yz-kimga { margin: 0; color: var(--matn-2); font-size: 14px; }
 .ilova .yz-kimga b { color: var(--oq); }
@@ -2089,10 +2117,10 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .ilova .lf-korinish img { width: 56px; height: 64px; border-radius: 10px; object-fit: cover; object-position: top; }
 .ilova .lf-korinish-matn { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .ilova .lf-korinish-matn small { color: var(--matn-3); font-size: 12.5px; }
-.ilova .lf-korinish-matn b { color: var(--oq); font: 600 24px/1.15 var(--serif); }
+.ilova .lf-korinish-matn b { color: var(--oq); font: 700 18px/1.2 var(--sans); }
 .ilova .lf-narx { color: var(--tilla); font: 800 14px/1 var(--sans); white-space: nowrap; }
 .ilova fieldset.lf-bolim { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 14px 16px 16px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, .08); background: rgba(255, 255, 255, .02); }
-.ilova fieldset.lf-bolim > legend { padding: 0 6px; color: var(--tilla); font: italic 500 19px/1.2 var(--kursiv); }
+.ilova fieldset.lf-bolim > legend { padding: 0 6px; color: var(--tilla); font: 700 15px/1.25 var(--sans); }
 .ilova .lf-qator { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; align-items: end; }
 .ilova .lf-maydon { display: flex; flex-direction: column; gap: 8px; }
 .ilova .lf-olchamlar button { min-width: 44px; }
@@ -2146,7 +2174,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
   .ilova .blok.xodim-jadval, .ilova .blok.xodim-panel { padding: 16px; }
   .ilova .xodim-ish-jadval th:nth-child(3), .ilova .xodim-ish-jadval td:nth-child(3) { display: none; }
 }
-.ilova main:has(.xodim-bosh) .ustki-nom h1 .salom-birinchi { color: var(--tilla); font-style: italic; }
+.ilova main:has(.xodim-bosh) .ustki-nom h1 .salom-birinchi { color: var(--tilla); }
 
 /* ---------- Telefon (kanvas TelefonShisha, 390 px): rahbar bosh sahifasi ---------- */
 @media (max-width: 760px) {
@@ -2167,7 +2195,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
   .ilova section.dash-kpi[aria-label="Egasining savollari"] .kpi-matn b { color: var(--tilla); font-size: 24px; white-space: nowrap; overflow: visible; }
   .ilova section.dash-kpi[aria-label="Egasining savollari"] .dash-kpi-karta .trend-pill { position: static; align-self: flex-start; }
 }
-@media (max-width: 760px) { .ilova .ustki-nom h1 .salom-birinchi { color: var(--tilla); font-style: italic; } }
+@media (max-width: 760px) { .ilova .ustki-nom h1 .salom-birinchi { color: var(--tilla); } }
 /* yorliq-karta ichidagi haqiqiy checkbox/radio: shaffof, butun karta ustida — bosish, klaviatura va testlar uchun ko'rinadigan element */
 .ilova :is(.soz-belgi, .soz-radio, .sy-joy) { position: relative; }
 .ilova input.ustki-input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; appearance: none; -webkit-appearance: none; }
@@ -2189,7 +2217,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .ilova .oyna:not(.oyna-yon) { border-color: rgba(243, 191, 112, .4); background: rgba(29, 19, 14, .98); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .9); }
 /* Tasdiq (Tasdiq.jsx, role=alertdialog): sarlavha — Cormorant, natija matni — o'qiladigan kulrang, tugmalar — kanvasdagi tabletka */
 .ilova .oyna[role="alertdialog"] { width: min(480px, 100%); gap: 14px; }
-.ilova .oyna[role="alertdialog"] h3 { font: 600 27px/1.15 var(--serif); color: var(--oq); }
+.ilova .oyna[role="alertdialog"] h3 { font: 700 20px/1.25 var(--sans); color: var(--oq); }
 .ilova .oyna[role="alertdialog"] .malumot { color: var(--matn-2); font-size: 15px; line-height: 1.5; }
 .ilova .oyna[role="alertdialog"] .oyna-tugmalar { margin-top: 6px; }
 .ilova .oyna[role="alertdialog"] .oyna-tugmalar button { min-height: 48px; padding: 0 22px; border-radius: 999px; font: 700 15px/1 var(--sans); }
@@ -2210,8 +2238,8 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
   -webkit-backdrop-filter: var(--sh-filtr); backdrop-filter: var(--sh-filtr);
   box-shadow: var(--sh-soya), 0 30px 80px -30px rgba(0, 0, 0, .6);
 }
-.kirish .kirish-sarlavha { font: 600 26px/1.2 var(--serif); color: var(--oq); }
-.kirish .kirish-sarlavha em { font: italic 600 28px/1.2 var(--kursiv); }
+.kirish .kirish-sarlavha { font: 600 26px/1.2 var(--bezak); color: var(--oq); }
+.kirish .kirish-sarlavha em { font: italic 600 28px/1.2 var(--bezak); }
 .kirish label { color: var(--matn-2); font-size: 14px; font-weight: 600; }
 .kirish button[type="submit"] { min-height: 52px; border: 1px solid #FFD494; border-radius: 999px; background: linear-gradient(120deg, #F9C97A, #E8AD5C);
   color: #171717; font: 700 16px/1 var(--sans); box-shadow: 0 10px 26px -12px rgba(243, 191, 112, .8); }
@@ -2307,7 +2335,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
   .ilova .ilova-logo { gap: 10px; align-items: center; letter-spacing: 0; }
   .ilova .ilova-logo svg { width: 38px; height: 38px; }
   .ilova-logo-matn { display: flex; flex-direction: column; gap: 1px; }
-  .ilova-logo-matn b { font: 600 27px/1 var(--serif); letter-spacing: .02em; color: var(--oq); }
+  .ilova-logo-matn b { font: 400 24px/1 var(--brend); letter-spacing: .02em; color: var(--oq); }
   .ilova-logo-matn small { display: block; font: 500 13px/1.2 var(--sans); letter-spacing: 0; color: var(--matn-yorug); }
   /* 1-qatorning o'ng cheti: lupa | qo'ng'iroqcha | xodim belgisi (egasining maketi, 2026-12-03). Lupa va qo'ng'iroqcha
      UstkiPanel'dan portal bilan `.shapka-tugmalar` ga chiziladi; 2-qatorda faqat filial tugmasi qoladi (Dashboard'da 2-qator yo'q) */
@@ -2458,7 +2486,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 @media (max-width: 699px) {
   .logo-keng { display: none; }
   .logo-tor { display: inline; }
-  .ilova-logo-matn b { font: 500 30px/1 var(--serif); letter-spacing: .01em; }
+  .ilova-logo-matn b { font: 400 26px/1 var(--brend); letter-spacing: .01em; }
   .ilova-logo-matn small { font-size: 13.5px; color: #E6E2DA; }
   /* xodim belgisi: tilla halqa ichida bosh harflar */
   .ilova .shapka-xodim .xodim-chip > i { width: 46px; height: 46px; border: 2px solid #D9B46E; box-shadow: none; background: rgba(40, 30, 22, .72); color: #F6DDB0;
@@ -2499,7 +2527,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
   .ilova .profil-karta { display: flex; align-items: center; gap: 18px; padding: 18px; margin-bottom: 8px; }
   .profil-rasm { flex: none; width: 110px; height: 122px; border-radius: 12px; overflow: hidden; display: grid; place-items: center; background: rgba(255, 255, 255, .07); }
   .profil-rasm img { width: 100%; height: 100%; object-fit: cover; }
-  .profil-rasm b { font: 600 46px/1 var(--serif); color: var(--tilla); }
+  .profil-rasm b { font: 700 36px/1 var(--sans); color: var(--tilla); }
   .profil-matn { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
   .profil-matn > b { font: 700 23px/1.15 var(--sans); color: var(--oq); }
   .profil-matn > small { font: 500 17px/1.2 var(--sans); color: var(--matn-yorug); }
@@ -2667,6 +2695,8 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
   .ilova .kassa-tel > .smena-panel:not(.yopiq) .smena-holat { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ilova .kassa-tel > .smena-panel:not(.yopiq) :is(.smena-ajratgich, .smena-kim) { display: none; }
   .ilova .kassa-tel > .smena-panel .smena-amallar { flex: none; flex-wrap: nowrap; }
+  /* telefonda «Smenani oxirgi qolgan xodim yopadi» izohi tugma bilan bir qatorga sig'may, butun sahifani 52 px ga kengaytirardi */
+  .ilova .kassa-tel > .smena-panel .smena-izoh { display: none; }
   /* Garovlar: uch ko'rsatkich — ixcham qatorlar (nom chapda, qiymat o'ngda) */
   .ilova .dash-kpi.zalog-kpi { display: flex; flex-direction: column; gap: 0; border-radius: 16px; border: 1px solid rgba(255, 255, 255, .24); background: var(--sh-yalt), var(--yuza-1); overflow: hidden; }
   .ilova .zalog-kpi .dash-kpi-karta { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 10px 16px; border: 0; border-radius: 0; background: none; box-shadow: none;
@@ -3045,7 +3075,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 
 /* Kvitansiya/shartnoma jadval sarlavhalari: ilovaning qorong'i jadval uslubi (och kulrang, mayda) oq qog'ozda
    o'qilmay qolardi (jonli sinov, 2026-11-30) — hujjatda qora, qalin, och fonda */
-.ilova .hujjat-oyna .hujjat th, .hujjat th { color: #000; background: #ececec; font-size: 13px; font-weight: 700;
+.ilova .hujjat-oyna .hujjat th, .hujjat th { color: #000; background: #ececec; font-family: inherit; font-size: 13px; font-weight: 700;
   text-transform: none; letter-spacing: 0; opacity: 1; }
 
 /* Oylik tushum rejasi — «Tushum dinamikasi» kartasida jami ostida: kichik halqa + oy, kirgan / reja, qolgan kun */
@@ -3686,8 +3716,8 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
    Kartalar (tilla chet, nur) va tanlangan tugmalar — tokenlar orqali (fayl boshida: --k-*, --faol-*). Bu yerda: sarlavhalar,
    ko'rsatkich qiymatlari va tanlangan ko'rsatkich, shapka qatori, planshetdagi matnli panelning mayda ishlari */
 
-/* Sarlavhalar — Dashboard'dagidek Manrope (avval Cormorant serif edi; libos va mijoz nomlari, summalar serif qoladi).
-   Qaytarish: shu ikki qoidani o'chirish — eski serif qoidalari o'z joyida */
+/* Sarlavhalar — Dashboard'dagidek Manrope (avval Cormorant serif edi). 2026-12-06 dan libos va mijoz nomlari, summalar ham Manrope:
+   --serif va --kursiv tokenlari --sans ga teng, eski serif qoidalari qolmagan */
 .ilova :is(.blok h2, .blok > h3:first-of-type, .panel-nom, .karta-sarlavha h3, .kassa-panel-bosh h3, .hisobot-panel-bosh h3, .soz-bosh h2,
   .sanoq-panel-nom, .aks-t-bosh h3, .mijoz-keyingi h3, .yz-varaq-nom, .mijoz-varaq h3, .libos-tafsilot-bosh h3,
   .sozlama-tor.ikki-ustun .dash-karta-bosh h3) { font: 700 17px/1.25 var(--sans); letter-spacing: 0; }

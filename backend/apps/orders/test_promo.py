@@ -191,6 +191,12 @@ class TasdiqTests(PromoBase):
         soz.save()
         self.kod('BIR', turi='bir_martalik', maks_chegirma=300_000)
 
+    def test_rahbarning_oz_kodi_darhol_qollanadi(self):
+        # (228) rahbar o'zi kiritgan kod o'ziga so'rov bo'lib ketmaydi — chegirmadagi kabi darhol
+        z, _ = promo.promokod_qollash(salon=self.salon, xodim=self.rahbar, zakaz=self.zakaz, kod='BIR')
+        self.assertEqual((z.holat, z.jami, z.promokod.kod), (Zakaz.Holat.VAQTINCHALIK, 1_900_000, 'BIR'))
+        self.assertFalse(ChegirmaSorovi.objects.exists())
+
     def test_rahbar_tasdiqlaydi(self):
         z = self.qolla('BIR')
         self.assertEqual((z.holat, z.jami, z.promokod), (Zakaz.Holat.CHEGIRMA_KUTILMOQDA, 2_200_000, None))
@@ -226,15 +232,54 @@ class TiklanishTests(PromoBase):
         self.assertEqual((z.jami, z.chegirma, z.promokod), (2_200_000, 0, None))
         self.assertTrue(PromokodIshlatilishi.objects.get().bekor)
 
-    def test_libos_almashsa_promokod_qismi_jamidan_oshmaydi(self):
+    def test_libos_almashsa_promokod_olib_tashlanadi(self):
+        """Egasi, 2026-12-06: libos almashganda chegirmalar yo'qoladi — promokod ham, kod qayta bo'shaydi."""
         self.kod(chegirma_turi='summa', qiymat=1_500_000)
         self.qolla()
         arzon = libos_yarat(self.salon, self.kat, 'B', ijara_narxi=1_000_000)
         libosni_almashtirish(salon=self.salon, xodim=self.malika, zakaz=self.zakaz, eski_libos=self.libos,
                              yangi_libos=arzon, sabab='mijoz xohishi')
         self.zakaz.refresh_from_db()
-        self.assertLessEqual(self.zakaz.promokod_chegirma, self.zakaz.chegirma)
-        self.assertGreaterEqual(self.zakaz.jami, 0)
+        self.assertEqual((self.zakaz.promokod, self.zakaz.promokod_chegirma, self.zakaz.chegirma, self.zakaz.jami),
+                         (None, 0, 0, 1_100_000))
+        self.assertTrue(PromokodIshlatilishi.objects.get().bekor)
+        self.assertIn('promokod KUZ2026', self.zakaz.tarix.get(harakat='chegirma_olib_tashlandi').eski)
+
+    def test_almashgan_tolovli_zakazga_promokod_qayta_kiritiladi(self):
+        """Bir martalik kod almashtirishda bo'shaydi; avans olingan bo'lsa ham qayta qo'llanadi — yangi narxdan."""
+        self.kod()  # 15%
+        self.qolla()
+        smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=0)
+        tolov_qabul(salon=self.salon, xodim=self.malika, tur=Tolov.Tur.AVANS, summa=500_000, zakaz=self.zakaz)
+        self.xato('faqat avans olinmagan', zakaz=self.yangi_tolovli())  # almashmagan to'lovli zakazda qoida eski
+        qimmat = libos_yarat(self.salon, self.kat, 'Q', ijara_narxi=3_000_000)
+        libosni_almashtirish(salon=self.salon, xodim=self.malika, zakaz=self.zakaz, eski_libos=self.libos, yangi_libos=qimmat)
+        self.zakaz.refresh_from_db()
+        self.assertEqual((self.zakaz.promokod, self.zakaz.jami, self.zakaz.holat), (None, 3_300_000, Zakaz.Holat.BRON))
+        z = self.qolla()
+        self.assertEqual((z.promokod_chegirma, z.jami, z.holat), (495_000, 2_805_000, Zakaz.Holat.BRON))
+        z = promo.promokodni_olib_tashlash(salon=self.salon, xodim=self.malika, zakaz=z)
+        self.assertEqual((z.promokod, z.jami, z.holat), (None, 3_300_000, Zakaz.Holat.BRON))
+
+    def yangi_tolovli(self):
+        z = self.yangi_zakaz(telefon='+998902', libos=libos_yarat(self.salon, self.kat, 'T', ijara_narxi=2_000_000))
+        tolov_qabul(salon=self.salon, xodim=self.malika, tur=Tolov.Tur.AVANS, summa=500_000, zakaz=z)
+        return z
+
+    def test_tolovli_zakazga_tasdiqli_promokodni_rahbar_kiritadi(self):
+        self.kod()
+        smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=0)
+        tolov_qabul(salon=self.salon, xodim=self.malika, tur=Tolov.Tur.AVANS, summa=500_000, zakaz=self.zakaz)
+        qimmat = libos_yarat(self.salon, self.kat, 'Q', ijara_narxi=3_000_000)
+        libosni_almashtirish(salon=self.salon, xodim=self.malika, zakaz=self.zakaz, eski_libos=self.libos, yangi_libos=qimmat)
+        soz = sozlama(self.salon)
+        soz.promokod_tasdiqsiz = False
+        soz.save()
+        self.xato("rahbar o'zi kiritadi")
+        self.zakaz.refresh_from_db()
+        self.assertEqual(self.zakaz.holat, Zakaz.Holat.BRON)
+        z, _ = promo.promokod_qollash(salon=self.salon, xodim=self.rahbar, zakaz=self.zakaz, kod='KUZ2026')
+        self.assertEqual((z.jami, z.holat), (2_805_000, Zakaz.Holat.BRON))
 
 
 

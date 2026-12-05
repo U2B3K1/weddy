@@ -229,14 +229,17 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
           )}
           {bolim === 'zalog' && <ZalogTekshiruvi onOzgardi={yukla} onZakaz={onZakaz} />}
           {bolim === 'hisobot' && <SmenaKorsatkichlari s={s} />}
-          {/* kanvas: chapda «Naqd pul hisobi», o'ngda «Pul harakatlari»; ostida «Kun yakuni» (yopishdan oldingi tekshiruvlar) */}
+          {/* chap ustunda «Naqd pul hisobi» va ostida «Kun yakuni» (yopishdan oldingi tekshiruvlar) — eni va ko'rinishi bir xil;
+              o'ngda «Pul harakatlari» chap ustun bo'yicha cho'ziladi (egasi, 2026-12-06: bloklar har xil enda va bo'sh joy bilan turardi) */}
           {bolim === 'hisobot' && (
             <div className="kassa-smena-tor">
-              <Hisobot h={s.hisobot} ochilgan={s.ochilgan} />
+              <div className="kassa-smena-chap">
+                <Hisobot h={s.hisobot} ochilgan={s.ochilgan} />
+                <KunYakuni s={s} onBolim={onBolim} onChiq={() => ochOyna('chiqish')} onYop={() => ochOyna('yopish')} />
+              </div>
               <PulHarakatlari royxat={s.harakatlar || []} />
             </div>
           )}
-          {bolim === 'hisobot' && <KunYakuni s={s} onBolim={onBolim} onChiq={() => ochOyna('chiqish')} onYop={() => ochOyna('yopish')} />}
           {bolim === 'tarix' && rahbar && <YopilganSmenalar />}
         </>
       )}
@@ -250,12 +253,12 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
       {oyna === 'chiqish' && (
         <Oyna sarlavha="Pulni topshirib chiqish" onYop={yopOyna}>
           <PulTopshirish s={s} xato={oynaXato} onYuborish={oynada((summa, kimga) => smenaChiqish(summa, kimga),
-            (r) => `Chiqdingiz. Pul ${r.kimga}ga topshirildi — u tasdiqlaydi.${r.farq ? ` Farq: ${som(r.farq)}` : ''}`)} />
+            (r) => `${r.ozi ? "Chiqdingiz. Pulni o'zingiz oldingiz." : `Chiqdingiz. Pul ${r.kimga}ga topshirildi — u tasdiqlaydi.`}${r.farq ? ` Farq: ${som(r.farq)}` : ''}`)} />
         </Oyna>
       )}
       {oyna === 'yopish' && (
         <Oyna sarlavha="Smenani yopish" onYop={yopOyna} keng>
-          <SmenaYopish hisobda={s.mening_hisobim ?? s.hisobot.hisobdagi_qoldiq} tekshirilmagan={s.zalog_tekshirilmagan} rahbarlar={s.rahbarlar} ozim={s.ozim}
+          <SmenaYopish hisobda={s.mening_hisobim ?? s.hisobot.hisobdagi_qoldiq} tekshirilmagan={s.zalog_tekshirilmagan} rahbarlar={s.rahbarlar} ozim={s.ozim} pulGarov={s.pul_garov}
             terminalda={s.terminal_tizimda} xato={oynaXato} onQaytish={yopOyna}
             onYuborish={oynada((summa, izoh, rahbar, terminal) => smenaYopish(summa, izoh, rahbar, terminal), (r) => `Smena yopildi. Farq: ${som(r.farq)}`)} />
         </Oyna>
@@ -342,8 +345,8 @@ function KunYakuni({ s, onBolim, onChiq, onYop }) {
     s.terminal_tizimda > 0 && { nom: `Terminal hisoboti — tizimda ${som(s.terminal_tizimda)}`, izoh: "Terminaldan kun yakuni chekini chiqaring: undagi summa smenani yopishda kiritiladi" },
   ].filter(Boolean)
   return (
-    <section className="blok jadval-panel pos-tor kun-yakuni" aria-labelledby="kun-yakuni-nom">
-      <div className="jadval-asboblar"><h3 className="panel-nom" id="kun-yakuni-nom">Kun yakuni</h3>
+    <section className="blok kassa-panel kun-yakuni" aria-labelledby="kun-yakuni-nom">
+      <div className="kassa-panel-bosh"><h3 id="kun-yakuni-nom"><NavIkona nom="bajarildi" className="tugma-ikon" />Kun yakuni</h3>
         <span className="malumot">smenani yopishdan oldin</span></div>
       {qatorlar.map((q) => (
         <div key={q.nom} className={`tasdiq-qator${q.tayyor ? ' tayyor' : ''}`}>
@@ -442,26 +445,30 @@ function Kutayotgan({ royxat, onQabul }) {
 // Smenadan chiqish: qo'ldagi naqd sanaladi va smenada qolayotgan xodimga yoki rahbarga beriladi; u tasdiqlaydi.
 function PulTopshirish({ s, xato, onYuborish }) {
   const qolganlar = s.xodimlar || []  // smenadagi boshqa xodimlar (o'zim kirmayman)
-  const variantlar = [...qolganlar.map((x) => ({ ...x, izoh: 'smenada qoladi' })), ...s.rahbarlar.filter((r) => !qolganlar.some((x) => x.id === r.id)).map((r) => ({ ...r, izoh: 'rahbar' }))]
+  // rahbar o'zi ketayotgan bo'lsa — «O'zim olaman» (inkassatsiya va yopishdagi kabi: tasdiq kerak emas)
+  const variantlar = [...(s.ozim ? [{ ...s.ozim, ozi: true }] : []),
+    ...qolganlar.map((x) => ({ ...x, izoh: 'smenada qoladi' })), ...s.rahbarlar.filter((r) => !qolganlar.some((x) => x.id === r.id)).map((r) => ({ ...r, izoh: 'rahbar' }))]
   const [kimga, setKimga] = useState('')
+  const ozi = Boolean(s.ozim) && kimga === String(s.ozim.id)
   const [summa, setSumma] = useState('')
   const farq = summa === '' ? null : Number(summa) - s.mening_hisobim
   const [band, ishla] = useBand()
   return (
     <div className="stack">
-      <p className="malumot">Tizim bo'yicha sizda: <b>{som(s.mening_hisobim)}</b>. Pulni sanang va kimga berayotganingizni tanlang —
-        u Telegramda (yoki ilovada) tasdiqlaydi. Farq bo'lsa faqat sizga yoziladi.</p>
+      <p className="malumot">Tizim bo'yicha sizda: <b>{som(s.mening_hisobim)}</b>. {ozi
+        ? "Pulni sanang — o'zingiz olib ketasiz, tasdiq kerak emas."
+        : 'Pulni sanang va kimga berayotganingizni tanlang — u Telegramda (yoki ilovada) tasdiqlaydi.'} Farq bo'lsa faqat sizga yoziladi.</p>
       <label>Kimga
         <select value={kimga} onChange={(e) => setKimga(e.target.value)}>
           <option value="">— tanlang —</option>
-          {variantlar.map((x) => <option key={x.id} value={x.id}>{x.ism} ({x.izoh})</option>)}
+          {variantlar.map((x) => <option key={x.ozi ? 'ozim' : x.id} value={x.id}>{x.ozi ? "O'zim olaman" : `${x.ism} (${x.izoh})`}</option>)}
         </select>
       </label>
       <Summa qiymat={summa} />
       <Farq farq={farq} />
       <Klaviatura qiymat={summa} onOzgar={setSumma} />
       <OynaXato matn={xato} />
-      <button className="pos-tugma" disabled={band || summa === '' || !kimga} onClick={() => ishla(() => onYuborish(Number(summa), Number(kimga)))}>Topshirib chiqish</button>
+      <button className="pos-tugma" disabled={band || summa === '' || !kimga} onClick={() => ishla(() => onYuborish(Number(summa), Number(kimga)))}>{ozi ? 'Olib chiqish' : 'Topshirib chiqish'}</button>
     </div>
   )
 }
@@ -538,7 +545,7 @@ function SmenaOchish({ seyfda, xato, onYuborish }) {
 
 // Kanvas (KassaYopishShisha): chapda tizimdagi summa, sanalgan naqd, farq, «Pul qayerda qoladi?», izoh;
 // o'ngda raqamli klaviatura va «Smenani yopish» / «Qaytish». Yopilgan smenani faqat rahbar «Smenalar tarixi»da tuzatadi.
-function SmenaYopish({ hisobda, tekshirilmagan, rahbarlar, ozim, terminalda, xato, onYuborish, onQaytish }) {
+function SmenaYopish({ hisobda, tekshirilmagan, rahbarlar, ozim, pulGarov, terminalda, xato, onYuborish, onQaytish }) {
   const [summa, setSumma] = useState('')
   const [izoh, setIzoh] = useState('')
   const [surov, setSurov] = useState(false)
@@ -575,6 +582,8 @@ function SmenaYopish({ hisobda, tekshirilmagan, rahbarlar, ozim, terminalda, xat
             ))}
           </div>
           <small className="soz-mute">{ozi ? 'Pul sizda — seyfda qolmaydi, tasdiq kerak emas.' : rahbar ? 'Rahbar Telegramda (yoki ilovada) qabul qilganini tasdiqlaydi.' : 'Ertaga smenani ochgan xodim sanab qabul qiladi.'}</small>
+          {/* pul garov — mijozning puli: hammasi olib ketilsa, libos qaytgan kuni qaytarishga kassada naqd bo'lmaydi */}
+          {rahbar && pulGarov?.jami > 0 && <GarovEslatma g={pulGarov} />}
         </div>
         {terminalda > 0 && (
           <label className="sy-maydon">
@@ -1000,6 +1009,13 @@ function XarajatPOS({ s, rahbar, onYuborish }) {
 // kerak emas; avval bunday band yo'q edi va olgan puli smena yopilganda kamomad bo'lib chiqardi (egasi, 2026-12-05).
 // Kanvas: qabul qiluvchilar avatar va roli bilan ro'yxatda; o'ngda «Hammasi» tugmasi va «Sizda / Topshiriladi / Keyin sizda»;
 // ostida oxirgi topshirishning qadamlari (so'rov → sanaldi → tasdiqlandi).
+// Kassadagi naqdning bir qismi — mijozlarning pul garovi: libos qaytganda naqd qaytariladi. Pul kassadan olib ketilayotganda
+// eslatiladi (egasi, 2026-12-05: hamma naqd olib ketilgach garov qaytarilganda «hisob minusga tushdi» degan xabar kelgan)
+const GarovEslatma = ({ g }) => (
+  <p className="izoh-q"><NavIkona nom="yordam" className="tugma-ikon" /><span>Kassada mijozlarning <b>{som(g.jami)}</b> pul garovi bor ({g.soni} ta zakaz) —
+    libos qaytganda naqd qaytariladi. Shuncha pulni kassada qoldiring yoki qaytarish kuni olib keling.</span></p>
+)
+
 function InkassatsiyaPOS({ s, rahbarlar, hamkasblar, smenada, onYuborish }) {
   const rahbarIdlar = new Set(rahbarlar.map((r) => r.id))
   const tanlov = [...(s.ozim ? [{ ...s.ozim, rahbar: true, ozi: true, kalit: `o:${s.ozim.id}` }] : []),
@@ -1050,6 +1066,7 @@ function InkassatsiyaPOS({ s, rahbarlar, hamkasblar, smenada, onYuborish }) {
           <Klaviatura qiymat={summa} onOzgar={setSumma} />
           <HisobSatrlari qatorlar={[['Sizda', sizda], [kimga?.ozi ? 'Olinadi' : 'Topshiriladi', n], ['Keyin sizda', sizda - n]]} />
           {kop && <p className="xato">Sizdagi naqddan ko'p topshirib bo'lmaydi.</p>}
+          {!kop && n > 0 && kimga?.rahbar && s.pul_garov?.jami > 0 && sizda - n < s.pul_garov.jami && <GarovEslatma g={s.pul_garov} />}
           <button className="pos-tugma" disabled={band || !kimga || !(n > 0) || kop}
             onClick={() => ishla(() => onYuborish(n, izoh, kimga)).then((ok) => ok && (setSumma(''), setIzoh('')))}>
             {/* C-27: hamkasbga berish inkassatsiya emas — pul kassada qoladi */}

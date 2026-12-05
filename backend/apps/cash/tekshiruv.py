@@ -71,7 +71,8 @@ def zalogni_belgilash(*, salon, xodim, smena, zalog, joyida, izoh=''):
         from apps.notify.services import rahbarlarga
         rahbarlarga(salon, 'zalog_yoq',
                     f"Garov joyida emas: {zalog.yorliq} ({zalog.get_turi_display()}), zakaz #{zalog.zakaz.raqam}.\n"
-                    f"Belgiladi: {xodim.ism}. Izoh: {izoh.strip()}", kalit=f'zalog_yoq:{smena.id}:{zalog.id}')
+                    f"Belgiladi: {xodim.ism}. Izoh: {izoh.strip()}", kalit=f'zalog_yoq:{smena.id}:{zalog.id}',
+                    ozidan_tashqari=xodim)
     return t
 
 

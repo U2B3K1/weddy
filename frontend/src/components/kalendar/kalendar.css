@@ -28,7 +28,7 @@
 .kuz-sarlavha { position: relative; flex: 1; min-width: 0; display: grid; place-items: center; }
 .kuz .kuz-oy {
   margin: 0; padding: 4px .25em 2px; white-space: nowrap; transform: rotate(-5deg); /* yon bo'shliq — qo'lyozma dumlari strelkaga tegmasin */
-  font-family: 'Great Vibes', var(--kursiv); font-weight: 400; font-size: clamp(36px, 10.5cqi, 56px); line-height: 1.05;
+  font-family: var(--sans); font-weight: 700; font-size: clamp(20px, 6cqi, 26px); line-height: 1.15;
   color: var(--k-tilla); text-shadow: 0 2px 12px rgba(0, 0, 0, .35);
 }
 .kuz-yil-nav { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: clamp(8px, 3cqi, 16px); }

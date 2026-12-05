@@ -178,8 +178,12 @@ def promokod_qollash(*, salon, xodim, zakaz, kod):
 
     Bitta zakazga bitta promokod (FT-21.6). «Tasdiqsiz qo'llash» o'chirilgan bo'lsa, so'rov rahbarga boradi (FT-21.7).
     """
+    from .changes import almashgan_bron, tolov_holatini_mosla
     zakaz = Zakaz.objects.select_for_update().get(id=zakaz.id, salon=salon)
-    if zakaz.holat != Zakaz.Holat.VAQTINCHALIK or tolangan_summa(zakaz) > 0:
+    tolangan = tolangan_summa(zakaz)
+    # libosi almashtirilgan bron: promokod almashtirishda olib tashlangan — to'lovdan keyin ham qayta kiritiladi
+    tolovli = not (zakaz.holat == Zakaz.Holat.VAQTINCHALIK and tolangan == 0)
+    if tolovli and not almashgan_bron(zakaz):
         raise PromokodXatosi("Promokodni faqat avans olinmagan zakazga qo'llash mumkin.")
     if zakaz.promokod_id or zakaz.promokod_ishlatilishlari.filter(bekor=False).exists():
         raise PromokodXatosi("Bitta zakazga bitta promokod qo'llanadi.")
@@ -188,6 +192,9 @@ def promokod_qollash(*, salon, xodim, zakaz, kod):
         raise PromokodXatosi("Promokodlar bo'limi o'chirilgan.")
     if zakaz.chegirma > 0 and not soz.promokod_chegirma_birga:
         raise PromokodXatosi("Chegirma berilgan zakazga promokod qo'llanmaydi.")
+    darhol = soz.promokod_tasdiqsiz or xodim.rol == Xodim.Rol.RAHBAR
+    if tolovli and not darhol:  # to'lovli zakaz «tasdiq kutilmoqda» holatiga o'tmaydi — bron bo'lib qoladi
+        raise PromokodXatosi("To'lov olingan zakazga promokodni rahbar o'zi kiritadi.")
     promokod = (Promokod.objects.select_for_update().filter(salon=salon, kod=kodni_tozala(kod)).first())
     chegirma = tekshir(promokod, zakaz)
 
@@ -196,16 +203,21 @@ def promokod_qollash(*, salon, xodim, zakaz, kod):
     if promokod.salonchi_id and soz.salonchi_kodlari and not zakaz.salonchi_id:
         zakaz.salonchi_id = promokod.salonchi_id  # FT-21.8: mijoz avtomatik o'sha salonchiga bog'lanadi
 
-    if soz.promokod_tasdiqsiz:
+    # rahbarning o'zi kiritgan kod — o'zi tasdiqlovchi: so'rov o'ziga ketmaydi (chegirmadagi kabi, egasi 2026-12-05)
+    if darhol:
         asos = zakaz.asosiy_narx + zakaz.ustama
         qolda = zakaz.chegirma  # birga qo'llash yoqilgan bo'lsa mavjud chegirma saqlanadi
         chegirma = min(chegirma, asos - qolda)
         zakaz.promokod, zakaz.promokod_chegirma = promokod, chegirma
         zakaz.chegirma = qolda + chegirma
         zakaz.jami = asos - zakaz.chegirma
+        if tolangan > zakaz.jami:
+            raise PromokodXatosi(f"Chegirma to'langan summadan oshib ketadi: mijoz {_som(tolangan)} to'lagan, promokod "
+                                 f"bilan jami {_som(zakaz.jami)} bo'lardi.")
+        tolov_holatini_mosla(zakaz, PromokodXatosi)
         ish.summa = chegirma
         ish.save(update_fields=['summa'])
-        zakaz.save(update_fields=['promokod', 'promokod_chegirma', 'chegirma', 'jami', 'salonchi'])
+        zakaz.save(update_fields=['promokod', 'promokod_chegirma', 'chegirma', 'jami', 'salonchi', 'tolangan_sana'])
         from .changes import _log
         _log(zakaz, xodim, 'promokod', '', f'{promokod.kod}: −{chegirma}, jami {zakaz.jami}')
     else:
@@ -227,14 +239,16 @@ def promokodni_olib_tashlash(*, salon, xodim, zakaz):
     zakaz = Zakaz.objects.select_for_update().get(id=zakaz.id, salon=salon)
     if not zakaz.promokod_id:
         raise PromokodXatosi("Zakazda promokod yo'q.")
-    if zakaz.holat != Zakaz.Holat.VAQTINCHALIK or tolangan_summa(zakaz) > 0:
+    from .changes import almashgan_bron, tolov_holatini_mosla
+    if (zakaz.holat != Zakaz.Holat.VAQTINCHALIK or tolangan_summa(zakaz) > 0) and not almashgan_bron(zakaz):
         raise PromokodXatosi("To'lov olingan zakazdan promokodni olib tashlab bo'lmaydi.")
     zakaz.promokod_ishlatilishlari.filter(bekor=False).update(bekor=True)
     kod = zakaz.promokod.kod
     zakaz.chegirma = max(0, zakaz.chegirma - zakaz.promokod_chegirma)
     zakaz.promokod, zakaz.promokod_chegirma = None, 0
     zakaz.jami = zakaz.asosiy_narx + zakaz.ustama - zakaz.chegirma
-    zakaz.save(update_fields=['promokod', 'promokod_chegirma', 'chegirma', 'jami'])
+    tolov_holatini_mosla(zakaz, PromokodXatosi)  # to'lovli zakazda qoldiq paydo bo'ladi — daromad sanasi tozalanadi
+    zakaz.save(update_fields=['promokod', 'promokod_chegirma', 'chegirma', 'jami', 'tolangan_sana'])
     from .changes import _log
     _log(zakaz, xodim, 'promokod', kod, f'olib tashlandi, jami {zakaz.jami}')
     return zakaz

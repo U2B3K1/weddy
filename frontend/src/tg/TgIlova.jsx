@@ -28,7 +28,7 @@ function Belgi({ d, o = 18 }) {
 function Bugun({ d, yangila, yuklanmoqda }) {
   const jami = d.t || 0
   const usullar = [['Naqd', d.n], ...(d.u || [])].filter((u) => u[1] > 0)
-  const kassa = d.o ? ['ok', 'Smena ochiq'] : d.f == null ? ['', 'Bugun smena yopilmagan']
+  const kassa = d.o ? ['ok', 'Smena ochiq'] : d.f == null ? ['', 'Bugun smena ochilmagan']
     : d.f === 0 ? ['ok', 'Kassa farqsiz'] : ['xato', `Kassa farqi: ${som(d.f)} so'm`]
   return (
     <>

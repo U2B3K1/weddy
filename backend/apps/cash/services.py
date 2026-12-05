@@ -89,7 +89,7 @@ def smena_ochish(*, salon, xodim, boshlangich_qoldiq, filial=None, izoh=''):
         rahbarlarga(salon, 'seyf_farqi',
                     f"Seyf farqi{' · ' + filial.nomi if filial else ''}: oldingi smena yopilganda seyfda {som(oldingi)} "
                     f"qolgan, {xodim.ism} ochishda {som(boshlangich_qoldiq)} sanadi (farq {som(boshlangich_qoldiq - oldingi)})."
-                    + (f"{chr(10)}Izoh: {smena.ochish_izohi}" if smena.ochish_izohi else ''))
+                    + (f"{chr(10)}Izoh: {smena.ochish_izohi}" if smena.ochish_izohi else ''), ozidan_tashqari=xodim)
     return smena
 
 
@@ -218,14 +218,20 @@ def tolov_qabul(*, salon, xodim, tur, summa, usul=Tolov.Usul.NAQD, zakaz=None, i
 
 
 def _manfiy_hisob_xabari(smena, xodim):
-    """Xodim o'zida yo'q naqdni bergan bo'lsa (hisobi minus), demak boshqaning pulidan olgan — rahbar biladi (smenada bir marta)."""
+    """Xodim o'zida yo'q naqdni bergan bo'lsa (hisobi minus) — rahbar biladi (smenada bir marta). Smenada boshqa xodim
+    bo'lgan bo'lsa, uning pulidan olgan bo'lishi mumkin; yolg'iz ishlaganda esa kassaga tizimga yozilmagan pul qo'shilgan
+    (yoki kirim yozilmagan). Kassada o'zi ishlagan rahbarga o'zi haqida yozilmaydi."""
     qoldiq = xodim_qoldigi(smena, xodim)
     if qoldiq >= 0:
         return
     from apps.notify.services import rahbarlarga, som
+    if smena.ishtirokchilar.exclude(xodim=xodim).exists():
+        sabab = "o'zida bo'lmagan naqdni bergan — boshqa xodim pulidan olgan bo'lishi mumkin"
+    else:
+        sabab = "kassada yozilganidan ko'p naqd bergan — kassaga tizimga yozilmagan pul qo'shilgan bo'lishi mumkin"
     rahbarlarga(smena.salon, 'manfiy_hisob',
-                f"{xodim.ism} hisobi minusga tushdi ({som(qoldiq)}): o'zida bo'lmagan naqdni bergan — boshqa xodim pulidan "
-                f"olgan bo'lishi mumkin. Kassa → smena hisoboti.", kalit=f'manfiy:{smena.id}:{xodim.id}')
+                f"{xodim.ism} hisobi minusga tushdi ({som(qoldiq)}): {sabab}. Kassa → smena hisoboti.",
+                kalit=f'manfiy:{smena.id}:{xodim.id}', ozidan_tashqari=xodim)
 
 
 def _otkazma_xabari(tolov):
@@ -495,7 +501,9 @@ def smena_chiqish(*, salon, xodim, sanalgan_summa, kimga=None, filial=None):
         if qolganlar.count() != 1:
             raise KassaXatosi('Pulni kimga topshirishingizni tanlang.')
         kimga = qolganlar.first().xodim
-    if kimga.id == xodim.id:
+    # rahbar kassada o'zi ishlab, kun o'rtasida ketsa — naqdini o'zi olib ketadi (inkassatsiya va yopishdagi «O'zim olaman»
+    # bilan bir xil: tasdiq kerak emas); sotuvchi avvalgidek o'zini tanlay olmaydi
+    if kimga.id == xodim.id and xodim.rol != Xodim.Rol.RAHBAR:
         raise KassaXatosi("Pulni o'zingizga topshirib bo'lmaydi.")
     rahbarga = not qolganlar.filter(xodim=kimga).exists()
     if rahbarga:
@@ -551,20 +559,21 @@ def smena_yopish(*, salon, xodim, fakt_qoldiq, izoh='', filial=None, rahbar=None
     smena.save()
     if zalog_xabari:
         from apps.notify.services import rahbarlarga
-        rahbarlarga(salon, 'zalog_tekshirilmadi', zalog_xabari)
+        rahbarlarga(salon, 'zalog_tekshirilmadi', zalog_xabari, ozidan_tashqari=xodim)
     faol.update(chiqqan=smena.yopilgan)
     if farq != 0:  # FT-12.10: farq bo'lsa rahbarga darhol xabar
         from apps.notify.services import rahbarlarga, som
         rahbarlarga(salon, 'kassa_farqi',
                     f"Kassa farqi: {som(farq)}{' · ' + smena.filial.nomi if smena.filial_id else ''}\n"
                     f"Smena {smena.sana:%d.%m.%Y}, yopdi: {xodim.ism}.\n"
-                    f"Hisobda {som(hisobdagi)}, sanaldi {som(fakt_qoldiq)}.\nIzoh: {izoh}")
+                    f"Hisobda {som(hisobdagi)}, sanaldi {som(fakt_qoldiq)}.\nIzoh: {izoh}", ozidan_tashqari=xodim)
     if t_farq:
         from apps.notify.services import rahbarlarga, som
         rahbarlarga(salon, 'terminal_farqi',
                     f"Terminal hisoboti farqi: {som(t_farq)}{' · ' + smena.filial.nomi if smena.filial_id else ''}\n"
                     f"Smena {smena.sana:%d.%m.%Y}, yopdi: {xodim.ism}.\n"
-                    f"Tizimda terminal orqali {som(t_tizim)}, terminal hisobotida {som(terminal)}.\nIzoh: {izoh}")
+                    f"Tizimda terminal orqali {som(t_tizim)}, terminal hisobotida {som(terminal)}.\nIzoh: {izoh}",
+                    ozidan_tashqari=xodim)
     return smena
 
 
@@ -647,7 +656,7 @@ def topshiriqni_qabul(*, salon, xodim, topshirish, summa=None):
     if qabul != t.summa:
         rahbarlarga(salon, 'kassa_topshirish_farqi',
                     f"Topshirishda kelishmovchilik: {t.kimdan.ism} {som(t.summa)} topshirdim dedi, "
-                    f"{xodim.ism} {som(qabul)} sanab qabul qildi (farq {som(qabul - t.summa)}).")
+                    f"{xodim.ism} {som(qabul)} sanab qabul qildi (farq {som(qabul - t.summa)}).", ozidan_tashqari=xodim)
     return t
 
 

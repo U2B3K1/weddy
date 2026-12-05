@@ -497,8 +497,9 @@ function Karta({ id, amal, onOrqaga, onKassa }) {
   // «Boshqa amallar» — faqat shu holatda mavjud bandlar (A-21): bo'sh bo'lsa chiqmaydi, bitta bo'lsa ichma-ich ochilmaydi
   const ochiqZakaz = ['vaqtinchalik', 'chegirma_kutilmoqda', 'bron'].includes(h)
   const amallar = [
-    h === 'vaqtinchalik' && z.tolangan === 0 && (soz?.promokodlar_bolimi !== false || z.promokod) && <PromokodForma key="promokod" z={z} bajar={bajar} />,
-    h === 'vaqtinchalik' && <ChegirmaForma key="chegirma" zakazId={z.id} z={z} bajar={bajar} />,
+    // libosi almashtirilgan bron (z.chegirma_qayta): almashtirishda chegirmalar olib tashlanadi — to'lovdan keyin ham qayta kiritiladi
+    ((h === 'vaqtinchalik' && z.tolangan === 0) || z.chegirma_qayta) && (soz?.promokodlar_bolimi !== false || z.promokod) && <PromokodForma key="promokod" z={z} bajar={bajar} />,
+    (h === 'vaqtinchalik' || z.chegirma_qayta) && <ChegirmaForma key="chegirma" zakazId={z.id} z={z} bajar={bajar} />,
     ['vaqtinchalik', 'bron'].includes(h) && <AksessuarForma key="aksessuar" z={z} bajar={bajar} narxXabari={narxXabari} />,
     ochiqZakaz && <LibosAlmashtirishForma key="libos" z={z} bajar={bajar} narxXabari={narxXabari} />,
     h !== 'bekor' && <SalonchiTanlash key="salonchi" z={z} bajar={bajar} />,
@@ -804,7 +805,10 @@ function LibosAlmashtirishForma({ z, bajar, narxXabari }) {
   const yangiL = mavjud.find((l) => String(l.id) === String(yangi))
   const [usul, setUsul] = useState('naqd')  // C-07: arzonroq libos va to'langan summa yangi jamidan oshsa — farq qaytariladi
   const farq = (l) => l.ijara_narxi - eskiNarx
-  const qaytadi = yangiL ? Math.max(0, z.tolangan - (z.jami + farq(yangiL))) : 0
+  // almashtirishda zakazdagi chegirma va promokod olib tashlanadi (egasi, 2026-12-06) — yangi jami chegirmasiz narxdan
+  const chegirma = z.chegirma || 0
+  const yangiJami = (l) => z.jami + chegirma + farq(l)
+  const qaytadi = yangiL ? Math.max(0, z.tolangan - yangiJami(yangiL)) : 0
   return (
     <details className="blok amal" onToggle={och}>
       <summary>Libosni almashtirish</summary>
@@ -828,7 +832,9 @@ function LibosAlmashtirishForma({ z, bajar, narxXabari }) {
             </select>
           </label>
         )}
-        {yangiL && <p className="malumot">Jami {som(z.jami)} → {som(z.jami + farq(yangiL))}{qaytadi > 0 ? `; mijozga ${som(qaytadi)} qaytariladi` : ''}.</p>}
+        {yangiL && <p className="malumot">Jami {som(z.jami)} → {som(yangiJami(yangiL))}{qaytadi > 0 ? `; mijozga ${som(qaytadi)} qaytariladi` : ''}.</p>}
+        {chegirma > 0 && <p className="ogohlantirish">Chegirma (−{som(chegirma)}) olib tashlanadi — kerak bo'lsa almashtirgandan keyin qayta kiritasiz.</p>}
+        {z.holat === 'chegirma_kutilmoqda' && <p className="ogohlantirish">Kutilayotgan chegirma so'rovi bekor bo'ladi — kerak bo'lsa qayta so'raysiz.</p>}
         {qaytadi > 0 && <UsulTanlov usul={usul} onUsul={setUsul} yorliq="Farq qanday qaytariladi" />}
         <label>Sabab<input value={sabab} onChange={(e) => setSabab(e.target.value)} /></label>
         <button className="ikkinchi" disabled={!eskiId || !yangi}
@@ -965,6 +971,8 @@ function ChegirmaForma({ zakazId, z, bajar }) {
   const [sabab, setSabab] = useState('doimiy_mijoz')
   // rahbarning o'zi bergan chegirma darhol qo'llanadi — o'zidan so'rab, o'zi tasdiqlashi shart emas (egasi, 2026-12-05)
   const rahbar = saqlangan.xodim()?.rol === 'rahbar'
+  // to'lov olingan zakaz (libosi almashgan bron): tasdiq kutish holati yo'q — boshqa chegirmani faqat rahbar kiritadi
+  const tolovli = z.holat === 'bron'
   useEffect(() => { tayyorChegirmalar().then(setTayyor).catch(() => {}) }, [])
   const bor = z.chegirma - (z.promokod_chegirma || 0)
   if (bor > 0) {
@@ -972,7 +980,7 @@ function ChegirmaForma({ zakazId, z, bajar }) {
     const olinadi = CHEGIRMA_OLIB_TASHLASH && c?.holat === 'tayyor'
     return (
       <Amal sarlavha={`Chegirma: −${som(bor)}`}>
-        <p className="malumot">{c?.nomi ? `«${c.nomi}», ` : ''}−{som(bor)}{c?.holat === 'tasdiqlandi' && c.rahbar ? `, tasdiqladi: ${c.rahbar}` : ''}.{olinadi ? ' Avans olinguncha olib tashlash mumkin.' : ''}</p>
+        <p className="malumot">{c?.nomi ? `«${c.nomi}», ` : ''}−{som(bor)}{c?.holat === 'tasdiqlandi' && c.rahbar ? `, tasdiqladi: ${c.rahbar}` : ''}.{olinadi ? (tolovli ? ' Olib tashlash mumkin.' : ' Avans olinguncha olib tashlash mumkin.') : ''}</p>
         {olinadi && <button type="button" className="ikkinchi" onClick={() => setOlibSurov(true)}>Olib tashlash</button>}
         {olibSurov && (
           <Tasdiq sarlavha="Chegirma olib tashlansinmi?" tugma="Ha, olib tashlash"
@@ -986,6 +994,7 @@ function ChegirmaForma({ zakazId, z, bajar }) {
   const tMiqdor = (t) => chegirmaMiqdori(z, t)
   return (
     <Amal sarlavha="Chegirma">
+      {tolovli && <p className="malumot">Libos almashtirilganda chegirma olib tashlangan — kerak bo'lsa qayta kiriting.</p>}
       {tayyor.map((t) => (
         <button key={t.id} type="button" className="ikkinchi" onClick={() => setTanlangan(t)}>
           {t.nomi}: −{som(tMiqdor(t))}
@@ -1001,6 +1010,8 @@ function ChegirmaForma({ zakazId, z, bajar }) {
             bajar(() => chegirmaSora(zakazId, { tayyor: t.id }), `Chegirma qo'llandi: −${som(tMiqdor(t))}. Yangi jami ${som(asos - tMiqdor(t))}.`)
           }} />
       )}
+      {tolovli && !rahbar && <p className="malumot">Boshqa chegirmani to'lov olingan zakazga rahbar o'z profilidan kiritadi.</p>}
+      {(!tolovli || rahbar) && (<>
       <div className="segment">
         <button type="button" className={tur === 'foiz' ? '' : 'ikkinchi'} onClick={() => { setTur('foiz'); setFoiz('') }}>Foizda</button>
         <button type="button" className={tur === 'summa' ? '' : 'ikkinchi'} onClick={() => { setTur('summa'); setFoiz('') }}>Summada</button>
@@ -1025,6 +1036,7 @@ function ChegirmaForma({ zakazId, z, bajar }) {
           rahbar ? `Chegirma qo'llandi: −${som(miqdor)}. Yangi jami ${som(asos - miqdor)}.` : "Rahbar tasdig'iga yuborildi.")}>
         {rahbar ? "Chegirmani qo'llash" : "Rahbardan so'rash"}
       </button>
+      </>)}
     </Amal>
   )
 }
