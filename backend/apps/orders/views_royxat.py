@@ -460,7 +460,6 @@ class RahbarDashbordView(APIView):
         # Tasdiq kutayotgan xarajat foydaga kirmaydi, lekin kassadan chiqqan bo'lishi mumkin — foyda yonida alohida ko'rsatiladi
         shu_oy['tasdiqlanmagan_xarajat'] = Xarajat.objects.filter(
             salon=salon, holat=Xarajat.Holat.KUTILMOQDA, sana__range=(davr_dan, bugun), **zf).aggregate(s=Sum('summa'))['s'] or 0
-        oxirgi_smena = Smena.objects.filter(salon=salon, yopilgan__isnull=False).order_by('-yopilgan').first()
         from apps.cash.nazorat import dashbord_nazorati
         # Kanvas Dashboard (egasining savollari): «Bu oy qancha ishladim» — o'tgan oyning xuddi shu kunlarigacha foyda bilan;
         # «Qarzdorlar» — QarzdorlarView bilan bir xil ta'rif; «Xodimlar» — davrda kim kassaga qancha pul qabul qildi
@@ -508,14 +507,14 @@ class RahbarDashbordView(APIView):
             'oldingi_oy_foyda': oldingi_oy_foyda,
             'qarz': {'soni': qz['soni'], 'jami': qz['jami'] or 0, 'eng_eski_kun': (bugun - qz['eng_eski']).days if qz['eng_eski'] else None},
             'xodimlar_kassasi': xodimlar_kassasi,
-            'nazorat': dashbord_nazorati(salon, bugun),  # egasining uch savoli: kamomad, diqqat, liboslar joyidami
+            # egasining uch savoli: kamomad, diqqat, liboslar joyidami; qo'ng'iroqchadagi «Kassa farqi» ham shundan (`kassa_farqlari`)
+            'nazorat': dashbord_nazorati(salon, bugun),
+            # «Kechikish jarimasi o'chirilgan» eslatmasi olib tashlandi (egasi, 2026-12-05): jarima ataylab o'chiq, kechikkan
+            # qaytarishning o'zi qo'ng'iroqchada alohida band, qaytarish oynasida izoh bor
             'ogohlantirishlar': {
                 'tannarxsiz_liboslar': Libos.objects.filter(salon=salon, tannarx__isnull=True,
                                                             holat__in=reports.FAOL_LIBOS_HOLATLARI).count(),
-                'kechikish_jarimasi_yoqilgan': soz.kechikish_jarimasi,
                 'tugayotgan_promokodlar': tugayotgan,
-                'kassa_farqi': oxirgi_smena.farq if oxirgi_smena and oxirgi_smena.farq else 0,
-                'kassa_farqi_sana': oxirgi_smena.sana if oxirgi_smena and oxirgi_smena.farq else None,
                 'qarzdorlar': qz['soni'],
                 'saqlanayotgan_zaloglar': Zalog.objects.filter(
                     salon=salon, holat__in=[Zalog.Holat.SAQLANMOQDA, Zalog.Holat.USHLAB_QOLINDI]

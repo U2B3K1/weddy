@@ -24,6 +24,7 @@ import Sozlamalar from './pages/Sozlamalar'
 import YangiZakaz from './pages/YangiZakaz'
 import Zakazlar from './pages/Zakazlar'
 import { BELGI_D } from './pages/ezazBelgi'
+import { OYLAR } from './components/kalendar/sana'
 
 // Akademiya kirish sahifasidan kelgan odam: manzildagi `?akademiya=1` shu tab uchun eslab qolinadi va manzildan olib tashlanadi
 const AKADEMIYAGA = 'weddy.akademiyaga'
@@ -37,6 +38,26 @@ const OGOHLANTIRISH_MS = 30 * 1000 // chiqishdan 30 soniya oldin «Davom etyapsi
 const OFLAYN_KESH_MS = 5 * 60 * 1000
 const KORILGAN = 'weddy.korilgan_xabarlar'  // xodim qo'ng'iroqchasida ochilgan chegirma natijalari (shu qurilmada)
 const korilganOqi = () => { try { return JSON.parse(localStorage.getItem(KORILGAN)) || [] } catch { return [] } }
+
+// Qo'ng'iroqchadagi «Kassa farqi» (egasi, 2026-12-05): Dashboard'dagi «Kassada kamomad» bilan bitta manba — oxirgi 7 kunda
+// yopilgan, farqi bor smenalar (`nazorat.kassa_farqlari`). Sana — farq chiqqan (yopilgan) kun; smena boshqa kuni ochilgan bo'lsa
+// ikkalasi: Smenalar tarixi smenani ochilgan kuni bilan ko'rsatadi
+const sanaKun = (iso) => {
+  const [y, m, d] = String(iso).split('-').map(Number)
+  return `${y !== new Date().getFullYear() ? `${y}-yil ` : ''}${d}-${OYLAR[m - 1].toLowerCase()}`
+}
+function kassaFarqiXabari(nazorat) {
+  const farqlar = nazorat?.kassa_farqlari || []
+  if (!farqlar.length) return null
+  if (farqlar.length === 1) {
+    const [s] = farqlar
+    const qaysi = s.sana === s.yopilgan ? `${sanaKun(s.yopilgan)} smenasi` : `${sanaKun(s.sana)}da ochilib, ${sanaKun(s.yopilgan)}da yopilgan smena`
+    return { matn: `Kassa farqi: ${som(s.farq)} — ${qaysi}`, soni: 1, bolim: 'kassa:tarix', tur: 'qarz' }
+  }
+  const kam = farqlar.reduce((a, s) => a + Math.min(s.farq, 0), 0), ort = farqlar.reduce((a, s) => a + Math.max(s.farq, 0), 0)
+  const qismlar = [kam && `kamomad ${som(-kam)}`, ort && `ortiqcha ${som(ort)}`].filter(Boolean).join(', ')
+  return { matn: `Oxirgi ${nazorat.kun} kunda ${farqlar.length} ta smenada kassa farqi: ${qismlar}`, soni: farqlar.length, bolim: 'kassa:tarix', tur: 'qarz' }
+}
 
 export default function App() {
   const [xodim, setXodim] = useState(null)
@@ -342,8 +363,9 @@ export default function App() {
     t.otkazmalar > 0 && { matn: `${t.otkazmalar} ta o'tkazma: hisobingizga kelganini tasdiqlang`, soni: t.otkazmalar, bolim: 'kassa:tolov', tur: 'vaqt' },
     og.kutayotgan_qurilmalar > 0 && { matn: `${og.kutayotgan_qurilmalar} ta yangi qurilma ruxsat kutmoqda`, soni: og.kutayotgan_qurilmalar, bolim: 'sozlamalar:qurilmalar', tur: 'vaqt' },
     ...xodimXabarlari,
-    xabarD.bugun.kechikkan > 0 && og.kechikish_jarimasi_yoqilgan === false && { matn: "Kechikkan qaytarishlar bor, lekin kechikish jarimasi o'chirilgan", soni: 1, bolim: 'sozlamalar:kechikish', tur: 'vaqt' },
-    og.kassa_farqi !== 0 && { matn: `Kassa farqi (${og.kassa_farqi_sana}): ${som(og.kassa_farqi)}`, soni: 1, bolim: 'kassa:tarix', tur: 'qarz' },
+    // «Kechikish jarimasi o'chirilgan» eslatmasi yo'q (egasi, 2026-12-05): jarima ataylab o'chiq; kechikkan qaytarishning o'zi
+    // yuqoridagi xodimXabarlari'da, jarima izohi qaytarish oynasida
+    kassaFarqiXabari(xabarD.nazorat),
     og.tannarxsiz_liboslar > 0 && { matn: `${og.tannarxsiz_liboslar} ta libosning tannarxi kiritilmagan — foyda haqiqatdagidan yuqori ko'rinadi`, soni: 1, bolim: 'katalog', tur: 'vaqt' },
     og.saqlanayotgan_zaloglar > 0 && { matn: `${og.saqlanayotgan_zaloglar} ta hujjat/tillo garov saqlanmoqda`, soni: 1, bolim: 'kassa:zalog', tur: 'yopildi' },
     og.tugayotgan_promokodlar > 0 && { matn: `${og.tugayotgan_promokodlar} ta promokod muddati 7 kun ichida tugaydi`, soni: 1, bolim: 'sozlamalar:promokod', tur: 'yopildi' },

@@ -149,14 +149,6 @@ class DashbordDavrTests(RoyxatTests):
         self.assertEqual((r.status_code, list(r.json())), (400, ['davr']))
         self.assertEqual(self.d(davr='yil')['davr']['dan'], str(timezone.localdate().replace(month=1, day=1)))
 
-    def test_kechikish_jarimasi_holati_ogohlantirishda(self):
-        from apps.tenants.models import sozlama
-        self.assertFalse(self.d()['ogohlantirishlar']['kechikish_jarimasi_yoqilgan'])  # standart — o'chirilgan
-        soz = sozlama(self.salon)
-        soz.kechikish_jarimasi, soz.kechikish_kunlik_summa = True, 50_000
-        soz.save()
-        self.assertTrue(self.d()['ogohlantirishlar']['kechikish_jarimasi_yoqilgan'])
-
     def test_telegram_va_qurilma_ogohlantirishi(self):
         """Qo'ng'iroqcha: Telegram ulamagan faol xodimlar va ruxsat kutayotgan qurilmalar soni."""
         from apps.tenants.models import IshonchliQurilma
@@ -210,9 +202,21 @@ class DashbordDavrTests(RoyxatTests):
         soz.save()
         self.assertEqual(self.d()['ogohlantirishlar']['tugayotgan_promokodlar'], 0)
 
-    def test_kassa_farqi_ogohlantirishi(self):
+    def test_kassa_farqi_qongiroqchada_7_kun(self):
+        """Qo'ng'iroqchadagi «Kassa farqi» (egasi, 2026-12-05) — Dashboard'dagi «Kassada kamomad» qoidasi: oxirgi 7 kunda yopilgan,
+        farqi bor smenalar, yangisi birinchi. Keyin farqsiz yopilgan smena oldingisini yashirmaydi, 7 kundan eskisi chiqmaydi;
+        `sana` — ochilgan kun, `yopilgan` — farq chiqqan kun."""
+        from apps.cash.models import Smena
         from apps.cash.services import smena_yopish
-        self.assertEqual(self.d()['ogohlantirishlar']['kassa_farqi'], 0)
+        farqlar = lambda: self.d()['nazorat']['kassa_farqlari']  # noqa: E731
+        self.assertEqual(farqlar(), [])
         smena_yopish(salon=self.salon, xodim=self.malika, fakt_qoldiq=450_000, izoh='50 ming kam chiqdi')
-        og = self.d()['ogohlantirishlar']
-        self.assertEqual((og['kassa_farqi'], og['kassa_farqi_sana']), (-50_000, str(timezone.localdate())))
+        bugun = timezone.localdate()
+        self.assertEqual(farqlar(), [{'sana': str(bugun), 'yopilgan': str(bugun), 'farq': -50_000}])
+        Smena.objects.create(salon=self.salon, sana=bugun, ochgan=self.malika, yopilgan=timezone.now(), farq=0)
+        self.assertEqual([s['farq'] for s in farqlar()], [-50_000])
+        Smena.objects.create(salon=self.salon, sana=bugun - timedelta(days=23), ochgan=self.malika, yopilgan=timezone.now(), farq=20_000)
+        self.assertEqual(farqlar()[0], {'sana': str(bugun - timedelta(days=23)), 'yopilgan': str(bugun), 'farq': 20_000})
+        Smena.objects.filter(salon=self.salon, farq=-50_000).update(yopilgan=timezone.now() - timedelta(days=7))
+        self.assertEqual([s['farq'] for s in farqlar()], [20_000])
+        self.assertNotIn('kassa_farqi', self.d()['ogohlantirishlar'])

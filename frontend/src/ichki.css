@@ -553,7 +553,7 @@ label > input, label > select { color: var(--oq); }
 
 /* ---------- Mijozga ko'rsatish (vitrina): ilova uslubida, chiqish yo'li aniq yozilgan ---------- */
 .vitrina { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; color: var(--oq);
-  background: radial-gradient(120% 80% at 50% 0%, #1d2d4a 0%, var(--siyoh) 70%); }
+  background: radial-gradient(120% 80% at 50% 0%, #4a2d1d 0%, var(--siyoh) 70%); }   /* iliq (224): avval to'q ko'k #1d2d4a — R va B almashtirildi */
 .vitrina-yuqori { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 12px 16px; }
 .vitrina-hisob { margin-right: auto; color: var(--matn-2); font-variant-numeric: tabular-nums; }
 .vitrina-sahna { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 12px; touch-action: pan-y; }
@@ -572,7 +572,7 @@ label > input, label > select { color: var(--oq); }
 .vitrina-malumot h2 { margin: 0; font-size: 34px; color: var(--tilla); }
 .vitrina-kategoriya { margin: 6px 0 0; color: var(--matn-2); }
 .vitrina-narx { margin: 8px 0 0; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.vitrina-pin-parda { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(11, 18, 32, .78); backdrop-filter: blur(8px); }
+.vitrina-pin-parda { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(32, 18, 11, .78); backdrop-filter: blur(8px); }
 .vitrina-pin { width: min(100%, 360px); display: flex; flex-direction: column; gap: 12px; padding: 24px; text-align: center;
   background: var(--yuza-1); border: 1px solid var(--chegara); border-radius: var(--r-panel); }
 .vitrina-pin h3 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: 22px; }
@@ -1218,7 +1218,7 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
 .davr-nomi { min-width: 168px; white-space: nowrap; text-align: center; font: 400 20px/1 var(--serif); color: var(--tilla); font-variant-numeric: lining-nums; }
 .davr-sanalar { display: flex; align-items: center; gap: var(--o-1); color: var(--matn-3); }
 :where(.ilova) .davr-sanalar input[type='date'] { width: auto; min-height: 34px; padding: 0 var(--o-2); font-size: 13.5px; }
-.bandlik-ora { --bandlik-fon: #161D29; overflow: auto; max-height: min(72vh, 760px); }
+.bandlik-ora { --bandlik-fon: #291D16; overflow: auto; max-height: min(72vh, 760px); }   /* yopishqoq sarlavha va libos ustuni foni; iliq (224) — avval #161D29 */
 .bandlik { width: 100%; min-width: calc(168px + var(--kun-son) * var(--kun-min, 40px)); border-collapse: separate; border-spacing: 0; table-layout: fixed; }
 .bandlik-oy { --kun-min: 28px; }
 .bandlik-kun { --kun-min: 240px; }

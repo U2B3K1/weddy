@@ -114,9 +114,15 @@ def dashbord_nazorati(salon, bugun=None, kun=7):
     dan = bugun - timedelta(days=kun - 1)
     kamomad = {}  # xodim id -> [ism, jami] (faqat manfiy farqlar)
     terminal = 0
+    # Qo'ng'iroqchadagi «Kassa farqi» ham shu ro'yxatdan (egasi, 2026-12-05): oxirgi `kun` kunda yopilgan, farqi bor smenalar,
+    # yangisi birinchi. Avval faqat oxirgi yopilgan smena muddatsiz ko'rsatilardi — ertasi kuni farqsiz yopilgan smena kamomadni
+    # yashirardi, smena yopilmasa esa ogohlantirish cheksiz turardi.
+    farqlar = []
     # yopilgan kuni bo'yicha: ko'p kun ochiq qolgan smena (8-noyabrda ochilib 1-dekabrda yopilgan) farqi ham chiqsin
-    for s in (Smena.objects.filter(salon=salon, yopilgan__date__range=(dan, bugun))
+    for s in (Smena.objects.filter(salon=salon, yopilgan__date__range=(dan, bugun)).order_by('-yopilgan')
               .prefetch_related('ishtirokchilar__xodim')):
+        if s.farq:
+            farqlar.append({'sana': s.sana, 'yopilgan': timezone.localdate(s.yopilgan), 'farq': s.farq})
         for i in s.ishtirokchilar.all():
             f = i.farq if i.farq is not None else (s.farq if i.chiqqan == s.yopilgan else None)
             if f and f < 0:
@@ -133,6 +139,7 @@ def dashbord_nazorati(salon, bugun=None, kun=7):
         'kamomad': sum(v for _, v in kamomad.values()),
         'kamomad_xodimlar': [{'ism': ism, 'summa': v} for ism, v in sorted(kamomad.values(), key=lambda x: x[1])],
         'terminal_farq': terminal,
+        'kassa_farqlari': farqlar,  # sana — smena ochilgan kun (Smenalar tarixidagidek), yopilgan — farq chiqqan kun
         'topshiriqlar': KassaTopshirish.objects.filter(salon=salon, holat=KassaTopshirish.Holat.KUTILMOQDA).count(),
         'otkazmalar': Tolov.objects.filter(salon=salon, tasdiq=Tolov.Tasdiq.KUTILMOQDA).count(),
         'kelmadi_soni': kelmadi.count(), 'kelmadi_summa': sum(t.summa for t in kelmadi),
