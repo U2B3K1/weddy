@@ -963,6 +963,8 @@ function ChegirmaForma({ zakazId, z, bajar }) {
   const asos = z.asosiy_narx + z.ustama - (z.promokod_chegirma || 0)
   const miqdor = chegirmaMiqdori(z, tur === 'foiz' ? { foiz: Number(foiz || 0) } : { summa: Number(foiz || 0) })
   const [sabab, setSabab] = useState('doimiy_mijoz')
+  // rahbarning o'zi bergan chegirma darhol qo'llanadi — o'zidan so'rab, o'zi tasdiqlashi shart emas (egasi, 2026-12-05)
+  const rahbar = saqlangan.xodim()?.rol === 'rahbar'
   useEffect(() => { tayyorChegirmalar().then(setTayyor).catch(() => {}) }, [])
   const bor = z.chegirma - (z.promokod_chegirma || 0)
   if (bor > 0) {
@@ -1009,7 +1011,7 @@ function ChegirmaForma({ zakazId, z, bajar }) {
           : <SummaInput value={foiz} onChange={(e) => setFoiz(e.target.value)} />}
       </label>
       {Number(foiz) > 0 && (
-        <p className="malumot">Chegirma: {som(miqdor)} · yangi jami: <b>{som(asos - miqdor)}</b> (rahbar tasdiqlasa)</p>
+        <p className="malumot">Chegirma: {som(miqdor)} · yangi jami: <b>{som(asos - miqdor)}</b>{rahbar ? '' : ' (rahbar tasdiqlasa)'}</p>
       )}
       <label>Sabab
         <select value={sabab} onChange={(e) => setSabab(e.target.value)}>
@@ -1019,8 +1021,9 @@ function ChegirmaForma({ zakazId, z, bajar }) {
         </select>
       </label>
       <button disabled={!(Number(foiz) > 0)}
-        onClick={() => bajar(() => chegirmaSora(zakazId, tur === 'foiz' ? { foiz, sabab } : { summa: Number(foiz), sabab }), "Rahbar tasdig'iga yuborildi.")}>
-        Rahbardan so'rash
+        onClick={() => bajar(() => chegirmaSora(zakazId, tur === 'foiz' ? { foiz, sabab } : { summa: Number(foiz), sabab }),
+          rahbar ? `Chegirma qo'llandi: −${som(miqdor)}. Yangi jami ${som(asos - miqdor)}.` : "Rahbar tasdig'iga yuborildi.")}>
+        {rahbar ? "Chegirmani qo'llash" : "Rahbardan so'rash"}
       </button>
     </Amal>
   )

@@ -224,7 +224,8 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
           {bolim === 'inkassatsiya' && (
             <InkassatsiyaPOS s={s} rahbarlar={s.rahbarlar} hamkasblar={s.hamkasblar || []} smenada={(s.xodimlar || []).map((x) => x.id)}
               onYuborish={(summa, izoh, k) => bajar(() => inkassatsiyaQil(k.rahbar ? { summa, izoh, rahbar: k.id } : { summa, izoh, kimga: k.id }),
-                k.rahbar ? 'Inkassatsiya yozildi — rahbar Telegramda tasdiqlaydi.' : `Pul ${k.ism}ga topshirildi — u sanab, «Qabul qildim»ni bosadi.`)} />
+                k.ozi ? `Kassadan olindi: ${som(summa)} — smenangizdan ayirildi.` : k.rahbar ? 'Inkassatsiya yozildi — rahbar Telegramda tasdiqlaydi.'
+                  : `Pul ${k.ism}ga topshirildi — u sanab, «Qabul qildim»ni bosadi.`)} />
           )}
           {bolim === 'zalog' && <ZalogTekshiruvi onOzgardi={yukla} onZakaz={onZakaz} />}
           {bolim === 'hisobot' && <SmenaKorsatkichlari s={s} />}
@@ -254,7 +255,7 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
       )}
       {oyna === 'yopish' && (
         <Oyna sarlavha="Smenani yopish" onYop={yopOyna} keng>
-          <SmenaYopish hisobda={s.mening_hisobim ?? s.hisobot.hisobdagi_qoldiq} tekshirilmagan={s.zalog_tekshirilmagan} rahbarlar={s.rahbarlar}
+          <SmenaYopish hisobda={s.mening_hisobim ?? s.hisobot.hisobdagi_qoldiq} tekshirilmagan={s.zalog_tekshirilmagan} rahbarlar={s.rahbarlar} ozim={s.ozim}
             terminalda={s.terminal_tizimda} xato={oynaXato} onQaytish={yopOyna}
             onYuborish={oynada((summa, izoh, rahbar, terminal) => smenaYopish(summa, izoh, rahbar, terminal), (r) => `Smena yopildi. Farq: ${som(r.farq)}`)} />
         </Oyna>
@@ -537,7 +538,7 @@ function SmenaOchish({ seyfda, xato, onYuborish }) {
 
 // Kanvas (KassaYopishShisha): chapda tizimdagi summa, sanalgan naqd, farq, «Pul qayerda qoladi?», izoh;
 // o'ngda raqamli klaviatura va «Smenani yopish» / «Qaytish». Yopilgan smenani faqat rahbar «Smenalar tarixi»da tuzatadi.
-function SmenaYopish({ hisobda, tekshirilmagan, rahbarlar, terminalda, xato, onYuborish, onQaytish }) {
+function SmenaYopish({ hisobda, tekshirilmagan, rahbarlar, ozim, terminalda, xato, onYuborish, onQaytish }) {
   const [summa, setSumma] = useState('')
   const [izoh, setIzoh] = useState('')
   const [surov, setSurov] = useState(false)
@@ -546,7 +547,10 @@ function SmenaYopish({ hisobda, tekshirilmagan, rahbarlar, terminalda, xato, onY
   const farq = summa === '' ? null : Number(summa) - hisobda
   const tFarq = terminal === '' ? null : Number(terminal) - terminalda
   const izohKerak = (farq !== null && farq !== 0) || (tFarq !== null && tFarq !== 0)
-  const joylar = [['', 'Seyfda — ertangi smenaga'], ...rahbarlar.map((r) => [String(r.id), `Rahbarga: ${r.ism}`])]
+  // rahbar o'zi yopsa — «O'zim olaman»: pul seyfda qolmaydi, tasdiq kerak emas (ertasi kuni «seyf farqi» chiqmaydi)
+  const joylar = [['', 'Seyfda — ertangi smenaga'], ...(ozim ? [[String(ozim.id), "O'zim olaman"]] : []),
+    ...rahbarlar.map((r) => [String(r.id), `Rahbarga: ${r.ism}`])]
+  const ozi = Boolean(ozim) && rahbar === String(ozim.id)
   return (
     <div className="smena-yopish">
       <div className="smena-yopish-chap">
@@ -570,7 +574,7 @@ function SmenaYopish({ hisobda, tekshirilmagan, rahbarlar, terminalda, xato, onY
               </label>
             ))}
           </div>
-          <small className="soz-mute">{rahbar ? 'Rahbar Telegramda (yoki ilovada) qabul qilganini tasdiqlaydi.' : 'Ertaga smenani ochgan xodim sanab qabul qiladi.'}</small>
+          <small className="soz-mute">{ozi ? 'Pul sizda — seyfda qolmaydi, tasdiq kerak emas.' : rahbar ? 'Rahbar Telegramda (yoki ilovada) qabul qilganini tasdiqlaydi.' : 'Ertaga smenani ochgan xodim sanab qabul qiladi.'}</small>
         </div>
         {terminalda > 0 && (
           <label className="sy-maydon">
@@ -599,7 +603,8 @@ function SmenaYopish({ hisobda, tekshirilmagan, rahbarlar, terminalda, xato, onY
       <p className="sy-izoh">Yopilgan smenani o'zgartirib bo'lmaydi — farqni faqat rahbar «Smenalar tarixi»da izoh bilan tuzatadi.</p>
       {surov && (
         <Tasdiq sarlavha="Smenani yopasizmi?" tugma="Smenani yopish"
-          matn={`Smena yopiladi, keyin to'lov qabul qilib bo'lmaydi. Sanalgan naqd: ${som(Number(summa))}${rahbar ? ` — ${rahbarlar.find((r) => String(r.id) === rahbar)?.ism}ga topshiriladi, u Telegramda tasdiqlaydi` : ' — seyfda qoladi'}.`}
+          matn={`Smena yopiladi, keyin to'lov qabul qilib bo'lmaydi. Sanalgan naqd: ${som(Number(summa))}${ozi ? " — o'zingiz olasiz, seyfda qolmaydi"
+            : rahbar ? ` — ${rahbarlar.find((r) => String(r.id) === rahbar)?.ism}ga topshiriladi, u Telegramda tasdiqlaydi` : ' — seyfda qoladi'}.`}
           onYop={() => setSurov(false)} onTasdiq={() => { setSurov(false); onYuborish(Number(summa), izoh.trim(), rahbar ? Number(rahbar) : undefined, terminal === '' ? undefined : Number(terminal)) }} />
       )}
     </div>
@@ -991,14 +996,17 @@ function XarajatPOS({ s, rahbar, onYuborish }) {
 
 // FT-12.6: rahbarga topshirilgan naqd pul — alohida chiqim, tushum va xarajatga kirmaydi. Rahbar Telegramda tasdiqlaydi.
 // Smenadagi hamkasbga ham berish mumkin: pul kassada qoladi, faqat uning hisobiga o'tadi (u sanab qabul qiladi).
+// Rahbar kassada o'zi ishlasa — birinchi va tanlangan band «O'zim olaman» (`s.ozim`): pul kassadan darhol chiqadi, tasdiq
+// kerak emas; avval bunday band yo'q edi va olgan puli smena yopilganda kamomad bo'lib chiqardi (egasi, 2026-12-05).
 // Kanvas: qabul qiluvchilar avatar va roli bilan ro'yxatda; o'ngda «Hammasi» tugmasi va «Sizda / Topshiriladi / Keyin sizda»;
 // ostida oxirgi topshirishning qadamlari (so'rov → sanaldi → tasdiqlandi).
 function InkassatsiyaPOS({ s, rahbarlar, hamkasblar, smenada, onYuborish }) {
   const rahbarIdlar = new Set(rahbarlar.map((r) => r.id))
-  const tanlov = [...rahbarlar.map((r) => ({ ...r, rahbar: true, kalit: `r:${r.id}` })),
+  const tanlov = [...(s.ozim ? [{ ...s.ozim, rahbar: true, ozi: true, kalit: `o:${s.ozim.id}` }] : []),
+    ...rahbarlar.map((r) => ({ ...r, rahbar: true, kalit: `r:${r.id}` })),
     ...hamkasblar.filter((x) => !rahbarIdlar.has(x.id)).map((x) => ({ ...x, rahbar: false, kalit: `x:${x.id}` }))]
-  // bitta rahbar bo'lsa — odatdagidek o'zi tanlangan (inkassatsiya)
-  const [kalit, setKalit] = useState(rahbarlar.length === 1 ? `r:${rahbarlar[0].id}` : tanlov.length === 1 ? tanlov[0].kalit : '')
+  // rahbarning o'zi — «O'zim olaman»; bitta rahbar bo'lsa — odatdagidek o'sha tanlangan (inkassatsiya)
+  const [kalit, setKalit] = useState(s.ozim ? `o:${s.ozim.id}` : rahbarlar.length === 1 ? `r:${rahbarlar[0].id}` : tanlov.length === 1 ? tanlov[0].kalit : '')
   const [summa, setSumma] = useState('')
   const [izoh, setIzoh] = useState('')
   const kimga = tanlov.find((t) => t.kalit === kalit)
@@ -1019,13 +1027,15 @@ function InkassatsiyaPOS({ s, rahbarlar, hamkasblar, smenada, onYuborish }) {
                 onClick={() => setKalit(t.kalit)}>
                 <span className="oluvchi-radio" aria-hidden="true" />
                 <span className="oluvchi-avatar" aria-hidden="true">{bosHarf(t.ism)}</span>
-                <span className="oluvchi-matn"><b>{t.ism}</b>
-                  <small>{t.rahbar ? 'Rahbar · Telegram orqali tasdiqlaydi' : smenada.includes(t.id) ? 'Smenada · pul kassada qoladi' : "Hamkasb · berilganda smenaga qo'shiladi"}</small></span>
+                <span className="oluvchi-matn"><b>{t.ozi ? "O'zim olaman" : t.ism}</b>
+                  <small>{t.ozi ? 'Rahbar · tasdiq kerak emas' : t.rahbar ? 'Rahbar · Telegram orqali tasdiqlaydi' : smenada.includes(t.id) ? 'Smenada · pul kassada qoladi' : "Hamkasb · berilganda smenaga qo'shiladi"}</small></span>
               </button>
             ))}
           </div>
           {kimga && (
-            <p className="izoh-q"><NavIkona nom="yordam" className="tugma-ikon" /><span>{kimga.rahbar
+            <p className="izoh-q"><NavIkona nom="yordam" className="tugma-ikon" /><span>{kimga.ozi
+              ? "Pul kassadan chiqadi va darhol hisobingizdan ayiriladi — siz rahbarsiz, tasdiq kerak emas. Smena yopilganda kamomad bo'lib chiqmaydi."
+              : kimga.rahbar
               ? "Pul kassadan chiqadi — rahbar sanab, Telegramda tasdiqlaydi; shundan keyin smenangizdan ayiriladi."
               : `Pul kassada qoladi: sizning hisobingizdan ${kimga.ism}ning hisobiga o'tadi${smenada.includes(kimga.id) ? '' : ` (${kimga.ism} smenaga qo'shiladi)`}. ${kimga.ism} sanab, «Qabul qildim»ni bosadi.`}</span></p>
           )}
@@ -1038,19 +1048,25 @@ function InkassatsiyaPOS({ s, rahbarlar, hamkasblar, smenada, onYuborish }) {
             {sizda > 0 && <button type="button" className="ikkinchi kichik" onClick={() => setSumma(String(sizda))}>Hammasi · {guruhla(sizda)}</button>}</div>
           <Summa qiymat={summa} />
           <Klaviatura qiymat={summa} onOzgar={setSumma} />
-          <HisobSatrlari qatorlar={[['Sizda', sizda], ['Topshiriladi', n], ['Keyin sizda', sizda - n]]} />
+          <HisobSatrlari qatorlar={[['Sizda', sizda], [kimga?.ozi ? 'Olinadi' : 'Topshiriladi', n], ['Keyin sizda', sizda - n]]} />
           {kop && <p className="xato">Sizdagi naqddan ko'p topshirib bo'lmaydi.</p>}
           <button className="pos-tugma" disabled={band || !kimga || !(n > 0) || kop}
             onClick={() => ishla(() => onYuborish(n, izoh, kimga)).then((ok) => ok && (setSumma(''), setIzoh('')))}>
             {/* C-27: hamkasbga berish inkassatsiya emas — pul kassada qoladi */}
-            {!kimga ? 'Topshirish' : kimga.rahbar ? `${kimga.ism}ga topshirish so'rovini yuborish` : `${kimga.ism}ga berish`}
+            {!kimga ? 'Topshirish' : kimga.ozi ? 'Kassadan olish' : kimga.rahbar ? `${kimga.ism}ga topshirish so'rovini yuborish` : `${kimga.ism}ga berish`}
           </button>
         </section>
       </div>
       {oxirgi && (
         <section className="blok kassa-panel" aria-label="Oxirgi topshirish">
           <div className="kassa-panel-bosh"><h3><NavIkona nom="bajarildi" className="tugma-ikon" />Oxirgi topshirish</h3>
-            <span className="malumot">{som(oxirgi.summa)} · {oxirgi.kimga}ga</span></div>
+            <span className="malumot">{som(oxirgi.summa)} · {oxirgi.ozi ? "o'zingiz oldingiz" : `${oxirgi.kimga}ga`}</span></div>
+          {oxirgi.ozi ? (
+            <ol className="kassa-qadamlar">
+              <li className="bajarildi"><span className="qadam-doira" aria-hidden="true"><NavIkona nom="bajarildi" /></span>
+                <span><b>Kassadan olindi</b><small>{soatMatni(oxirgi.vaqt)} · smenangizdan ayirildi</small></span></li>
+            </ol>
+          ) : (
           <ol className="kassa-qadamlar">
             <li className="bajarildi"><span className="qadam-doira" aria-hidden="true"><NavIkona nom="xabar" /></span>
               <span><b>So'rov</b><small>{oxirgi.kimdan} yubordi · {soatMatni(oxirgi.vaqt)}</small></span></li>
@@ -1059,6 +1075,7 @@ function InkassatsiyaPOS({ s, rahbarlar, hamkasblar, smenada, onYuborish }) {
             <li className={oxirgi.holat === 'qabul' ? 'bajarildi' : ''}><span className="qadam-doira" aria-hidden="true"><NavIkona nom="bajarildi" /></span>
               <span><b>Tasdiqlandi</b><small>{oxirgi.holat === 'qabul' ? 'smenangizdan ayirildi' : 'kutilmoqda'}</small></span></li>
           </ol>
+          )}
         </section>
       )}
     </>

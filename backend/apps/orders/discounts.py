@@ -57,7 +57,9 @@ def tayyor_chegirma_qollash(*, salon, xodim, zakaz, tayyor):
 
 @transaction.atomic
 def chegirma_sorash(*, salon, xodim, zakaz, sabab, foiz=None, summa=None, izoh=''):
-    """Sotuvchi chegirma so'raydi: zakaz «Chegirma tasdig'i kutilmoqda» holatiga o'tadi (FT-11.2)."""
+    """Sotuvchi chegirma so'raydi: zakaz «Chegirma tasdig'i kutilmoqda» holatiga o'tadi (FT-11.2).
+    Rahbarning o'zi bersa — o'zi tasdiqlovchi: chegirma darhol qo'llanadi, Telegram so'rovi va kutish yo'q (egasi,
+    2026-12-05: rahbar o'z profilida ishlaganda so'rov o'ziga ketib, zakazga to'lov o'zi tasdiqlaguncha olinmasdi)."""
     if (foiz is None) == (summa is None):
         raise ChegirmaXatosi('Foiz yoki summadan faqat bittasini kiriting.')
     if foiz is not None and not 0 < foiz <= 100:
@@ -70,6 +72,9 @@ def chegirma_sorash(*, salon, xodim, zakaz, sabab, foiz=None, summa=None, izoh='
     zakaz.save(update_fields=['holat'])
     sorov = ChegirmaSorovi.objects.create(salon=salon, zakaz=zakaz, sotuvchi=xodim, foiz=foiz, summa=summa,
                                           sabab=sabab, izoh=izoh)
+    if xodim.rol == Xodim.Rol.RAHBAR:
+        return chegirma_qarori(salon=salon, rahbar=xodim, sorov=sorov, tasdiqlash=True,
+                               izoh=sorov.get_sabab_display() + (f': {izoh}' if izoh else ''))
     _log(zakaz, xodim, 'chegirma_soraldi', f'jami {zakaz.jami}', f'{foiz}%' if foiz is not None else f'{summa}',
          sorov.get_sabab_display() + (f': {izoh}' if izoh else ''))
     from apps.notify.services import chegirma_sorovi_xabari  # rahbarga Telegram so'rov (FT-11.2)

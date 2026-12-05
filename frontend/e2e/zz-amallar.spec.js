@@ -170,21 +170,16 @@ test("zakaz kartasi: salonchi, libos almashtirish, summada chegirma va uning tas
     await expect(page.locator('.karta-asosiy')).toContainText(ikkinchi.nomi)
   })
 
-  await test.step("summada chegirma so'rash → dashboardda tasdiqlash", async () => {
+  await test.step("summada chegirma: rahbarniki darhol qo'llanadi", async () => {
     await boshqaAmallar(page)
     await page.getByText('Chegirma', { exact: true }).click()
     await page.getByRole('button', { name: 'Summada' }).click()
     await page.getByLabel("Boshqa chegirma, so'm").fill('100000')
     await expect(page.getByText("Chegirma: 100 000 so'm")).toBeVisible()
-    await page.getByRole('button', { name: "Rahbardan so'rash" }).click()
-    await expect(page.getByText("Rahbar tasdig'iga yuborildi.")).toBeVisible()
-    // rahbar qarori — qo'ng'iroqcha menyusidagi «Qaroringiz kerak» bo'limida
-    await bolim(page, 'Dashboard')
-    await page.getByRole('button', { name: /^Bildirishnomalar/ }).click()
-    const sorov = page.getByRole('region', { name: 'Qaroringiz kerak' }).locator('.tasdiq-qator', { hasText: `#${z.raqam}` })
-    await expect(sorov).toContainText("chegirma 100 000 so'm")
-    await sorov.getByRole('button', { name: 'Tasdiqlash' }).click()
-    await expect(sorov).toHaveCount(0)
+    // rahbarning o'zi bergan chegirma o'zidan so'ralmaydi — darhol qo'llanadi (egasi, 2026-12-05);
+    // sotuvchi so'rovini qo'ng'iroqchadagi «Qaroringiz kerak»da tasdiqlash — zzz-zakaz-pul.spec.js
+    await page.getByRole('button', { name: "Chegirmani qo'llash" }).click()
+    await expect(page.getByText("Chegirma qo'llandi: −100 000 so'm")).toBeVisible()
     const d = await apiSorov(page, 'GET', `/zakazlar/${z.id}/`)
     expect([d.chegirma, d.holat, d.salonchi?.ism, d.libos_qatorlari.map((l) => l.artikul)]).toEqual([100_000, 'vaqtinchalik', 'Gulnora', [ikkinchi.artikul]])
   })

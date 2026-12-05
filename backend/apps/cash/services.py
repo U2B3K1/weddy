@@ -459,15 +459,16 @@ def _topshirish_xabari(t):
 
 def _topshirish(*, salon, smena, kimdan, kimga, rahbarga, summa, hisobdagi, toliq=True, ishtirokchi=None,
                 smena_yopishda=False, izoh=''):
+    ozi = kimdan.id == kimga.id  # rahbar kassada o'zi ishlab, naqdni o'zi oldi (inkassatsiya, smena yopish)
     tolov = None
     if rahbarga and summa > 0:  # rahbarga berilgan pul kassadan chiqadi
         tolov = Tolov.objects.create(salon=salon, smena=smena, tur=Tolov.Tur.INKASSATSIYA, summa=summa, xodim=kimdan,
-                                     izoh=izoh or f'{kimga.ism}ga topshirildi')
+                                     izoh=izoh or ("Rahbar kassadan o'zi oldi" if ozi else f'{kimga.ism}ga topshirildi'))
     t = KassaTopshirish.objects.create(salon=salon, smena=smena, kimdan=kimdan, kimga=kimga, rahbarga=rahbarga,
                                        toliq=toliq, smena_yopishda=smena_yopishda, ishtirokchi=ishtirokchi, tolov=tolov,
                                        hisobdagi=hisobdagi, summa=summa, izoh=izoh)
-    if summa == 0:  # topshiriladigan pul yo'q — tasdiq kerak emas
-        t.holat, t.qabul_summa, t.qabul_vaqti = KassaTopshirish.Holat.QABUL, 0, timezone.now()
+    if summa == 0 or ozi:  # topshiriladigan pul yo'q yoki sanagan ham, olgan ham o'zi — tasdiq kerak emas
+        t.holat, t.qabul_summa, t.qabul_vaqti = KassaTopshirish.Holat.QABUL, summa, timezone.now()
         t.save(update_fields=['holat', 'qabul_summa', 'qabul_vaqti'])
     else:
         _topshirish_xabari(t)
@@ -512,7 +513,9 @@ def smena_chiqish(*, salon, xodim, sanalgan_summa, kimga=None, filial=None):
 @transaction.atomic
 def smena_yopish(*, salon, xodim, fakt_qoldiq, izoh='', filial=None, rahbar=None, terminal=None):
     """Oxirgi qolgan xodim o'z qo'lidagi naqdni sanab yopadi; farq bo'lsa izoh majburiy (FT-12.10).
-    Pul seyfda qoladi (ertaga ochuvchi sanab qabul qiladi) yoki `rahbar` ga topshiriladi.
+    Pul seyfda qoladi (ertaga ochuvchi sanab qabul qiladi) yoki `rahbar` ga topshiriladi. Smenani rahbarning o'zi yopsa,
+    pulni o'zi olishi mumkin (`rahbar` — o'zi): seyfda 0, tasdiq kerak emas — aks holda uyga olib ketgan puli ertasi kuni
+    «seyf farqi» bo'lib chiqardi (egasi, 2026-12-05: «Rahbar o'z profilida ishlasa inkasatsiya bilan … muammolar bo'ladimi?»).
     Terminal orqali to'lov bo'lgan bo'lsa — terminal sverkasidagi summa (`terminal`) majburiy."""
     smena = _kassa(salon, xodim, filial)
     if not smena:
@@ -523,7 +526,7 @@ def smena_yopish(*, salon, xodim, fakt_qoldiq, izoh='', filial=None, rahbar=None
         raise KassaXatosi('Smenani faqat oxirgi qolgan sotuvchi yopadi.')
     _kutayotgani_yoq(smena, xodim)
     if rahbar is not None:
-        if rahbar.id == xodim.id:
+        if rahbar.id == xodim.id and xodim.rol != Xodim.Rol.RAHBAR:
             raise KassaXatosi("Pulni o'zingizga topshirib bo'lmaydi: seyfda qoldiring.")
         _rahbar(salon, rahbar)
     hisobdagi = xodim_qoldigi(smena, xodim)
@@ -567,8 +570,10 @@ def smena_yopish(*, salon, xodim, fakt_qoldiq, izoh='', filial=None, rahbar=None
 
 @transaction.atomic
 def inkassatsiya(*, salon, xodim, rahbar, summa, izoh=''):
-    """Kun o'rtasida naqdning bir qismini rahbarga berish (FT-12.6): kassadan chiqim, rahbar Telegramda tasdiqlaydi."""
-    if rahbar.id == xodim.id:
+    """Kun o'rtasida naqdning bir qismini rahbarga berish (FT-12.6): kassadan chiqim, rahbar Telegramda tasdiqlaydi.
+    Rahbar kassada o'zi ishlasa, naqdni o'zi oladi (`rahbar` — o'zi): chiqim darhol, tasdiq kerak emas — aks holda olgan
+    puli smena yopilganda kamomad bo'lib chiqardi (egasi, 2026-12-05)."""
+    if rahbar.id == xodim.id and xodim.rol != Xodim.Rol.RAHBAR:
         raise KassaXatosi("Pulni o'zingizga topshirib bo'lmaydi.")
     _rahbar(salon, rahbar)
     if summa <= 0:
@@ -648,4 +653,5 @@ def topshiriqni_qabul(*, salon, xodim, topshirish, summa=None):
 
 def topshiriq_json(t):
     return {'id': t.id, 'kimdan': t.kimdan.ism, 'kimga': t.kimga.ism, 'summa': t.summa, 'qabul_summa': t.qabul_summa,
-            'rahbarga': t.rahbarga, 'holat': t.holat, 'izoh': t.izoh, 'vaqt': t.yaratilgan}
+            'rahbarga': t.rahbarga, 'holat': t.holat, 'izoh': t.izoh, 'vaqt': t.yaratilgan,
+            'ozi': t.kimdan_id == t.kimga_id}  # rahbar kassadan o'zi oldi — tasdiq bosqichlari yo'q

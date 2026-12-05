@@ -48,6 +48,8 @@ class SmenaHolatiView(APIView):
                 salon=request.salon, kimga=men, holat=KassaTopshirish.Holat.KUTILMOQDA).select_related('kimdan', 'kimga')],
             'rahbarlar': [{'id': x.id, 'ism': x.ism} for x in Xodim.objects.filter(
                 salon=request.salon, rol=Xodim.Rol.RAHBAR, faol=True).exclude(id=men.id).order_by('ism')],
+            # rahbar kassada o'zi ishlasa — naqdni o'zi oladi (inkassatsiya, smena yopish), tasdiq kerak emas
+            'ozim': {'id': men.id, 'ism': men.ism} if men.rol == Xodim.Rol.RAHBAR else None,
             # inkassatsiya: pul berish mumkin bo'lgan hamkasblar (smenada bo'lmasa — berilganda qo'shiladi)
             'hamkasblar': [{'id': x.id, 'ism': x.ism} for x in Xodim.objects.filter(salon=request.salon, faol=True)
                            .exclude(rol=Xodim.Rol.RAHBAR).exclude(id=men.id).order_by('ism')
@@ -208,7 +210,8 @@ class TolovTuzatishView(APIView):
 
 class InkassatsiyaView(APIView):
     """POST {summa, rahbar | kimga, izoh?} — naqdning bir qismini topshirish: rahbarga (kassadan chiqadi) yoki
-    smenadagi hamkasbga (`kimga`, pul kassada qoladi). Qabul qiluvchi Telegramda yoki ilovada tasdiqlaydi."""
+    smenadagi hamkasbga (`kimga`, pul kassada qoladi). Qabul qiluvchi Telegramda yoki ilovada tasdiqlaydi.
+    Rahbar o'zi olsa (`rahbar` — o'zining id si) — tasdiq kerak emas."""
     faqat_korishda_ruxsat = True  # C-12: obuna tugaganda ham boshlangan ish yakunlanadi
     permission_classes = [SalonYozishRuxsati]
 

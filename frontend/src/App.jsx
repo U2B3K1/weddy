@@ -25,6 +25,7 @@ import YangiZakaz from './pages/YangiZakaz'
 import Zakazlar from './pages/Zakazlar'
 import { BELGI_D } from './pages/ezazBelgi'
 import { OYLAR } from './components/kalendar/sana'
+import { bogin } from './nomlar'
 
 // Akademiya kirish sahifasidan kelgan odam: manzildagi `?akademiya=1` shu tab uchun eslab qolinadi va manzildan olib tashlanadi
 const AKADEMIYAGA = 'weddy.akademiyaga'
@@ -74,12 +75,14 @@ export default function App() {
   const [sozlamaBolim, setSozlamaBolim] = useState('bosh')  // 'bosh' — «Barcha sozlamalar» (guruhlar kartalar to'rida)
   // Chap panel rejimi: Kassa, Hisobotlar yoki Sozlama bosilganda panel o'sha bo'lim menyusiga aylanadi; «Asosiy» — asosiy menyuga qaytish
   const [navRejim, setNavRejim] = useState(null)
-  // Sozlama ochiq bo'lsa keng ekranda (≥1200, matnli chap panel) chap panel Sozlama bo'limlari ro'yxatiga aylanadi (foydalanuvchi
-  // qarori, 2026-11-10). «‹ Asosiy» — asosiy menyuni ko'rsatadi (boshqa bo'limga o'tilganda yana avvalgidek).
-  // 700–1199 px da panel 80 px'lik belgilar — ro'yxat sig'maydi, u sahifaning o'zida qoladi.
-  const [kengPanel, setKengPanel] = useState(() => window.matchMedia('(min-width: 1200px)').matches)
+  // Chap panel bor ekranda (≥700: planshet va kompyuter) Sozlama, Kassa, Hisobotlar va Liboslar ochiq bo'lsa panel o'sha bo'lim
+  // menyusiga aylanadi (foydalanuvchi qarori, 2026-11-10 — kompyuterda; egasi, 2026-12-05 — planshetda ham: «planshet chap paneli
+  // kampyuter versiyasiday ishlashi kerak»). «‹ Asosiy» — asosiy menyuni ko'rsatadi (boshqa bo'limga o'tilganda yana avvalgidek).
+  // Planshetda (700–1199) panel kengaymaydi — 80 px'lik ixcham ko'rinishda bo'lim menyusi ham belgi ustida, nomi ostida
+  // (egasi, 2026-12-05: «Chap panel shunday ixchamligicha qolsin. Bolimlar ochilishi qaytish knopkalar komp versiya kabi»).
+  const [yonPanel, setYonPanel] = useState(() => window.matchMedia('(min-width: 700px)').matches)
   useEffect(() => {
-    const m = window.matchMedia('(min-width: 1200px)'); const h = (e) => setKengPanel(e.matches)
+    const m = window.matchMedia('(min-width: 700px)'); const h = (e) => setYonPanel(e.matches)
     m.addEventListener('change', h)
     return () => m.removeEventListener('change', h)
   }, [])
@@ -330,11 +333,12 @@ export default function App() {
     kassa: { joriy: kassaBolim, tanla: setKassaBolim, royxat: kassaRoyxat },
     hisobotlar: { joriy: hisobotlarBolim, tanla: setHisobotlarBolim, royxat: HISOBOT_ROYXAT },
   }[sahifa]
-  // Keng ekranda (≥1200) ko'p bo'limli sahifalarning ichki bo'limlari Sozlama kabi chap panelda (foydalanuvchi so'rovi, 2026-11-10):
-  // Kassa, Hisobotlar, Liboslar. Zakazlar va Mijozlar (2 tadan) — tepada tab: sotuvchi ular orasida bir bosishda o'tadi.
-  // «‹ Asosiy» — asosiy menyu (asosiyMenyu); boshqa bo'limga o'tilganda yana avvalgidek. Torroqda — tepadagi tablar.
+  // Chap panelli ekranda (≥700) ko'p bo'limli sahifalarning ichki bo'limlari Sozlama kabi chap panelda (foydalanuvchi so'rovi,
+  // 2026-11-10; planshetda ham — 2026-12-05): Kassa, Hisobotlar, Liboslar. Zakazlar va Mijozlar (2 tadan) — tepada tab: sotuvchi
+  // ular orasida bir bosishda o'tadi. «‹ Asosiy» — asosiy menyu (asosiyMenyu); boshqa bo'limga o'tilganda yana avvalgidek.
+  // Telefonda — tepadagi tablar.
   const LIBOS_IKON = { liboslar: 'katalog', aksessuarlar: 'yorliq', sanoq: 'bajarildi', yetkazib: 'bino' }
-  const yonBolimlar = kengPanel ? {
+  const yonBolimlar = yonPanel ? {
     kassa: { nomi: 'Kassa', royxat: kassaRoyxat, joriy: kassaBolim, tanla: setKassaBolim },
     ...(rahbar ? { hisobotlar: { nomi: 'Hisobotlar', royxat: HISOBOT_ROYXAT, joriy: hisobotlarBolim, tanla: setHisobotlarBolim } } : {}),
     katalog: { nomi: 'Liboslar', royxat: ichki?.royxat.map(([id, nomi]) => [id, nomi, LIBOS_IKON[id]]), joriy: katalogBolim, tanla: setKatalogBolim },
@@ -344,6 +348,15 @@ export default function App() {
   // «‹ Asosiy» bosilganda chap panelda asosiy menyu; tepadagi tablar baribir chiqmaydi (eski ko'rinish aralashmasin) —
   // asosiy menyudagi shu bo'lim (masalan, Liboslar) qayta bosilsa, ro'yxat qaytadi (Sozlama bilan bir xil)
   const navTekis = yonda && !menyu && !asosiyMenyu ? yonda : null
+  // Sozlama menyusi chap panelda (rahbar, chap panelli ekran)
+  const sozlamaYonda = sahifa === 'sozlamalar' && rahbar && yonPanel
+  // Bo'lim menyusi chap panelda (≥700) — Sozlama sahifasidagi ro'yxat ustuni va ☰ menyu shunda chiqmaydi, mazmun butun enda
+  // («‹ Asosiy» bosilganda ham): CSS `.ilova[data-yon]`
+  const yonBolim = Boolean(yonda || sozlamaYonda)
+  // Bo'lim tablari chap panelda bo'lsa (≥700) bo'limning asosiy tugmasi (BoshAmal: «Libos qo'shish», eksport…) alohida qator
+  // egallamaydi — sarlavha ostidagi xulosa qatorining o'ng chetida turadi (egasi, 2026-12-05: «Hali ham kamchiliklar bor» —
+  // tugma o'z qatorida yolg'iz turardi). Telefonda va tablari tepada qolgan sahifalarda — avvalgidek tablar qatorida
+  const amalTepada = Boolean(yonda)
   // Telefon «Profil» sahifasi (maket): pastki panelda yo'q bo'limlar shu yerdan ochiladi — ular ochiq turganda ham «Profil» belgilanadi
   const profilBolimlari = bolimlar.filter(([k]) => k !== 'bosh' && k !== 'zakazlar' && !(k === 'kassa' && pulOladi) && !(k === 'mijozlar' && !pulOladi))
   const profilda = sahifa === 'profil' || profilBolimlari.some(([k]) => k === sahifa)
@@ -430,7 +443,7 @@ export default function App() {
   const rasmOchir = () => profilRasmOchir().then(rasmniYangila).catch((e) => { throw new Error(xatoMatni(e)) })
 
   return (
-    <div className="ilova" data-nav={navRejim || undefined}>
+    <div className="ilova" data-nav={navRejim || undefined} data-yon={yonBolim ? 'bolim' : undefined}>
       {/* Klaviatura va ekran o'quvchi: menyuni har safar bosib o'tmasdan mazmunga o'tish (WCAG 2.4.1) */}
       <a className="mazmunga-otish" href="#asosiy-mazmun" onClick={(e) => { e.preventDefault(); document.getElementById('asosiy-mazmun')?.focus() }}>Asosiy mazmunga o'tish</a>
       <SahifaNomi nom={sahifa === 'bosh' ? (rahbar ? 'Dashboard' : 'Bosh sahifa') : (typeof panelNomi === 'string' ? panelNomi : Object.fromEntries(bolimlar)[sahifa])} />
@@ -466,7 +479,8 @@ export default function App() {
           onBolim={xabargaOt} onChiqish={chiqish} onRasm={rasmYukla} onRasmOchir={rasmOchir} onKassa={() => setSahifa('kassa:hisobot')}
           onQidir={(q) => { setQidiruv({ q, n: Date.now() }); setZakazlarBolim('royxat'); setSahifa('zakazlar') }}
           onFilialOzgardi={() => setFilialKalit((k) => k + 1)} dashbord={sahifa === 'bosh' && rahbar} shapkaJoy={shapkaTugmaJoy}
-          amal={<div className="ustki-nom-amal" ref={setNomAmalJoy} />} asbob={<div className="ustki-asbob" ref={setAsbobJoy} />} />
+          amal={<><div className="ustki-nom-amal" ref={setNomAmalJoy} />{amalTepada && <div className="bolim-amal" ref={setAmalJoy} />}</>}
+          asbob={<div className="ustki-asbob" ref={setAsbobJoy} />} />
         {!onlayn && <section className="oflayn-qatlam" aria-label="Saqlangan ma'lumot"><Oflayn /></section>}
         {/* Kanvas: tablar chapda, bo'limning asosiy tugmasi o'ngda (sahifa BoshAmal bilan qo'yadi) */}
         <div className="bolim-qator">
@@ -478,7 +492,7 @@ export default function App() {
               ))}
             </div>
           )}
-          <div className="bolim-amal" ref={setAmalJoy} />
+          {!amalTepada && <div className="bolim-amal" ref={setAmalJoy} />}
         </div>
         {sahifa === 'zakazlar' && zakazlarBolim === 'bandlik' && !zakazId && (
           <BoshAmal><button type="button" className="bosh-tugma" disabled={faqatKorish} title={faqatKorish ? YOPIQ_SABAB : undefined}
@@ -580,12 +594,12 @@ export default function App() {
                 <button key={id} type="button" role="tab" aria-selected={navTekis.joriy === id} className={navTekis.joriy === id ? 'faol' : undefined}
                   disabled={faqatKorish && id === 'yangi'} title={faqatKorish && id === 'yangi' ? YOPIQ_SABAB : undefined}
                   onClick={() => { navTekis.tanla(id); window.scrollTo(0, 0) }}>
-                  <NavIkona nom={ikon || 'doira'} /><span className="nav-nom">{nomi}</span>
+                  <NavIkona nom={ikon || 'doira'} /><span className="nav-nom">{bogin(nomi)}</span>
                 </button>
               ))}
             </div>
           </div>
-        ) : sahifa === 'sozlamalar' && rahbar && kengPanel && !menyu && !asosiyMenyu ? (
+        ) : sozlamaYonda && !menyu && !asosiyMenyu ? (
           <div className="nav-asosiy nav-sozlama">
             {/* Sozlama ikki bosqichli (egasi, 2026-12-03): umumiy ko'rinishda — «‹ Asosiy» va guruhlar; guruh ochilganda
                 «‹ Asosiy» o'rnida Sozlamalar'ning «‹ Sozlama» tugmasi turadi (ikki qaytish tugmasi ustma-ust chiqmasin) */}

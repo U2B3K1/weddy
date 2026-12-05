@@ -11,6 +11,7 @@ import Tasdiq from '../components/Tasdiq'
 import { BoshAmal, SozlamaYon } from '../components/BoshJoy'
 import { Almash, BelgiKarta, Qadam, RadioKarta, SPanel, SQator, Yorliq } from '../components/SozlamaUI'
 import { ESKI_BOLIM, GURUHLAR, SOZLAMA_BOLIMLAR, sozlamaQidir } from './sozlamaBolimlari'
+import { bogin } from '../nomlar'
 import { filiallar, filialOzgartir, filialQosh, guruhla, qurilmaFilial, qurilmalar, qurilmaOchirish, qurilmaTasdiq, salonParol, salonRekvizit, salonRekvizitSaqla, smsJurnali, sozlamalar, sozlamaSaqla, telefonMatni, xatoMatni, xodimlarBoshqaruv, xodimOzgartir, xodimQosh, xodimTelegramUlash, yordamBekor, yordamBer, yordamRuxsati } from '../api'
 
 // GET /sozlamalar/ javobidagi faqat o'qiladigan belgilar (integratsiyalardan) saqlashga yuborilmaydi
@@ -685,7 +686,7 @@ function BolimRoyxati({ bolim, guruh, onTanla, diqqat }) {
           const ichida = SOZLAMA_BOLIMLAR.filter((b) => b.guruh === g)
           return (
             <button key={g} type="button" onClick={() => onTanla(PANEL_TARTIBI[g]?.flat()[0] || ichida[0].id)}>
-              <NavIkona nom={ikon} /><span>{g}</span>
+              <NavIkona nom={ikon} /><span>{bogin(g)}</span>
               {ichida.some((b) => diqqat?.has(b.id)) && <i className="soz-nuqta" aria-hidden="true" title="e'tibor kerak" />}
             </button>
           )
@@ -706,7 +707,7 @@ function BolimRoyxati({ bolim, guruh, onTanla, diqqat }) {
         {ichida.map((b) => (
           <button key={b.id} type="button" className={b.id === bolim ? 'faol' : undefined}
             aria-current={b.id === bolim ? 'page' : undefined} onClick={() => onTanla(b.id)}>
-            <NavIkona nom={b.ikon} /><span>{b.nomi}</span>
+            <NavIkona nom={b.ikon} /><span>{bogin(b.nomi)}</span>
             {diqqat?.has(b.id) && <i className="soz-nuqta" aria-hidden="true" title="e'tibor kerak" />}
           </button>
         ))}

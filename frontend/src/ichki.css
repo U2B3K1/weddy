@@ -1067,14 +1067,7 @@ label > input, label > select { color: var(--oq); }
 /* Keng ekranda sozlama bo'limlari chap panelda — sahifa ichida faqat mazmun */
 @media (min-width: 700px) { .sozlama-joy { display: block; } }
 :where(.ilova) .pastki button.nav-orqaga { color: var(--oq); margin-bottom: var(--o-1); }
-/* Planshet: Sozlama rejimida 80px ikonka paneli 240px matnli panelga kengayadi — uzun nomlar bo'linmaydi */
-@media (min-width: 700px) and (max-width: 1199px) {
-  .ilova:has(.nav-sozlama) { padding-left: 240px; }
-  .pastki:has(.nav-sozlama) { width: 240px; padding: 12px; }
-  .pastki:has(.nav-sozlama) button { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 var(--o-3); text-align: left; line-height: 1.3; border-radius: var(--r-1); }
-  .pastki:has(.nav-sozlama) .nav-brend { justify-content: flex-start; padding: 4px 8px 14px; }
-  .pastki:has(.nav-sozlama) .nav-brend-matn { display: flex; }
-}
+/* Planshetda bo'lim menyusi ixcham 80 px'lik panelning o'zida ochiladi (belgi ustida, nomi ostida) — yangi-dizayn.css (2026-12-05) */
 
 /* Hisobot: keng ekranda bo'limlar chap panelda — tepadagi segment faqat telefonda */
 @media (min-width: 700px) { .ichki-segment.faqat-telefon { display: none; } }

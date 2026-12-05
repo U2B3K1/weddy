@@ -255,3 +255,48 @@ class QabulFarqiTests(Base):
         topshiriqni_qabul(salon=self.salon, xodim=self.rahbar, topshirish=t, summa=790_000)
         s.refresh_from_db()
         self.assertEqual((s.fakt_qoldiq, s.farq), (790_000, -10_000))
+
+
+class RahbarOziOladiTests(Base):
+    """Rahbar kassada o'zi ishlasa, naqdni o'zi oladi (egasi, 2026-12-05): chiqim darhol, tasdiq va Telegram so'rovi yo'q —
+    aks holda olgan puli smena yopilganda kamomad, uyga olib ketgani esa ertasi kuni «seyf farqi» bo'lib chiqardi."""
+
+    def rahbar_smenasi(self, tushum):
+        self.smena = smena_ochish(salon=self.salon, xodim=self.rahbar, boshlangich_qoldiq=0)
+        self.tolov(self.rahbar, T.AVANS, tushum, zakaz=self.zakaz(self.malika))
+
+    def test_inkassatsiyada_ozi_oladi_kamomad_chiqmaydi(self):
+        self.rahbar_smenasi(1_000_000)
+        t = inkassatsiya(salon=self.salon, xodim=self.rahbar, rahbar=self.rahbar, summa=600_000)
+        self.assertEqual((t.holat, t.qabul_summa), (KassaTopshirish.Holat.QABUL, 600_000))
+        self.assertEqual((t.tolov.tur, t.tolov.summa, t.tolov.izoh), (T.INKASSATSIYA, 600_000, "Rahbar kassadan o'zi oldi"))
+        self.assertFalse(Xabar.objects.filter(tur='kassa_topshirish').exists())  # o'ziga so'rov yuborilmaydi
+        self.assertEqual(xodim_qoldigi(self.smena, self.rahbar), 400_000)
+        self.assertEqual(smena_yopish(salon=self.salon, xodim=self.rahbar, fakt_qoldiq=400_000).farq, 0)
+
+    def test_yopishda_ozi_oladi_ertasi_seyf_farqi_yoq(self):
+        self.rahbar_smenasi(800_000)
+        s = smena_yopish(salon=self.salon, xodim=self.rahbar, fakt_qoldiq=800_000, rahbar=self.rahbar)
+        self.assertEqual((s.farq, s.seyfda), (0, 0))
+        t = KassaTopshirish.objects.get(smena=s)
+        self.assertEqual((t.holat, t.smena_yopishda, t.rahbarga), (KassaTopshirish.Holat.QABUL, True, True))
+        self.assertFalse(Xabar.objects.filter(tur='kassa_topshirish').exists())
+        smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=0)  # ertasi kuni seyf bo'sh — to'g'ri
+        self.assertFalse(Xabar.objects.filter(tur='seyf_farqi').exists())
+
+    def test_sotuvchi_ozini_tanlay_olmaydi(self):
+        self.ikkovi()
+        with self.assertRaisesMessage(KassaXatosi, "o'zingizga"):
+            inkassatsiya(salon=self.salon, xodim=self.malika, rahbar=self.malika, summa=100_000)
+        smena_chiqish(salon=self.salon, xodim=self.dilnoza, sanalgan_summa=700_000, kimga=self.rahbar)
+        with self.assertRaisesMessage(KassaXatosi, "o'zingizga"):
+            smena_yopish(salon=self.salon, xodim=self.malika, fakt_qoldiq=1_500_000, rahbar=self.malika)
+
+    def test_api(self):
+        self.rahbar_smenasi(1_000_000)
+        r = api(self.rahbar)
+        self.assertEqual(r.get('/api/kassa/smena/').data['ozim'], {'id': self.rahbar.id, 'ism': 'Rahbar'})
+        self.assertIsNone(api(self.malika).get('/api/kassa/smena/').data['ozim'])
+        j = r.post('/api/kassa/inkassatsiya/', {'summa': 300_000, 'rahbar': self.rahbar.id}, format='json')
+        self.assertEqual((j.status_code, j.data['holat'], j.data['ozi']), (201, 'qabul', True))
+        self.assertEqual(r.get('/api/kassa/smena/').data['mening_hisobim'], 700_000)

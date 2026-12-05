@@ -107,6 +107,19 @@ class ChegirmaTests(ChegirmaBase):
         with self.assertRaises(ChegirmaXatosi):
             self.sora(foiz=10)
 
+    def test_rahbar_ozi_bersa_darhol_qollanadi(self):
+        """Rahbar o'z profilida ishlasa — o'zi tasdiqlovchi: so'rov o'ziga bormaydi, zakaz kutmaydi (egasi, 2026-12-05)."""
+        from apps.notify.models import Xabar
+        smena_ochish(salon=self.salon, xodim=self.rahbar, boshlangich_qoldiq=0)
+        s = chegirma_sorash(salon=self.salon, xodim=self.rahbar, zakaz=self.zakaz, sabab='doimiy_mijoz', summa=200_000)
+        self.zakaz.refresh_from_db()
+        self.assertEqual((s.holat, s.rahbar, s.tasdiqlangan_summa), (ChegirmaSorovi.Holat.TASDIQLANDI, self.rahbar, 200_000))
+        self.assertEqual((self.zakaz.holat, self.zakaz.jami), (Zakaz.Holat.VAQTINCHALIK, 2_000_000))
+        self.assertFalse(Xabar.objects.filter(tur='chegirma_sorovi').exists())
+        self.assertEqual(list(self.zakaz.tarix.values_list('harakat', flat=True).filter(harakat__startswith='chegirma')),
+                         ['chegirma_qarori'])
+        tolov_qabul(salon=self.salon, xodim=self.rahbar, tur=Tolov.Tur.AVANS, summa=500_000, zakaz=self.zakaz)
+
     def test_tasdiq_kutilganda_avans_olinmaydi(self):
         smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=0)
         self.sora(foiz=10)
@@ -148,6 +161,12 @@ class ChegirmaAPITests(ChegirmaBase):
         self.assertEqual((r.status_code, r.json()['tasdiqlangan_summa']), (200, 110_000))
         self.zakaz.refresh_from_db()
         self.assertEqual(self.zakaz.jami, 2_090_000)
+
+    def test_rahbar_chegirmasi_api(self):
+        r = self.api(self.rahbar).post(f'/api/zakazlar/{self.zakaz.id}/chegirma/', {'summa': 100_000, 'sabab': 'boshqa'},
+                                       format='json')
+        self.assertEqual((r.status_code, r.json()['zakaz']['holat'], r.json()['zakaz']['jami']), (201, 'vaqtinchalik', 2_100_000))
+        self.assertEqual(self.api(self.rahbar).get('/api/chegirma-sorovlari/').json(), [])
 
     def test_tayyor_chegirma_api(self):
         t = TayyorChegirma.objects.create(salon=self.salon, nomi='5%', foiz=5)
