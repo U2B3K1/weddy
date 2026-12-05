@@ -458,6 +458,8 @@ label > input, label > select { color: var(--oq); }
 @media (max-width: 479px) { .kirish-panel { padding: 24px 16px; } }
 
 /* ---------- Kirish foni: bosh sahifadagi (reklama-qasr.css) kabi — siyoh qatlam, ko'k tusli xira saroy, gumbazdan tushadigan nur ---------- */
+/* 2026-12-05: bu blok ishlamaydi — yangi-dizayn.css dagi «Fon» bloki ustidan yozadi (kirish ekranlari ham ilovadagi iliq fonda);
+   ichki.css tozalashda o'chiriladi */
 .platforma-fon.nurli { background: #05070c; }
 .platforma-fon.nurli img { filter: saturate(.7) brightness(.9); opacity: .55; transform: none; }
 .pf-siyoh {

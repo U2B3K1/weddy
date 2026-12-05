@@ -199,7 +199,8 @@ sudo -u libosa crontab -l    # tekshirish
 
 ```bash
 cd /var/www/libosa
-sudo -u libosa git pull
+sudo -u libosa git pull origin Ndiz   # ish shoxi — Ndiz; server `master` da (3-bo'lim), oddiy `git pull` faqat origin/master ni
+                                      # tortadi va «Already up to date» deydi (2026-12-04 da shunday bo'ldi; 12-05 dan shu buyruq)
 sudo -u libosa venv/bin/pip install --upgrade pip          # o'rnatuvchining o'zi ham zaifliksiz bo'lsin
 sudo -u libosa venv/bin/pip install -r backend/requirements.txt
 cd backend
@@ -214,7 +215,7 @@ sudo systemctl restart libosa.service libosa-telegram.service
 Bir buyruq bilan (root sifatida):
 
 ```bash
-cd /var/www/libosa && sudo -u libosa git pull && \
+cd /var/www/libosa && sudo -u libosa git pull origin Ndiz && \
 sudo -u libosa venv/bin/pip install --upgrade pip && \
 sudo -u libosa venv/bin/pip install -r backend/requirements.txt && \
 cd backend && sudo -u libosa ../venv/bin/python manage.py migrate && \

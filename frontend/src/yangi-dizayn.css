@@ -5,7 +5,8 @@
    sarlavha — Cormorant Garamond 600, matn — Manrope, katta raqamlar — Manrope 800. Kirish va reklama sahifalariga tegmaydi (hammasi .ilova ichida). */
 
 /* ---------- Tokenlar ---------- */
-/* .kirish — salon, xodim, PIN va platforma kirish ekranlari (.ilova dan tashqarida): shrift va ranglar bir xil bo'lsin */
+/* .kirish — salon, xodim, PIN va platforma kirish ekranlari (.ilova dan tashqarida): shrift va ranglar bir xil bo'lsin.
+   Fon va blok ranglari — Dashboard'dagi to'q iliq mavzu, ilovada ham, kirish ekranlarida ham (egasi, 2026-12-05) */
 :is(.ilova, .kirish, .kirish-orqaga) {
   --sans: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --serif: 'Cormorant Garamond', Georgia, serif;
@@ -14,24 +15,21 @@
   --oq: #F5F2EE; --matn: #F5F2EE; --matn-2: #C9CCD4; --matn-yorug: #D4D7DE; /* ikkinchi darajali, lekin o'qilishi muhim matn (35 joyda qo'lda yozilgan edi) */ --matn-3: #B7BAC5;   /* shisha ustida ≥4.5:1 */
   --yaxshi: #62D4A3; --xavf: #F08089; --ogoh: #F2C46D; --ber: #79A9F2;
   --h-bron: #62D4A3; --h-vaqt: #F2C46D; --h-berildi: #79A9F2; --h-qarz: #F08089;
-  --fon: #0D1320; --fon-chuqur: rgba(8, 11, 18, .30);
-  --yuza-1: rgba(14, 19, 30, .42); --yuza-2: rgba(255, 255, 255, .05); --yuza-3: rgba(255, 255, 255, .09);
+  --fon: #0E0A07; --fon-chuqur: rgba(18, 11, 8, .30);
+  --yuza-1: rgba(30, 22, 15, .50); --yuza-2: rgba(255, 255, 255, .05); --yuza-3: rgba(255, 255, 255, .09);
   --tilla-xira: rgba(243, 191, 112, .14);
   --sh-chet: rgba(236, 190, 120, .42);
   --sh-yalt: linear-gradient(150deg, rgba(255, 255, 255, .15), rgba(255, 255, 255, .05) 34%, rgba(255, 255, 255, .015) 68%);
-  --sh-filtr: blur(10px) saturate(150%) brightness(.8);
-  --maydon-fon: rgba(8, 11, 18, .30); --maydon-fokus: rgba(8, 11, 18, .40);   /* kiritish maydoni foni (kirish ekranlarida — ko'k) */
+  --sh-filtr: blur(14px) saturate(130%);
+  --maydon-fon: rgba(18, 11, 8, .30); --maydon-fokus: rgba(18, 11, 8, .40);   /* kiritish maydoni foni */
   --sh-soya: inset 0 1px 0 rgba(255, 255, 255, .22), inset 1px 0 0 rgba(255, 255, 255, .07), inset 0 -1px 0 rgba(243, 191, 112, .10), 0 14px 34px rgba(0, 0, 0, .34);
   font-family: var(--sans);
 }
-/* Ilova ichidagi mavzu — Dashboard'dagi to'q iliq ranglar, barcha sahifalarda va telefonda ham (egasi, 2026-12-05: «Dashboarddagi
-   ranglarni boshqa sahifalar uchun ham qo'lla»; avval faqat Dashboard'da edi — `:has(.dm)`). Kirish ekranlari (.kirish) — yuqoridagi
-   asosiy qiymatlarda. Telefonning iliq bloki (`max-width: 699px`) faqat chet, yaltirash va `--fon-chuqur` ni o'zgartiradi */
-.ilova {
-  position: relative;
-  --fon: #0E0A07; --fon-chuqur: rgba(18, 11, 8, .30); --yuza-1: rgba(30, 22, 15, .50); --sh-filtr: blur(14px) saturate(130%);
-  --maydon-fon: rgba(18, 11, 8, .30); --maydon-fokus: rgba(18, 11, 8, .40);
-}
+/* Mavzu — Dashboard'dagi to'q iliq ranglar: barcha sahifalarda va telefonda (egasi, 2026-12-05: «Dashboarddagi ranglarni boshqa
+   sahifalar uchun ham qo'lla»; avval faqat Dashboard'da edi — `:has(.dm)`), kirish ekranlarida ham (o'sha kuni: «ha o'tkazib qo'y»;
+   avval to'q ko'k edi). Tokenlar — yuqoridagi umumiy blokda. Telefonning iliq bloki (`max-width: 699px`) ilovada faqat chet,
+   yaltirash va `--fon-chuqur` ni o'zgartiradi */
+.ilova { position: relative; }
 /* Cormorant'ning eski uslubdagi (sakrab turadigan) raqamlari o'rniga bir tekis raqamlar.
    !important: ichki.css dagi `font:` qisqa yozuvi font-feature-settings ni qayta tiklaydi (meros ishlamaydi). Manrope'ga ta'sir qilmaydi. */
 .ilova, .ilova *, .kirish, .kirish * { font-feature-settings: "lnum" 1 !important; }
@@ -42,34 +40,37 @@
    Android'da manzil qatori yashirinib-chiqqanda fon o'lchami o'zgarmaydi.
    Ranglar — Dashboard'dagi to'q iliq mavzu, barcha sahifalarda (egasi, 2026-12-05; to'q fon — 2026-12-03, maketdagidek): saroy surati
    xira va kontrastli — gumbaz va ustunlar bilinadi, lekin yorug'lik (luma) tepada ~35–40, maketda 33–43; yaltirashni tilla urg'ular
-   beradi. Zal aksi (`.pf-nur`) oddiy qatlam: ichki.css dagi `screen` aralashmasi o'rta qismni yoritib yuborardi ---------- */
-.ilova > .platforma-fon.nurli {
+   beradi. Zal aksi (`.pf-nur`) oddiy qatlam: ichki.css dagi `screen` aralashmasi o'rta qismni yoritib yuborardi.
+   Kirish ekranlarida ham shu fon (2026-12-05; avval ichki.css dagi ko'k fon va gumbazdan tushadigan nur) — kirgandan keyin fon
+   o'zgarmaydi. Selektorda `.ilova >` yo'q: kirishda fon .ilova dan tashqarida ---------- */
+.platforma-fon.nurli {
   position: fixed; inset: 0 0 auto; height: 100vh; height: 100lvh; z-index: -1;
   background:
     radial-gradient(460px 340px at 12% 62%, rgba(243, 191, 112, .14), transparent 70%) 0 0 / 100% 760px repeat-y,
     radial-gradient(380px 300px at 92% 30%, rgba(214, 150, 70, .10), transparent 70%) 0 0 / 100% 760px repeat-y,
     #0E0A07;
 }
-.ilova > .platforma-fon.nurli img {
+.platforma-fon.nurli img {
   inset: -40px 0 auto 0; width: 100%; height: auto; min-height: 460px; aspect-ratio: 1280 / 714; object-fit: cover; object-position: 50% 0;
   opacity: 1; filter: brightness(.34) contrast(1.15) saturate(1.1); transform: none;
   -webkit-mask-image: linear-gradient(#000 76%, transparent 96%); mask-image: linear-gradient(#000 76%, transparent 96%);
 }
 /* sal qoraytirish + iliq tus (suratning o'zi tugaydigan joyda yumshoq so'nadi) */
-.ilova > .platforma-fon.nurli .pf-siyoh {
-  inset: 0 0 auto 0; height: 760px;
+.platforma-fon.nurli .pf-siyoh {
+  position: absolute; inset: 0 0 auto 0; height: 760px;
   background:
     linear-gradient(180deg, transparent 0, rgba(14, 10, 7, .12) 220px, rgba(14, 10, 7, .28) 420px, rgba(14, 10, 7, .45) 620px, transparent 760px),
     linear-gradient(rgba(80, 50, 20, .10), rgba(80, 50, 20, .10));
   -webkit-mask-image: linear-gradient(#000 600px, transparent 760px); mask-image: linear-gradient(#000 600px, transparent 760px);
 }
-.ilova > .platforma-fon.nurli .pf-siyoh::after { display: none; }
-/* zal aksi (ko'zgudagidek, to'q) — baland ekranda pastki qism ham bo'sh qolmasin */
-.ilova > .platforma-fon.nurli .pf-nur {
-  inset: 560px 0 auto 0; height: 690px; animation: none; transform: scaleY(-1); mix-blend-mode: normal;
+.platforma-fon.nurli .pf-siyoh::after { display: none; }
+/* zal aksi (ko'zgudagidek, to'q) — baland ekranda pastki qism ham bo'sh qolmasin. Balandligi suratning o'zi (eniga qarab),
+   so'nishi foizda: tor ekranda (planshet, telefon) surat 690px dan oldin tugab, pastda keskin chiziq qolardi (2026-12-05) */
+.platforma-fon.nurli .pf-nur {
+  position: absolute; inset: 560px 0 auto 0; height: auto; aspect-ratio: 1280 / 714; animation: none; transform: scaleY(-1); mix-blend-mode: normal;
   background: linear-gradient(rgba(14, 10, 7, .76), rgba(14, 10, 7, .76)), url(/kelinlar/saroy.jpg) center bottom / 100% auto no-repeat;
-  -webkit-mask-image: linear-gradient(to top, transparent 0, #000 110px, #000 520px, transparent 690px);
-  mask-image: linear-gradient(to top, transparent 0, #000 110px, #000 520px, transparent 690px);
+  -webkit-mask-image: linear-gradient(to top, transparent 0, #000 16%, #000 75%, transparent 100%);
+  mask-image: linear-gradient(to top, transparent 0, #000 16%, #000 75%, transparent 100%);
 }
 
 /* ---------- Shisha bloklar ---------- */
@@ -268,7 +269,7 @@
   .ilova .ichki-segment { width: auto; }
   .ilova .dash-kpi-karta .kpi-matn { width: 100%; min-width: 0; }   /* uzun izoh kartadan chiqib ketmasin (oldingi nuqson) */
 }
-@media (prefers-reduced-motion: reduce) { .ilova > .platforma-fon.nurli .pf-nur { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .platforma-fon.nurli .pf-nur { animation: none; } }
 
 /* =================== 2-bosqich: Dashboard va Kassa «To'lov qabul» (kanvas: MainShisha, KassaShisha) =================== */
 
@@ -2121,9 +2122,9 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .kirish button[type="submit"] { min-height: 52px; border: 1px solid #FFD494; border-radius: 999px; background: linear-gradient(120deg, #F9C97A, #E8AD5C);
   color: #171717; font: 700 16px/1 var(--sans); box-shadow: 0 10px 26px -12px rgba(243, 191, 112, .8); }
 .kirish button[type="submit"]:disabled { opacity: .45; box-shadow: none; }
-.kirish .pin-tugma { border: 1px solid rgba(243, 191, 112, .4); background: rgba(8, 11, 18, .3); color: var(--oq); font: 600 24px/1 var(--sans); }
+.kirish .pin-tugma { border: 1px solid rgba(243, 191, 112, .4); background: rgba(18, 11, 8, .3); color: var(--oq); font: 600 24px/1 var(--sans); }
 .kirish .pin-tugma:hover:not(:disabled) { border-color: var(--tilla); background: rgba(243, 191, 112, .1); }
-.kirish .xodim-karta { border-color: rgba(255, 255, 255, .14); background: rgba(8, 11, 18, .3); font-weight: 700; }
+.kirish .xodim-karta { border-color: rgba(255, 255, 255, .14); background: rgba(18, 11, 8, .3); font-weight: 700; }
 .kirish .xodim-karta:hover { border-color: var(--tilla); }
 .kirish-orqaga { border-radius: 999px; font-size: 14px; font-weight: 600; }
 
@@ -2253,7 +2254,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
     --sh-chet: rgba(226, 190, 132, .46);
     --sh-yalt: linear-gradient(150deg, rgba(255, 240, 215, .10), rgba(255, 240, 215, .03) 40%, rgba(255, 240, 215, .01) 70%);
   }
-  .ilova > .platforma-fon.nurli img { min-height: 560px; }
+  .platforma-fon.nurli img { min-height: 560px; }
 
   .tb { display: flex; flex-direction: column; gap: 12px; }
   /* tablar: bitta shisha tasma, faoli — tilla */
