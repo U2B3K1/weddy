@@ -2,7 +2,7 @@
    Uslub EZAZ brendbukidan: tilla #CC9866 va to'q ko'k #2F496E, sarlavhalar Casagrande Deco (litsenziya olinguncha Forum), matn Manrope.
    Fon va zarracha shakllari .rk-sahna tuvalida (WebGL), bosh kadr ortida .rk-video; bu yerda matn sahnalari va ularning harakati. */
 .rk {
-  --tilla: #e4c196; --tilla-toq: #cc9866; --kok: #2f496e; --siyoh: #0e1a2b; --oq: #fbf6ee; --xira: rgba(251, 246, 238, .82);
+  --tilla: #e4c196; --tilla-toq: #cc9866; --kok: #2f496e; --siyoh: #0e1a2b; --jigar: #241c17; --tilla-och: #f3e2c6; --oq: #fbf6ee; --xira: rgba(251, 246, 238, .82);
   --shisha: rgba(14, 26, 43, .34); --shisha-chet: rgba(255, 255, 255, .26);
   --serif: 'Casagrande Deco', 'Forum', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --kursiv: 'Cormorant Garamond', 'Iowan Old Style', Georgia, serif;
@@ -86,28 +86,37 @@
 .rk-ovozli i:nth-child(3) { animation-delay: .4s; }
 @keyframes rk-ovoz { 0%, 100% { height: 4px; } 50% { height: 18px; } }
 @keyframes rk-ovoz-kichik { 0%, 100% { height: 3px; } 50% { height: 14px; } }
+/* Menyu ochiq: shapka tugmalari ham menyuning iliq rangida — tilla-krem, yozuv jigarrang (egasi, 2026-12-05). Boshqa sahnalarda
+   krem qoladi: 3-sahnaning yaxlit tilla fonida tilla tugma ko'rinmay qolardi. -toq — .rk-pill dan keyin (ikkala klass ham bor) */
+.rk-menyuli .rk-pill, .rk-menyuli .rk-dumaloq { background: linear-gradient(110deg, var(--tilla), var(--tilla-och)); color: var(--jigar); box-shadow: 0 10px 30px -14px rgba(0, 0, 0, .75); }
+.rk-menyuli .rk-pill-toq { background: rgba(36, 28, 23, .72); color: var(--oq); box-shadow: inset 0 0 0 1px rgba(228, 193, 150, .4); }
+.rk-menyuli .rk-dumaloq i { background: var(--jigar); }
 
 /* To'liq ekranli menyu: o'ng yuqoridan doira bo'lib ochiladi, havolalar qatorma-qator ko'tariladi */
-.rk-menyu { position: fixed; inset: 0; z-index: 25; display: flex; flex-direction: column; justify-content: center; padding: 110px var(--chet) 60px; background: var(--siyoh);
+.rk-menyu { position: fixed; inset: 0; z-index: 25; display: flex; flex-direction: column; justify-content: center; padding: 110px var(--chet) 60px; background: var(--jigar);
   clip-path: circle(0 at calc(100% - var(--chet) - 50px) 46px); transition: clip-path .8s cubic-bezier(.7, 0, .2, 1); visibility: hidden; }
 /* Menyu foni — «Imkoniyatlar → Eslatmalar» slaydidagi sharqona ayvon (tilla chizma), xira va sal yumshatilgan;
-   chap tomonda (menyu bandlari turgan joy) qorong'iroq, katta matn o'qilsin */
+   chap tomonda (menyu bandlari turgan joy) qorong'iroq, katta matn o'qilsin.
+   Ranglar ilovaning yangi dizaynidagidek (egasi, 2026-12-05): to'q ko'k o'rniga iliq jigarrang, rasmning ko'k foni sepia bilan
+   iliq tusga o'tadi, o'ng yuqorida (menyu tugmasi tomonda) sal tilla nur */
 .rk-menyu::before { content: ''; position: absolute; inset: -12px; z-index: -1; pointer-events: none;
-  background: 62% 50% / cover no-repeat; opacity: .3; filter: blur(2px) saturate(.9); }
+  background: 62% 50% / cover no-repeat; opacity: .34; filter: blur(2px) sepia(.85) saturate(1.3); }
 /* Rasm (0,5 MB) yuklanish ekrani yopilgandan keyingina so'raladi — birinchi ko'rinish bilan internet talashmaydi */
 .rk-ochiq .rk-menyu::before { background-image: url('/tashvish/fon-7.jpg'); }
 .rk-menyu::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background: linear-gradient(90deg, rgba(14, 26, 43, .82), rgba(14, 26, 43, .35) 55%, rgba(14, 26, 43, .55)); }
+  background: radial-gradient(70vmax 60vmax at 100% 0%, rgba(243, 191, 112, .14), transparent 62%),
+    linear-gradient(90deg, rgba(36, 28, 23, .84), rgba(36, 28, 23, .32) 55%, rgba(36, 28, 23, .52)); }
 .rk-menyuli .rk-menyu { clip-path: circle(150vmax at calc(100% - var(--chet) - 50px) 46px); visibility: visible; }
 .rk-menyu-havolalar { display: flex; flex-direction: column; align-items: flex-start; gap: clamp(4px, 1.2vh, 14px); }
 /* «Kirish» — button, qolganlari havola: yumaloqlik va qalin shrift ham bir xil bo'lsin */
-/* Kesish faqat pastdan (bandlar ostidan chiqib keladi); o'ngda joy bor — kursor borganda yozuv siljiydi, oxirgi harflar kesilmasin */
-.rk-menyu-havolalar a, .rk-menyu-havolalar button { display: block; padding: 0; clip-path: inset(-.3em -1em 0 0); border: 0; border-radius: 0; background: none; color: var(--oq); font-family: var(--serif); font-size: clamp(38px, 8.4vh, 96px); font-weight: 400; line-height: 1.06; text-decoration: none; text-align: left; cursor: pointer; }
+/* Kesish faqat pastdan (bandlar ostidan chiqib keladi); o'ngda joy bor — kursor borganda yozuv siljiydi, oxirgi harflar kesilmasin.
+   O'lcham ekran eniga ham qaraydi (13vw): tor telefonda «Imkoniyatlar» ekrandan chiqib kesilardi (390 px da 71 px edi) */
+.rk-menyu-havolalar a, .rk-menyu-havolalar button { display: block; padding: 0; clip-path: inset(-.3em -1em 0 0); border: 0; border-radius: 0; background: none; color: var(--oq); font-family: var(--serif); font-size: clamp(38px, min(8.4vh, 13vw), 96px); font-weight: 400; line-height: 1.06; text-decoration: none; text-align: left; cursor: pointer; }
 .rk-menyu-havolalar span { display: flex; align-items: baseline; gap: 22px; transform: translateY(110%); transition: transform .8s var(--yumshoq), color .25s ease; }
 .rk-menyuli .rk-menyu-havolalar span { transform: none; transition-delay: calc(var(--i) * 80ms + 250ms), 0s; }
 .rk-menyu-havolalar small { min-width: 34px; font: 700 13px/1 'Manrope', sans-serif; letter-spacing: 2px; color: var(--tilla); }
 .rk-menyu-havolalar a:hover span, .rk-menyu-havolalar button:hover span { color: var(--tilla); transform: translateX(18px); transition-delay: 0s; }
-.rk-menyu-oyoq { margin-top: auto !important; padding-top: 30px; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: var(--xira); opacity: 0; transition: opacity .6s ease .7s; }
+.rk-menyu-oyoq { margin-top: auto !important; padding-top: 30px; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: rgba(228, 193, 150, .8); opacity: 0; transition: opacity .6s ease .7s; }
 .rk-menyuli .rk-menyu-oyoq { opacity: 1; }
 /* O'ng chetdagi yo'l chizig'i: sahifaning qayerida ekanini ko'rsatadi */
 .rk-yol-chizigi { position: fixed; right: 18px; top: 50%; z-index: 15; width: 2px; height: 120px; margin-top: -60px; background: rgba(255, 255, 255, .22); pointer-events: none; }
