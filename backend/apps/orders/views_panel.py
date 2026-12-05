@@ -17,6 +17,7 @@ from rest_framework.views import APIView
 from apps.cash.models import Tolov
 from apps.catalog.models import Libos
 from apps.finance import reports
+from apps.finance.models import Xarajat
 from apps.tenants.permissions import IsRahbar
 
 from .models import Mijoz, Zakaz, ZakazPozitsiya
@@ -84,6 +85,29 @@ def _kunlik_mijozlar(salon, boshi, oxiri, filial):
     q = (Mijoz.objects.filter(zf, salon=salon).annotate(birinchi=Min('zakazlar__yaratilgan'))
          .filter(birinchi__date__range=(boshi, oxiri)))
     return _kunlar(boshi, oxiri, q.values_list('birinchi', flat=True))
+
+
+def _kunlik_faol(salon, boshi, oxiri, zf):
+    """Har kuni qo'shilgan faol mijozlar: davrdagi birinchi ijara zakazi shu kuni ochilgan mijozlar soni. Kunlar yig'indisi
+    `_faol_mijozlar` dagi faol soniga teng — «Faol mijozlar» kartasidagi kichik grafik (yig'ilib boradi) shu raqamga keladi."""
+    q = (Zakaz.objects.filter(salon=salon, holat__in=IJARA_HOLATLARI, yaratilgan__date__range=(boshi, oxiri), **zf)
+         .values('mijoz_id').annotate(b=Min('yaratilgan')))
+    return _kunlar(boshi, oxiri, [r['b'] for r in q])
+
+
+def _kunlik_foyda(salon, boshi, oxiri, filial, kirgan):
+    """Har kungi sof foyda (kassa usuli): kirgan pul − tasdiqlangan xarajatlar − sotuvchi bonusi (qaytarish akti kuni).
+    Kunlar yig'indisi `reports.foyda(...)['sof_foyda']` ga teng — «Daromadlilik» kartasidagi kichik grafik (yig'ilib boradi)
+    izohdagi «sof foyda» raqamiga keladi. `kirgan` — shu davrning `_kunlik_tushum` natijasi (qayta so'ralmaydi)."""
+    kun = list(kirgan)
+    for r in (Xarajat.objects.filter(salon=salon, holat=Xarajat.Holat.TASDIQLANDI, sana__range=(boshi, oxiri),
+                                     **({'filial_id': filial} if filial else {}))
+              .values('sana').annotate(s=Sum('summa'))):
+        kun[(r['sana'] - boshi).days] -= r['s'] or 0
+    for s in reports._bonuslar(salon, boshi, oxiri, filial)['sotuvchilar']:
+        for z in s['zakaz_royxati']:
+            kun[(z['qaytarilgan'] - boshi).days] -= z['bonus']
+    return kun
 
 
 def _faol_mijozlar(salon, boshi, oxiri, zf):
@@ -259,6 +283,9 @@ class DashbordPanelView(APIView):
                          'kunlar': _kunlik_mijozlar(salon, boshi, bugun, filial),
                          'faol': faol_m, 'faol_oldingi': faol_old, 'faol_foiz': _foiz(faol_m, faol_old), 'qaytgan': qaytgan_m,
                          'faol_yangi': faol_m - qaytgan_m,  # faol mijozlardan shu davrda birinchi marta ijaraga olganlar
+                         # kartadagi kichik grafik uchun: har kuni qo'shilgan faol mijozlar (yig'indisi — `faol`)
+                         'faol_kunlar': _kunlik_faol(salon, boshi, bugun, zf),
+                         'faol_oldingi_kunlar': _kunlik_faol(salon, oldin_boshi, oldin_oxiri, zf),
                          'ozgarish_foiz': _foiz(yangi_m, oldin_m)},
             'liboslar': {'jami': bosh + mijozda + tozalashda + tamirda, 'bosh': bosh, 'mijozda': mijozda,
                          'tozalashda': tozalashda, 'tamirda': tamirda},
@@ -268,6 +295,9 @@ class DashbordPanelView(APIView):
             # «Daromadlilik»: sof foyda kirgan pulning necha foizi. Maxraj — KPI'dagi kirgan pul (jarima bilan): sof foyda
             # jarimani o'z ichiga oladi, `reports.foyda['rentabellik']` esa jarimasiz tushumga bo'ladi — 100% dan oshib ketardi
             'foyda': {'sof': hozir_f['sof_foyda'], 'oldingi': oldin_f['sof_foyda'],
+                      # kartadagi kichik grafik uchun: har kungi sof foyda (yig'indisi — `sof`)
+                      'kunlar': _kunlik_foyda(salon, boshi, bugun, filial, hozir_kunlar),
+                      'oldingi_kunlar': _kunlik_foyda(salon, oldin_boshi, oldin_oxiri, filial, oldin_kunlar),
                       'rentabellik': round(hozir_f['sof_foyda'] * 100 / hozir_kirdi, 1) if hozir_kirdi > 0 else None,
                       'oldingi_rentabellik': round(oldin_f['sof_foyda'] * 100 / oldin_kirdi, 1) if oldin_kirdi > 0 else None},
             'tuzilma': _tuzilma(salon, boshi, bugun, filial),

@@ -9,6 +9,7 @@ from apps.cash.models import Tolov
 from apps.cash.services import smena_ochish, tolov_qabul
 from apps.catalog.models import Libos
 from apps.finance import reports
+from apps.finance.models import Xarajat
 
 from .models import Zakaz
 from .rental import libos_berish
@@ -90,6 +91,26 @@ class PanelTests(Asos):
         self.assertEqual(r['zakazlar']['soni'], 1)
         self.assertEqual(r['mijozlar']['yangi'], 1)
         self.assertIsNone(r['mijozlar']['ozgarish_foiz'])  # oldingi davrda 0 — foiz ma'nosiz
+
+    def test_karta_grafiklari_kartadagi_raqamga_teng(self):
+        # «Daromadlilik» va «Faol mijozlar» kartalaridagi kichik grafik (egasi, 2026-12-05: «grafigi ishlamayabdi» — chizilmagan
+        # edi): kunlik qatorlar yig'indisi kartadagi sof foyda va faol mijozlar soniga teng
+        self.yangi(self.a, 5, '+998901110021', avans=900_000)
+        z = self.yangi(self.b, 8, '+998901110022', avans=300_000)
+        tolov_qabul(salon=self.salon, xodim=self.malika, tur=Tolov.Tur.JARIMA, summa=50_000, zakaz=z)
+        bugun = timezone.localdate()
+        Xarajat.objects.create(salon=self.salon, sana=bugun - timedelta(days=3), modda='reklama', summa=200_000,
+                               holat=Xarajat.Holat.TASDIQLANDI)
+        Xarajat.objects.create(salon=self.salon, sana=bugun, modda='bino', summa=999_000)  # tasdiqlanmagan — kirmaydi
+        r = self.panel(kun=30).json()
+        f, m = r['foyda'], r['mijozlar']
+        self.assertEqual((len(f['kunlar']), len(f['oldingi_kunlar']), len(m['faol_kunlar'])), (30, 30, 30))
+        self.assertEqual(sum(f['kunlar']), f['sof'])
+        self.assertEqual(f['sof'], reports.foyda(self.salon, bugun - timedelta(days=29), bugun)['sof_foyda'])
+        self.assertEqual((f['kunlar'][-1], f['kunlar'][-4]), (1_250_000, -200_000))
+        self.assertEqual(sum(f['oldingi_kunlar']), f['oldingi'])
+        self.assertEqual((sum(m['faol_kunlar']), m['faol'], m['faol_kunlar'][-1]), (2, 2, 2))
+        self.assertEqual(sum(m['faol_oldingi_kunlar']), m['faol_oldingi'])
 
     def test_ruxsat_va_parametr(self):
         self.assertEqual(self.api().get('/api/dashbord/panel/').status_code, 403)  # sotuvchi

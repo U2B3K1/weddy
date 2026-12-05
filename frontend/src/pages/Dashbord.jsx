@@ -412,6 +412,12 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
     return { qator: q.map((x) => x.summa), oldingi: q.map((x) => x.oldingi) }
   }
   const uchqunZ = uchqun('zakazlar'), uchqunT = uchqun('tushum')
+  // «Daromadlilik» va «Faol mijozlar» kartalarida ham kichik grafik (egasi, 2026-12-05: «grafigi ishlamayabdi» — bu ikki
+  // kartada chizilmagan edi): davr boshidan yig'ilib boruvchi sof foyda (oxiri — izohdagi «sof foyda») va faol mijozlar
+  // soni (oxiri — kartadagi raqam); uzuq chiziq — oldingi davr. Backend eski bo'lsa (qatorlar yo'q) — grafik chiqmaydi
+  const yigilgan = (a) => { let s = 0; return (a || []).map((v) => (s += v)) }
+  const uchqunF = { qator: yigilgan(p.foyda.kunlar), oldingi: yigilgan(p.foyda.oldingi_kunlar) }
+  const uchqunM = { qator: yigilgan(p.mijozlar.faol_kunlar), oldingi: yigilgan(p.mijozlar.faol_oldingi_kunlar) }
   const ren = p.foyda.rentabellik
   const renFarq = ren != null && p.foyda.oldingi_rentabellik != null ? Math.round(ren - p.foyda.oldingi_rentabellik) : null
   const m = p.mijozlar
@@ -449,11 +455,12 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
             onClick={() => onBolim?.('hisobotlar')} />
           <DmKpi ikon="foiz" nom="Daromadlilik" qiymat={ren == null ? '—' : `${Math.round(ren)}%`}
             oz={renFarq != null ? <Ozgarish foiz={renFarq} birlik=" p.p." /> : null}
-            izoh={`sof foyda ${qisqa(p.foyda.sof)}`}
+            izoh={`sof foyda ${qisqa(p.foyda.sof)}`} qator={uchqunF.qator} oldingi={uchqunF.oldingi}
             title={`Sof foyda kirgan pulning necha foizi (oxirgi ${p.kun} kun): ${som(p.foyda.sof)}. Xarajat kiritilmagan bo'lsa 100% ga yaqin chiqadi. Kassa usulida — Hisobotlar → «Oylik foyda».`}
             onClick={() => onBolim?.('hisobotlar:pnl')} />
           <DmKpi ikon="odamlar" nom="Faol mijozlar" qiymat={<SanabChiq n={m.faol} f={String} />}
             oz={<Ozgarish foiz={m.faol_foiz} oldingi={m.faol_oldingi} />} izoh={`${faolYangi} tasi yangi`}
+            qator={uchqunM.qator} oldingi={uchqunM.oldingi}
             title={`Oxirgi ${p.kun} kunda ijara zakazi ochgan mijozlar: ${faolYangi} tasi birinchi marta, ${m.qaytgan} tasi avval ham ijaraga olgan; oldingi ${p.kun} kunda: ${m.faol_oldingi}`}
             onClick={() => onBolim?.('mijozlar')} />
         </div>
