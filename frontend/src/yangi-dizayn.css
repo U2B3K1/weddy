@@ -2,7 +2,7 @@
    Manba: dizayn kanvasi «Shisha — tanlangan uslub» (docs/maket-shablon/project/*Shisha.dc.html), qoidalar — docs/maket-shablon/KELISHUV.md «Shisha».
    ichki.css dan KEYIN yuklanadi va faqat ustidan bosadi — mantiq o'zgarmaydi; orqaga qaytarish: main.jsx dagi importni olib tashlash.
    Asosiy g'oya: bloklar shaffof shisha (asos .42 + blur 10 + orqa fon yorqinligi .8), ortida zal surati, uning aksi va iliq nurlar;
-   bitta shrift — Manrope (sarlavha 700, katta raqamlar 800; 2026-12-06 dan serif yo'q, faqat «LIBOSA» yozuvi va kirish sarlavhasi bezakli). Kirish va reklama sahifalariga tegmaydi (hammasi .ilova ichida). */
+   bitta shrift — Manrope (sarlavha 700, katta raqamlar 800; 2026-12-06 dan serif yo'q, faqat «LIBOSA» yozuvi Forum'da). Kirish va reklama sahifalariga tegmaydi (hammasi .ilova ichida). */
 
 /* ---------- Tokenlar ---------- */
 /* .kirish — salon, xodim, PIN va platforma kirish ekranlari (.ilova dan tashqarida): shrift va ranglar bir xil bo'lsin.
@@ -11,7 +11,6 @@
   --sans: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --serif: var(--sans);   /* 2026-12-06: ish ekranlarida bitta shrift — Manrope; eski serif qoidalari ham shu orqali */
   --kursiv: var(--sans);
-  --bezak: 'Cormorant Garamond', Georgia, serif;   /* faqat kirish ekrani sarlavhasi («Kim kirmoqda?») */
   --tilla: #F3BF70; --tilla-toq: #E8AD5C; --siyoh: #171717;
   --oq: #F5F2EE; --matn: #F5F2EE; --matn-2: #C9CCD4; --matn-yorug: #D4D7DE; /* ikkinchi darajali, lekin o'qilishi muhim matn (35 joyda qo'lda yozilgan edi) */ --matn-3: #B7BAC5;   /* shisha ustida ≥4.5:1 */
   --yaxshi: #62D4A3; --xavf: #F08089; --ogoh: #F2C46D; --ber: #79A9F2;
@@ -2238,8 +2237,9 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
   -webkit-backdrop-filter: var(--sh-filtr); backdrop-filter: var(--sh-filtr);
   box-shadow: var(--sh-soya), 0 30px 80px -30px rgba(0, 0, 0, .6);
 }
-.kirish .kirish-sarlavha { font: 600 26px/1.2 var(--bezak); color: var(--oq); }
-.kirish .kirish-sarlavha em { font: italic 600 28px/1.2 var(--bezak); }
+.kirish .kirish-sarlavha { font: 700 22px/1.25 var(--sans); color: var(--oq); text-wrap: balance; }   /* 2026-12-06: kirish sarlavhasi ham Manrope (avval Cormorant); ikki qatorga tushsa teng bo'linadi */
+@media (max-width: 699px) { .kirish .kirish-sarlavha { font-size: 20px; } }
+.kirish .kirish-sarlavha em { font: inherit; }
 .kirish label { color: var(--matn-2); font-size: 14px; font-weight: 600; }
 .kirish button[type="submit"] { min-height: 52px; border: 1px solid #FFD494; border-radius: 999px; background: linear-gradient(120deg, #F9C97A, #E8AD5C);
   color: #171717; font: 700 16px/1 var(--sans); box-shadow: 0 10px 26px -12px rgba(243, 191, 112, .8); }

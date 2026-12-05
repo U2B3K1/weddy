@@ -433,7 +433,7 @@ label > input, label > select { color: var(--oq); }
 .logo span { font-size: 24px; }
 .kirish-logo { align-self: center; }
 .kirish-sarlavha { margin: 0; text-align: center; font-size: 20px; }
-.kirish-sarlavha em { font-family: var(--bezak, var(--kursiv)); font-style: italic; font-size: 26px; color: var(--tilla); }
+.kirish-sarlavha em { font: inherit; color: var(--tilla); }
 .kirish form, .kirish .xodimlar { gap: 16px; }
 .xodim-kartalar { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }  /* kam xodimda kartalar markazda */
 .xodim-kartalar > .xodim-karta { flex: 0 0 calc((100% - 12px) / 2); }
