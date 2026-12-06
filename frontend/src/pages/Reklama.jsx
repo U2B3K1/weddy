@@ -215,7 +215,6 @@ export default function Reklama({ onKirish }) {
           </nav>
           <button className={`rk-dumaloq ${ovoz ? 'rk-ovozli' : ''}`} aria-label={ovoz ? M.nav.ovozOch : M.nav.ovozYoq} aria-pressed={ovoz}
             onClick={ovozAlmash} data-magnit><i /><i /><i /></button>
-          <a className="rk-pill rk-pill-toq" href="#azo" onClick={ot('azo')} data-magnit>{M.nav.azo}<b>•</b></a>
           <button className="rk-pill" aria-expanded={menyu} aria-controls="rk-menyu" onClick={() => setMenyu(!menyu)} data-magnit>
             {menyu ? M.nav.yopish : M.nav.menyu}<b>••</b>
           </button>

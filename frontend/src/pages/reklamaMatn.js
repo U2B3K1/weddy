@@ -6,7 +6,7 @@ import { TIL } from './til'
 const uz = {
   meta: null,   // o'zbekcha nom va tavsif index.html ning o'zida
   nav: {
-    til: 'Til', ovozYoq: 'Ovozni yoqish', ovozOch: "Ovozni o'chirish", azo: "A'zo bo'lish", menyu: 'Menyu', yopish: 'Yopish',
+    til: 'Til', ovozYoq: 'Ovozni yoqish', ovozOch: "Ovozni o'chirish", menyu: 'Menyu', yopish: 'Yopish',
   },
   menyu: {
     akademiya: 'Akademiya', imkoniyatlar: 'Imkoniyatlar', azo: "A'zo bo'lish", kirish: 'Kirish',
@@ -91,7 +91,7 @@ const ru = {
     ogTavsif: 'Изящество начинается с порядка. Бронь, заказы, залог, касса и прибыль — в одной системе, 14 дней бесплатно.',
   },
   nav: {
-    til: 'Язык', ovozYoq: 'Включить звук', ovozOch: 'Выключить звук', azo: 'Подключиться', menyu: 'Меню', yopish: 'Закрыть',
+    til: 'Язык', ovozYoq: 'Включить звук', ovozOch: 'Выключить звук', menyu: 'Меню', yopish: 'Закрыть',
   },
   menyu: {
     akademiya: 'Академия', imkoniyatlar: 'Возможности', azo: 'Подключиться', kirish: 'Войти',

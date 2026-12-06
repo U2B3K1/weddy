@@ -78,7 +78,6 @@
   font: 700 13px/1 'Manrope', sans-serif; letter-spacing: 1.6px; text-transform: uppercase; text-decoration: none; cursor: pointer; box-shadow: 0 10px 30px -14px rgba(14, 26, 43, .8); }
 .rk-pill b { font-size: 16px; letter-spacing: 2px; transition: transform .4s var(--yumshoq); }
 .rk-pill:hover b { transform: scale(1.5) rotate(90deg); }
-.rk-pill-toq { background: rgba(14, 26, 43, .72); color: var(--oq); backdrop-filter: blur(12px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); }
 .rk-dumaloq { position: relative; width: var(--nav-h); height: var(--nav-h); padding: 0; display: flex; align-items: center; justify-content: center; gap: 3px; border-radius: 50%; border: 0; background: var(--oq); cursor: pointer; }
 .rk-dumaloq i { width: 3px; height: 3px; border-radius: 2px; background: var(--siyoh); transition: height .3s ease; }
 .rk-ovozli i { animation: rk-ovoz .9s ease-in-out infinite; }
@@ -100,9 +99,8 @@
 /* shapka tugmalari tasodifan belgilanib (ko'k bo'lib) qolmasin */
 .rk-nav { -webkit-user-select: none; user-select: none; }
 /* Menyu ochiq: shapka tugmalari ham menyuning iliq rangida — tilla-krem, yozuv jigarrang (egasi, 2026-12-05). Boshqa sahnalarda
-   krem qoladi: 3-sahnaning yaxlit tilla fonida tilla tugma ko'rinmay qolardi. -toq — .rk-pill dan keyin (ikkala klass ham bor) */
+   krem qoladi: 3-sahnaning yaxlit tilla fonida tilla tugma ko'rinmay qolardi. */
 .rk-menyuli .rk-pill, .rk-menyuli .rk-dumaloq { background: linear-gradient(110deg, var(--tilla), var(--tilla-och)); color: var(--jigar); box-shadow: 0 10px 30px -14px rgba(0, 0, 0, .75); }
-.rk-menyuli .rk-pill-toq { background: rgba(36, 28, 23, .72); color: var(--oq); box-shadow: inset 0 0 0 1px rgba(228, 193, 150, .4); }
 .rk-menyuli .rk-dumaloq i { background: var(--jigar); }
 
 /* To'liq ekranli menyu: o'ng yuqoridan doira bo'lib ochiladi, havolalar qatorma-qator ko'tariladi */
@@ -160,7 +158,11 @@
 /* 1-sahna: bosh kadr (baland, ichida yopishqoq ekran). --p: 0 — faqat so'z-belgi; ~.45 — harflar qayrilib ketgan; keyin bayonot. */
 .rk-bosh { height: 260vh; }
 .rk-bosh-sahna { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
-.rk-bosh-ustki { position: absolute; left: var(--chet); top: clamp(96px, 16vh, 150px); font-size: 13px; font-weight: 700; letter-spacing: 4px; line-height: 1.9 !important; text-transform: uppercase; color: var(--tilla);
+/* shior: «Imkoniyatlar» yorlig'idagidek chapda tilla chiziq; yozuv krem rangda va yumshoq to'q soyada — ortidagi yorug' nur va
+   gulbarglar ustida ham o'qiladi (avval tilla yozuv yorug' fonda ko'rinmay qolardi, egasi: «yarashmayabdi», 2026-12-06) */
+.rk-bosh-ustki { position: absolute; left: var(--chet); top: clamp(96px, 16vh, 150px); padding-left: 14px; border-left: 3px solid var(--tilla);
+  font-size: 12px; font-weight: 700; letter-spacing: 3px; line-height: 1.75 !important; text-transform: uppercase; color: var(--oq);
+  text-shadow: 0 1px 2px rgba(14, 26, 43, .6), 0 0 18px rgba(14, 26, 43, .55);
   opacity: 0; transform: translateY(calc(var(--p, 0) * -60px)); }
 .rk-ochiq .rk-bosh-ustki { animation: rk-paydo 1s ease 1s forwards; }
 @keyframes rk-paydo { to { opacity: calc(1 - var(--p, 0) * 5); } }
@@ -361,7 +363,6 @@
   .rk-soya { background: linear-gradient(0deg, rgba(14, 26, 43, .78), rgba(14, 26, 43, .25) 55%, transparent 78%); }
   .rk-video { object-position: 50% 30%; }
   .rk-tor i:nth-child(2), .rk-tor i:nth-child(4) { display: none; }
-  .rk-pill-toq { display: none; }
   .rk-ustki { letter-spacing: 3px; gap: 10px; }
   .rk-ustki::before { width: 24px; }
   .rk-sozbelgi { font-size: 25vw; bottom: 96px; }
