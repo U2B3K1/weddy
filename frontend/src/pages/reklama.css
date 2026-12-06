@@ -86,6 +86,19 @@
 .rk-ovozli i:nth-child(3) { animation-delay: .4s; }
 @keyframes rk-ovoz { 0%, 100% { height: 4px; } 50% { height: 18px; } }
 @keyframes rk-ovoz-kichik { 0%, 100% { height: 3px; } 50% { height: 14px; } }
+/* Til almashtirgich: ikki bo'lakli tabletka (UZ | RU), to'q shisha — tanlangan til krem fonda. Oddiy havola: sahifa shu tilda
+   qayta ochiladi (til.js). */
+.rk-til { display: flex; align-items: center; gap: 2px; height: var(--nav-h); padding: 4px; border-radius: 999px; background: rgba(14, 26, 43, .72);
+  backdrop-filter: blur(12px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); user-select: none; }
+.rk-til a { display: flex; align-items: center; justify-content: center; min-width: 40px; height: 100%; padding: 0 10px; border-radius: 999px;
+  font: 700 12px/1 'Manrope', sans-serif; letter-spacing: 1.2px; color: rgba(251, 246, 238, .78); text-decoration: none; transition: background .25s ease, color .25s ease; }
+.rk-til a:hover { color: var(--oq); background: rgba(255, 255, 255, .1); }
+.rk-til a[aria-current='page'] { background: var(--oq); color: var(--siyoh); }
+.rk-til a:focus-visible { outline: 2px solid var(--tilla); outline-offset: 1px; }
+.rk-menyuli .rk-til { background: rgba(36, 28, 23, .72); box-shadow: inset 0 0 0 1px rgba(228, 193, 150, .4); }
+.rk-menyuli .rk-til a[aria-current='page'] { background: linear-gradient(110deg, var(--tilla), var(--tilla-och)); color: var(--jigar); }
+/* shapka tugmalari tasodifan belgilanib (ko'k bo'lib) qolmasin */
+.rk-nav { -webkit-user-select: none; user-select: none; }
 /* Menyu ochiq: shapka tugmalari ham menyuning iliq rangida — tilla-krem, yozuv jigarrang (egasi, 2026-12-05). Boshqa sahnalarda
    krem qoladi: 3-sahnaning yaxlit tilla fonida tilla tugma ko'rinmay qolardi. -toq — .rk-pill dan keyin (ikkala klass ham bor) */
 .rk-menyuli .rk-pill, .rk-menyuli .rk-dumaloq { background: linear-gradient(110deg, var(--tilla), var(--tilla-och)); color: var(--jigar); box-shadow: 0 10px 30px -14px rgba(0, 0, 0, .75); }
@@ -228,25 +241,53 @@
 .rk-forma-holat.ok { background: #e3f8f1; color: #0d6b58; }
 .rk-forma-holat.xato { background: #fde8e6; color: #a3231c; }
 
-/* Libosa haqida: tinch, faqat matn — sarlavha, sakkiz imkoniyat ingichka tilla chiziqlar bilan ajratilgan ustunlarda, ostida
-   ruscha qisqa tavsif. Harakat yo'q: bu bo'lim o'qish uchun (va qidiruv tizimlari uchun). Pastki 32 px — oyoqning yumaloq tepasi ostida. */
-.rk-haqida { position: relative; z-index: 1; display: grid; gap: clamp(40px, 6vh, 64px); padding: clamp(80px, 12vh, 130px) var(--chet) calc(clamp(56px, 9vh, 96px) + 32px);
-  background: linear-gradient(180deg, #0c1321, var(--siyoh) 40%); color: var(--oq); }
-.rk-haqida-bosh { max-width: 820px; }
-.rk-haqida-h2 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: clamp(30px, 4.2vw, 58px); line-height: 1.05; color: var(--oq); text-wrap: balance; }
-.rk-haqida-lid { margin: 22px 0 0; max-width: 62ch; font-size: clamp(15px, 1.3vw, 18px); line-height: 1.6; color: var(--xira); }
-/* sakkiz imkoniyat: keng ekranda 4 + 4, o'rtada 2 ustun, telefonda bittadan — qatorlar doim to'la */
-.rk-haqida-royxat { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr;
-  border-top: 1px solid rgba(228, 193, 150, .28); }
-@media (min-width: 640px) { .rk-haqida-royxat { grid-template-columns: repeat(2, 1fr); } }
-@media (min-width: 1100px) { .rk-haqida-royxat { grid-template-columns: repeat(4, 1fr); } }
-.rk-haqida-royxat li { display: flex; flex-direction: column; gap: 6px; padding: 22px 24px 24px 0; border-bottom: 1px solid rgba(228, 193, 150, .14); }
-.rk-haqida-royxat b { font-family: var(--serif); font-weight: 400; font-size: 13px; letter-spacing: 3px; text-transform: uppercase; color: var(--tilla); }
-.rk-haqida-royxat span { font-size: 17px; line-height: 1.35; color: var(--oq); }
-.rk-haqida-royxat small { font-size: 13px; line-height: 1.55; color: rgba(251, 246, 238, .6); }
-.rk-haqida-ru { max-width: 820px; padding-left: 20px; border-left: 1px solid rgba(228, 193, 150, .45); }
-.rk-haqida-ru h3 { margin: 0 0 10px; font-size: 13px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase; color: var(--tilla); }
-.rk-haqida-ru p { margin: 0; font-size: 15px; line-height: 1.65; color: rgba(251, 246, 238, .72); }
+/* Libosa haqida — bosh sahifaning yangi dizayndagi sahnasi (egasi, 2026-12-06: «eski dizaynda qolib ketgan, yangi dizaynga mosla»):
+   fonda «Imkoniyatlar» slaydlaridagi tilla sim-karkas saroy (fon-1.jpg), ustida a'zo bo'lish sahnasidagidek to'q parda; sarlavha
+   .rk-h2 kabi Forum + kursiv tilla urg'u; sakkiz imkoniyat — a'zo bo'lish formasidagi kabi shisha kartalarda, har birida o'z
+   slaydidagi kelin (dumaloq rasm), tilla raqam va bo'lim nomi, Forum'da shior. Bandlar (mayda tilla nuqtalar bilan) faqat keng va
+   baland ekranda (≥1280×900) — kichikroq ekranda sig'maydi, ular slayderning o'zida bor. Boshqa sahnalar kabi bitta ekran:
+   bo'lim ekran balandligida (100svh), mazmun o'rtada. Telefonda 2 ustun, 700 px dan 4 ustun. Yuqori bo'shliq — shapka ostidan,
+   pastki +32 px — oyoqning yumaloq tepasi ostida. */
+.rk-haqida { position: relative; z-index: 1; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: clamp(22px, 4.2vh, 52px);
+  min-height: 100vh; min-height: 100svh; padding: clamp(92px, 13vh, 120px) var(--chet) calc(clamp(28px, 6vh, 72px) + 32px); background: #0c1321; color: var(--oq); }
+.rk-haqida-fon { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; object-position: 30% 50%; opacity: .55; pointer-events: none; }
+/* parda: matn tomoni (yuqori-chap) va past qorong'iroq, o'ng-pastdan oyoqning iliq tilla nuri */
+.rk-haqida::after { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: radial-gradient(60% 50% at 100% 100%, rgba(204, 152, 102, .22), transparent 70%), linear-gradient(180deg, rgba(12, 19, 33, .78), rgba(12, 19, 33, .42) 45%, rgba(12, 19, 33, .86)); }
+.rk-haqida > :not(.rk-haqida-fon) { position: relative; z-index: 1; }
+.rk-haqida-bosh { display: grid; gap: clamp(12px, 2vh, 18px); width: 100%; max-width: 1360px; }
+.rk-haqida-bosh .rk-ustki { margin: 0; }
+.rk-haqida-h2 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: clamp(30px, 4.4vw, 64px); line-height: 1.04; color: var(--oq); text-wrap: balance; text-shadow: 0 2px 30px rgba(14, 26, 43, .5); }
+.rk-haqida-lid { margin: 0; max-width: 58ch; font-size: clamp(14px, 1.2vw, 17px); line-height: 1.6; color: rgba(251, 246, 238, .8); }
+@media (min-width: 1100px) {
+  .rk-haqida-bosh { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); column-gap: clamp(48px, 6vw, 110px); align-items: end; }
+  .rk-haqida-bosh .rk-ustki { grid-column: 1 / -1; }
+  .rk-haqida-lid { justify-self: end; }
+}
+/* sakkiz imkoniyat — shisha kartalar: telefonda 2 + 2 + 2 + 2, 700 px dan 4 + 4 */
+.rk-haqida-royxat { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(8px, 1.4vw, 16px);
+  width: 100%; max-width: 1360px; }
+@media (min-width: 700px) { .rk-haqida-royxat { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.rk-haqida-royxat > li { display: flex; flex-direction: column; gap: clamp(8px, 1.4vh, 12px); min-width: 0; padding: clamp(12px, 2vh, 20px) clamp(12px, 1.4vw, 20px);
+  border-radius: clamp(16px, 1.6vw, 22px); background: rgba(253, 250, 245, .07); box-shadow: 0 30px 70px -40px rgba(14, 26, 43, .9), inset 0 0 0 1px rgba(255, 255, 255, .18);
+  backdrop-filter: blur(14px) saturate(1.15); -webkit-backdrop-filter: blur(14px) saturate(1.15); }
+.rk-haqida-nom { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--tilla); }
+.rk-haqida-nom img { flex: none; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; object-position: 50% 22%; background: #0c1321;
+  box-shadow: 0 0 0 1px rgba(228, 193, 150, .55), 0 0 18px -4px rgba(228, 193, 150, .6); }
+.rk-haqida-nom span { font-family: var(--serif); font-weight: 400; font-size: clamp(19px, 1.8vw, 24px); line-height: 1; letter-spacing: 0; color: var(--tilla-toq); }
+.rk-haqida-royxat h3 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: clamp(16px, 1.5vw, 22px); line-height: 1.22; color: var(--oq); overflow-wrap: break-word; }
+.rk-haqida-royxat ul { display: none; list-style: none; margin: 0; padding: 0; font-size: 14px; line-height: 1.6; color: rgba(251, 246, 238, .74); }
+@media (min-width: 1280px) and (min-height: 940px) { .rk-haqida-royxat ul { display: block; } }
+/* 1280 px dan tor kartada tartib raqami chiqmaydi (bandni kelin rasmi ajratib turadi) — «НАПОМИНАНИЯ» ham sig'adi */
+@media (max-width: 1279px) {
+  .rk-haqida-nom { gap: 8px; font-size: 10.5px; letter-spacing: .9px; }
+  .rk-haqida-nom img { width: 30px; height: 30px; }
+  .rk-haqida-nom span { display: none; }
+}
+.rk-haqida-royxat ul li { display: inline; }
+/* ajratuvchi nuqta oldingi bandga yopishgan (bo'linmas bo'shliq): qator nuqta bilan boshlanmaydi; oxiridagi oddiy bo'shliq
+   (escape'dan keyingi birinchisi escape'ning o'ziga tegishli) — bandlar orasida qator bo'linishi mumkin */
+.rk-haqida-royxat ul li:not(:last-child)::after { content: '\00a0\00a0\2022\00a0  '; color: var(--tilla-toq); }
 
 /* Oyoq: ixcham — bitta qator: chapda logo, o'ngda «Tizimga kirish», © va tepaga tugmasi; jigarrang-tilla fon, yumaloq tepa, tilla chiziq va nur */
 .rk-oyoq { position: relative; z-index: 2; display: flex; align-items: center; gap: 28px; padding: 22px var(--chet); overflow: hidden; margin-top: -32px; border-radius: 32px 32px 0 0;
@@ -273,6 +314,17 @@
   .rk-logo { gap: 8px; font-size: 17px; letter-spacing: 5px; }
   .rk-logo .rk-belgi { width: 32px; height: 32px; }
   .rk-nav-ong { gap: 8px; }
+  .rk-til { padding: 3px; }
+  .rk-til a { min-width: 34px; padding: 0 8px; font-size: 11px; letter-spacing: 1px; }
+  /* «Libosa haqida» telefonda bitta ekranga sig'adigan qilib zich: shapka ostidan boshlanadi, oyoqning kichikroq yumaloq tepasi
+     (22 px) ostida tugaydi; past telefonda (balandligi 800 px dan kam) tavsif xatboshisi chiqmaydi — sarlavha va 8 band qoladi */
+  .rk-haqida { gap: clamp(14px, 2.4vh, 24px); padding-top: 72px; padding-bottom: calc(clamp(14px, 2.5vh, 28px) + 22px); }
+  .rk-haqida-bosh { gap: 10px; }
+  .rk-haqida-lid { font-size: 13px; line-height: 1.5; }
+  .rk-haqida-h2 { font-size: clamp(26px, 7.6vw, 32px); }
+  .rk-haqida-royxat { gap: 7px; }
+  .rk-haqida-royxat > li { gap: 7px; padding: 9px 11px 10px; border-radius: 16px; }
+  .rk-haqida-royxat h3 { font-size: 15.5px; line-height: 1.2; }
   .rk-pill { gap: 8px; padding: 0 16px; font-size: 11px; letter-spacing: 1.2px; }
   .rk-pill b { font-size: 13px; letter-spacing: 1px; }
   .rk-ovozli i { animation-name: rk-ovoz-kichik; }
@@ -300,6 +352,10 @@
   .rk-azo > * { justify-self: stretch; }
   .rk-azo > .rk-azo-matn { justify-self: end; }
 }
+/* past ekranda tavsif xatboshisi chiqmaydi — sarlavha va 8 karta bitta ekranga sig'adi */
+@media (max-width: 759px) and (max-height: 799px), (max-height: 640px) { .rk-haqida-lid { display: none; } }
+/* Eng tor telefonlarda shapkaga til almashtirgich sig'ishi uchun ovoz tugmasi chiqmaydi (ovoz boshidan o'chiq — faqat shu tugma yoqadi) */
+@media (max-width: 419px) { .rk-dumaloq { display: none; } }
 /* Tor ekran: shakl yuqorida, matn pastda */
 @media (max-width: 899px), (max-aspect-ratio: 11/10) {
   .rk-soya { background: linear-gradient(0deg, rgba(14, 26, 43, .78), rgba(14, 26, 43, .25) 55%, transparent 78%); }

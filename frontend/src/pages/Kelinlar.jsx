@@ -14,16 +14,12 @@ import { useEffect, useRef, useState } from 'react'
 import { gologrammaYarat } from './gologramma'
 import { yomgirYarat } from './yomgir'
 import './kelinlar.css'
+import { M } from './reklamaMatn'
 
 // ?v= — rasm almashtirilganda oshiriladi: nomi o'zgarmagan faylni brauzer keshdagi eski nusxadan ko'rsatmasin
 const V = 2
-const OBRAZLAR = [
-  [`/kelinlar/1.jpg?v=${V}`, 'Sirena', "Atlas, ochiq yelka, tanaga yopishgan siluet"],
-  [`/kelinlar/2.jpg?v=${V}`, 'Malika', "Hajmli tyul etak, yaltiroq bezak"],
-  [`/kelinlar/3.jpg?v=${V}`, "Nafis to'r", "To'r bilan qoplangan A-siluet"],
-  [`/kelinlar/4.jpg?v=${V}`, 'Zamonaviy', 'Minimal krep, uzun plash'],
-  [`/kelinlar/5.jpg?v=${V}`, 'Orzu', "Shaffof to'r yeng, uzun fata"],
-]
+// [rasm, nom, izoh] — nom va izoh reklamaMatn.js da (ikki tilda)
+const OBRAZLAR = M.kelinlar.obrazlar.map(([nom, izoh], i) => [`/kelinlar/${i + 1}.jpg?v=${V}`, nom, izoh])
 // Katta tartib raqami (1–5) — gologramma: kvadratchalardan yig'ilgan, tilla-oq ranglarda, skaner chiziqlari bilan.
 // Raqam katta (14×18) katakli to'rda, serif shriftda (tekis raqamli — Times) chiziladi — kichik to'rdagidek qo'pol chiqmaydi.
 function Harf({ h }) {
@@ -85,24 +81,21 @@ export function Kelinlar() {
         <img className="rk-kel-fon" src="/kelinlar/saroy.jpg" alt="" aria-hidden="true" />
         <i className="rk-kel-aura" aria-hidden="true" />
         <canvas className="rk-kel-yomgir" ref={yomgir} aria-hidden="true" />
-        <canvas className="rk-kel-tuval" ref={tuval} onClick={keyingi} aria-label="Keyingi obraz" />
+        <canvas className="rk-kel-tuval" ref={tuval} onClick={keyingi} aria-label={M.kelinlar.keyingi} />
 
         <div className="rk-kel-hud" aria-hidden="true">
           <span className="rk-kel-raqam">[[&nbsp;&nbsp;&nbsp;{String(i + 1).padStart(3, '0')}&nbsp;&nbsp;&nbsp;]]</span>
           <span className="rk-kel-shkala" /><span className="rk-kel-nuqtalar" />
         </div>
-        <h2 className="rk-kel-sarlavha">Obrazlar</h2>
+        <h2 className="rk-kel-sarlavha">{M.kelinlar.sarlavha}</h2>
 
         <div className="rk-kel-ism" key={i}>
           <p><b>::</b> {nom}</p>
-          <small>Libos uslubi<br />{izoh}</small>
+          <small>{M.kelinlar.uslub}<br />{izoh}</small>
           <i className="rk-kel-chiziq" />
         </div>
         <Harf key={`harf${i}`} h={String(i + 1)} />
-        <p className="rk-kel-matn">
-          Har bir libosning o'z obrazi bor. Libosa katalogida har biri rasmi, o'lchami, narxi
-          va bandlik kalendari bilan saqlanadi — mijozga to'g'ri obrazni bir zumda topasiz.
-        </p>
+        <p className="rk-kel-matn">{M.kelinlar.matn}</p>
       </div>
     </div>
   )

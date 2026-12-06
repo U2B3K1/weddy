@@ -15,6 +15,8 @@ if (AKADEMIYA) {
   document.querySelector('meta[name="description"]')?.setAttribute('content', tavsif)
   document.querySelector('meta[property="og:title"]')?.setAttribute('content', 'Libosa Academy — salon xodimlari uchun bepul darslar')
   document.querySelector('meta[property="og:description"]')?.setAttribute('content', tavsif)
+  // bosh sahifaning uz/ru juftligi akademiyaga tegishli emas
+  document.querySelectorAll('link[hreflang]').forEach((l) => l.remove())
 }
 
 // Akademiya kodi faqat akademiya manzilida yuklanadi (asosiy saytga kerak emas)

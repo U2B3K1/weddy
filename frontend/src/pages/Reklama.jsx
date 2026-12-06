@@ -9,6 +9,8 @@ import { QasrVideo } from './QasrVideo'
 import { Kelinlar } from './Kelinlar'
 import { SLAYDLAR, Tashvishlar } from './Tashvishlar'
 import { Yakun } from './Yakun'
+import { TIL, TIL_MANZIL } from './til'
+import { M } from './reklamaMatn'
 
 // Bosh sahifa: loyihaning taqdimoti (lusion.co/about ruhida). Fon va zarracha shakllari WebGL'da chiziladi (reklamaSahna.js),
 // arka sahnasida libos videosi ochiladi; bu fayl matn sahnalari, aylantirishga bog'liq harakat, kursor, ovoz va formalarni boshqaradi.
@@ -20,7 +22,9 @@ const SINOV = import.meta.env.DEV ? new URLSearchParams(window.location.search).
 const chekla = (v, a, b) => Math.min(b, Math.max(a, v))
 
 const YIL = new Date().getFullYear()   // futerdagi yil
-const MENYU = [['imkoniyatlar', 'Imkoniyatlar'], ['azo', "A'zo bo'lish"]]
+const MENYU = [['imkoniyatlar', M.menyu.imkoniyatlar], ['azo', M.menyu.azo]]
+const TILLAR = [['uz', 'UZ', "O'zbekcha"], ['ru', 'RU', 'Русский']]
+const ikki = (n) => String(n).padStart(2, '0')
 // Libosa Academy alohida manzilda: libosa.uz → academy.libosa.uz (ishlab chiqishda localhost → academy.localhost)
 const AKADEMIYA_MANZIL = `${window.location.protocol}//academy.${window.location.host.replace(/^www\./, '')}/`
 
@@ -157,6 +161,25 @@ export default function Reklama({ onKirish }) {
 
   useEffect(() => () => { tovush.current?.yop() }, [])
 
+  // Ruscha sahifa (/ru/): til belgisi, nom va tavsif ruscha. Faqat bosh sahifa ko'rinib turganda — ilovaga (o'zbekcha)
+  // o'tilganda asl holiga qaytadi. O'zbekcha nom va tavsif index.html ning o'zida.
+  useEffect(() => {
+    if (!M.meta) return undefined
+    const html = document.documentElement, eski = { til: html.lang, nom: document.title }
+    const qoy = (tanlov, qiymat) => {
+      const e = document.querySelector(tanlov), oldingi = e?.getAttribute('content')
+      e?.setAttribute('content', qiymat)
+      return () => e?.setAttribute('content', oldingi)
+    }
+    html.lang = 'ru'; document.title = M.meta.nom
+    const qaytar = [
+      qoy('meta[name="description"]', M.meta.tavsif), qoy('meta[property="og:title"]', M.meta.ogNom),
+      qoy('meta[property="og:description"]', M.meta.ogTavsif), qoy('meta[property="og:locale"]', 'ru_RU'),
+      qoy('meta[property="og:locale:alternate"]', 'uz_UZ'),
+    ]
+    return () => { html.lang = eski.til; document.title = eski.nom; qaytar.forEach((f) => f()) }
+  }, [])
+
   const ot = (id) => (e) => {
     e?.preventDefault(); setMenyu(false)
     const nishon = document.getElementById(id)
@@ -184,24 +207,30 @@ export default function Reklama({ onKirish }) {
       <div className="rk-nav">
         <a className="rk-logo" href="#bosh" onClick={ot('bosh')}><Belgi /><span>LIBOSA</span></a>
         <div className="rk-nav-ong">
-          <button className={`rk-dumaloq ${ovoz ? 'rk-ovozli' : ''}`} aria-label={ovoz ? "Ovozni o'chirish" : 'Ovozni yoqish'} aria-pressed={ovoz}
+          {/* Til: oddiy havolalar (qidiruv tizimi ikkinchi tildagi sahifani shu orqali ham topadi), sahifa qayta yuklanadi — til.js */}
+          <nav className="rk-til" aria-label={M.nav.til}>
+            {TILLAR.map(([t, nom, toliq]) => (
+              <a key={t} href={TIL_MANZIL[t]} hrefLang={t} lang={t} aria-label={toliq} aria-current={t === TIL ? 'page' : undefined}>{nom}</a>
+            ))}
+          </nav>
+          <button className={`rk-dumaloq ${ovoz ? 'rk-ovozli' : ''}`} aria-label={ovoz ? M.nav.ovozOch : M.nav.ovozYoq} aria-pressed={ovoz}
             onClick={ovozAlmash} data-magnit><i /><i /><i /></button>
-          <a className="rk-pill rk-pill-toq" href="#azo" onClick={ot('azo')} data-magnit>A'zo bo'lish<b>•</b></a>
+          <a className="rk-pill rk-pill-toq" href="#azo" onClick={ot('azo')} data-magnit>{M.nav.azo}<b>•</b></a>
           <button className="rk-pill" aria-expanded={menyu} aria-controls="rk-menyu" onClick={() => setMenyu(!menyu)} data-magnit>
-            {menyu ? 'Yopish' : 'Menyu'}<b>••</b>
+            {menyu ? M.nav.yopish : M.nav.menyu}<b>••</b>
           </button>
         </div>
       </div>
 
       <div className="rk-menyu" id="rk-menyu" aria-hidden={!menyu} inert={!menyu}>
         <div className="rk-menyu-havolalar">
-          <a href={AKADEMIYA_MANZIL} style={{ '--i': 0 }}><span><small>01</small>Akademiya</span></a>
+          <a href={AKADEMIYA_MANZIL} style={{ '--i': 0 }}><span><small>01</small>{M.menyu.akademiya}</span></a>
           {MENYU.map(([id, nom], i) => (
             <a key={id} href={`#${id}`} onClick={ot(id)} style={{ '--i': i + 1 }}><span><small>{`0${i + 2}`}</small>{nom}</span></a>
           ))}
-          <button onClick={() => { setMenyu(false); onKirish() }} style={{ '--i': MENYU.length + 1 }}><span><small>→</small>Kirish</span></button>
+          <button onClick={() => { setMenyu(false); onKirish() }} style={{ '--i': MENYU.length + 1 }}><span><small>→</small>{M.menyu.kirish}</span></button>
         </div>
-        <p className="rk-menyu-oyoq">Libosa — nafislik tartibdan boshlanadi</p>
+        <p className="rk-menyu-oyoq">{M.menyu.oyoq}</p>
       </div>
       <span className="rk-yol-chizigi" aria-hidden="true"><i /></span>
 
@@ -209,25 +238,25 @@ export default function Reklama({ onKirish }) {
       <div className="rk-bosh" id="bosh" data-sahna data-t="0">
         <div className="rk-bosh-sahna">
           {/* brend shiori — ulkan LIBOSA so'z-belgisi bilan bir kadrda */}
-          <p className="rk-bosh-ustki">Nafislik tartibdan<br />boshlanadi</p>
+          <p className="rk-bosh-ustki">{M.bosh.ustki[0]}<br />{M.bosh.ustki[1]}</p>
           <div className="rk-bayonot">
             <div className="rk-bayonot-chap">
               <h1>
-                <Qator j={0}>Kelin liboslari</Qator><Qator j={1}>salonlari uchun</Qator><Qator j={2}>ijara tizimi</Qator>
+                <Qator j={0}>{M.bosh.h1[0]}</Qator><Qator j={1}>{M.bosh.h1[1]}</Qator><Qator j={2}>{M.bosh.h1[2]}</Qator>
               </h1>
               <div className="rk-amallar">
-                <a className="rk-tugma" href="#azo" onClick={ot('azo')} data-magnit><span>A'zo bo'lish</span></a>
-                <button className="rk-tugma rk-tugma-chiziq" onClick={onKirish} data-magnit><span>Kirish</span></button>
+                <a className="rk-tugma" href="#azo" onClick={ot('azo')} data-magnit><span>{M.bosh.azo}</span></a>
+                <button className="rk-tugma rk-tugma-chiziq" onClick={onKirish} data-magnit><span>{M.bosh.kirish}</span></button>
               </div>
             </div>
             <p className="rk-bayonot-ong">
-              <Qator j={3}>Har bir libos qayerda,</Qator><Qator j={4}>kimda va qachon qaytadi</Qator>
+              <Qator j={3}>{M.bosh.ong[0]}</Qator><Qator j={4}>{M.bosh.ong[1]}</Qator>
             </p>
           </div>
           <div className="rk-sozbelgi" aria-hidden="true">
             {[...'LIBOSA'].map((h, i) => <span key={i} style={{ '--i': i }}><b>{h}</b></span>)}
           </div>
-          <a className="rk-pastga" href="#sahnalar" onClick={ot('sahnalar')}>Pastga aylantiring<i /></a>
+          <a className="rk-pastga" href="#sahnalar" onClick={ot('sahnalar')}>{M.bosh.pastga}<i /></a>
         </div>
       </div>
 
@@ -260,58 +289,54 @@ export default function Reklama({ onKirish }) {
         <video className="rk-azo-video" src={uygon ? '/yakun/bog.mp4' : undefined} poster={uygon ? '/yakun/bog.jpg' : undefined}
           muted autoPlay loop playsInline preload="metadata" aria-hidden="true" />
         <div className="rk-azo-matn rk-ochil">
-          <p className="rk-ustki">A'zo bo'lish</p>
-          <h2 className="rk-h2">Saloningizni <em>Libosada</em> ko'ring</h2>
-          <p className="rk-lid">So'rov qoldiring — siz bilan bog'lanib, salon uchun login ochib beramiz. Yangi salon 14 kun bepul sinov bilan ulanadi.</p>
+          <p className="rk-ustki">{M.azo.ustki}</p>
+          <h2 className="rk-h2">{M.azo.h2[0]}<em>{M.azo.h2[1]}</em>{M.azo.h2[2]}</h2>
+          <p className="rk-lid">{M.azo.lid}</p>
           <ul className="rk-belgilar">
-            <li>Liboslaringizni o'zingiz kiritasiz</li>
-            <li>Planshet, telefon yoki kompyuterdan ishlaydi</li>
-            <li>Tizimga faqat siz ruxsat bergan qurilmadan kiriladi</li>
+            {M.azo.belgilar.map((b) => <li key={b}>{b}</li>)}
           </ul>
         </div>
         <ArizaForma tur="azo" />
       </div>
       </div>
 
-      {/* Libosa haqida: tizim nima qilishi — oddiy matnda, o'zbekcha va ruscha. Qidiruv tizimlari sahifani shu matn bo'yicha
-          taniydi (yuqoridagi sahnalarda matn bitta-bittalab, harakat bilan chiqadi). Imkoniyatlar ro'yxati — «Imkoniyatlar»
-          slayderining o'z ma'lumoti (Tashvishlar.jsx), takrorlanmaydi. */}
+      {/* Libosa haqida: tizim nima qilishi — oddiy matnda (sahifa tilida; ruschasi — /ru/). Qidiruv tizimlari sahifani shu
+          matn bo'yicha taniydi (yuqoridagi sahnalarda matn bitta-bittalab, harakat bilan chiqadi). Yangi dizayndagi sahna:
+          fonda «Imkoniyatlar» slaydlaridagi tilla sim-karkas saroy, sarlavhada kursiv tilla urg'u, sakkiz imkoniyat — shisha
+          kartalarda (a'zo bo'lish formasidagidek), har birida o'z slaydidagi kelin rasmi, raqam va bo'lim nomi, shiori
+          (bandlar — faqat keng va baland ekranda). Rasmlar slaydlardagi fayllarning o'zi — brauzer keshidan olinadi.
+          Bo'lim boshqa sahnalar kabi bitta ekran: mazmun shunga sig'adi (reklama.css). Ro'yxat — «Imkoniyatlar» slayderining
+          o'z ma'lumoti (Tashvishlar.jsx), takrorlanmaydi. */}
       <section className="rk-haqida" aria-labelledby="rk-haqida-sarlavha">
+        <img className="rk-haqida-fon" src="/tashvish/fon-1.jpg" alt="" loading="lazy" decoding="async" />
         <div className="rk-haqida-bosh">
-          <p className="rk-ustki">Libosa haqida</p>
-          <h2 className="rk-haqida-h2" id="rk-haqida-sarlavha">Kelin liboslari saloni uchun dastur</h2>
-          <p className="rk-haqida-lid">
-            Libosa — kelin liboslari ijarasi (prokat) bilan ishlaydigan salonlar uchun tizim: bron va zakaz, zalog, kassa,
-            mijozlar va oylik foyda bitta joyda. Planshet, telefon yoki kompyuterdan ishlaydi. Yangi salon 14 kun bepul
-            sinov bilan ulanadi.
-          </p>
+          <p className="rk-ustki">{M.haqida.ustki}</p>
+          <h2 className="rk-haqida-h2" id="rk-haqida-sarlavha">{M.haqida.h2[0]}<em>{M.haqida.h2[1]}</em>{M.haqida.h2[2]}</h2>
+          <p className="rk-haqida-lid">{M.haqida.lid}</p>
         </div>
-        <ul className="rk-haqida-royxat">
-          {SLAYDLAR.map((s) => (
-            <li key={s.nom}><b>{s.nom}</b><span>{s.shior}</span><small>{s.qatorlar.join(' · ')}</small></li>
+        <ol className="rk-haqida-royxat">
+          {SLAYDLAR.map((s, i) => (
+            <li key={s.nom}>
+              <p className="rk-haqida-nom">
+                <img src={`/tashvish/kelin-${i + 1}.jpg`} alt="" loading="lazy" decoding="async" width="40" height="40" />
+                <span>{ikki(i + 1)}</span>{s.nom}
+              </p>
+              <h3>{s.shior}</h3>
+              <ul>{s.qatorlar.map((q) => <li key={q}>{q}</li>)}</ul>
+            </li>
           ))}
-        </ul>
-        <div className="rk-haqida-ru" lang="ru">
-          <h3>Программа для салона свадебных платьев</h3>
-          <p>
-            Libosa — система учёта для салонов проката свадебных платьев: бронирование и заказы, залог, касса, клиенты
-            и прибыль за месяц в одном месте. Система сама следит, чтобы одно платье не забронировали дважды на одни
-            даты; напоминания приходят в Telegram и по SMS, отчёты формируются автоматически. Поддерживает несколько
-            филиалов, работает с планшета, телефона или компьютера. Интерфейс — на узбекском языке. Новый салон
-            подключается с бесплатным пробным периодом 14 дней.
-          </p>
-        </div>
+        </ol>
       </section>
 
       {/* Oyoq: bitta ingichka qator — logo, «Tizimga kirish», © va tepaga tugmasi */}
       <footer className="rk-oyoq">
         <span className="rk-oyoq-brend"><Belgi /><b>LIBOSA</b></span>
-        <button className="rk-keyingi" onClick={onKirish} data-kursor="Kirish" data-magnit>
-          <b>Tizimga kirish</b>
+        <button className="rk-keyingi" onClick={onKirish} data-kursor={M.oyoq.kursor} data-magnit>
+          <b>{M.oyoq.kirish}</b>
           <span className="rk-keyingi-yol"><i />→</span>
         </button>
         <span className="rk-oyoq-mualliflik">© {YIL} Libosa</span>
-        <button className="rk-tepaga" aria-label="Tepaga" onClick={ot('bosh')} data-magnit>↑</button>
+        <button className="rk-tepaga" aria-label={M.oyoq.tepaga} onClick={ot('bosh')} data-magnit>↑</button>
       </footer>
     </div>
   )
@@ -407,9 +432,9 @@ function Yuklanish({ onUygon, onTayyor }) {
         <Belgi />
         <p className="rk-foiz">{foiz}%</p>
         <span className="rk-foiz-chiziq"><i style={{ transform: `scaleX(${foiz / 100})` }} /></span>
-        <p className="rk-foiz-matn">{foiz < 100 ? 'Tayyorlanmoqda' : 'Tayyor'}</p>
+        <p className="rk-foiz-matn">{foiz < 100 ? M.yuklanish.tayyorlanmoqda : M.yuklanish.tayyor}</p>
         <button className="rk-kirish-btn" disabled={foiz < 100} onClick={kir}>
-          <b>Xush kelibsiz</b><span>Sahifani ochish</span>
+          <b>{M.yuklanish.xush}</b><span>{M.yuklanish.ochish}</span>
         </button>
       </div>
     </div>
@@ -532,6 +557,14 @@ function Iz({ tovush }) {
   )
 }
 
+// Server xabarlari o'zbekcha: ruscha sahifada holat kodi bo'yicha ruscha matn (429 — shu raqamdan so'rov allaqachon bor)
+const formaXatosi = (x) => {
+  if (!M.forma.xatoTelefon) return xatoMatni(x, M.forma.xato)
+  const kod = x?.response?.status
+  // 400 faqat telefon maydoni xato bo'lganda «telefon» deyiladi (backend ArizaView), qolganida umumiy xabar
+  return kod === 429 ? M.forma.xatoQabul : kod === 400 && x.response.data?.telefon ? M.forma.xatoTelefon : M.forma.xato
+}
+
 function ArizaForma({ tur }) {
   const azo = tur === 'azo'
   const [f, setF] = useState({ ism: '', telefon: '', salon_nomi: '', xabar: '', sayt: '' })
@@ -544,23 +577,23 @@ function ArizaForma({ tur }) {
     setYuborilmoqda(true); setHolat({ turi: '', matn: '' })
     try {
       await arizaYubor({ ...f, tur, ism: f.ism.trim(), telefon: f.telefon.trim() })
-      setHolat({ turi: 'ok', matn: azo ? "So'rovingiz qabul qilindi. Tez orada bog'lanamiz." : 'Xabaringiz yuborildi. Rahmat!' })
+      setHolat({ turi: 'ok', matn: azo ? M.forma.okAzo : M.forma.okXabar })
       setF({ ism: '', telefon: '', salon_nomi: '', xabar: '', sayt: '' })
     } catch (x) {
-      setHolat({ turi: 'xato', matn: xatoMatni(x, "Yuborib bo'lmadi. Keyinroq urinib ko'ring.") })
+      setHolat({ turi: 'xato', matn: formaXatosi(x) })
     } finally { setYuborilmoqda(false) }
   }
   return (
     <form className="rk-forma rk-ochil" onSubmit={yubor} noValidate>
-      <label>Ismingiz<input value={f.ism} maxLength={200} autoComplete="name" onChange={set('ism')} /></label>
-      <label>Telefon<input value={f.telefon} maxLength={20} inputMode="tel" autoComplete="tel" placeholder="+998 90 123 45 67" onChange={set('telefon')} /></label>
-      {azo && <label>Salon nomi<input value={f.salon_nomi} maxLength={200} onChange={set('salon_nomi')} /></label>}
-      <label>{azo ? "Qo'shimcha (ixtiyoriy)" : 'Xabar'}
+      <label>{M.forma.ism}<input value={f.ism} maxLength={200} autoComplete="name" onChange={set('ism')} /></label>
+      <label>{M.forma.telefon}<input value={f.telefon} maxLength={20} inputMode="tel" autoComplete="tel" placeholder="+998 90 123 45 67" onChange={set('telefon')} /></label>
+      {azo && <label>{M.forma.salon}<input value={f.salon_nomi} maxLength={200} onChange={set('salon_nomi')} /></label>}
+      <label>{azo ? M.forma.qoshimcha : M.forma.xabar}
         <textarea value={f.xabar} maxLength={1000} rows={azo ? 2 : 4} onChange={set('xabar')} />
       </label>
       <input className="rk-tuzoq" tabIndex={-1} autoComplete="off" aria-hidden="true" value={f.sayt} onChange={set('sayt')} />
       <button className="rk-tugma" type="submit" disabled={!tayyor || yuborilmoqda}>
-        <span>{yuborilmoqda ? 'Yuborilmoqda…' : azo ? "So'rov qoldirish" : 'Yuborish'}</span>
+        <span>{yuborilmoqda ? M.forma.yuborilmoqda : azo ? M.forma.soroq : M.forma.yuborish}</span>
       </button>
       {holat.matn && <p className={`rk-forma-holat ${holat.turi}`} role="status">{holat.matn}</p>}
     </form>

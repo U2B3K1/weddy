@@ -14,20 +14,22 @@
 import { useEffect, useRef } from 'react'
 import { gologrammaYarat } from './gologramma'
 import './yakun.css'
+import { M } from './reklamaMatn'
 
 // --- Chaqiriq ---
-const SAVOL = "Saloningiz Libosaga tayyormi?"
+const SAVOL = M.yakun.sarlavha.join(' ')
 // sarlavha uch bo'lakda, har harf o'z tartib raqami bilan (harflar birin-ketin ko'tariladi). Keng ekranda ikkinchi va
 // uchinchi bo'lak bir qatorda turadi, telefonda har biri alohida qatorda — aks holda «tayyormi?» ekranga sig'maydi.
-const SARLAVHA = (() => { let i = 0; return ['Saloningiz', 'Libosaga', 'tayyormi?'].map((qator) => [...qator].map((h) => [h, i++])) })()
+// Bo'lak ichidagi bo'sh joy (ruschada «Ваш салон») harf emas — oddiy bo'sh joy bo'lib qoladi (-1).
+const SARLAVHA = (() => { let i = 0; return M.yakun.sarlavha.map((qator) => [...qator].map((h) => (h === ' ' ? [h, -1] : [h, i++]))) })()
 const HARF_SONI = SARLAVHA.flat().filter(([, i]) => i >= 0).length
-const KICHIK = ['Navbat', 'sizda.']
-const IZOH = "Bron, zakaz, kassa va hisobot bitta tizimda. 14 kun bepul sinab ko'ring.".split(' ')
+const KICHIK = M.yakun.kichik
+const IZOH = M.yakun.izoh.split(' ')
 
 // --- Raqamlar ---
-const RAQAMLAR = [[8, "bo'lim bitta tizimda"], [16, 'tayyor hisobot'], [14, 'kun bepul sinov'], [3, 'bosqichli himoyalangan kirish']]
+const RAQAMLAR = M.yakun.raqamlar
 const GULLAR = ['/gullar/1.png', '/gullar/2.png', '/gullar/3.png', '/gullar/4.png']
-const LENTA = ['BRON', 'ZAKAZ', 'ZALOG', 'KASSA', 'KATALOG', 'FOYDA', 'HISOBOT']
+const LENTA = M.yakun.lenta
 
 export function Yakun({ onAzo }) {
   const chaqiriq = useRef(null) // «Chaqiriq» sahnasi va uning fon videosi (vaqti aylantirishga bog'lanadi)
@@ -106,7 +108,7 @@ export function Yakun({ onAzo }) {
             <p className="rk-yk-izoh" aria-label={IZOH.join(' ')}>
               {IZOH.map((soz, i) => <i key={i} aria-hidden="true" style={{ '--i': i }}>{soz} </i>)}
             </p>
-            <a className="rk-tugma rk-tugma-katta" href="#azo" onClick={onAzo} data-magnit><span>A'zo bo'lish</span></a>
+            <a className="rk-tugma rk-tugma-katta" href="#azo" onClick={onAzo} data-magnit><span>{M.yakun.azo}</span></a>
           </div>
         </div>
       </div>
@@ -115,7 +117,7 @@ export function Yakun({ onAzo }) {
       <div className="rk-yk-yol rk-yk-raqam" data-sahna data-kir ref={raqam}>
         <div className="rk-yk-pin">
           <img className="rk-yk-fon" src="/tashvish/fon-1.jpg" alt="" loading="lazy" />
-          <p className="rk-ustki rk-yk-yorliq">Libosa raqamlarda</p>
+          <p className="rk-ustki rk-yk-yorliq">{M.yakun.yorliq}</p>
           <span className="rk-yk-raqam-son" aria-hidden="true">
             {RAQAMLAR.map((_, i) => <i key={i} style={{ '--i': i }} />)}
           </span>

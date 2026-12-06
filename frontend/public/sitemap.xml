@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Ikki manzil bitta xaritada: Search Console'da «Domen» (libosa.uz, DNS orqali tasdiqlangan) mulki ikkalasini ham qamraydi -->
+<!-- Uch manzil bitta xaritada (bosh sahifa o'zbekcha va ruscha, akademiya): Search Console'da «Domen» (libosa.uz, DNS orqali tasdiqlangan) mulki hammasini qamraydi -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://libosa.uz/</loc>
-    <lastmod>2026-11-16</lastmod>
+    <lastmod>2026-12-06</lastmod>
+  </url>
+  <url>
+    <loc>https://libosa.uz/ru/</loc>
+    <lastmod>2026-12-06</lastmod>
   </url>
   <url>
     <loc>https://academy.libosa.uz/</loc>

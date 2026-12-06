@@ -17,28 +17,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { tutqichQoy } from './gildirakTutqich'
 import './tashvishlar.css'
+import { M } from './reklamaMatn'
 
 // Kelinning kadrdagi o'rni: x, y — oyog'i turadigan nuqta (bo'lim kengligi / balandligidan %), h — bo'yi (vh).
-// Har fonda pol boshqa joyda, shuning uchun har slaydga alohida.
+// Har fonda pol boshqa joyda, shuning uchun har slaydga alohida. Matnlar (nom, obraz, joy, shior, qatorlar) —
+// reklamaMatn.js da, ikki tilda; tartib bir xil.
 // Eksport qilinadi: bosh sahifaning «Libosa haqida» bo'limi (Reklama.jsx) imkoniyatlar ro'yxatini shu yerdan oladi.
-export const SLAYDLAR = [
-  { nom: 'Bron', obraz: 'Atlas ko\'ylak va zarchopon', joy: 'Saroy zali', x: 38, y: 90, h: 62, shior: 'Bitta libos — ikki kelin emas',
-    qatorlar: ["Band libos ikkinchi marta bron bo'lmaydi — buni tizim o'zi tekshiradi", 'Kalendar va bandlik bir qarashda', 'Tozalash uchun bufer kunlar'] },
-  { nom: 'Zakaz', obraz: 'Buxoro zardo\'zi libosi', joy: 'Saroy zinasi', x: 37, y: 88, h: 60, shior: 'Garov kimda qolgani — yozilgan',
-    qatorlar: ['Avans, qoldiq va qarz', 'Pul, hujjat yoki tillo garov — har biri yorliq bilan', 'Berish va qaytarish', 'Shartnoma va kvitansiya'] },
-  { nom: 'Katalog', obraz: 'Oq to\'y libosi va do\'ppi', joy: 'Primerka xonasi', x: 38.5, y: 82, h: 54, shior: 'Har libosning o\'z pasporti',
-    qatorlar: ["Rasm, o'lcham va narx", 'Aksessuarlar donalab', "Ta'mir jurnali", 'Raqamli manekin'] },
-  { nom: 'Kassa', obraz: 'Xorazm libosi va taxya', joy: 'Gumbazli zal', x: 33, y: 92, h: 60, shior: 'Kun oxirida kassa to\'g\'ri chiqadi',
-    qatorlar: ['Smena ochish va yopish', 'Naqd, karta, Click, Payme', "Garov tekshiruvi: har biri «joyida» deb belgilanadi", 'Inkassatsiya'] },
-  { nom: 'Foyda', obraz: 'Atlas ko\'ylak va kashtali nimcha', joy: 'Peshtoq', x: 34, y: 92, h: 60, shior: 'Oy oxirida foyda qancha',
-    qatorlar: ["Oylik foyda-zarar o'zi chiqadi: tushum va xarajat", '16 ta hisobot', 'Sotuvchi bonusi', 'Oyni yopish'] },
-  { nom: 'Mijozlar', obraz: 'Surxon libosi, kelin salom', joy: 'Madrasa hovlisi', x: 36, y: 89, h: 58, shior: 'Har kelin — tanish mijoz',
-    qatorlar: ["Mijoz kartasi va o'lchamlari", 'Salonchilar statistikasi', 'Promokod va chegirma', "Qora ro'yxat"] },
-  { nom: 'Eslatmalar', obraz: 'Farg\'ona libosi va ko\'zgu', joy: 'Sharqona ayvon', x: 22, y: 91, h: 60, shior: 'Hech bir sana esdan chiqmaydi',
-    qatorlar: ['Telegram orqali xabar', 'SMS eslatma', 'Rahbarga kunlik hisobot', "Tasdiq so'rovlari"] },
-  { nom: 'Filiallar', obraz: 'Toshkent libosi va zardo\'zi yopinchiq', joy: 'Shahar ustida', x: 36, y: 92, h: 58, shior: 'Bir nechta salon — bitta hisob',
-    qatorlar: ['Bir hisobda bir nechta filial', "Har filialga o'z qurilmasi", 'Alohida kassa', "Filial bo'yicha foyda"] },
+const JOYLAR = [
+  { x: 38, y: 90, h: 62 }, { x: 37, y: 88, h: 60 }, { x: 38.5, y: 82, h: 54 }, { x: 33, y: 92, h: 60 },
+  { x: 34, y: 92, h: 60 }, { x: 36, y: 89, h: 58 }, { x: 22, y: 91, h: 60 }, { x: 36, y: 92, h: 58 },
 ]
+export const SLAYDLAR = M.imkoniyat.slaydlar.map((s, i) => ({ ...s, ...JOYLAR[i] }))
 const SONI = SLAYDLAR.length
 const OTISH = 1150     // ms — skaner nuri ekranni kesib o'tadigan vaqt (tashvishlar.css dagi --tv-vaqt bilan bir xil)
 const BOSH = 0.25      // s — videoning birinchi kadrlari (asl rasm) keyingilaridan farq qiladi, tashlab yuboriladi
@@ -200,7 +189,7 @@ export function Tashvishlar() {
           return (
             <div key={i} className={'rk-tv-kadr' + holat} style={{ '--kx': k.x, '--ky': k.y, '--kh': k.h }}>
               <img className="rk-tv-fon" src={`/tashvish/fon-${i + 1}.jpg`} alt="" />
-              <div className="rk-tv-kelin" role="button" tabIndex={i === matn ? 0 : -1} aria-label={`${k.obraz} — bosilsa aylanadi`}
+              <div className="rk-tv-kelin" role="button" tabIndex={i === matn ? 0 : -1} aria-label={`${k.obraz} — ${M.imkoniyat.aylanadi}`}
                 onPointerDown={(e) => bosildi(e, i)} onPointerMove={(e) => surildi(e, i)}
                 onPointerUp={() => qoyildi(i)} onPointerCancel={() => { ushlash.current = null }}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const v = videolar.current[i]; if (v) aylantir(v) } }}>
@@ -214,8 +203,8 @@ export function Tashvishlar() {
       </div>
       <i className="rk-tv-tor" aria-hidden="true" />
 
-      <p className="rk-tv-yorliq">Imkoniyatlar</p>
-      <p className="rk-tv-obraz" aria-hidden="true"><b>{ikki(matn + 1)} · {s.joy}</b>{s.obraz}<small>Kelinni bosing — aylanadi</small></p>
+      <p className="rk-tv-yorliq">{M.imkoniyat.yorliq}</p>
+      <p className="rk-tv-obraz" aria-hidden="true"><b>{ikki(matn + 1)} · {s.joy}</b>{s.obraz}<small>{M.imkoniyat.bosing}</small></p>
 
       <div className="rk-tv-matn" aria-live="polite">
         <p className="rk-tv-sanoq"><b>{ikki(matn + 1)}</b><i />{ikki(SONI)}</p>
@@ -230,10 +219,10 @@ export function Tashvishlar() {
         </div>
       </div>
 
-      <button type="button" className="rk-tv-strelka rk-tv-oldingi" onClick={() => borish(faolRef.current - 1)} aria-label="Oldingi imkoniyat">
+      <button type="button" className="rk-tv-strelka rk-tv-oldingi" onClick={() => borish(faolRef.current - 1)} aria-label={M.imkoniyat.oldingi}>
         <svg viewBox="0 0 40 12" aria-hidden="true"><path d="M40,6 H2 M8,1 L2,6 L8,11" /></svg>
       </button>
-      <button type="button" className="rk-tv-strelka rk-tv-keyingi" onClick={() => borish(faolRef.current + 1)} aria-label="Keyingi imkoniyat">
+      <button type="button" className="rk-tv-strelka rk-tv-keyingi" onClick={() => borish(faolRef.current + 1)} aria-label={M.imkoniyat.keyingi}>
         <svg viewBox="0 0 40 12" aria-hidden="true"><path d="M0,6 H38 M32,1 L38,6 L32,11" /></svg>
       </button>
     </div>
