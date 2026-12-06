@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import Reklama from './pages/Reklama'
 import { saqlangan } from './api'
 import { AKADEMIYA } from './akademiya/host'
+import { TIL as BOSH_TIL } from './pages/til'
+import { ilovaTili, qurilmaTiliniSaqla, tilniYukla } from './lugat'
 
 // Ildiz: bosh sahifa mehmoniga faqat reklama taqdimoti ko'rsatiladi, ilovaning o'zi (App.jsx — kirish ekrani va
 // barcha ichki sahifalar, ≈0,7 MB kod) esa kerak bo'lgandagina yuklanadi. Avval mehmon ham butun ilovani yuklab olardi —
@@ -12,13 +14,19 @@ import { AKADEMIYA } from './akademiya/host'
 
 let Ilova = null   // yuklangach — App komponenti
 let yuklanmoqda = null
-const ilovaYukla = () => {
-  if (!yuklanmoqda) yuklanmoqda = import('./App.jsx').then((m) => { Ilova = m.default }).catch((e) => { yuklanmoqda = null; throw e })
-  return yuklanmoqda
-}
 
 // Mehmon — kirmagan va manzilda kirish/platforma belgisi yo'q odam. Qolgan hollarda ilova darhol kerak.
 const mehmon = () => !saqlangan.token() && window.location.hash !== '#kirish' && window.location.hash !== '#platforma'
+
+// Ilova tili (docs/TIL_TZ.md) App.jsx yuklanishidan OLDIN aniqlanadi — ba'zi yozuvlar fayl yuklanganda yasaladi. Bosh sahifadan
+// kirayotgan mehmon — bosh sahifa tilida (ruscha sahifadan «Войти» — ruscha kirish ekrani); qolganlar — xodim yoki qurilma tanlovi
+const ilovaYukla = () => {
+  if (!yuklanmoqda) {
+    yuklanmoqda = tilniYukla(mehmon() ? BOSH_TIL : ilovaTili()).then(() => import('./App.jsx'))
+      .then((m) => { Ilova = m.default }).catch((e) => { yuklanmoqda = null; throw e })
+  }
+  return yuklanmoqda
+}
 const QAYTA = 'weddy.ilova_qayta'   // bo'lak yuklanmay qolganda sahifa bir marta yangilanadi (shu belgining vaqti bilan)
 
 // Ilova kerakligi oldindan ma'lum bo'lsa — kutmasdan yuklana boshlaydi (akademiya manzilida bu fayl ishlatilmaydi)
@@ -32,6 +40,7 @@ export default function Ildiz() {
   // kirishga=true — bosh sahifadagi «Kirish»: manzilga «#kirish» qo'yiladi (App shu belgiga qarab kirish ekranini ochadi).
   // Belgi ilova tayyor bo'lgandagina qo'yiladi — ungacha mehmon bosh sahifada o'z joyida qoladi.
   const och = (kirishga) => {
+    if (kirishga) qurilmaTiliniSaqla(BOSH_TIL)   // bosh sahifa tili kirish ekraniga o'tadi va qurilmada eslab qolinadi
     const belgi = () => { if (kirishga) { window.location.hash = '#kirish'; window.scrollTo(0, 0) } }
     ilovaYukla().then(() => { belgi(); setHolat('ilova') }).catch(() => {
       let oldingi = 0

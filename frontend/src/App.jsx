@@ -26,6 +26,8 @@ import Zakazlar from './pages/Zakazlar'
 import { BELGI_D } from './pages/ezazBelgi'
 import { OYLAR } from './components/kalendar/sana'
 import { bogin } from './nomlar'
+import { belgili, qurilmaTiliniSaqla, t, TIL, tn } from './lugat'
+import { TIL as BOSH_TIL } from './pages/til'
 
 // Akademiya kirish sahifasidan kelgan odam: manzildagi `?akademiya=1` shu tab uchun eslab qolinadi va manzildan olib tashlanadi
 const AKADEMIYAGA = 'weddy.akademiyaga'
@@ -52,12 +54,13 @@ function kassaFarqiXabari(nazorat) {
   if (!farqlar.length) return null
   if (farqlar.length === 1) {
     const [s] = farqlar
-    const qaysi = s.sana === s.yopilgan ? `${sanaKun(s.yopilgan)} smenasi` : `${sanaKun(s.sana)}da ochilib, ${sanaKun(s.yopilgan)}da yopilgan smena`
-    return { matn: `Kassa farqi: ${som(s.farq)} — ${qaysi}`, soni: 1, bolim: 'kassa:tarix', tur: 'qarz' }
+    const qaysi = s.sana === s.yopilgan ? t('{sana} smenasi', { sana: sanaKun(s.yopilgan) })
+      : t('{ochilgan}da ochilib, {yopilgan}da yopilgan smena', { ochilgan: sanaKun(s.sana), yopilgan: sanaKun(s.yopilgan) })
+    return { matn: t('Kassa farqi: {summa} — {qaysi}', { summa: som(s.farq), qaysi }), soni: 1, bolim: 'kassa:tarix', tur: 'qarz' }
   }
   const kam = farqlar.reduce((a, s) => a + Math.min(s.farq, 0), 0), ort = farqlar.reduce((a, s) => a + Math.max(s.farq, 0), 0)
-  const qismlar = [kam && `kamomad ${som(-kam)}`, ort && `ortiqcha ${som(ort)}`].filter(Boolean).join(', ')
-  return { matn: `Oxirgi ${nazorat.kun} kunda ${farqlar.length} ta smenada kassa farqi: ${qismlar}`, soni: farqlar.length, bolim: 'kassa:tarix', tur: 'qarz' }
+  const qismlar = [kam && t('kamomad {summa}', { summa: som(-kam) }), ort && t('ortiqcha {summa}', { summa: som(ort) })].filter(Boolean).join(', ')
+  return { matn: tn(farqlar.length, 'Oxirgi {kun} kunda {n} ta smenada kassa farqi: {qismlar}', { kun: nazorat.kun, qismlar }), soni: farqlar.length, bolim: 'kassa:tarix', tur: 'qarz' }
 }
 
 export default function App() {
@@ -134,8 +137,8 @@ export default function App() {
     if (xodim?.rol !== 'rahbar') return undefined
     const yukla = () => dashbord('oy', '').then(setXabarD).catch(() => {})
     yukla()
-    const t = setInterval(yukla, 120000)
-    return () => clearInterval(t)
+    const taymer = setInterval(yukla, 120000)
+    return () => clearInterval(taymer)
   }, [xodim?.rol])
 
   // Shaxsiy xabarlar va «Bugungi ishlar» (olib ketadi, qaytaradi, kechikkan, qo'ng'iroq, rahbarga — qarzdorlar) — hamma xodimga
@@ -143,8 +146,8 @@ export default function App() {
     if (!xodim) return undefined
     const yukla = () => bildirishnomalar().then(setXodimXabar).catch(() => {})
     yukla()
-    const t = setInterval(yukla, 120000)
-    return () => clearInterval(t)
+    const taymer = setInterval(yukla, 120000)
+    return () => clearInterval(taymer)
   }, [xodim])
 
   // Boshlash ro'yxatini faqat rahbar ko'radi — nav tarkibiga qarab yuklanadi.
@@ -197,20 +200,20 @@ export default function App() {
     if (!kirgan) return undefined
     // kirgach manzilda «#kirish» qolmaydi (chiqishda qayta qo'yiladi); tarixga yangi qadam qo'shilmaydi
     if (window.location.hash === '#kirish') window.history.replaceState(null, '', window.location.pathname + window.location.search)
-    let t, t0
+    let t1, t0  // `t` emas — tarjima funksiyasi (lugat) shu nom bilan
     const chiq = () => { saqlangan.chiqish(); window.location.hash = '#kirish'; setKirish(true); setUxlayapti(null); setXodim(null) }
     const qayta = (e) => {
       // oyna tugmalari («Chiqish» / «Davom etish») o'z ishini qiladi — bosish oynani oldindan yopib yubormasin
-      if (e?.target?.closest?.('[role="alertdialog"][aria-label="Davom etyapsizmi?"]')) return
-      clearTimeout(t); clearTimeout(t0); setUxlayapti(null)
+      if (e?.target?.closest?.(`[role="alertdialog"][aria-label="${t('Davom etyapsizmi?')}"]`)) return
+      clearTimeout(t1); clearTimeout(t0); setUxlayapti(null)
       t0 = setTimeout(() => setUxlayapti(Date.now() + OGOHLANTIRISH_MS), HARAKATSIZLIK_MS - OGOHLANTIRISH_MS)
-      t = setTimeout(chiq, HARAKATSIZLIK_MS)
+      t1 = setTimeout(chiq, HARAKATSIZLIK_MS)
     }
     faollikRef.current = qayta
     const hodisalar = ['pointerdown', 'keydown', 'scroll', 'touchstart']
     hodisalar.forEach((h) => window.addEventListener(h, qayta, { passive: true }))
     qayta()
-    return () => { clearTimeout(t); clearTimeout(t0); hodisalar.forEach((h) => window.removeEventListener(h, qayta)) }
+    return () => { clearTimeout(t1); clearTimeout(t0); hodisalar.forEach((h) => window.removeEventListener(h, qayta)) }
   }, [kirgan])
 
   // Onlayn paytda oflayn keshni yangilab turadi; oflaynda esa aloqa tiklanganini tekshiradi.
@@ -218,8 +221,8 @@ export default function App() {
     if (!kirgan) return undefined
     const yangila = () => oflaynToplam().then(oflaynKesh.saqla).catch(() => {})
     yangila()
-    const t = setInterval(yangila, onlayn ? OFLAYN_KESH_MS : 10000)
-    return () => clearInterval(t)
+    const taymer = setInterval(yangila, onlayn ? OFLAYN_KESH_MS : 10000)
+    return () => clearInterval(taymer)
   }, [kirgan, onlayn])
 
   // Telefonda tepadagi segment suriladi: tanlangan bo'lim yarim kesilib qolmasin (sahifa vertikal surilmaydi)
@@ -239,12 +242,19 @@ export default function App() {
     </>
   )
   const kirishga = (ochiq) => { window.location.hash = ochiq ? '#kirish' : ''; window.scrollTo(0, 0); setKirish(ochiq) }
-  if (!xodim && !kirish) return <Reklama onKirish={() => kirishga(true)} />
+  // bosh sahifa tili ilovanikidan boshqa bo'lsa (ruscha bosh sahifadan «Войти») — kirish ekrani o'sha tilda qayta yuklanadi
+  const reklamadanKirish = () => {
+    qurilmaTiliniSaqla(BOSH_TIL)
+    if (BOSH_TIL === TIL) return kirishga(true)
+    window.location.hash = '#kirish'; window.location.reload()
+  }
+  if (!xodim && !kirish) return <Reklama onKirish={reklamadanKirish} />
   if (!xodim) {
     return (
       <>
+        <SahifaNomi nom={t('Kirish')} />
         <PlatformaFon nurli />
-        <button className="kirish-orqaga ikkinchi kichik" onClick={() => kirishga(false)}>← Bosh sahifa</button>
+        <button className="kirish-orqaga ikkinchi kichik" onClick={() => kirishga(false)}>← {t('Bosh sahifa')}</button>
         <Kirish onKirdi={(x) => { setXodim(x); setSahifaXom('bosh'); me().then(setXodim).catch(() => {}) }} />
       </>
     )
@@ -253,7 +263,7 @@ export default function App() {
     return (
       <>
         <PlatformaFon nurli />
-        <p role="status" style={{ position: 'fixed', inset: 0, display: 'grid', placeItems: 'center', margin: 0, color: '#F5F2EE', fontSize: 18 }}>Akademiya ochilmoqda…</p>
+        <p role="status" style={{ position: 'fixed', inset: 0, display: 'grid', placeItems: 'center', margin: 0, color: '#F5F2EE', fontSize: 18 }}>{t('Akademiya ochilmoqda…')}</p>
       </>
     )
   }
@@ -261,7 +271,7 @@ export default function App() {
   const rahbar = xodim.rol === 'rahbar'
   // C-12: obuna tugagan — yangi zakaz ochiladigan tugmalar o'chiq (sababi sarlavhada); mavjud zakaz bilan ishlash ochiq
   const faqatKorish = xodim.salon_holati === 'faqat_korish'
-  const YOPIQ_SABAB = "Obuna muddati tugagan: yangi zakaz ochib bo'lmaydi"
+  const YOPIQ_SABAB = t("Obuna muddati tugagan: yangi zakaz ochib bo'lmaydi")
   // Bo'limga o'tish. «kassa:zalog» ko'rinishida ichki bo'lim ham beriladi (ogohlantirish aynan kerakli joyni ochsin).
   // Eski nomlar ham qabul qilinadi: «dashbord» — bosh sahifa, «kalendar» — zakazlardagi bandlik
   // (backend «boshlash» ro'yxati shu nomlarni yuborishi mumkin).
@@ -312,24 +322,24 @@ export default function App() {
   // Hisobotlar bo'limlari: [id, nomi, ikonka] — chap paneldagi Hisobotlar menyusi va telefondagi segment.
   // B-14: «Grafik» olib tashlandi (Dashboard grafigini takrorlardi; 12 oylik sof foyda grafigi — «Oylik foyda» ostida).
   // QA-07: nav nomi sahifa sarlavhasi bilan bir xil — «Oylik foyda»
-  const HISOBOT_ROYXAT = [['hisobot', 'Umumiy hisobot', 'hisobotlar'], ['pnl', 'Oylik foyda', 'tarozi'], ['xarajat', 'Xarajatlar', 'hamyon'],
-    ['bonus', 'Sotuvchi bonusi', 'sovga'], ['bank', 'Bank solishtirish', 'bank']]
+  const HISOBOT_ROYXAT = [['hisobot', t('Umumiy hisobot'), 'hisobotlar'], ['pnl', t('Oylik foyda'), 'tarozi'], ['xarajat', t('Xarajatlar'), 'hamyon'],
+    ['bonus', t('Sotuvchi bonusi'), 'sovga'], ['bank', t('Bank solishtirish'), 'bank']]
   const bolimlar = [
-    ['bosh', 'Dashboard'], ['kassa', 'Kassa'], ['katalog', 'Liboslar'], ['zakazlar', 'Zakazlar'], ['mijozlar', 'Mijozlar'],
-    ...(rahbar ? [['hisobotlar', 'Hisobotlar'], ['sozlamalar', 'Sozlama']] : []),
+    ['bosh', t('Dashboard')], ['kassa', t('Kassa')], ['katalog', t('Liboslar')], ['zakazlar', t('Zakazlar')], ['mijozlar', t('Mijozlar')],
+    ...(rahbar ? [['hisobotlar', t('Hisobotlar')], ['sozlamalar', t('Sozlama')]] : []),
   ]
 
   // Ichki bo'limlar — sahifa tepasidagi segment (barcha ekranlarda bir xil joyda). Sozlama o'z menyusiga ega.
   // Kassa (POS): smena amallari (ochish, chiqish, yopish) — smena panelida; bu yerda ish ekranlari
   // «Alohida kassir» rejimida sotuvchi pul bilan ishlamaydi — faqat zakaz oladi
   const pulOladi = !(xodim.rol === 'sotuvchi' && xodim.kassa_rejimi === 'kassir')
-  const kassaRoyxat = [['yangi', 'Yangi zakaz', 'yangi'], ...(pulOladi ? [['tolov', "To'lov qabul", 'kassa'], ['xarajat', 'Xarajat', 'hamyon'],
-    ['inkassatsiya', 'Inkassatsiya', 'seyf'], ['zalog', 'Garovlar', 'qalqon'], ['hisobot', 'Smena hisoboti', 'hujjat']] : []),
-    ...(rahbar ? [['tarix', 'Smenalar tarixi', 'tarix']] : [])]
+  const kassaRoyxat = [['yangi', t('Yangi zakaz'), 'yangi'], ...(pulOladi ? [['tolov', t("To'lov qabul"), 'kassa'], ['xarajat', t('Xarajat'), 'hamyon'],
+    ['inkassatsiya', t('Inkassatsiya'), 'seyf'], ['zalog', t('Garovlar'), 'qalqon'], ['hisobot', t('Smena hisoboti'), 'hujjat']] : []),
+    ...(rahbar ? [['tarix', t('Smenalar tarixi'), 'tarix']] : [])]
   const ichki = {
-    zakazlar: { joriy: zakazlarBolim, tanla: (b) => { setZakazlarBolim(b); setZakazId(null) }, royxat: [['royxat', "Ro'yxat"], ['bandlik', 'Bandlik kalendari']] },
-    katalog: { joriy: katalogBolim, tanla: setKatalogBolim, royxat: [['liboslar', "Ro'yxat"], ['aksessuarlar', 'Aksessuarlar'], ['sanoq', 'Sanoq'], ...(rahbar ? [['yetkazib', 'Yetkazib beruvchilar']] : [])] },
-    mijozlar: { joriy: mijozlarBolim, tanla: setMijozlarBolim, royxat: [['mijozlar', 'Mijozlar'], ['salonchilar', 'Salonchilar']] },
+    zakazlar: { joriy: zakazlarBolim, tanla: (b) => { setZakazlarBolim(b); setZakazId(null) }, royxat: [['royxat', t("Ro'yxat")], ['bandlik', t('Bandlik kalendari')]] },
+    katalog: { joriy: katalogBolim, tanla: setKatalogBolim, royxat: [['liboslar', t("Ro'yxat")], ['aksessuarlar', t('Aksessuarlar')], ['sanoq', t('Sanoq')], ...(rahbar ? [['yetkazib', t('Yetkazib beruvchilar')]] : [])] },
+    mijozlar: { joriy: mijozlarBolim, tanla: setMijozlarBolim, royxat: [['mijozlar', t('Mijozlar')], ['salonchilar', t('Salonchilar')]] },
     kassa: { joriy: kassaBolim, tanla: setKassaBolim, royxat: kassaRoyxat },
     hisobotlar: { joriy: hisobotlarBolim, tanla: setHisobotlarBolim, royxat: HISOBOT_ROYXAT },
   }[sahifa]
@@ -339,9 +349,9 @@ export default function App() {
   // Telefonda — tepadagi tablar.
   const LIBOS_IKON = { liboslar: 'katalog', aksessuarlar: 'yorliq', sanoq: 'bajarildi', yetkazib: 'bino' }
   const yonBolimlar = yonPanel ? {
-    kassa: { nomi: 'Kassa', royxat: kassaRoyxat, joriy: kassaBolim, tanla: setKassaBolim },
-    ...(rahbar ? { hisobotlar: { nomi: 'Hisobotlar', royxat: HISOBOT_ROYXAT, joriy: hisobotlarBolim, tanla: setHisobotlarBolim } } : {}),
-    katalog: { nomi: 'Liboslar', royxat: ichki?.royxat.map(([id, nomi]) => [id, nomi, LIBOS_IKON[id]]), joriy: katalogBolim, tanla: setKatalogBolim },
+    kassa: { nomi: t('Kassa'), royxat: kassaRoyxat, joriy: kassaBolim, tanla: setKassaBolim },
+    ...(rahbar ? { hisobotlar: { nomi: t('Hisobotlar'), royxat: HISOBOT_ROYXAT, joriy: hisobotlarBolim, tanla: setHisobotlarBolim } } : {}),
+    katalog: { nomi: t('Liboslar'), royxat: ichki?.royxat.map(([id, nomi]) => [id, nomi, LIBOS_IKON[id]]), joriy: katalogBolim, tanla: setKatalogBolim },
   }[sahifa] || null : null
   // bitta bo'lim (masalan, kassir rejimidagi sotuvchi) — chap menyu kerak emas, tepada ham tab chiqmaydi
   const yonda = yonBolimlar?.royxat?.length > 1 ? yonBolimlar : null
@@ -360,9 +370,9 @@ export default function App() {
   // Telefon «Profil» sahifasi (maket): pastki panelda yo'q bo'limlar shu yerdan ochiladi — ular ochiq turganda ham «Profil» belgilanadi
   const profilBolimlari = bolimlar.filter(([k]) => k !== 'bosh' && k !== 'zakazlar' && !(k === 'kassa' && pulOladi) && !(k === 'mijozlar' && !pulOladi))
   const profilda = sahifa === 'profil' || profilBolimlari.some(([k]) => k === sahifa)
-  const tabBar = [['bosh', 'Bosh'], ['zakazlar', 'Zakazlar'], pulOladi ? ['kassa', 'Kassa'] : ['mijozlar', 'Mijozlar']]
+  const tabBar = [['bosh', t('Bosh')], ['zakazlar', t('Zakazlar')], pulOladi ? ['kassa', t('Kassa')] : ['mijozlar', t('Mijozlar')]]
   // Qo'ng'iroqcha ro'yxati: har biri bosilganda aynan kerakli bo'limni ochadi
-  const t = xabarD?.tasdiq_kutmoqda, og = xabarD?.ogohlantirishlar
+  const tk = xabarD?.tasdiq_kutmoqda, og = xabarD?.ogohlantirishlar
   // Rahbarga — dashbord ma'lumotidan; sotuvchi/kassirga — /bildirishnomalar/ (R2)
   const xodimXabarlari = (xodimXabar?.xabarlar || []).filter((x) => !korilgan.includes(x.kalit)).map((x) => ({
     kalit: x.kalit, matn: x.matn, soni: x.soni,
@@ -373,62 +383,62 @@ export default function App() {
   }))
   // Rahbarga: avval qarorlar, keyin bugungi ishlar (umumiy manba — /bildirishnomalar/), oxirida ogohlantirishlar
   const xabarlar = !rahbar ? xodimXabarlari : !xabarD ? xodimXabarlari : [
-    t.otkazmalar > 0 && { matn: `${t.otkazmalar} ta o'tkazma: hisobingizga kelganini tasdiqlang`, soni: t.otkazmalar, bolim: 'kassa:tolov', tur: 'vaqt' },
-    og.kutayotgan_qurilmalar > 0 && { matn: `${og.kutayotgan_qurilmalar} ta yangi qurilma ruxsat kutmoqda`, soni: og.kutayotgan_qurilmalar, bolim: 'sozlamalar:qurilmalar', tur: 'vaqt' },
+    tk.otkazmalar > 0 && { matn: tn(tk.otkazmalar, "{n} ta o'tkazma: hisobingizga kelganini tasdiqlang"), soni: tk.otkazmalar, bolim: 'kassa:tolov', tur: 'vaqt' },
+    og.kutayotgan_qurilmalar > 0 && { matn: tn(og.kutayotgan_qurilmalar, '{n} ta yangi qurilma ruxsat kutmoqda'), soni: og.kutayotgan_qurilmalar, bolim: 'sozlamalar:qurilmalar', tur: 'vaqt' },
     ...xodimXabarlari,
     // «Kechikish jarimasi o'chirilgan» eslatmasi yo'q (egasi, 2026-12-05): jarima ataylab o'chiq; kechikkan qaytarishning o'zi
     // yuqoridagi xodimXabarlari'da, jarima izohi qaytarish oynasida
     kassaFarqiXabari(xabarD.nazorat),
-    og.tannarxsiz_liboslar > 0 && { matn: `${og.tannarxsiz_liboslar} ta libosning tannarxi kiritilmagan — foyda haqiqatdagidan yuqori ko'rinadi`, soni: 1, bolim: 'katalog', tur: 'vaqt' },
-    og.saqlanayotgan_zaloglar > 0 && { matn: `${og.saqlanayotgan_zaloglar} ta hujjat/tillo garov saqlanmoqda`, soni: 1, bolim: 'kassa:zalog', tur: 'yopildi' },
-    og.tugayotgan_promokodlar > 0 && { matn: `${og.tugayotgan_promokodlar} ta promokod muddati 7 kun ichida tugaydi`, soni: 1, bolim: 'sozlamalar:promokod', tur: 'yopildi' },
-    og.telegramsiz_xodimlar > 0 && { matn: `${og.telegramsiz_xodimlar} xodim Telegramni ulamagan — xabarlar ularga bormaydi`, soni: 1, bolim: 'sozlamalar:xodimlar', tur: 'yopildi' },
+    og.tannarxsiz_liboslar > 0 && { matn: tn(og.tannarxsiz_liboslar, "{n} ta libosning tannarxi kiritilmagan — foyda haqiqatdagidan yuqori ko'rinadi"), soni: 1, bolim: 'katalog', tur: 'vaqt' },
+    og.saqlanayotgan_zaloglar > 0 && { matn: tn(og.saqlanayotgan_zaloglar, '{n} ta hujjat/tillo garov saqlanmoqda'), soni: 1, bolim: 'kassa:zalog', tur: 'yopildi' },
+    og.tugayotgan_promokodlar > 0 && { matn: tn(og.tugayotgan_promokodlar, '{n} ta promokod muddati 7 kun ichida tugaydi'), soni: 1, bolim: 'sozlamalar:promokod', tur: 'yopildi' },
+    og.telegramsiz_xodimlar > 0 && { matn: tn(og.telegramsiz_xodimlar, '{n} xodim Telegramni ulamagan — xabarlar ularga bormaydi'), soni: 1, bolim: 'sozlamalar:xodimlar', tur: 'yopildi' },
   ].filter(Boolean)
   const hozir = new Date()
   const soat = hozir.getHours()
-  const salom = soat < 11 ? 'Xayrli tong' : soat < 18 ? 'Xayrli kun' : 'Xayrli kech'
+  const salom = soat < 11 ? t('Xayrli tong') : soat < 18 ? t('Xayrli kun') : t('Xayrli kech')
   // Xodim bosh sahifasida vaqtga qarab salom; rahbar Dashboard'ida — «Assalomu alaykum» (egasining maketi, 2026-12-02)
   // Bo'lim boshi kanvasdagidek (foydalanuvchi: «har bo'limda har xil, kanvas bilan ishlanmagan»): sarlavha — ochiq tabning nomi,
   // ostida bir qatorli xulosa. `null` xulosa — sahifaning o'zi hisoblab qo'yadi (BoshXulosa: zakaz va libos sonlari).
   // Telefon (maket): Kassa ichki ekranlarining o'z sarlavhasi va izohi
   const KASSA_TELEFON = {
-    tolov: ["To'lov qabul qilish", "Ijara to'lovini qabul qilish"], xarajat: ['Xarajat', 'Salon xarajatini kiritish'],
-    inkassatsiya: ['Pul topshirish', 'Kassadan pul topshirish'], zalog: ['Garovlar', 'Zakazlar uchun olingan garovlar'],
-    hisobot: ['Smena hisoboti', "Joriy smena bo'yicha qisqa hisobot"], tarix: ['Smenalar tarixi', 'Smenalar yakuni va farqlar'],
-    yangi: ['Yangi zakaz', 'Yangi ijara zakazini yaratish'],  // pastki panelda «Zakazlar» belgilanadi (maket)
+    tolov: [t("To'lov qabul qilish"), t("Ijara to'lovini qabul qilish")], xarajat: [t('Xarajat'), t('Salon xarajatini kiritish')],
+    inkassatsiya: [t('Pul topshirish'), t('Kassadan pul topshirish')], zalog: [t('Garovlar'), t('Zakazlar uchun olingan garovlar')],
+    hisobot: [t('Smena hisoboti'), t("Joriy smena bo'yicha qisqa hisobot")], tarix: [t('Smenalar tarixi'), t('Smenalar yakuni va farqlar')],
+    yangi: [t('Yangi zakaz'), t('Yangi ijara zakazini yaratish')],  // pastki panelda «Zakazlar» belgilanadi (maket)
   }
   const BOSH = {
-    'zakazlar:royxat': ['Zakazlar', null],
-    'zakazlar:bandlik': ['Bandlik kalendari', 'Qaysi libos qachon band — bir qarashda'],
-    'katalog:liboslar': ['Liboslar', null],
-    'katalog:aksessuarlar': ['Aksessuarlar', "Fata, toj, taqinchoq — har dona o'z yorlig'i bilan hisobda"],
-    'katalog:sanoq': ["Libos sanog'i", "Javondagini belgilang — yo'qolgan yoki zakazsiz berilgan buyum shu yerda ko'rinadi"],
-    'katalog:yetkazib': ['Yetkazib beruvchilar', 'Libos va aksessuar kimdan olingan, kimga qancha qarz qoldi'],
-    'mijozlar:mijozlar': ['Mijozlar', "Kim qachon to'y qiladi, kimda qoldiq yoki qarz bor"],
-    'mijozlar:salonchilar': ['Salonchilar', 'Mijoz olib keladigan makiyaj ustalari va salonlar'],
-    'hisobotlar:hisobot': ['Umumiy hisobot', "Egasining savollari: qaysi libos o'zini oqladi, xodimlar qanday ishladi, kim qarzdor"],
-    'hisobotlar:pnl': ['Oylik foyda', "Kassa usuli: pul kirgan kuni — tushum, qaytarilgan pul — qaytarilgan kuni ayiriladi"],
-    'hisobotlar:xarajat': ['Xarajatlar', "Pul qayerga ketdi — moddalar bo'yicha"],
-    'hisobotlar:bonus': ['Sotuvchi bonusi', "Sotuvchilarga zakazlardan hisoblangan foizli mukofot"],
-    'hisobotlar:bank': ['Bank solishtirish', "Bankka tushgan pul tizimdagi to'lovlar bilan solishtiriladi"],
+    'zakazlar:royxat': [t('Zakazlar'), null],
+    'zakazlar:bandlik': [t('Bandlik kalendari'), t('Qaysi libos qachon band — bir qarashda')],
+    'katalog:liboslar': [t('Liboslar'), null],
+    'katalog:aksessuarlar': [t('Aksessuarlar'), t("Fata, toj, taqinchoq — har dona o'z yorlig'i bilan hisobda")],
+    'katalog:sanoq': [t("Libos sanog'i"), t("Javondagini belgilang — yo'qolgan yoki zakazsiz berilgan buyum shu yerda ko'rinadi")],
+    'katalog:yetkazib': [t('Yetkazib beruvchilar'), t('Libos va aksessuar kimdan olingan, kimga qancha qarz qoldi')],
+    'mijozlar:mijozlar': [t('Mijozlar'), t("Kim qachon to'y qiladi, kimda qoldiq yoki qarz bor")],
+    'mijozlar:salonchilar': [t('Salonchilar'), t('Mijoz olib keladigan makiyaj ustalari va salonlar')],
+    'hisobotlar:hisobot': [t('Umumiy hisobot'), t("Egasining savollari: qaysi libos o'zini oqladi, xodimlar qanday ishladi, kim qarzdor")],
+    'hisobotlar:pnl': [t('Oylik foyda'), t('Kassa usuli: pul kirgan kuni — tushum, qaytarilgan pul — qaytarilgan kuni ayiriladi')],
+    'hisobotlar:xarajat': [t('Xarajatlar'), t("Pul qayerga ketdi — moddalar bo'yicha")],
+    'hisobotlar:bonus': [t('Sotuvchi bonusi'), t('Sotuvchilarga zakazlardan hisoblangan foizli mukofot')],
+    'hisobotlar:bank': [t('Bank solishtirish'), t("Bankka tushgan pul tizimdagi to'lovlar bilan solishtiriladi")],
     // Kassa tablari (kanvas KassaBolimShisha): sarlavha «Kassa», ostida tab nima uchunligi
-    'kassa:uy': ['Kassa', 'Salon kassa va smena boshqaruvi'],
-    'kassa:xarajat': ['Kassa', 'Xarajat — kassadan chiqqan pul, modda va izoh bilan'],
-    'kassa:inkassatsiya': ['Kassa', 'Pul topshirish — kassadagi naqdni rahbarga yoki keyingi kassirga'],
-    'kassa:zalog': ['Kassa', 'Saqlanayotgan garovlar — smena yopilishidan oldin seyf bilan solishtiring'],
-    'kassa:hisobot': ['Kassa', 'Smena hisoboti — naqd pul qayerdan keldi va qayerga ketdi'],
-    'kassa:tarix': ['Kassa', 'Smenalar tarixi — har smenaning yakuni, farqlar va tuzatishlar'],
-    sozlamalar: ['Sozlama', 'Salon qoidalari bir marta sozlanadi — kassa, zakaz va hisobotlar shunga amal qiladi'],
+    'kassa:uy': [t('Kassa'), t('Salon kassa va smena boshqaruvi')],
+    'kassa:xarajat': [t('Kassa'), t('Xarajat — kassadan chiqqan pul, modda va izoh bilan')],
+    'kassa:inkassatsiya': [t('Kassa'), t('Pul topshirish — kassadagi naqdni rahbarga yoki keyingi kassirga')],
+    'kassa:zalog': [t('Kassa'), t('Saqlanayotgan garovlar — smena yopilishidan oldin seyf bilan solishtiring')],
+    'kassa:hisobot': [t('Kassa'), t('Smena hisoboti — naqd pul qayerdan keldi va qayerga ketdi')],
+    'kassa:tarix': [t('Kassa'), t('Smenalar tarixi — har smenaning yakuni, farqlar va tuzatishlar')],
+    sozlamalar: [t('Sozlama'), t('Salon qoidalari bir marta sozlanadi — kassa, zakaz va hisobotlar shunga amal qiladi')],
   }
   const bosh2 = BOSH[ichki && !(sahifa === 'zakazlar' && zakazId) ? `${sahifa}:${ichki.joriy}` : sahifa]
   const panelNomi = sahifa === 'bosh'
-    ? (rahbar ? <>Assalomu alaykum, {xodim.ism}! <span className="salom-qol" aria-hidden="true">👋</span></> : <><span className="salom-birinchi">{salom},</span> {xodim.ism}</>)
+    ? (rahbar ? <>{t('Assalomu alaykum, {ism}!', { ism: xodim.ism })} <span className="salom-qol" aria-hidden="true">👋</span></> : <><span className="salom-birinchi">{salom},</span> {xodim.ism}</>)
     : bosh2?.[0] || Object.fromEntries(bolimlar)[sahifa]
   const panelXulosa = bosh2?.[1] || null
   // Rahbar Dashboard'ida: salom va bir qator izoh (egasining maketi, 2026-12-02); «Yangi zakaz» tugmasi yo'q (2026-11-09) —
   // yangi zakaz «Tezkor amallar» va Kassa orqali ochiladi
   const panelIzoh = sahifa === 'bosh'
-    ? (rahbar ? 'Salon biznesining bugungi holati' : null)
+    ? (rahbar ? t('Salon biznesining bugungi holati') : null)
     : sahifa === 'kassa' && !bosh2 ? kassaRoyxat.find(([id]) => id === kassaBolim)?.[1] || null : null
   // «Salonni sozlash» — qo'ng'iroqcha menyusining tepasida ixcham: progress va qolgan qadamlar (bosh sahifada emas)
   const sozlash = rahbar && bosh?.korsatilsin && bosh.qadamlar ? {
@@ -436,7 +446,7 @@ export default function App() {
     qolgan: bosh.qadamlar.filter((q) => !q.bajarildi), onQadam: setSahifa, onYashir: () => boshlashYop().then(setBosh),
   } : null
   const chiqish = () => { saqlangan.chiqish(); window.location.hash = '#kirish'; setKirish(true); setXodim(null) }
-  const rolNomi = rahbar ? 'Rahbar' : xodim.rol === 'kassir' ? 'Kassir' : 'Sotuvchi'
+  const rolNomi = rahbar ? t('Rahbar') : xodim.rol === 'kassir' ? t('Kassir') : t('Sotuvchi')
   // Profil rasmi: yangi manzil xodim holatiga va oflayn nusxaga yoziladi (shapka va kirish ekrani shu zahoti yangilanadi)
   const rasmniYangila = (r) => { const x = { ...xodim, rasm: r.rasm }; setXodim(x); saqlangan.xodimSaqla(x) }
   const rasmYukla = (f) => profilRasmYukla(f).then(rasmniYangila).catch((e) => { throw new Error(xatoMatni(e)) })
@@ -445,8 +455,8 @@ export default function App() {
   return (
     <div className="ilova" data-nav={navRejim || undefined} data-yon={yonBolim ? 'bolim' : undefined}>
       {/* Klaviatura va ekran o'quvchi: menyuni har safar bosib o'tmasdan mazmunga o'tish (WCAG 2.4.1) */}
-      <a className="mazmunga-otish" href="#asosiy-mazmun" onClick={(e) => { e.preventDefault(); document.getElementById('asosiy-mazmun')?.focus() }}>Asosiy mazmunga o'tish</a>
-      <SahifaNomi nom={sahifa === 'bosh' ? (rahbar ? 'Dashboard' : 'Bosh sahifa') : (typeof panelNomi === 'string' ? panelNomi : Object.fromEntries(bolimlar)[sahifa])} />
+      <a className="mazmunga-otish" href="#asosiy-mazmun" onClick={(e) => { e.preventDefault(); document.getElementById('asosiy-mazmun')?.focus() }}>{t("Asosiy mazmunga o'tish")}</a>
+      <SahifaNomi nom={sahifa === 'bosh' ? (rahbar ? t('Dashboard') : t('Bosh sahifa')) : (typeof panelNomi === 'string' ? panelNomi : Object.fromEntries(bolimlar)[sahifa])} />
       <PlatformaFon nurli />
       <Shapka ochiq={menyu} onMenyu={() => setMenyu(!menyu)} tugmaJoy={setShapkaTugmaJoy}>
         {/* Telefon shapkasi; keng ekranda xodim chap panel pastida */}
@@ -456,32 +466,32 @@ export default function App() {
           filialBolimi={sahifa === 'bosh' && rahbar} onFilialOzgardi={() => setFilialKalit((k) => k + 1)} />
       </Shapka>
       {faqatKorish && (
-        <p className="ogohlantirish obuna-banner" role="status">Obuna muddati tugagan: yangi zakaz, katalog va sozlamalar yopiq. Boshlangan zakazlarni yakunlash mumkin — to'lov, berish, qaytarish va smena ishlaydi.</p>
+        <p className="ogohlantirish obuna-banner" role="status">{t("Obuna muddati tugagan: yangi zakaz, katalog va sozlamalar yopiq. Boshlangan zakazlarni yakunlash mumkin — to'lov, berish, qaytarish va smena ishlaydi.")}</p>
       )}
       {xodim.obuna_qolgan_kun != null && rahbar && (
         <p className="ogohlantirish obuna-banner">
-          {xodim.obuna_qolgan_kun === 0 ? 'Obuna muddati bugun tugaydi.' : `Obuna muddati ${xodim.obuna_qolgan_kun} kundan keyin tugaydi.`} Salon uzilishsiz ishlashi uchun obunani uzaytiring.
+          {xodim.obuna_qolgan_kun === 0 ? t('Obuna muddati bugun tugaydi.') : tn(xodim.obuna_qolgan_kun, 'Obuna muddati {n} kundan keyin tugaydi.')} {t('Salon uzilishsiz ishlashi uchun obunani uzaytiring.')}
         </p>
       )}
       {xodim.obuna_ogohlantirish_kun != null && rahbar && (
         <p className="ogohlantirish obuna-banner">
-          Obuna to'lovi muddati o'tgan. {xodim.obuna_ogohlantirish_kun} kundan keyin salon «faqat ko'rish» rejimiga o'tadi.
+          {tn(xodim.obuna_ogohlantirish_kun, "Obuna to'lovi muddati o'tgan. {n} kundan keyin salon «faqat ko'rish» rejimiga o'tadi.")}
         </p>
       )}
-      {!onlayn && <p className="ogohlantirish obuna-banner" role="status">Internet yo'q: faqat ko'rish rejimi. Kiritilganlar sahifada qoladi — aloqa tiklangach davom eting.</p>}
+      {!onlayn && <p className="ogohlantirish obuna-banner" role="status">{t("Internet yo'q: faqat ko'rish rejimi. Kiritilganlar sahifada qoladi — aloqa tiklangach davom eting.")}</p>}
       {/* C-14: aloqa uzilsa joriy sahifa olib tashlanmaydi (forma holati yo'qolmasin) — saqlangan ma'lumot ustida chiqadi */}
       <BoshJoyi.Provider value={boshJoyi}>
       <main id="asosiy-mazmun" tabIndex={-1}>
         <UstkiPanel ikon={(sahifa === 'kassa' && kassaRoyxat.find(([id]) => id === kassaBolim)?.[2]) || { bosh: 'hisobotlar', zakazlar: 'kalendar' }[sahifa] || sahifa}
-          telefonNomi={sahifa === 'bosh' && rahbar ? [`Assalomu alaykum, ${xodim.ism}!`, 'Salon biznesining bugungi holati'] : sahifa === 'kassa' ? KASSA_TELEFON[kassaBolim] || null : null}
+          telefonNomi={sahifa === 'bosh' && rahbar ? [t('Assalomu alaykum, {ism}!', { ism: xodim.ism }), t('Salon biznesining bugungi holati')] : sahifa === 'kassa' ? KASSA_TELEFON[kassaBolim] || null : null}
           sarlavha={panelNomi} izoh={panelIzoh} xulosa={panelXulosa} xulosaRef={setXulosaJoy} xodim={xodim} rahbar={rahbar} xabarlar={xabarlar} sozlash={sozlash}
-          qarorSoni={rahbar ? t : null} onQarorOzgardi={() => dashbord('oy', '').then(setXabarD).catch(() => {})}
+          qarorSoni={rahbar ? tk : null} onQarorOzgardi={() => dashbord('oy', '').then(setXabarD).catch(() => {})}
           onBolim={xabargaOt} onChiqish={chiqish} onRasm={rasmYukla} onRasmOchir={rasmOchir} onKassa={() => setSahifa('kassa:hisobot')}
           onQidir={(q) => { setQidiruv({ q, n: Date.now() }); setZakazlarBolim('royxat'); setSahifa('zakazlar') }}
           onFilialOzgardi={() => setFilialKalit((k) => k + 1)} dashbord={sahifa === 'bosh' && rahbar} shapkaJoy={shapkaTugmaJoy}
           amal={<><div className="ustki-nom-amal" ref={setNomAmalJoy} />{amalTepada && <div className="bolim-amal" ref={setAmalJoy} />}</>}
           asbob={<div className="ustki-asbob" ref={setAsbobJoy} />} />
-        {!onlayn && <section className="oflayn-qatlam" aria-label="Saqlangan ma'lumot"><Oflayn /></section>}
+        {!onlayn && <section className="oflayn-qatlam" aria-label={t("Saqlangan ma'lumot")}><Oflayn /></section>}
         {/* Kanvas: tablar chapda, bo'limning asosiy tugmasi o'ngda (sahifa BoshAmal bilan qo'yadi) */}
         <div className="bolim-qator">
           {ichki && ichki.royxat.length > 1 && !(sahifa === 'zakazlar' && zakazId) && (
@@ -496,14 +506,14 @@ export default function App() {
         </div>
         {sahifa === 'zakazlar' && zakazlarBolim === 'bandlik' && !zakazId && (
           <BoshAmal><button type="button" className="bosh-tugma" disabled={faqatKorish} title={faqatKorish ? YOPIQ_SABAB : undefined}
-            onClick={() => yangiZakazga()}><NavIkona nom="qosh" className="tugma-ikon" />Yangi zakaz</button></BoshAmal>
+            onClick={() => yangiZakazga()}><NavIkona nom="qosh" className="tugma-ikon" />{t('Yangi zakaz')}</button></BoshAmal>
         )}
         {/* Filial almashganda sahifa ma'lumoti (kassa, filtrlar) yangi filial bo'yicha qayta yuklanadi */}
         <Fragment key={filialKalit}>
         {sahifa === 'bosh' && (
           <BoshEkran key={boshTab?.n} rahbar={rahbar} pulOladi={pulOladi} onZakaz={zakaz} onKassa={() => setSahifa('kassa')} tab={boshTab}
             yuqori={rahbar ? (orta) => <Dashbord orta={orta} onZakaz={zakaz}
-              onBolim={(b) => { if (b === 'libos:qosh') { setSahifa('katalog:liboslar'); setLibosQosh(true) } else setSahifa(b) }} /> : null} tasdiqSoni={t} onBolim={setSahifa} />
+              onBolim={(b) => { if (b === 'libos:qosh') { setSahifa('katalog:liboslar'); setLibosQosh(true) } else setSahifa(b) }} /> : null} tasdiqSoni={tk} onBolim={setSahifa} />
         )}
         {sahifa === 'zakazlar' && (zakazlarBolim === 'bandlik' && !zakazId
           ? <Kalendar onZakaz={zakaz} onYangi={faqatKorish ? undefined : yangiZakazga} />
@@ -513,7 +523,7 @@ export default function App() {
             onKassa={() => setSahifa('kassa')} boshQ={zakazFiltr ? undefined : qidiruv?.q} boshHolat={zakazFiltr?.holat} />)}
         {sahifa === 'profil' && (
           <div className="profil-sahifa">
-            <section className="blok tb-karta profil-karta" aria-label="Profil">
+            <section className="blok tb-karta profil-karta" aria-label={t('Profil')}>
               <span className="profil-rasm">{xodim.rasm ? <img src={xodim.rasm} alt="" /> : <b aria-hidden="true">{(xodim.ism || '?').trim().charAt(0).toUpperCase()}</b>}</span>
               <span className="profil-matn"><b>{xodim.ism}</b><small>{rolNomi}</small><FilialTanlov rahbar={false} /></span>
             </section>
@@ -541,7 +551,7 @@ export default function App() {
       {/* Telefon: pastki panel — eng ko'p ishlatiladigan bo'limlar, qolgani «Ko'proq» menyusida */}
       {/* Telefon pastki paneli (maket): Bosh, Zakazlar, Kassa, Profil. «Yangi zakaz» — Zakazlar sahifasidagi katta tugma va
           Kassa bo'limi; qolgan bo'limlar (Liboslar, Mijozlar, Hisobotlar, Sozlama) — «Profil» ochadigan menyuda */}
-      <nav className="tab-bar" aria-label="Asosiy bo'limlar">
+      <nav className="tab-bar" aria-label={t("Asosiy bo'limlar")}>
         {tabBar.map(([k, nom]) => k === 'kassa' ? (
           <button key={k} type="button" className={sahifa === 'kassa' && kassaBolim !== 'yangi' ? 'faol' : ''}
             onClick={() => setSahifa('kassa:uy')}><NavIkona nom={k} /><span>{nom}</span></button>
@@ -549,14 +559,14 @@ export default function App() {
           <button key={k} type="button" className={sahifa === k || (k === 'zakazlar' && sahifa === 'kassa' && kassaBolim === 'yangi') ? 'faol' : ''} onClick={() => setSahifa(k)}>
             <NavIkona nom={k} /><span>{nom}</span></button>
         ))}
-        <button type="button" className={profilda ? 'faol' : ''} onClick={() => setSahifa('profil')}><NavIkona nom="profil" /><span>Profil</span></button>
+        <button type="button" className={profilda ? 'faol' : ''} onClick={() => setSahifa('profil')}><NavIkona nom="profil" /><span>{t('Profil')}</span></button>
       </nav>
       {uxlayapti && (
         <DavomOynasi muddat={uxlayapti} onDavom={() => faollikRef.current?.()} onChiqish={() => { setUxlayapti(null); chiqish() }} />
       )}
       {menyu && <div className="menyu-parda" onClick={() => setMenyu(false)} />}
       {/* Chap panel (planshet va kompyuter) / telefonda chapdan chiqadigan menyu — doim bir xil asosiy bo'limlar */}
-      <nav className={`pastki ${menyu ? 'ochiq' : ''}`} aria-label="Bo'limlar">
+      <nav className={`pastki ${menyu ? 'ochiq' : ''}`} aria-label={t("Bo'limlar")}>
         {/* chap panel pastidagi tilla nur tasmasi — faqat bezak (egasining maketi, 2026-12-03: «shu effekt menga yoqdi»,
             keyin «tilla tasma barcha sahifalarda»); planshet va kompyuterda, telefon menyusida CSS yashiradi */}
         <svg className="nav-tolqin" viewBox="0 0 200 220" preserveAspectRatio="none" aria-hidden="true" focusable="false">
@@ -585,11 +595,11 @@ export default function App() {
         {navTekis ? (
           <div className="nav-asosiy nav-sozlama">
             <button type="button" className="nav-orqaga" onClick={() => setAsosiyMenyu(true)}>
-              <NavIkona nom="chap" /><span className="nav-nom">Asosiy</span>
+              <NavIkona nom="chap" /><span className="nav-nom">{t('Asosiy')}</span>
             </button>
             {/* bo'lim nomi («Kassa», «Hisobotlar»…) yozilmaydi — egasi, 2026-12-03: «boshqa bo'limlardan ham ol nomni»;
                 tepadagi tablar o'rnida — vertikal tablar (sahifa mazmunini almashtiradi) */}
-            <div className="nav-tablar" role="tablist" aria-orientation="vertical" aria-label={`${navTekis.nomi} bo'limlari`}>
+            <div className="nav-tablar" role="tablist" aria-orientation="vertical" aria-label={t("{nom} bo'limlari", { nom: navTekis.nomi })}>
               {navTekis.royxat.map(([id, nomi, ikon]) => (
                 <button key={id} type="button" role="tab" aria-selected={navTekis.joriy === id} className={navTekis.joriy === id ? 'faol' : undefined}
                   disabled={faqatKorish && id === 'yangi'} title={faqatKorish && id === 'yangi' ? YOPIQ_SABAB : undefined}
@@ -605,7 +615,7 @@ export default function App() {
                 «‹ Asosiy» o'rnida Sozlamalar'ning «‹ Sozlama» tugmasi turadi (ikki qaytish tugmasi ustma-ust chiqmasin) */}
             {sozlamaBolim === 'bosh' && (
               <button type="button" className="nav-orqaga" onClick={() => setAsosiyMenyu(true)}>
-                <NavIkona nom="chap" /><span className="nav-nom">Asosiy</span>
+                <NavIkona nom="chap" /><span className="nav-nom">{t('Asosiy')}</span>
               </button>
             )}
             {/* Sozlamalar.jsx shu yerga o'z ro'yxatini chizadi (guruhlar yoki ochiq guruh bo'limlari, e'tibor nuqtalari bilan) */}
@@ -653,13 +663,13 @@ function SahifaNomi({ nom }) {
 function DavomOynasi({ muddat, onDavom, onChiqish }) {
   const [hozir, setHozir] = useState(() => Date.now())
   useEffect(() => {
-    const t = setInterval(() => setHozir(Date.now()), 1000)
-    return () => clearInterval(t)
+    const taymer = setInterval(() => setHozir(Date.now()), 1000)
+    return () => clearInterval(taymer)
   }, [])
   const soniya = Math.max(0, Math.ceil((muddat - hozir) / 1000))
   return (
-    <Tasdiq sarlavha="Davom etyapsizmi?" tugma="Ha, davom etaman" xavfli={false} fokus="tasdiq"
-      bekorMatn="Chiqish" onBekor={onChiqish} onYop={onDavom} onTasdiq={onDavom}
-      matn={<><b>{soniya} soniyadan</b> keyin xavfsizlik uchun tizimdan chiqiladi. Boshlangan yangi zakazning sanasi va mijozi siz uchun saqlanadi — qayta kirganingizda davom etasiz, libosni qayta tanlaysiz.</>} />
+    <Tasdiq sarlavha={t('Davom etyapsizmi?')} tugma={t('Ha, davom etaman')} xavfli={false} fokus="tasdiq"
+      bekorMatn={t('Chiqish')} onBekor={onChiqish} onYop={onDavom} onTasdiq={onDavom}
+      matn={<>{belgili(tn(soniya, '*{n} soniyadan* keyin xavfsizlik uchun tizimdan chiqiladi.'), 'b')} {t('Boshlangan yangi zakazning sanasi va mijozi siz uchun saqlanadi — qayta kirganingizda davom etasiz, libosni qayta tanlaysiz.')}</>} />
   )
 }

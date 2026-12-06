@@ -6,9 +6,10 @@ import FilialTanlov from './FilialTanlov'
 import NavIkona from './NavIkona'
 import TelegramBlok from './TelegramBlok'
 import XodimMenyu from './XodimMenyu'
+import { t } from '../lugat'
 
 const OYLAR = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr']
-const bugunMatn = () => { const d = new Date(); return `${d.getDate()} ${OYLAR[d.getMonth()]}, ${d.getFullYear()}` }
+const bugunMatn = () => { const d = new Date(); return `${d.getDate()} ${t(OYLAR[d.getMonth()])}, ${d.getFullYear()}` }  // ruschada qaratqich: «6 декабря» (lugat: dinamik — oylar ru.js DINAMIK da)
 
 // Kontent ustidagi yuqori panel (barcha sahifalarda): sahifa nomi, bildirishnomalar (rahbarga: qaror kutayotganlar va
 // ogohlantirishlar) va xodim menyusi. Zakaz qidiruvi faqat telefonda (shapkadagi lupa) — planshet va kompyuterda yo'q
@@ -63,7 +64,7 @@ export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, 
     return () => { document.removeEventListener('pointerdown', yop); document.removeEventListener('keydown', esc) }
   }, [ochiq, tepada])
 
-  const rol = rahbar ? 'Rahbar' : xodim.rol === 'kassir' ? 'Kassir' : 'Sotuvchi'
+  const rol = rahbar ? t('Rahbar') : xodim.rol === 'kassir' ? t('Kassir') : t('Sotuvchi')
   // Rahbar qarorlari (chegirma, xarajat, yangi libos) — menyuning o'zida hal qilinadi; dashboardda alohida blok yo'q
   const katalogKutmoqda = (qarorSoni?.liboslar || 0) + (qarorSoni?.aksessuarlar || 0)  // tasdiq kutayotgan libos va aksessuarlar
   const qarorJami = rahbar && qarorSoni ? qarorSoni.chegirmalar + qarorSoni.xarajatlar + katalogKutmoqda : 0
@@ -82,13 +83,13 @@ export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, 
   const bor = (x) => () => { setOchiq(null); onBolim(x.bolim, x) }
 
   const lupa = (
-    <button type="button" className="ustki-tugma ustki-qidir-tugma" aria-label="Zakaz qidirish" aria-expanded={qidirOchiq}
+    <button type="button" className="ustki-tugma ustki-qidir-tugma" aria-label={t('Zakaz qidirish')} aria-expanded={qidirOchiq}
       onClick={() => setQidirOchiq(!qidirOchiq)}><NavIkona nom="qidiruv" className="tugma-ikon" /></button>
   )
   // Qo'ng'iroqcha hamma xodimda: rahbarga — qarorlar va ogohlantirishlar, sotuvchiga — chegirma natijasi, pul, qo'ng'iroqlar (R2)
   const qongiroq = (
     <div className="ustki-joy">
-      <button type="button" className="ustki-tugma" aria-label={`Bildirishnomalar: ${soni}`} aria-expanded={ochiq === 'xabar'}
+      <button type="button" className="ustki-tugma" aria-label={t('Bildirishnomalar: {soni}', { soni })} aria-expanded={ochiq === 'xabar'}
         onClick={() => setOchiq(ochiq === 'xabar' ? null : 'xabar')}>
         <svg className="tugma-ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
@@ -98,10 +99,10 @@ export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, 
       {ochiq === 'xabar' && (
         <div className={`ustki-menyu xabar-menyu${qarorKorinadi ? ' keng' : ''}`} ref={menyuRef}>
           {sozlash && (
-            <div className="xabar-sozlash" aria-label="Salonni sozlash">
+            <div className="xabar-sozlash" aria-label={t('Salonni sozlash')}>
               <div className="xabar-sozlash-bosh">
-                <b>Salonni sozlash</b><span>{sozlash.bajarilgan} / {sozlash.jami}</span>
-                <button type="button" className="havola" onClick={sozlash.onYashir}>Yashirish</button>
+                <b>{t('Salonni sozlash')}</b><span>{sozlash.bajarilgan} / {sozlash.jami}</span>
+                <button type="button" className="havola" onClick={sozlash.onYashir}>{t('Yashirish')}</button>
               </div>
               <div className="progress" aria-hidden="true"><i style={{ '--foiz': `${(sozlash.bajarilgan / sozlash.jami) * 100}%` }} /></div>
               {sozlash.qolgan.map((q) => (
@@ -112,8 +113,8 @@ export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, 
             </div>
           )}
           {qarorKorinadi && (
-            <div className="xabar-qarorlar" role="region" aria-label="Qaroringiz kerak">
-              <b className="xabar-bolim-nom">Qaroringiz kerak <span className="ish-son">{qarorSon}</span></b>
+            <div className="xabar-qarorlar" role="region" aria-label={t('Qaroringiz kerak')}>
+              <b className="xabar-bolim-nom">{t('Qaroringiz kerak')} <span className="ish-son">{qarorSon}</span></b>
               {qarorlar && (
                 <Tasdiqlar sorovlar={qarorlar.sorovlar} xarajat={qarorlar.xarajat} soni={qarorSoni}
                   onZakaz={(id) => { setOchiq(null); onBolim(`zakaz:${id}`) }} onBolim={(b) => { setOchiq(null); onBolim(b) }}
@@ -121,9 +122,9 @@ export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, 
               )}
             </div>
           )}
-          <div role="menu" aria-label="Bildirishnomalar">
-            <b>Bildirishnomalar</b>
-            {xabarlar.length === 0 && <p className="malumot">Hozircha hammasi joyida.</p>}
+          <div role="menu" aria-label={t('Bildirishnomalar')}>
+            <b>{t('Bildirishnomalar')}</b>
+            {xabarlar.length === 0 && <p className="malumot">{t('Hozircha hammasi joyida.')}</p>}
             {xabarlar.map((x) => (
               <button key={x.kalit || x.matn} type="button" role="menuitem" onClick={bor(x)}>
                 <i className={`nuqta ${x.tur}`} aria-hidden="true" />{x.matn}
@@ -154,7 +155,7 @@ export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, 
         <form className={`qidiruv-maydon ustki-qidiruv${qidirOchiq ? ' ochiq' : ''}`} role="search"
           onSubmit={(e) => { e.preventDefault(); if (q.trim()) { onQidir(q.trim()); setQ(''); setQidirOchiq(false) } }}>
           <NavIkona nom="qidiruv" className="tugma-ikon" />
-          <input type="search" placeholder="Zakaz: raqam, telefon yoki ism" aria-label="Zakaz qidirish" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input type="search" placeholder={t('Zakaz: raqam, telefon yoki ism')} aria-label={t('Zakaz qidirish')} value={q} onChange={(e) => setQ(e.target.value)} />
         </form>
       )}
       {tepada ? createPortal(<>{qidiruvBor && lupa}{qongiroq}</>, tepada) : qongiroq}

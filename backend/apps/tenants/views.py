@@ -254,7 +254,7 @@ class PinLoginView(OchiqView):
             yangi['modeli'] = modeli
         IshonchliQurilma.objects.filter(id=qurilma.id).update(**yangi)
         return Response({'token': make_staff_token(xodim, qurilma),
-                         'xodim': {'id': xodim.id, 'ism': xodim.ism, 'rol': xodim.rol}})
+                         'xodim': {'id': xodim.id, 'ism': xodim.ism, 'rol': xodim.rol, 'til': xodim.til}})
 
 
 def _obuna_qolgan_kun(salon):
@@ -264,16 +264,26 @@ def _obuna_qolgan_kun(salon):
 
 
 class MeView(APIView):
+    faqat_korishda_ruxsat = True  # til tanlash obuna tugaganda ham ishlaydi (PATCH faqat `til`)
+
     def get(self, request):
         holat, qolgan = request.salon.obuna_holati()
         return Response({'id': request.user.id, 'ism': request.user.ism, 'rasm': rasm_url(request.user, request),
-                         'rol': request.user.rol, 'salon': request.salon.nomi,
+                         'rol': request.user.rol, 'til': request.user.til, 'salon': request.salon.nomi,
                          'kassa_rejimi': sozlama(request.salon).kassa_rejimi,
                          'salon_holati': holat,
                          # muddat o'tgan: shuncha kundan keyin «faqat ko'rish» (FT-22.8)
                          'obuna_ogohlantirish_kun': qolgan if holat != Salon.Holat.FAQAT_KORISH else None,
                          # muddat yaqin (3 kun va kam): rahbarga oldindan banner; muddat o'tgach yuqoridagi maydon ishlaydi
                          'obuna_qolgan_kun': _obuna_qolgan_kun(request.salon)})
+
+    def patch(self, request):
+        """Xodim o'z ilova tilini tanlaydi (docs/TIL_TZ.md): 'uz', 'ru' yoki '' (qurilma tanlovi)."""
+        til = request.data.get('til')
+        if til not in ('', *Xodim.Til.values):
+            return Response({'detail': "Til noto'g'ri."}, status=400)
+        Xodim.objects.filter(id=request.user.id).update(til=til)
+        return Response({'til': til})
 
 
 

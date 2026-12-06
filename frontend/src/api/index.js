@@ -132,6 +132,8 @@ export const pinLogin = async (xodim_id, pin, telegram_kod, telegram_kutish) =>
 export const pinTekshir = (pin) => api.post('/auth/pin-tekshir/', { pin }).then((r) => r.data)
 export const arizaYubor = (body) => api.post('/auth/ariza/', body).then((r) => r.data)
 export const me = () => api.get('/auth/me/').then((r) => r.data)
+// Xodimning ilova tili ('uz' | 'ru'; '' — qurilma tanlovi), docs/TIL_TZ.md
+export const meTil = (til) => api.patch('/auth/me/', { til }).then((r) => r.data)
 // O'z profil rasmi (kirish ekranidagi kartochka va shapka): yuklash/almashtirish va olib tashlash
 export const profilRasmYukla = (fayl) => {
   const fd = new FormData()

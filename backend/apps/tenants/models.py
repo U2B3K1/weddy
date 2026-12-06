@@ -207,6 +207,12 @@ class Xodim(SalonModel):
     # Xodim ishlaydigan filial (rahbar belgilaydi). Kirish ekranida avval qurilma filiali xodimlari chiqadi; bo'sh — barcha
     # filiallarda. Zakaz, kassa va xarajat baribir QURILMA filialiga yoziladi — savdo qayerda bo'lsa, o'sha yerda hisoblanadi.
     filial = models.ForeignKey('Filial', null=True, blank=True, on_delete=models.SET_NULL, related_name='xodimlar')
+    # Ilova tili — har bir xodim o'zi tanlaydi (docs/TIL_TZ.md). Bo'sh — qurilmada tanlangan til (kirish ekranidagi
+    # tanlagich yoki ruscha bosh sahifa); o'zbekcha — asosiy til va zaxira.
+    class Til(models.TextChoices):
+        UZ = 'uz', "O'zbekcha"
+        RU = 'ru', 'Русский'
+    til = models.CharField(max_length=2, choices=Til.choices, blank=True, default='')
 
     is_authenticated = True  # DRF uchun
 

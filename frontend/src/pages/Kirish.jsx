@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import Logo from '../components/Logo'
 import { pinLogin, qurilmaPinTasdiq, qurilmaTasdiqHolati, salonLogin, saqlangan, tarmoqXatosi, xodimlar } from '../api'
+import { belgili, qurilmaTiliniAlmashtir, t, TIL, TILLAR, tn } from '../lugat'
+import { AKADEMIYA } from '../akademiya/host'
 
 const QAYTA_URINISH = 15 * 1000         // holat olinmasa shuncha vaqtdan keyin qayta so'raladi
 const HAVOLA_ZAXIRA = 2.5 * 60 * 1000   // server havolani tugashiga 2 daqiqa qolganda almashtiradi — biroz oldinroq so'raymiz
-const INTERNET_YOQ = "Internet yo'q. Kirish uchun aloqa kerak."
+const INTERNET_YOQ = () => t("Internet yo'q. Kirish uchun aloqa kerak.")
 
 // FT-22.2: yangi qurilma ruxsat kutadi. Rahbar Telegramdagi havolani bosib (yoki QR ni telefonida skanerlab)
 // botda «Ha, bu men» desa, qurilma o'zi ochiladi. Telegramdan foydalana olmaydigan rahbar shu yerda PIN bilan tasdiqlaydi.
@@ -52,48 +54,47 @@ function QurilmaKutish({ setXato, onTasdiqlandi, onBekor }) {
       await qurilmaPinTasdiq(rahbar.id, pin)
       onTasdiqlandi()
     } catch (err) {
-      if (tarmoqXatosi(err)) return setXato(INTERNET_YOQ)
+      if (tarmoqXatosi(err)) return setXato(INTERNET_YOQ())
       setPin('')
       const s = err.response.status
       if (s === 401) return onBekor()  // qurilma shu orada rad etilgan
       // 404: rahbar shu orada Telegram uladi yoki o'chirildi; 403: PIN bloki, sutkalik chegara yoki «faqat ko'rish»
-      if (s === 404) { setRahbar(null); return setXato(err.response.data?.detail || 'Rahbar topilmadi.') }
-      if (s === 400) return setXato("PIN noto'g'ri.")
-      setXato(err.response.data?.detail || "Ruxsat berib bo'lmadi. Birozdan keyin urinib ko'ring.")
+      if (s === 404) { setRahbar(null); return setXato(err.response.data?.detail || t('Rahbar topilmadi.')) }
+      if (s === 400) return setXato(t("PIN noto'g'ri."))
+      setXato(err.response.data?.detail || t("Ruxsat berib bo'lmadi. Birozdan keyin urinib ko'ring."))
     }
   }
 
   if (rahbar) {
     return (
       <form onSubmit={pinBilan}>
-        <p className="kirish-sarlavha"><em>{rahbar.ism},</em> qurilmaga ruxsat bering</p>
-        <label>Shaxsiy PIN kodingiz
+        <p className="kirish-sarlavha">{belgili(t('*{ism},* qurilmaga ruxsat bering', { ism: rahbar.ism }), 'em')}</p>
+        <label>{t('Shaxsiy PIN kodingiz')}
           <input type="password" inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value)} autoFocus />
         </label>
-        <button type="submit" disabled={pin.length < 4}>Ruxsat berish</button>
-        <button type="button" className="havola-tugma kirish-chiqish" onClick={() => { setRahbar(null); setPin('') }}>‹ Orqaga</button>
+        <button type="submit" disabled={pin.length < 4}>{t('Ruxsat berish')}</button>
+        <button type="button" className="havola-tugma kirish-chiqish" onClick={() => { setRahbar(null); setPin('') }}>‹ {t('Orqaga')}</button>
       </form>
     )
   }
 
   return (
     <div className="xodimlar qurilma-kutish">
-      <p className="kirish-sarlavha">Qurilma <em>ruxsat kutmoqda</em></p>
+      <p className="kirish-sarlavha">{belgili(t('Qurilma *ruxsat kutmoqda*'), 'em')}</p>
       {!holat ? (
-        <p className="malumot">Yuklanmoqda…</p>
+        <p className="malumot">{t('Yuklanmoqda…')}</p>
       ) : holat.tg_havola ? (
         <>
-          <p className="malumot">Rahbar Telegram orqali ruxsat beradi. Bu rahbarning telefoni bo'lsa — tugmani bosing,
-            planshet yoki kompyuter bo'lsa — QR kodni rahbar telefonida skanerlang. Botda «Ha, bu men» ni bosing.</p>
-          <a className="tugma-havola" href={holat.tg_havola} target="_blank" rel="noopener noreferrer">Telegram orqali tasdiqlash</a>
-          {qr && <img className="qurilma-qr" src={qr} alt="Telegram tasdiq havolasi QR kodi" width="220" height="220" />}
+          <p className="malumot">{t("Rahbar Telegram orqali ruxsat beradi. Bu rahbarning telefoni bo'lsa — tugmani bosing, planshet yoki kompyuter bo'lsa — QR kodni rahbar telefonida skanerlang. Botda «Ha, bu men» ni bosing.")}</p>
+          <a className="tugma-havola" href={holat.tg_havola} target="_blank" rel="noopener noreferrer">{t('Telegram orqali tasdiqlash')}</a>
+          {qr && <img className="qurilma-qr" src={qr} alt={t('Telegram tasdiq havolasi QR kodi')} width="220" height="220" />}
         </>
       ) : (
-        <p className="malumot">Rahbar o'z qurilmasida «Sozlama → Qurilmalar» bo'limida ruxsat berishi kerak.</p>
+        <p className="malumot">{t("Rahbar o'z qurilmasida «Sozlama → Qurilmalar» bo'limida ruxsat berishi kerak.")}</p>
       )}
       {holat?.rahbarlar?.length > 0 && (
         <>
-          <p className="malumot">Siz rahbarmisiz? Shu yerda PIN kodingiz bilan ruxsat bering:</p>
+          <p className="malumot">{t('Siz rahbarmisiz? Shu yerda PIN kodingiz bilan ruxsat bering:')}</p>
           <div className="xodim-kartalar">
             {holat.rahbarlar.map((x) => (
               <XodimKarta key={x.id} x={x} onClick={() => setRahbar(x)} />
@@ -101,8 +102,8 @@ function QurilmaKutish({ setXato, onTasdiqlandi, onBekor }) {
           </div>
         </>
       )}
-      <p className="malumot">Ruxsat berilgach sahifa o'zi ochiladi.</p>
-      <button type="button" className="havola-tugma kirish-chiqish" onClick={onBekor}>Bekor qilish</button>
+      <p className="malumot">{t("Ruxsat berilgach sahifa o'zi ochiladi.")}</p>
+      <button type="button" className="havola-tugma kirish-chiqish" onClick={onBekor}>{t('Bekor qilish')}</button>
     </div>
   )
 }
@@ -116,12 +117,13 @@ export default function Kirish({ onKirdi }) {
     <main className="kirish">
       <div className="kirish-panel">
         <Logo className="kirish-logo" />
+        {!AKADEMIYA && <TilTanlagich />}
         {xato && <p className="xato" role="alert">{xato}</p>}
         {qurilma ? (
           <XodimTanlash setXato={setXato} onKirdi={onKirdi}
             onQurilmaOchirildi={() => { saqlangan.qurilmaOchir(); setQurilma(null) }} />
         ) : (
-          <SalonKirish setXato={setXato} onTayyor={(t) => { saqlangan.qurilmaSaqla(t); setQurilma(t) }} />
+          <SalonKirish setXato={setXato} onTayyor={(token) => { saqlangan.qurilmaSaqla(token); setQurilma(token) }} />
         )}
       </div>
     </main>
@@ -139,18 +141,18 @@ function SalonKirish({ setXato, onTayyor }) {
       const r = await salonLogin(login, parol)
       onTayyor(r.qurilma_token)
     } catch (err) {
-      if (tarmoqXatosi(err)) return setXato(INTERNET_YOQ)
+      if (tarmoqXatosi(err)) return setXato(INTERNET_YOQ())
       // 403: parol ko'p marta xato kiritilgan — to'g'ri parol ham vaqtincha o'tmaydi
-      setXato(err.response.status === 403 ? err.response.data?.detail || "Keyinroq urinib ko'ring." : "Login yoki parol noto'g'ri.")
+      setXato(err.response.status === 403 ? err.response.data?.detail || t("Keyinroq urinib ko'ring.") : t("Login yoki parol noto'g'ri."))
     }
   }
 
   return (
     <form onSubmit={yuborish}>
-      <p className="kirish-sarlavha">Salonga <em>kirish</em></p>
-      <label>Salon logini<input value={login} onChange={(e) => setLogin(e.target.value)} autoFocus /></label>
-      <label>Parol<input type="password" value={parol} onChange={(e) => setParol(e.target.value)} /></label>
-      <button type="submit">Davom etish</button>
+      <p className="kirish-sarlavha">{belgili(t('Salonga *kirish*'), 'em')}</p>
+      <label>{t('Salon logini')}<input value={login} onChange={(e) => setLogin(e.target.value)} autoFocus /></label>
+      <label>{t('Parol')}<input type="password" value={parol} onChange={(e) => setParol(e.target.value)} /></label>
+      <button type="submit">{t('Davom etish')}</button>
     </form>
   )
 }
@@ -169,21 +171,24 @@ function XodimTanlash({ setXato, onKirdi, onQurilmaOchirildi }) {
   // Faqat server «qurilma ishonchli emas» desa qurilma unutiladi; internet uzilganda emas.
   const yukla = () => xodimlar().then((r) => { setRoyxat(r); setKutilmoqda(false); setXato('') })
     .catch((e) => {
-      if (tarmoqXatosi(e)) return setXato(INTERNET_YOQ)
+      if (tarmoqXatosi(e)) return setXato(INTERNET_YOQ())
       // FT-22.2: yangi qurilma rahbar ruxsatini kutadi; token saqlanadi va holat tekshirib turiladi
       if (e.response?.data?.kod === 'qurilma_kutilmoqda') return setKutilmoqda(true)
       return onQurilmaOchirildi()
     })
   useEffect(() => {
     yukla()
-    const t = setInterval(() => { if (kutishRef.current) yukla() }, 5000)
-    return () => clearInterval(t)
+    const taymer = setInterval(() => { if (kutishRef.current) yukla() }, 5000)
+    return () => clearInterval(taymer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const kirdi = (r) => {
     saqlangan.tokenSaqla(r.token)
     saqlangan.xodimSaqla(r.xodim)
+    // xodim o'z tilini tanlagan va u ekrandagidan boshqa — ilova shu tilda qayta yuklanadi (kirgan holat saqlanadi).
+    // Academy ichidagi ilova hozircha faqat o'zbekcha — u yerda qayta yuklanmaydi
+    if (!AKADEMIYA && r.xodim?.til && r.xodim.til !== TIL) { window.location.reload(); return }
     onKirdi(r.xodim)
   }
   const yuborish = async (e, pinQiymat = pin) => {
@@ -194,13 +199,13 @@ function XodimTanlash({ setXato, onKirdi, onQurilmaOchirildi }) {
       if (r.telegram_kod_kerak) { setKodKerak(true); return }
       kirdi(r)
     } catch (err) {
-      if (tarmoqXatosi(err)) return setXato(INTERNET_YOQ)
-      if (kodKerak) { setTgKod(''); return setXato(err.response?.data?.detail || "Telegram kod noto'g'ri.") }
+      if (tarmoqXatosi(err)) return setXato(INTERNET_YOQ())
+      if (kodKerak) { setTgKod(''); return setXato(err.response?.data?.detail || t("Telegram kod noto'g'ri.")) }
       setPin('')
       if (err.response?.status === 503) return setXato(err.response.data.detail)
       setXato(err.response?.status === 403
-        ? "PIN ko'p marta xato kiritildi. 15 daqiqadan keyin urinib ko'ring."
-        : "PIN noto'g'ri.")
+        ? t("PIN ko'p marta xato kiritildi. 15 daqiqadan keyin urinib ko'ring.")
+        : t("PIN noto'g'ri."))
     }
   }
 
@@ -210,17 +215,17 @@ function XodimTanlash({ setXato, onKirdi, onQurilmaOchirildi }) {
     if (!kodKerak) return undefined
     let tugadi = false
     const boshi = Date.now()
-    const t = setInterval(async () => {
+    const taymer = setInterval(async () => {
       if (Date.now() - boshi > 5 * 60 * 1000) {
-        clearInterval(t); setKodKerak(false); setPin(''); setTgKod('')
-        return setXato("Telegram so'rovi muddati o'tdi. PIN kodni qayta kiriting.")
+        clearInterval(taymer); setKodKerak(false); setPin(''); setTgKod('')
+        return setXato(t("Telegram so'rovi muddati o'tdi. PIN kodni qayta kiriting."))
       }
       try {
         const r = await pinLogin(tanlangan.id, pin, undefined, true)
-        if (!tugadi && r.token) { clearInterval(t); kirdi(r) }
+        if (!tugadi && r.token) { clearInterval(taymer); kirdi(r) }
       } catch { /* tarmoq uzilishi — keyingi urinishda */ }
     }, 2500)
-    return () => { tugadi = true; clearInterval(t) }
+    return () => { tugadi = true; clearInterval(taymer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kodKerak])
 
@@ -260,16 +265,16 @@ function XodimTanlash({ setXato, onKirdi, onQurilmaOchirildi }) {
     const boshqa = royxat.length - royxat.filter((x) => x.asosiy !== false).length
     return (
       <div className="xodimlar">
-        <p className="kirish-sarlavha">Kim <em>kirmoqda?</em></p>
+        <p className="kirish-sarlavha">{belgili(t('Kim *kirmoqda?*'), 'em')}</p>
         <div className="xodim-kartalar">
           {korinadi.map((x) => (
             <XodimKarta key={x.id} x={x} onClick={() => setTanlangan(x)} />
           ))}
         </div>
         {!hammasi && boshqa > 0 && (
-          <button type="button" className="havola-tugma kirish-boshqa" onClick={() => setHammasi(true)}>Boshqa filial xodimi ({boshqa})</button>
+          <button type="button" className="havola-tugma kirish-boshqa" onClick={() => setHammasi(true)}>{t('Boshqa filial xodimi ({n})', { n: boshqa })}</button>
         )}
-        <button type="button" className="havola-tugma kirish-chiqish" onClick={onQurilmaOchirildi}>Chiqish</button>
+        <button type="button" className="havola-tugma kirish-chiqish" onClick={onQurilmaOchirildi}>{t('Chiqish')}</button>
       </div>
     )
   }
@@ -278,40 +283,53 @@ function XodimTanlash({ setXato, onKirdi, onQurilmaOchirildi }) {
     return (
       <div className="pin-forma tg-kutish">
         {tanlangan.rasm && <img className="pin-foto" src={tanlangan.rasm} alt="" />}
-        <p className="kirish-sarlavha"><em>{tanlangan.ism},</em> Telegramda ruxsat bering</p>
-        <p className="malumot">Telegramga so'rov yuborildi. Undagi <b>«✅ Ruxsat berish»</b> tugmasini bosing — ilova o'zi kiradi.</p>
-        <p className="tg-kutish-holat" role="status"><i aria-hidden="true" />Ruxsat kutilmoqda…</p>
+        <p className="kirish-sarlavha">{belgili(t('*{ism},* Telegramda ruxsat bering', { ism: tanlangan.ism }), 'em')}</p>
+        <p className="malumot">{belgili(t("Telegramga so'rov yuborildi. Undagi *«✅ Ruxsat berish»* tugmasini bosing — ilova o'zi kiradi."), 'b')}</p>
+        <p className="tg-kutish-holat" role="status"><i aria-hidden="true" />{t('Ruxsat kutilmoqda…')}</p>
         <details className="tg-kod">
-          <summary>Kodni qo'lda kiritish</summary>
+          <summary>{t("Kodni qo'lda kiritish")}</summary>
           <form onSubmit={yuborish} className="tg-kod-forma">
-            <label>Xabardagi 6 raqamli kod
+            <label>{t('Xabardagi 6 raqamli kod')}
               <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={tgKod}
                 onChange={(e) => setTgKod(e.target.value.replace(/\D/g, ''))} />
             </label>
-            <button type="submit" disabled={tgKod.length < 6}>Kirish</button>
+            <button type="submit" disabled={tgKod.length < 6}>{t('Kirish')}</button>
           </form>
         </details>
-        <button type="button" className="havola-tugma kirish-chiqish" onClick={orqaga}>Orqaga</button>
+        <button type="button" className="havola-tugma kirish-chiqish" onClick={orqaga}>{t('Orqaga')}</button>
       </div>
     )
   }
   return (
     <form onSubmit={yuborish} className="pin-forma">
       {tanlangan.rasm && <img className="pin-foto" src={tanlangan.rasm} alt="" />}
-      <p className="kirish-sarlavha"><em>{tanlangan.ism},</em> PIN kodingizni kiriting</p>
-      <div className="pin-nuqtalar" role="img" aria-label={`${pin.length} ta raqam kiritildi`}>
+      <p className="kirish-sarlavha">{belgili(t('*{ism},* PIN kodingizni kiriting', { ism: tanlangan.ism }), 'em')}</p>
+      <div className="pin-nuqtalar" role="img" aria-label={tn(pin.length, '{n} ta raqam kiritildi')}>
         {Array.from({ length: 6 }).map((_, i) => <i key={i} className={i < pin.length ? 'to-liq' : ''} />)}
       </div>
       <div className="pin-klaviatura">
         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
           <button key={d} type="button" className="ikkinchi pin-tugma" onClick={() => raqam(d)}>{d}</button>
         ))}
-        <button type="button" className="ikkinchi pin-tugma" aria-label="Orqaga" onClick={orqaga}>‹</button>
+        <button type="button" className="ikkinchi pin-tugma" aria-label={t('Orqaga')} onClick={orqaga}>‹</button>
         <button type="button" className="ikkinchi pin-tugma" onClick={() => raqam('0')}>0</button>
-        <button type="button" className="ikkinchi pin-tugma" aria-label="Oxirgi raqamni o'chirish" onClick={ochir}>⌫</button>
+        <button type="button" className="ikkinchi pin-tugma" aria-label={t("Oxirgi raqamni o'chirish")} onClick={ochir}>⌫</button>
       </div>
-      <button type="submit" disabled={pin.length < 4}>Kirish</button>
+      <button type="submit" disabled={pin.length < 4}>{t('Kirish')}</button>
     </form>
+  )
+}
+
+// Til tanlagich (kirishdan oldin — qurilma tanlovi): kirgan xodimning o'z tili profilida, u ustun turadi.
+// Til nomi o'z tilida yoziladi; tanlansa sahifa qayta yuklanadi
+function TilTanlagich() {
+  return (
+    <div className="kirish-til" role="group" aria-label={t('Ilova tili')}>
+      {Object.entries(TILLAR).map(([k, nom]) => (
+        <button key={k} type="button" lang={k} aria-pressed={k === TIL} className={k === TIL ? 'faol' : undefined}
+          onClick={() => { if (k !== TIL) qurilmaTiliniAlmashtir(k) }}>{nom}</button>
+      ))}
+    </div>
   )
 }
 

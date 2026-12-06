@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import NavIkona from './NavIkona'
 import { QurilmaFilialiBolimi } from './FilialTanlov'
-import { akademiyaHavola, smenaHolati, som, xatoMatni, yordamHavola } from '../api'
+import { akademiyaHavola, meTil, smenaHolati, som, xatoMatni, yordamHavola } from '../api'
 import { AKADEMIYA } from '../akademiya/host'
+import { belgili, t, TIL, TILLAR, xodimTiliniAlmashtir } from '../lugat'
 
 // Xodim menyusi: belgi (profil rasmi yoki ismning bosh harfi) bosilsa — salon nomi, profil rasmi va «Ilovadan chiqish».
 // Kompyuterda yuqori panelda ism va rol bilan; telefonda (`ixcham`) shapkada faqat doira belgi.
@@ -97,6 +98,13 @@ export default function XodimMenyu({ xodim, rol, onChiqish, onRasm, onRasmOchir,
       setOchiq(false)
     } catch (err) { tab?.close(); setRasmXato(xatoMatni(err)) } finally { setYordam(false) }
   }
+  // Ilova tili — har xodim o'zi tanlaydi (profilida saqlanadi, boshqa qurilmada ham shu til). Saqlangach sahifa qayta yuklanadi
+  const [tilSaqlanmoqda, setTilSaqlanmoqda] = useState(false)
+  const tilTanla = async (til) => {
+    if (til === TIL) return
+    setTilSaqlanmoqda(true); setRasmXato('')
+    try { await meTil(til); xodimTiliniAlmashtir(til) } catch (err) { setRasmXato(xatoMatni(err)); setTilSaqlanmoqda(false) }
+  }
   const harf = (xodim.ism || '?').trim().charAt(0).toUpperCase()
 
   const menyu = ochiq && (
@@ -108,31 +116,40 @@ export default function XodimMenyu({ xodim, rol, onChiqish, onRasm, onRasmOchir,
       {/* profil rasmi — kirish ekranidagi kartochkada va shapkada ko'rinadi */}
       <button type="button" role="menuitem" disabled={yuklanmoqda} onClick={() => fayl.current?.click()}>
         <NavIkona nom="kamera" className="tugma-ikon" />
-        {yuklanmoqda ? 'Yuklanmoqda…' : xodim.rasm ? 'Profil rasmini almashtirish' : 'Profil rasmini yuklash'}
+        {yuklanmoqda ? t('Yuklanmoqda…') : xodim.rasm ? t('Profil rasmini almashtirish') : t('Profil rasmini yuklash')}
       </button>
       <input ref={fayl} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={rasmTanla} />
       {xodim.rasm && (
         <button type="button" role="menuitem" onClick={() => onRasmOchir().catch((err) => setRasmXato(err.message))}>
-          <NavIkona nom="yop" className="tugma-ikon" />Rasmni olib tashlash
+          <NavIkona nom="yop" className="tugma-ikon" />{t('Rasmni olib tashlash')}
         </button>
       )}
+      {/* til nomi o'z tilida yoziladi — boshqa tilni tanlagan odam ham o'z tilini taniydi. Academy ichidagi ilovada yo'q:
+          u hozircha faqat o'zbekcha (docs/TIL_TZ.md, 6-bosqich) */}
+      {!AKADEMIYA && <div className="menyu-til" role="group" aria-label={t('Ilova tili')}>
+        <span>{t('Til')}</span>
+        {Object.entries(TILLAR).map(([k, nom]) => (
+          <button key={k} type="button" lang={k} aria-pressed={k === TIL} className={k === TIL ? 'faol' : undefined}
+            disabled={tilSaqlanmoqda} onClick={() => tilTanla(k)}>{nom}</button>
+        ))}
+      </div>}
       {rasmXato && <p className="xato ustki-menyu-xato" role="alert">{rasmXato}</p>}
       {/* Akademiya — alohida manzilda (academy.libosa.uz), o'quv salonida; bir martalik havola bilan parolsiz ochiladi */}
       {!AKADEMIYA && (
         <button type="button" role="menuitem" disabled={akademiya} onClick={akademiyaOch}>
-          <NavIkona nom="hujjat" className="tugma-ikon" />{akademiya ? 'Ochilmoqda…' : 'Akademiya'}
+          <NavIkona nom="hujjat" className="tugma-ikon" />{akademiya ? t('Ochilmoqda…') : t('Akademiya')}
         </button>
       )}
       {/* savol yoki muammo — platforma egasiga Telegram bot orqali; javob ham botga keladi */}
       {!AKADEMIYA && (
         <button type="button" role="menuitem" disabled={yordam} onClick={yordamOch}>
-          <NavIkona nom="yordam" className="tugma-ikon" />{yordam ? 'Ochilmoqda…' : "Qo'llab-quvvatlash"}
+          <NavIkona nom="yordam" className="tugma-ikon" />{yordam ? t('Ochilmoqda…') : t("Qo'llab-quvvatlash")}
         </button>
       )}
       {/* xodim ilovadan chiqadi (PIN ekrani); salon logini qurilmada qoladi — keyingi xodim o'z PIN'i bilan kiradi.
           Smenadan chiqish bu emas — u Kassadagi «Pulni topshirib chiqish» */}
       <button type="button" role="menuitem" disabled={tekshirilmoqda} onClick={chiqishBos}>
-        <NavIkona nom="chiqish" className="tugma-ikon" />Ilovadan chiqish
+        <NavIkona nom="chiqish" className="tugma-ikon" />{t('Ilovadan chiqish')}
       </button>
     </div>
   )
@@ -146,7 +163,7 @@ export default function XodimMenyu({ xodim, rol, onChiqish, onRasm, onRasmOchir,
     return (
       <div className="ustki-joy yon-joy">
         <button type="button" className="yon-chiqish" disabled={tekshirilmoqda} onClick={chiqishBos}>
-          <NavIkona nom="chiqish" className="tugma-ikon" />Chiqish
+          <NavIkona nom="chiqish" className="tugma-ikon" />{t('Chiqish')}
         </button>
         {ogohlantirish}
       </div>
@@ -157,7 +174,7 @@ export default function XodimMenyu({ xodim, rol, onChiqish, onRasm, onRasmOchir,
     return (
       <div className="panel-joy" ref={joy}>
         <button type="button" className="panel-xodim" aria-expanded={ochiq} aria-haspopup="menu"
-          aria-label={`${xodim.ism}${xodim.ism?.trim() !== rol ? `, ${rol}` : ''}: profil va chiqish`} onClick={almashtir}>
+          aria-label={t('{kim}: profil va chiqish', { kim: `${xodim.ism}${xodim.ism?.trim() !== rol ? `, ${rol}` : ''}` })} onClick={almashtir}>
           <span className="xodim-chip"><XodimBelgi xodim={xodim} harf={harf} /></span>
           <span className="nav-nom" aria-hidden="true">{xodim.ism}</span>
         </button>
@@ -170,7 +187,7 @@ export default function XodimMenyu({ xodim, rol, onChiqish, onRasm, onRasmOchir,
   return (
     <div className="ustki-joy" ref={joy}>
       <button type="button" className={ixcham ? 'shapka-xodim' : 'ustki-xodim'} aria-expanded={ochiq} aria-haspopup="menu"
-        aria-label={ixcham ? `${xodim.ism}: profil va chiqish` : undefined} onClick={almashtir}>
+        aria-label={ixcham ? t('{kim}: profil va chiqish', { kim: xodim.ism }) : undefined} onClick={almashtir}>
         <span className="xodim-chip">
           <XodimBelgi xodim={xodim} harf={harf} />
           {!ixcham && <span><b>{xodim.ism}</b>{xodim.ism?.trim() !== rol && <small>{rol}</small>}</span>}
@@ -197,17 +214,17 @@ function ChiqishOgohlantirish({ naqd, yolgiz, onKassa, onChiqish, onYop }) {
     <div className="oyna-parda" onClick={onYop}>
       <div className="oyna" role="alertdialog" aria-modal="true" aria-labelledby="chiqish-ogoh-nom" aria-describedby="chiqish-ogoh-matn"
         onClick={(e) => e.stopPropagation()}>
-        <h3 id="chiqish-ogoh-nom">Siz hali smenadasiz</h3>
+        <h3 id="chiqish-ogoh-nom">{t('Siz hali smenadasiz')}</h3>
         <p className="malumot" id="chiqish-ogoh-matn">
-          Sizda <b>{som(naqd)}</b> naqd. {yolgiz
-            ? "Ish kuni tugagan bo'lsa, avval smenani yoping."
-            : "Ketayotgan bo'lsangiz, avval pulni topshirib chiqing — aks holda hamkasbingiz smenani yopa olmaydi."}
+          {belgili(t('Sizda *{summa}* naqd.', { summa: som(naqd) }), 'b')} {yolgiz
+            ? t("Ish kuni tugagan bo'lsa, avval smenani yoping.")
+            : t("Ketayotgan bo'lsangiz, avval pulni topshirib chiqing — aks holda hamkasbingiz smenani yopa olmaydi.")}
         </p>
         <div className="oyna-tugmalar">
-          <button type="button" className="ikkinchi" onClick={onChiqish}>Baribir chiqish</button>
+          <button type="button" className="ikkinchi" onClick={onChiqish}>{t('Baribir chiqish')}</button>
           {onKassa
-            ? <button type="button" ref={asosiy} onClick={onKassa}>Kassaga o'tish</button>
-            : <button type="button" ref={asosiy} onClick={onYop}>Qolish</button>}
+            ? <button type="button" ref={asosiy} onClick={onKassa}>{t("Kassaga o'tish")}</button>
+            : <button type="button" ref={asosiy} onClick={onYop}>{t('Qolish')}</button>}
         </div>
       </div>
     </div>,

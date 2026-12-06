@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { telegramHolat, telegramUlash, telegramUzish, xatoMatni } from '../api'
+import { belgili, t } from '../lugat'
 
 // 4.14: eslatmalar bosh ekranda majburiy chiqadi; Telegram — qo'shimcha kanal. Xodim o'z akkauntini bir martalik kod bilan ulaydi.
 export default function TelegramBlok({ rahbar }) {
@@ -13,11 +14,11 @@ export default function TelegramBlok({ rahbar }) {
   // Kod ko'rsatilgandan keyin bot ulaganini tekshirib turadi
   useEffect(() => {
     if (!ulash) return undefined
-    const t = setInterval(async () => {
+    const taymer = setInterval(async () => {
       const yangi = await telegramHolat().catch(() => null)
       if (yangi?.ulangan) { setH(yangi); setUlash(null) }
     }, 3000)
-    return () => clearInterval(t)
+    return () => clearInterval(taymer)
   }, [ulash])
 
   if (!h) return null
@@ -25,27 +26,30 @@ export default function TelegramBlok({ rahbar }) {
 
   return (
     <details className={`telegram-blok ${h.ulangan ? 'ulangan' : ''}`}>
-      <summary>{h.ulangan ? 'Telegram ulangan — eslatmalar u yerga ham keladi' : 'Eslatmalarni Telegramda ham olish'}</summary>
+      <summary>{h.ulangan ? t('Telegram ulangan — eslatmalar u yerga ham keladi') : t('Eslatmalarni Telegramda ham olish')}</summary>
       <div className="stack">
         {xato && <p className="xato">{xato}</p>}
-        {!h.sozlangan && <p className="ogohlantirish">Bot hali serverda sozlanmagan — xabarlar yuborilmaydi (bosh ekrandagi eslatmalar ishlayveradi).</p>}
+        {!h.sozlangan && <p className="ogohlantirish">{t('Bot hali serverda sozlanmagan — xabarlar yuborilmaydi (bosh ekrandagi eslatmalar ishlayveradi).')}</p>}
         {h.ulangan ? (
           <>
             <p className="malumot">
-              Eslatmalar{rahbar ? ', chegirma so\'rovlari, kassa farqi va kunlik hisobot' : ''} shu Telegram akkauntingizga keladi.
-              {rahbar && ' Kirishda PIN dan keyin Telegram kod so\'raladi.'}
+              {rahbar
+                ? t("Eslatmalar, chegirma so'rovlari, kassa farqi va kunlik hisobot shu Telegram akkauntingizga keladi. Kirishda PIN dan keyin Telegram kod so'raladi.")
+                : t('Eslatmalar shu Telegram akkauntingizga keladi.')}
             </p>
-            <button className="ikkinchi" onClick={bajar(async () => { await telegramUzish(); await yukla() })}>Telegramni uzish</button>
+            <button className="ikkinchi" onClick={bajar(async () => { await telegramUzish(); await yukla() })}>{t('Telegramni uzish')}</button>
           </>
         ) : ulash ? (
           <>
-            <p>Telegramda botni oching{ulash.bot ? <> (<b>@{ulash.bot}</b>)</> : ''} va shu xabarni yuboring:</p>
+            <p>{ulash.bot
+              ? belgili(t('Telegramda botni oching (*@{bot}*) va shu xabarni yuboring:', { bot: ulash.bot }), 'b')
+              : t('Telegramda botni oching va shu xabarni yuboring:')}</p>
             <p className="kod">/start {ulash.kod}</p>
-            {ulash.havola && <a className="tugma-havola" href={ulash.havola} target="_blank" rel="noreferrer">Botni ochish</a>}
-            <p className="malumot">Kod 5 daqiqa amal qiladi. Ulangach bu oyna o'zi yangilanadi.</p>
+            {ulash.havola && <a className="tugma-havola" href={ulash.havola} target="_blank" rel="noreferrer">{t('Botni ochish')}</a>}
+            <p className="malumot">{t("Kod 5 daqiqa amal qiladi. Ulangach bu oyna o'zi yangilanadi.")}</p>
           </>
         ) : (
-          <button className="ikkinchi" onClick={bajar(async () => setUlash(await telegramUlash()))}>Telegramni ulash</button>
+          <button className="ikkinchi" onClick={bajar(async () => setUlash(await telegramUlash()))}>{t('Telegramni ulash')}</button>
         )}
       </div>
     </details>

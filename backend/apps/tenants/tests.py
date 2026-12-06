@@ -93,6 +93,41 @@ class PinTekshirTests(TestCase):
         self.assertEqual(APIClient().post('/api/auth/pin-tekshir/', {'pin': '1234'}, format='json').status_code, 401)
 
 
+class XodimTiliTests(TestCase):
+    """Har bir xodim o'z ilova tilini tanlaydi (docs/TIL_TZ.md)."""
+
+    def setUp(self):
+        from .auth import make_staff_token
+        self.salon = Salon.objects.create(nomi='EZAZ', login='ezaz', holat=Salon.Holat.FAOL)
+        self.salon.set_parol('parol'); self.salon.save()
+        self.xodim = Xodim.objects.create(salon=self.salon, ism='Malika')
+        self.xodim.set_pin('1234'); self.xodim.save()
+        self.c = APIClient()
+        self.c.credentials(HTTP_AUTHORIZATION='Bearer ' + make_staff_token(self.xodim))
+
+    def test_asl_til_bosh_va_tanlash(self):
+        self.assertEqual(self.c.get('/api/auth/me/').json()['til'], '')  # bo'sh — qurilma tanlovi
+        self.assertEqual(self.c.patch('/api/auth/me/', {'til': 'ru'}, format='json').status_code, 200)
+        self.assertEqual(self.c.get('/api/auth/me/').json()['til'], 'ru')
+        self.assertEqual(self.c.patch('/api/auth/me/', {'til': ''}, format='json').json(), {'til': ''})
+
+    def test_notogri_til_rad(self):
+        self.assertEqual(self.c.patch('/api/auth/me/', {'til': 'en'}, format='json').status_code, 400)
+        self.assertEqual(Xodim.objects.get(id=self.xodim.id).til, '')
+
+    def test_pin_kirish_javobida_til(self):
+        Xodim.objects.filter(id=self.xodim.id).update(til='ru')
+        c = APIClient()
+        token = c.post('/api/auth/salon-login/', {'login': 'ezaz', 'parol': 'parol'}, format='json').json()['qurilma_token']
+        r = c.post('/api/auth/pin-login/', {'xodim_id': self.xodim.id, 'pin': '1234'}, format='json',
+                   HTTP_X_DEVICE_TOKEN=token)
+        self.assertEqual(r.json()['xodim']['til'], 'ru')
+
+    def test_faqat_korishda_ham_tanlanadi(self):
+        Salon.objects.filter(id=self.salon.id).update(holat=Salon.Holat.FAQAT_KORISH)
+        self.assertEqual(self.c.patch('/api/auth/me/', {'til': 'ru'}, format='json').status_code, 200)
+
+
 MEDIA = tempfile.mkdtemp(prefix='weddy-test-avatar-')
 
 

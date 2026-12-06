@@ -1,12 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { t } from '../lugat'
 
 // Xavfli amallar uchun tasdiq oynasi: telefonda pastdan chiqadi, keng ekranda markazda turadi.
 // `matn` — amal natijasi aytiladi («Zakaz #124 bekor qilinadi, 450 000 so'm qaytariladi»).
 // `bekorMatn` / `onBekor` (ixtiyoriy) — chap tugma boshqa ish qilsa (masalan, «Chiqish»); Escape va fon bosilsa — `onYop`.
 // `fokus` — boshlang'ich fokus: 'bekor' (standart, xavfli amalda tasodifiy tasdiq bo'lmasin) yoki 'tasdiq'.
-export default function Tasdiq({ sarlavha, matn, tugma = 'Tasdiqlash', xavfli = true, onTasdiq, onYop,
-  bekorMatn = "Yo'q, qaytish", onBekor, fokus = 'bekor' }) {
+export default function Tasdiq({ sarlavha, matn, tugma = t('Tasdiqlash'), xavfli = true, onTasdiq, onYop,
+  bekorMatn = t("Yo'q, qaytish"), onBekor, fokus = 'bekor' }) {
   const bekorRef = useRef(null)
   const tasdiqRef = useRef(null)
   const yopRef = useRef(onYop)

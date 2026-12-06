@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { filiallar, joriyFilial, xatoMatni } from '../api'
 import NavIkona from './NavIkona'
+import { t } from '../lugat'
 
 // Shu qurilma ishlayotgan filial: ro'yxat, joriy filial va almashtirish (Sozlama → Qurilmalar'dagi biriktirish bilan bir xil —
 // kassa, yangi zakaz va libos filiali shunga bog'liq). Yuqori paneldagi tugma ham, xodim menyusidagi bo'lim ham shundan foydalanadi.
@@ -19,7 +20,7 @@ function useQurilmaFiliali() {
       return true
     } catch (e) { setXato(xatoMatni(e)); return false } finally { setBand(false) }
   }
-  const variantlar = d ? [...d.filiallar.map((f) => [f.id, f.nomi, f.manzil]), [null, 'Filialsiz', 'umumiy kassa']] : []
+  const variantlar = d ? [...d.filiallar.map((f) => [f.id, f.nomi, f.manzil]), [null, t('Filialsiz'), t('umumiy kassa')]] : []
   return { d, band, xato, tanla, variantlar, joriy: d?.filiallar.find((f) => f.id === d.joriy) }
 }
 
@@ -32,7 +33,7 @@ function Variantlar({ q, onTanla }) {
           {id === q.d.joriy && <NavIkona nom="bajarildi" className="tugma-ikon" />}
         </button>
       ))}
-      <p className="malumot">Kassa, yangi zakaz va libos filiali shu tanlovga bog'liq.</p>
+      <p className="malumot">{t("Kassa, yangi zakaz va libos filiali shu tanlovga bog'liq.")}</p>
       {q.xato && <p className="xato" role="alert">{q.xato}</p>}
     </>
   )
@@ -44,20 +45,20 @@ function Variantlar({ q, onTanla }) {
 export default function FilialTanlov({ rahbar, ochiq, onOch, onOzgardi }) {
   const q = useQurilmaFiliali()
   if (!q.d || q.d.filiallar.length === 0) return null
-  const yorliq = q.joriy ? `Filial: ${q.joriy.nomi}` : 'Filial tanlanmagan'
+  const yorliq = q.joriy ? t('Filial: {nom}', { nom: q.joriy.nomi }) : t('Filial tanlanmagan')
   if (!rahbar) {
-    return <span className="ustki-pill filial-pill" title="Shu qurilma ishlayotgan filial"><NavIkona nom="joy" />{yorliq}</span>
+    return <span className="ustki-pill filial-pill" title={t('Shu qurilma ishlayotgan filial')}><NavIkona nom="joy" />{yorliq}</span>
   }
   const tanla = async (id) => { const ozgardi = await q.tanla(id); if (ozgardi || id === q.d.joriy) onOch(false); if (ozgardi) onOzgardi?.() }
   return (
     <div className="ustki-joy filial-joy">
       <button type="button" className="ustki-pill filial-pill" aria-haspopup="menu" aria-expanded={ochiq} onClick={() => onOch(!ochiq)}
-        title="Shu qurilma ishlayotgan filial — almashtirish">
+        title={t('Shu qurilma ishlayotgan filial — almashtirish')}>
         <NavIkona nom="joy" />{yorliq}<NavIkona nom="ong" className="filial-belgi" />
       </button>
       {ochiq && (
-        <div className="ustki-menyu filial-menyu" role="menu" aria-label="Filialni almashtirish">
-          <b>Shu qurilma filiali</b>
+        <div className="ustki-menyu filial-menyu" role="menu" aria-label={t('Filialni almashtirish')}>
+          <b>{t('Shu qurilma filiali')}</b>
           <Variantlar q={q} onTanla={tanla} />
         </div>
       )}
@@ -71,8 +72,8 @@ export function QurilmaFilialiBolimi({ onOzgardi }) {
   const q = useQurilmaFiliali()
   if (!q.d || q.d.filiallar.length === 0) return null
   return (
-    <div className="xodim-filial filial-menyu" role="group" aria-label="Shu qurilma filiali">
-      <b>Shu qurilma filiali{q.joriy ? `: ${q.joriy.nomi}` : ''}</b>
+    <div className="xodim-filial filial-menyu" role="group" aria-label={t('Shu qurilma filiali')}>
+      <b>{t('Shu qurilma filiali')}{q.joriy ? `: ${q.joriy.nomi}` : ''}</b>
       <Variantlar q={q} onTanla={async (id) => { if (await q.tanla(id)) onOzgardi?.() }} />
     </div>
   )
