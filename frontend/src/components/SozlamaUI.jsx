@@ -1,5 +1,6 @@
 import NavIkona from './NavIkona'
 import { guruhla } from '../api'
+import { t } from '../lugat'
 
 // Kanvas «Sozlama» (SozlamaBolimShisha) qismlari: guruh sahifasida har bo'lim — alohida panel,
 // ichida qatorlar «nom + izoh | boshqaruv» (almashtirgich, «− qiymat +», tanlov). Mantiq Sozlamalar.jsx da qoladi.
@@ -46,13 +47,13 @@ export function Qadam({ qiymat, onChange, nomi, min = 0, max = Infinity, qadam =
   }
   return (
     <span className={`soz-qadam${disabled ? ' ochiq-emas' : ''}`}>
-      <button type="button" aria-label="Kamaytirish" title={`${nomi}: kamaytirish`} disabled={disabled || v <= min} onClick={() => onChange(chek(v - qadam))}>−</button>
+      <button type="button" aria-label={t('Kamaytirish')} title={t('{s}: kamaytirish', { s: nomi })} disabled={disabled || v <= min} onClick={() => onChange(chek(v - qadam))}>−</button>
       <span className="soz-qadam-q">
         <input inputMode={kasr ? 'decimal' : 'numeric'} aria-label={nomi} value={korinish} disabled={disabled} style={{ width: `${Math.max(2, korinish.length) + 0.5}ch` }}
           onChange={yoz} />
         {birlik && <span>{birlik}</span>}
       </span>
-      <button type="button" aria-label="Oshirish" title={`${nomi}: oshirish`} disabled={disabled || v >= max} onClick={() => onChange(chek(v + qadam))}>+</button>
+      <button type="button" aria-label={t('Oshirish')} title={t('{s}: oshirish', { s: nomi })} disabled={disabled || v >= max} onClick={() => onChange(chek(v + qadam))}>+</button>
     </span>
   )
 }

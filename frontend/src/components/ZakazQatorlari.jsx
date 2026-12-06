@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import StandartRasm from './StandartRasm'
+import { t, tn } from '../lugat'
 
 // Bosh sahifa kartalari va Zakazlar → «Bugun» ustuni uchun umumiy qismlar: zakaz qatorlari (avatar) va karta belgilari.
 
@@ -60,7 +61,7 @@ export function Qatorlar({ royxat, onZakaz, ong, kop = 4 }) {
       </ul>
       {royxat.length > kop && (
         <button type="button" className="havola dash-karta-oxir" onClick={() => setHammasi(!hammasi)}>
-          {hammasi ? 'Yig\'ish' : `Yana ${royxat.length - kop} ta`}
+          {hammasi ? t("Yig'ish") : tn(royxat.length - kop, 'Yana {n} ta')}
         </button>
       )}
     </>

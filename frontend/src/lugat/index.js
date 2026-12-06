@@ -9,7 +9,7 @@
 import { createElement } from 'react'
 
 export const TILLAR = { uz: "O'zbekcha", ru: 'Русский' }
-const QURILMA_TILI = 'weddy.til'          // kirishdan oldingi tanlov (bosh sahifa yoki kirish ekranidagi tanlagich)
+const QURILMA_TILI = 'weddy.til'          // kirishdan oldingi til — bosh sahifadagi UZ/RU tanlovi (kirish ekranida tanlagich yo'q, egasi: «bosh sahifada tanlagani yetadi»)
 const XODIM = 'weddy.xodim'               // api/index.js dagi kalit bilan bir xil — kirgan xodimning nusxasi
 
 let LUGAT = null
@@ -40,6 +40,9 @@ export async function tilniYukla(til = ilovaTili()) {
 
 const qoy = (s, p) => (p ? s.replace(/\{(\w+)\}/g, (m, k) => (p[k] ?? m)) : s)
 
+// Yuklangan ruscha lug'at (o'zbekchada null) — akademiya yoritgichi ilova nomlarini shundan topadi
+export const lugatOl = () => LUGAT
+
 // Tarjima: t("Salon logini"), t("{n} ta libos", { n: 3 })
 export function t(uz, p) {
   return qoy((LUGAT && LUGAT[uz]) || uz, p)
@@ -59,12 +62,6 @@ export function tn(n, uz, p) {
 // «Kim *kirmoqda?*» → ['Kim ', <b>kirmoqda?</b>] — ajratilgan bo'lak o'z tegida (rang, kursiv); bo'lak tarjimada ham bor
 export function belgili(matn, Teg = 'span', props) {
   return matn.split(/\*([^*]+)\*/).map((b, i) => (i % 2 ? createElement(Teg, { key: i, ...props }, b) : b))
-}
-
-// Kirish ekranidagi tanlagich: qurilma tanlovi (kirishdan oldingi til va o'z tilini tanlamagan xodimlar uchun), sahifa qayta yuklanadi
-export function qurilmaTiliniAlmashtir(til) {
-  qurilmaTiliniSaqla(til)
-  window.location.reload()
 }
 
 // Xodim menyusidagi tanlov: faqat o'sha xodimning tili (serverga saqlangandan keyin chaqiriladi). Qurilma tanloviga tegmaydi —

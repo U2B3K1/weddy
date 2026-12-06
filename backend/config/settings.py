@@ -150,7 +150,7 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Libosa
-CORS_ALLOW_HEADERS = (*default_headers, 'x-device-token')
+CORS_ALLOW_HEADERS = (*default_headers, 'x-device-token', 'x-til')  # x-til — ilova tili (docs/TIL_TZ.md)
 CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=['http://localhost:5173'])
 # Dev ilovani shu Wi-Fi tarmog'idagi telefon/planshetdan ochish: DEV_LAN=1 va faqat DEBUG rejimida.
 # Faqat xususiy tarmoq manzillariga (192.168.x.x, 10.x.x.x, 172.16–31.x.x) ruxsat beriladi; productionda ishlatilmaydi.

@@ -8,7 +8,8 @@ import Manekin from '../components/Manekin'
 import CalendarPage from '../components/kalendar/CalendarPage'
 import { Bezak, Muhr, VaraqSana } from '../components/Varaq'
 import { BoshXulosa } from '../components/BoshJoy'
-import { kunQosh } from '../components/kalendar/sana'
+import { bugunIso, kunQosh, oyKunli, oyKunliToliq } from '../components/kalendar/sana'
+import { t, tn } from '../lugat'
 import { kalendar, aksessuarManekinSaqla, boshAksessuarlar, filiallar, boshLiboslar, kategoriyalar, mijozQidir, qulf, qulfOchir, manekinSaqla, salonchiQosh, salonchilar, saqlangan, som, guruhla, ustamaFoiz, zakazYarat } from '../api'
 import SummaInput from '../components/SummaInput'
 
@@ -18,7 +19,6 @@ import SummaInput from '../components/SummaInput'
 // (aks holda zakaz va bonus boshqa xodimga yozilib ketardi). Eski umumiy kalit bir marta tozalanadi.
 const QORALAMA = 'libosa.yangi_zakaz'
 const qoralamaKaliti = () => `${QORALAMA}.${saqlangan.xodim()?.id ?? 'nomalum'}`
-const bugunIso = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}` }
 const qoralamaOl = () => {
   let q
   try { sessionStorage.removeItem(QORALAMA); q = JSON.parse(sessionStorage.getItem(qoralamaKaliti())) || {} } catch { return {} }
@@ -28,29 +28,27 @@ const qoralamaOl = () => {
   return { ...q, qadam: Math.min(q.qadam || 1, 2) }
 }
 // Telefondagi raqamlar soni: 9 (90 123 45 67) yoki 12 (998 90 123 45 67) — to'liq raqam
-const telefonRaqamlari = (t) => t.replace(/\D/g, '').length
-const faqatRaqam = (t) => t.replace(/\D/g, '')
+const telefonRaqamlari = (v) => v.replace(/\D/g, '').length
+const faqatRaqam = (v) => v.replace(/\D/g, '')
 // Raqam to'liq terildimi: mahalliy 9 xona yoki +998 bilan 12 xona — shunda mijoz o'zi qidiriladi
 // («+998 90 1234» kabi chala raqam bo'yicha «yangi mijoz» chiqib ketmasin)
-const toliqRaqam = (t) => { const r = faqatRaqam(t); return r.startsWith('998') ? r.length === 12 : r.length === 9 }
+const toliqRaqam = (v) => { const r = faqatRaqam(v); return r.startsWith('998') ? r.length === 12 : r.length === 9 }
 // Shundan uzoq ijara odatda kalendarda adashib bosilgan bo'ladi — sotuvchi ogohlantiriladi
 const UZOQ_IJARA_KUN = 7
 // Server vaqti UTC da keladi — mahalliy vaqtda «25.10.2026 14:30»
 const vaqtMatni = (s) => {
-  const t = new Date(s), n = (x) => String(x).padStart(2, '0')
-  return `${n(t.getDate())}.${n(t.getMonth() + 1)}.${t.getFullYear()} ${n(t.getHours())}:${n(t.getMinutes())}`
+  const v = new Date(s), n = (x) => String(x).padStart(2, '0')
+  return `${n(v.getDate())}.${n(v.getMonth() + 1)}.${v.getFullYear()} ${n(v.getHours())}:${n(v.getMinutes())}`
 }
 const kunlar = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000) + 1
-const QADAMLAR = ['Sana', 'Libos tanlash', 'Mijoz va tasdiq']  // kanvas nomlari
-const OYQ = ['yan', 'fev', 'mar', 'apr', 'may', 'iyun', 'iyul', 'avg', 'sen', 'okt', 'noy', 'dek']
-const sanaMatniQisqa = (iso) => { const [, m, d] = iso.split('-').map(Number); return `${d} ${OYQ[m - 1]}` }
-const OYU = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr']
-const sanaUzun = (iso) => { if (!iso) return '—'; const [, m, d] = iso.split('-').map(Number); return `${d} ${OYU[m - 1]}` }
+const QADAMLAR = [t('Sana'), t('Libos tanlash'), t('Mijoz va tasdiq')]  // kanvas nomlari
+const sanaMatniQisqa = (iso) => { const [, m, d] = iso.split('-').map(Number); return `${d} ${oyKunli(m - 1)}` }
+const sanaUzun = (iso) => { if (!iso) return '—'; const [, m, d] = iso.split('-').map(Number); return `${d} ${oyKunliToliq(m - 1)}` }
 // Bron muddati: «bugun 21:06», «ertaga 21:06» yoki «03.11.2026 21:06»
 const muddatMatni = (s) => {
-  const t = new Date(s), n = (x) => String(x).padStart(2, '0'), soat = `${n(t.getHours())}:${n(t.getMinutes())}`
-  const kunFarqi = Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - new Date().setHours(0, 0, 0, 0)) / 86400000)
-  return kunFarqi === 0 ? `bugun ${soat}` : kunFarqi === 1 ? `ertaga ${soat}` : vaqtMatni(s)
+  const v = new Date(s), n = (x) => String(x).padStart(2, '0'), soat = `${n(v.getHours())}:${n(v.getMinutes())}`
+  const kunFarqi = Math.round((new Date(v.getFullYear(), v.getMonth(), v.getDate()) - new Date().setHours(0, 0, 0, 0)) / 86400000)
+  return kunFarqi === 0 ? t('bugun {s}', { s: soat }) : kunFarqi === 1 ? t('ertaga {s}', { s: soat }) : vaqtMatni(s)
 }
 
 // Zakaz varaqasi: to'y taklifnomasidek — sana, kimga, liboslar va jami tanlangan sari yozilib boradi.
@@ -75,7 +73,7 @@ function VaraqRoyxat({ liboslar, aksessuarlar, aksSoni, ustama, ustamaSumma }) {
       ))}
       {ustama.foiz > 0 && (
         <li className="varaq-aks">
-          <span>Ustama {ustama.foiz}% ({ustama.nomi || 'mavsumiy'})</span>
+          <span>{t('Ustama {f}% ({nom})', { f: ustama.foiz, nom: ustama.nomi || t('mavsumiy') })}</span>
           <span className="varaq-narx">{som(ustamaSumma)}</span>
         </li>
       )}
@@ -196,8 +194,8 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
   }
   useEffect(() => {
     if (!toliqRaqam(telefon)) return undefined
-    const t = setTimeout(mijozniTekshir, 300)
-    return () => clearTimeout(t)
+    const taymer = setTimeout(mijozniTekshir, 300)
+    return () => clearTimeout(taymer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [telefon])
   const joriyMijoz = faqatRaqam(telefon) === qidirilgan ? mijoz : null
@@ -212,41 +210,43 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
         await qulf(libos.id, dan, gacha)
         setTanlangan([libos])
         setFiltr((f) => ({ ...f, kat: libos.kategoriya, filial: libos.filial == null || String(libos.filial) === f.filial ? f.filial : '' }))
-      } catch (e) { setXabar(e.response?.data?.detail || "Libosni tanlab bo'lmadi — ro'yxatdan boshqasini tanlang.") }
+      } catch (e) { setXabar(e.response?.data?.detail || t("Libosni tanlab bo'lmadi — ro'yxatdan boshqasini tanlang.")) }
       return
     }
     let b = libos  // bo'shlar ro'yxatida yo'q — band yoki boshqa sotuvchi rasmiylashtiryapti: nomi va eng yaqin bo'sh sanasi uchun
     if (!b) { try { b = (await boshLiboslar(dan, gacha, true)).find((x) => x.id === id) } catch { /* xabar umumiy bo'ladi */ } }
-    setXabar(!b ? "Tanlangan libos bu sanalarda bo'sh emas — ro'yxatdan boshqasini tanlang."
-      : `${b.artikul} ${b.nomi} bu sanalarda ${b.qulflangan ? 'boshqa sotuvchi rasmiylashtiryapti'
-        : `band${b.eng_yaqin_bosh ? ` (eng yaqin bo'sh sana: ${b.eng_yaqin_bosh})` : ''}`} — ro'yxatdan boshqasini tanlang.`)
+    const nom = b ? `${b.artikul} ${b.nomi}` : ''
+    setXabar(!b ? t("Tanlangan libos bu sanalarda bo'sh emas — ro'yxatdan boshqasini tanlang.")
+      : b.qulflangan ? t("{l} bu sanalarda boshqa sotuvchi rasmiylashtiryapti — ro'yxatdan boshqasini tanlang.", { l: nom })
+        : b.eng_yaqin_bosh ? t("{l} bu sanalarda band (eng yaqin bo'sh sana: {s}) — ro'yxatdan boshqasini tanlang.", { l: nom, s: b.eng_yaqin_bosh })
+          : t("{l} bu sanalarda band — ro'yxatdan boshqasini tanlang.", { l: nom }))
   }
 
-  const telefonOzgar = (t) => {
-    setTelefon(t)
+  const telefonOzgar = (v) => {
+    setTelefon(v)
     const b = boshMijoz.current
-    if (b && faqatRaqam(t) !== faqatRaqam(b.telefon || '')) { boshMijoz.current = null; if (fio === (b.fio || '')) setFio('') }
+    if (b && faqatRaqam(v) !== faqatRaqam(b.telefon || '')) { boshMijoz.current = null; if (fio === (b.fio || '')) setFio('') }
   }
 
   const tanlash = async (l) => {
     setXabar('')
-    if (tanlangan.some((t) => t.id === l.id)) {
+    if (tanlangan.some((x) => x.id === l.id)) {
       qulfOchir(l.id)
-      return setTanlangan(tanlangan.filter((t) => t.id !== l.id))
+      return setTanlangan(tanlangan.filter((x) => x.id !== l.id))
     }
     try {
       await qulf(l.id, dan, gacha) // 15 daqiqaga boshqa sotuvchidan yashiriladi
       setTanlangan([...tanlangan, l])
     } catch (e) {
-      setXabar(e.response?.data?.detail || 'Libosni tanlab bo\'lmadi.')
+      setXabar(e.response?.data?.detail || t("Libosni tanlab bo'lmadi."))
       setLiboslar(await boshLiboslar(dan, gacha, bandlar, filtr.q))
     }
   }
 
   const saqlash = async () => {
     setXabar('')
-    if (!telefon) return setXabar('Mijoz telefonini kiriting.')
-    if (telefonRaqamlari(telefon) < 9) return setXabar("Telefon raqami to'liq emas: masalan, +998 90 123 45 67.")
+    if (!telefon) return setXabar(t('Mijoz telefonini kiriting.'))
+    if (telefonRaqamlari(telefon) < 9) return setXabar(t("Telefon raqami to'liq emas: masalan, +998 90 123 45 67."))
     if (!joriyMijoz || ismKerak) return undefined  // tugma o'chiq bo'ladi; sababi tugma ostida yozilgan
     if (saqlanmoqda) return undefined // ikki marta bosilsa ikkinchi so'rov yuborilmaydi
     setSaqlanmoqda(true)
@@ -258,12 +258,12 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
       qulflangan.current = [] // server qulflarni o'zi olib tashladi
       setZakaz(yaratildi)
     } catch (e) {
-      setXabar(e.response?.data?.detail || 'Zakazni saqlab bo\'lmadi.')
+      setXabar(e.response?.data?.detail || t("Zakazni saqlab bo'lmadi."))
       // Faqat band bo'lib qolgan liboslar tanlovdan chiqadi; qolganlari (va mijoz ma'lumotlari) saqlanadi
       try {
         const l = await boshLiboslar(dan, gacha, bandlar, filtr.q)
         setLiboslar(l)
-        setTanlangan((eski) => eski.filter((t) => l.some((x) => x.id === t.id && !x.band && !x.qulflangan)))
+        setTanlangan((eski) => eski.filter((y) => l.some((x) => x.id === y.id && !x.band && !x.qulflangan)))
       } catch { /* tarmoq: tanlov o'zgarmaydi */ }
     } finally {
       setSaqlanmoqda(false)
@@ -294,7 +294,7 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
   const royxatOchiq = liboslar !== null && !zakaz
   useEffect(() => {
     if (!royxatOchiq || !dan || !gacha) return undefined
-    const t = setInterval(async () => {
+    const taymer = setInterval(async () => {
       try {
         const [l, a] = await Promise.all([boshLiboslar(dan, gacha, bandlar, filtr.q), boshAksessuarlar(dan, gacha)])
         setLiboslar(l)
@@ -307,19 +307,19 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
         // tanlangan libos orada band bo'lib qolgan bo'lsa (masalan, qulf muddati o'tib), tanlovdan chiqariladi
         setTanlangan((eski) => {
           const mavjud = eski.filter((t2) => l.some((x) => x.id === t2.id && !x.band && !x.qulflangan))
-          if (mavjud.length !== eski.length) setXabar("Tanlangan libos band bo'lib qoldi va ro'yxatdan chiqarildi.")
+          if (mavjud.length !== eski.length) setXabar(t("Tanlangan libos band bo'lib qoldi va ro'yxatdan chiqarildi."))
           return mavjud.length === eski.length ? eski : mavjud
         })
       } catch { /* tarmoq uzilsa keyingi urinishda yangilanadi */ }
     }, 4000)
-    return () => clearInterval(t)
+    return () => clearInterval(taymer)
   }, [royxatOchiq, dan, gacha, bandlar, filtr.q])
 
   // Qidiruv matni yoki «Bandlar ham» o'zgarsa ro'yxat (300 ms kechikish bilan) qayta olinadi — tanlangan liboslar saqlanadi
   useEffect(() => {
     if (!royxatOchiq || !dan || !gacha) return undefined
-    const t = setTimeout(() => boshLiboslar(dan, gacha, bandlar, filtr.q).then(setLiboslar).catch(() => {}), 300)
-    return () => clearTimeout(t)
+    const taymer = setTimeout(() => boshLiboslar(dan, gacha, bandlar, filtr.q).then(setLiboslar).catch(() => {}), 300)
+    return () => clearTimeout(taymer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtr.q, bandlar])
 
@@ -331,7 +331,7 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
   const katOrni = (k) => { const i = katTartib.indexOf(k); return i < 0 ? katTartib.length : i }
   const katlar = [...new Set((liboslar || []).map((l) => l.kategoriya).filter(Boolean))]
     .sort((a, b) => katOrni(a) - katOrni(b) || a.localeCompare(b))
-  const tablar = [...katlar.map((k) => [k, k]), ...(aksessuarlar.length > 0 ? [[AKS, 'Aksessuarlar']] : [])]
+  const tablar = [...katlar.map((k) => [k, k]), ...(aksessuarlar.length > 0 ? [[AKS, t('Aksessuarlar')]] : [])]
   // Telefonda «Filtr» tugmasidagi son: nechta qo'shimcha filtr yoqilgan
   const filtrSoni = [filtr.olcham, filtr.rang, filtr.narx, bandlar].filter(Boolean).length
   const qidirilmoqda = filtr.q.trim() !== ''
@@ -359,20 +359,20 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
       <section className="muhr-sahna" aria-labelledby="muhr-sarlavha">
         <div className="varaq varaq-yakun">
           <Muhr raqam={zakaz.raqam} />
-          <h2 id="muhr-sarlavha" ref={sarlavha} tabIndex={-1}>Zakaz #{zakaz.raqam} saqlandi</h2>
+          <h2 id="muhr-sarlavha" ref={sarlavha} tabIndex={-1}>{t('Zakaz #{n} saqlandi', { n: zakaz.raqam })}</h2>
           {mijozNomi && <p className="varaq-kimga">{mijozNomi}</p>}
           <Bezak />
           <VaraqSana dan={dan} gacha={gacha} />
           {royxat}
-          <div className="varaq-jami"><span>Jami</span><b>{som(zakaz.jami)}</b></div>
+          <div className="varaq-jami"><span>{t('Jami')}</span><b>{som(zakaz.jami)}</b></div>
           <p className="varaq-izoh">
-            {zakaz.bron_muddati ? `Bron ${muddatMatni(zakaz.bron_muddati)} gacha turadi.` : 'Bron vaqtinchalik.'} Avans olinmasa, bron o'zi bekor bo'ladi.
+            {zakaz.bron_muddati ? t('Bron {m} gacha turadi.', { m: muddatMatni(zakaz.bron_muddati) }) : t('Bron vaqtinchalik.')} {t("Avans olinmasa, bron o'zi bekor bo'ladi.")}
           </p>
         </div>
         <div className="muhr-tugmalar">
-          {onTolov && zakaz.jami > 0 && <button onClick={() => onTolov(zakaz.id)}>Avans qabul qilish</button>}
-          <button className={onTolov ? 'ikkinchi' : ''} onClick={() => onTayyor(zakaz.id)}>Zakaz kartasini ochish</button>
-          <button className="ikkinchi" onClick={yangi}>Yangi zakaz</button>
+          {onTolov && zakaz.jami > 0 && <button onClick={() => onTolov(zakaz.id)}>{t('Avans qabul qilish')}</button>}
+          <button className={onTolov ? 'ikkinchi' : ''} onClick={() => onTayyor(zakaz.id)}>{t('Zakaz kartasini ochish')}</button>
+          <button className="ikkinchi" onClick={yangi}>{t('Yangi zakaz')}</button>
         </div>
       </section>
     )
@@ -382,22 +382,24 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
   // Kanvas: kalendar kunlarida «N bo'sh» va tanlangan oraliqqa bo'sh liboslar soni — 90 kunlik bandlik bir marta olinadi
   const oraliqBosh = bandlik && sanaTayyor
     ? bandlik.filter((l) => l.holat === 'bosh' && l.bronlar.every((b) => b.band_gacha < dan || b.dan > gacha)).length : null
-  const qadamIzoh = [sanaTayyor ? `${sanaMatniQisqa(dan)} – ${sanaMatniQisqa(gacha)} · ${kunlar(dan, gacha)} kun` : 'olib ketish va qaytarish',
-    tanlangan.length ? `${tanlangan.length} ta libos tanlandi` : "bo'shlari ko'rsatiladi", 'telefon va saqlash']
+  const kunSoni = sanaTayyor ? kunlar(dan, gacha) : 0
+  const tanlanganSoni = tanlangan.length
+  const qadamIzoh = [sanaTayyor ? `${sanaMatniQisqa(dan)} – ${sanaMatniQisqa(gacha)} · ${tn(kunSoni, '{n} kun')}` : t('olib ketish va qaytarish'),
+    tanlanganSoni ? tn(tanlanganSoni, '{n} ta libos tanlandi') : t("bo'shlari ko'rsatiladi"), t('telefon va saqlash')]
   const davom = qadam === 2 ? () => { setXabar(''); setQadam(3) } : saqlash
   return (
     <div className="stack">
-      <BoshXulosa>{qadam === 1 ? "Avval sana — keyin faqat shu kunlarga bo'sh liboslar ko'rsatiladi"
-        : qadam === 2 ? "Faqat tanlangan kunlarga bo'sh liboslar" : "Oxirgi qadam: mijoz ma'lumoti va saqlash"}</BoshXulosa>
+      <BoshXulosa>{qadam === 1 ? t("Avval sana — keyin faqat shu kunlarga bo'sh liboslar ko'rsatiladi")
+        : qadam === 2 ? t("Faqat tanlangan kunlarga bo'sh liboslar") : t("Oxirgi qadam: mijoz ma'lumoti va saqlash")}</BoshXulosa>
       {/* Qadamlar — kanvasdagidek tepada, keng shisha panelda; o'tilgan qadamga bosib qaytiladi */}
       {/* telefon (maket): tasma o'rnida — «‹ Libos tanlash  2 / 3» */}
       <div className="yz-tel-bosh">
-        {qadam > 1 && <button type="button" aria-label="Oldingi qadam" onClick={() => { setXabar(''); setQadam(qadam - 1) }}><NavIkona nom="chap" /></button>}
-        <b>{['Sanani tanlang', 'Libos tanlash', 'Mijoz va tasdiq'][qadam - 1]}</b>
+        {qadam > 1 && <button type="button" aria-label={t('Oldingi qadam')} onClick={() => { setXabar(''); setQadam(qadam - 1) }}><NavIkona nom="chap" /></button>}
+        <b>{[t('Sanani tanlang'), t('Libos tanlash'), t('Mijoz va tasdiq')][qadam - 1]}</b>
         <span>{qadam} / 3</span>
       </div>
-      <section className="blok yz-qadamlar" aria-label="Zakaz qadamlari">
-        <ol className="zakaz-ip" aria-label="Qadamlar">
+      <section className="blok yz-qadamlar" aria-label={t('Zakaz qadamlari')}>
+        <ol className="zakaz-ip" aria-label={t('Qadamlar')}>
           {QADAMLAR.map((n, i) => {
             const q = i + 1
             const ichi = <><span className="ip-tugun" aria-hidden="true">{q < qadam ? '✓' : q}</span>
@@ -417,17 +419,17 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
           {qadam === 1 && (
             <section className="blok">
               <CalendarPage dan={dan} gacha={gacha} onTanla={(d, g) => { setDan(d); setGacha(g) }} boshSoni={boshSoni} />
-              {sanaTayyor && kunlar(dan, gacha) > UZOQ_IJARA_KUN && (
-                <p className="ogohlantirish">Ijara {kunlar(dan, gacha)} kun — odatdagidan uzoq. Qaytarish kuni to'g'ri tanlanganini tekshiring.</p>
+              {sanaTayyor && kunSoni > UZOQ_IJARA_KUN && (
+                <p className="ogohlantirish">{tn(kunSoni, "Ijara {n} kun — odatdagidan uzoq. Qaytarish kuni to'g'ri tanlanganini tekshiring.")}</p>
               )}
             </section>
           )}
 
           {qadam === 2 && liboslar && (<>
             {/* Filtrlar — Katalogdagi asboblar qatori bilan bir xil: kategoriya tablari, ixcham tanlovlar, ikonali qidiruv */}
-            <section className="blok jadval-panel libos-filtr" aria-label="Libos filtrlari">
+            <section className="blok jadval-panel libos-filtr" aria-label={t('Libos filtrlari')}>
               <div className="jadval-asboblar">
-                <div className="tezkor-tablar" role="tablist" aria-label="Kategoriya">
+                <div className="tezkor-tablar" role="tablist" aria-label={t('Kategoriya')}>
                   {tablar.map(([k, nom]) => (
                     <button key={k} type="button" role="tab" aria-selected={kat === k}
                       className={kat === k ? 'faol' : ''} onClick={() => setFiltr({ ...filtr, kat: k, q: '' })}>
@@ -438,45 +440,45 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
                 {korsatiladigan.length > 0 && (
                   <span className="filtr-amal">
                     <button type="button" className="ikkinchi kichik" onClick={() => setVitrina(true)}
-                      title={tanlangan.length > 0 ? 'Tanlangan liboslar' : "Shu sanalardagi bo'sh liboslar"}>
-                      Mijozga ko'rsatish
+                      title={tanlangan.length > 0 ? t('Tanlangan liboslar') : t("Shu sanalardagi bo'sh liboslar")}>
+                      {t("Mijozga ko'rsatish")}
                     </button>
                   </span>
                 )}
               </div>
               <div className="jadval-asboblar">
-                <label className="qidiruv-maydon" title="Qidiruvda band libos ham chiqadi">
+                <label className="qidiruv-maydon" title={t('Qidiruvda band libos ham chiqadi')}>
                   <NavIkona nom="qidiruv" className="tugma-ikon" />
-                  <input type="search" className="jadval-qidiruv" aria-label="Libos qidirish" placeholder="Artikul yoki nom" value={filtr.q}
+                  <input type="search" className="jadval-qidiruv" aria-label={t('Libos qidirish')} placeholder={t('Artikul yoki nom')} value={filtr.q}
                     onChange={(e) => setFiltr({ ...filtr, q: e.target.value })} />
                 </label>
                 {/* faqat telefonda ko'rinadi; keng ekranda filtrlar doim ochiq */}
                 <button type="button" className="ikkinchi kichik filtr-tugma" aria-expanded={filtrOchiq} aria-controls="libos-filtrlari"
                   onClick={() => setFiltrOchiq(!filtrOchiq)}>
-                  Filtr{filtrSoni > 0 && <span className="tab-son">{filtrSoni}</span>}
+                  {t('Filtr')}{filtrSoni > 0 && <span className="tab-son">{filtrSoni}</span>}
                 </button>
                 <div id="libos-filtrlari" className={`filtr-qoshimcha${filtrOchiq ? ' ochiq' : ''}`}>
                   {fil.length > 0 && (
-                    <select className="kichik-tanlov" value={filtr.filial} aria-label="Filial" onChange={(e) => setFiltr({ ...filtr, filial: e.target.value })}>
-                      <option value="">Barcha filiallar</option>
+                    <select className="kichik-tanlov" value={filtr.filial} aria-label={t('Filial')} onChange={(e) => setFiltr({ ...filtr, filial: e.target.value })}>
+                      <option value="">{t('Barcha filiallar')}</option>
                       {fil.map((f) => <option key={f.id} value={f.id}>{f.nomi}</option>)}
                     </select>
                   )}
                   {libosKorinadi && (<>
-                    <select className="kichik-tanlov" value={filtr.olcham} aria-label="O'lcham" onChange={(e) => setFiltr({ ...filtr, olcham: e.target.value })}>
-                      <option value="">O'lcham</option>
+                    <select className="kichik-tanlov" value={filtr.olcham} aria-label={t("O'lcham")} onChange={(e) => setFiltr({ ...filtr, olcham: e.target.value })}>
+                      <option value="">{t("O'lcham")}</option>
                       {noyob('olcham').map((o) => <option key={o} value={o}>{o}</option>)}
                     </select>
-                    <select className="kichik-tanlov" value={filtr.rang} aria-label="Rang" onChange={(e) => setFiltr({ ...filtr, rang: e.target.value })}>
-                      <option value="">Rang</option>
+                    <select className="kichik-tanlov" value={filtr.rang} aria-label={t('Rang')} onChange={(e) => setFiltr({ ...filtr, rang: e.target.value })}>
+                      <option value="">{t('Rang')}</option>
                       {noyob('rang').map((o) => <option key={o} value={o}>{o}</option>)}
                     </select>
                   </>)}
-                  <SummaInput className="narx-filtr" aria-label="Narx gacha" placeholder="Narx gacha" value={filtr.narx}
+                  <SummaInput className="narx-filtr" aria-label={t('Narx gacha')} placeholder={t('Narx gacha')} value={filtr.narx}
                     onChange={(e) => setFiltr({ ...filtr, narx: e.target.value })} />
                   {libosKorinadi && (
                     <button type="button" className="bugun-chip" aria-pressed={bandlar} onClick={() => setBandlar(!bandlar)}
-                      title="Band liboslar ham ro'yxatda — eng yaqin bo'sh sanasi va o'xshash bo'sh liboslar bilan">Bandlar ham</button>
+                      title={t("Band liboslar ham ro'yxatda — eng yaqin bo'sh sanasi va o'xshash bo'sh liboslar bilan")}>{t('Bandlar ham')}</button>
                   )}
                 </div>
               </div>
@@ -485,41 +487,41 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
               {korinadi.length === 0 && (
                 <li className="libos-bosh">
                   {liboslar.length === 0 ? (<>
-                    Bu sanalarga bo'sh libos yo'q. Boshqa sanani tanlang yoki band liboslarni ham ko'ring.{' '}
-                    {!bandlar && <button type="button" className="ikkinchi kichik" onClick={() => setBandlar(true)}>Bandlarni ko'rsatish</button>}
-                  </>) : 'Filtrga mos libos topilmadi.'}
+                    {t("Bu sanalarga bo'sh libos yo'q. Boshqa sanani tanlang yoki band liboslarni ham ko'ring.")}{' '}
+                    {!bandlar && <button type="button" className="ikkinchi kichik" onClick={() => setBandlar(true)}>{t("Bandlarni ko'rsatish")}</button>}
+                  </>) : t('Filtrga mos libos topilmadi.')}
                 </li>
               )}
               {korinadi.map((l) => {
-                const tanlandi = tanlangan.some((t) => t.id === l.id)
+                const tanlandi = tanlangan.some((x) => x.id === l.id)
                 const yopiq = l.band || l.qulflangan
                 return (
                   <li key={l.id} className={`${yopiq ? 'band' : ''} ${tanlandi ? 'tanlandi' : ''}`}>
                     <span className="libos-rasm">
                       {l.rasm ? <img className="eskiz" src={l.rasm} alt="" /> : <StandartRasm className="eskiz" />}
                       {/* kanvas: rasm ustida holat yorlig'i (bo'sh yoki band) */}
-                      <span className={`yz-holat ${yopiq ? 'band' : 'bosh'}`}>{l.qulflangan ? 'Rasmiylashtirilmoqda' : l.band ? 'Band' : "Bo'sh"}</span>
+                      <span className={`yz-holat ${yopiq ? 'band' : 'bosh'}`}>{l.qulflangan ? t('Rasmiylashtirilmoqda') : l.band ? t('Band') : t("Bo'sh")}</span>
                       {tanlandi && <span className="tanlov-belgi" aria-hidden="true">✓</span>}
                     </span>
                     <span className="matn-ustun">
                       {/* DOM tartibi «artikul nom» (qidiruv va testlar), ko'rinishda — nom chapda, artikul o'ngda (kanvas) */}
                       <span className="libos-nom"><b>{l.artikul}</b> <span className="yz-nom">{l.nomi}</span></span>
-                      <span className="malumot">{[l.kategoriya, l.olcham && `o'lcham ${l.olcham}`, l.rang].filter(Boolean).join(' · ')}</span>
-                      <span className="libos-narx"><b>{som(l.ijara_narxi)}</b> / ijara</span>
+                      <span className="malumot">{[l.kategoriya, l.olcham && t("o'lcham {o}", { o: l.olcham }), l.rang].filter(Boolean).join(' · ')}</span>
+                      <span className="libos-narx"><b>{som(l.ijara_narxi)}</b> / {t('ijara')}</span>
                     </span>
-                    {l.qulflangan && <em>Hozir boshqa sotuvchi rasmiylashtiryapti</em>}
+                    {l.qulflangan && <em>{t('Hozir boshqa sotuvchi rasmiylashtiryapti')}</em>}
                     {l.band && (
                       <em>
-                        Band{l.eng_yaqin_bosh ? `, eng yaqin bo'sh sana: ${l.eng_yaqin_bosh}` : ''}
-                        {l.oxshashlar?.length > 0 && `. O'xshash bo'sh: ${l.oxshashlar.map((o) => `${o.artikul} ${o.nomi}`).join(', ')}`}
+                        {l.eng_yaqin_bosh ? t("Band, eng yaqin bo'sh sana: {s}", { s: l.eng_yaqin_bosh }) : t('Band')}
+                        {l.oxshashlar?.length > 0 && `. ${t("O'xshash bo'sh: {r}", { r: l.oxshashlar.map((o) => `${o.artikul} ${o.nomi}`).join(', ') })}`}
                       </em>
                     )}
                     {l.manekin && (
-                      <button type="button" className="ikkinchi kichik" onClick={() => setManekin(l)}>Manekinda</button>
+                      <button type="button" className="ikkinchi kichik" onClick={() => setManekin(l)}>{t('Manekinda')}</button>
                     )}
                     {!yopiq && (
                       <button className="kichik ikkinchi yz-qosh" onClick={() => tanlash(l)}>
-                        {tanlandi ? 'Olib tashlash' : "Qo'shish"}
+                        {tanlandi ? t('Olib tashlash') : t("Qo'shish")}
                       </button>
                     )}
                   </li>
@@ -528,8 +530,8 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
             </ul>}
             {aksKorinadi && aksessuarlar.length > 0 && (
               <section className="stack aks-bolim">
-                {libosKorinadi && <h3>Aksessuarlar</h3>}
-                {aksKorinadigan.length === 0 && <p className="malumot">Qidiruvga mos aksessuar topilmadi.</p>}
+                {libosKorinadi && <h3>{t('Aksessuarlar')}</h3>}
+                {aksKorinadigan.length === 0 && <p className="malumot">{t('Qidiruvga mos aksessuar topilmadi.')}</p>}
                 {/* Ko'ylaklar bilan bir xil kartochka: rasm (Katalog → Aksessuarlar → Rasm), nomi, narxi, shu sanalarga
                     nechta bor. Tanlanmagan — «Qo'shish», tanlangan — soni va hisob (2 × 300 000 = 600 000) */}
                 <ul className="liboslar libos-grid aks-kartalar">
@@ -544,16 +546,16 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
                         </span>
                         <span className="matn-ustun">
                           <span className="libos-nom"><b>{a.kod}</b> {a.nomi}</span>
-                          <span className="libos-narx">{som(a.ijara_narxi)} <small>/ dona</small></span>
-                          <span className="malumot">Shu sanalarga {a.bosh_soni} dona bor</span>
+                          <span className="libos-narx">{som(a.ijara_narxi)} <small>/ {t('dona')}</small></span>
+                          <span className="malumot">{tn(a.bosh_soni, 'Shu sanalarga {n} dona bor')}</span>
                         </span>
                         {n === 0 ? (
-                          <button type="button" className="ikkinchi kichik" onClick={() => o(1)}>Qo'shish</button>
+                          <button type="button" className="ikkinchi kichik" onClick={() => o(1)}>{t("Qo'shish")}</button>
                         ) : (<>
-                          <div className="aks-son" role="group" aria-label={`${a.nomi} soni`}>
-                            <button type="button" className="ikkinchi kichik" aria-label={`${a.nomi}: bittaga kamaytirish`} onClick={() => o(-1)}>−</button>
-                            <output aria-live="polite">{n} dona</output>
-                            <button type="button" className="ikkinchi kichik" aria-label={`${a.nomi}: bittaga ko'paytirish`} onClick={() => o(1)} disabled={n >= a.bosh_soni}>+</button>
+                          <div className="aks-son" role="group" aria-label={t('{nom} soni', { nom: a.nomi })}>
+                            <button type="button" className="ikkinchi kichik" aria-label={t('{nom}: bittaga kamaytirish', { nom: a.nomi })} onClick={() => o(-1)}>−</button>
+                            <output aria-live="polite">{tn(n, '{n} dona')}</output>
+                            <button type="button" className="ikkinchi kichik" aria-label={t("{nom}: bittaga ko'paytirish", { nom: a.nomi })} onClick={() => o(1)} disabled={n >= a.bosh_soni}>+</button>
                           </div>
                           <span className="aks-jami">{n} × {som(a.ijara_narxi)} = <b>{som(n * a.ijara_narxi)}</b></span>
                         </>)}
@@ -567,56 +569,56 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
 
           {qadam === 3 && (
             <section className="blok yz-mijoz">
-              <h3 className="sanoq-panel-nom"><NavIkona nom="mijozlar" className="tugma-ikon" />Mijoz</h3>
-              <label className="yz-tel"><span>Mijoz telefoni</span>
+              <h3 className="sanoq-panel-nom"><NavIkona nom="mijozlar" className="tugma-ikon" />{t('Mijoz')}</h3>
+              <label className="yz-tel"><span>{t('Mijoz telefoni')}</span>
                 <span className="yz-tel-maydon">
                   <NavIkona nom="telefon" className="tugma-ikon" />
-                  <input value={telefon} inputMode="tel" placeholder="+998 90 123 45 67" aria-label="Mijoz telefoni"
+                  <input value={telefon} inputMode="tel" placeholder="+998 90 123 45 67" aria-label={t('Mijoz telefoni')}
                     onChange={(e) => telefonOzgar(e.target.value)} onBlur={mijozniTekshir} />
                 </span>
               </label>
-              {telefon && telefonRaqamlari(telefon) < 9 && <p className="malumot">Raqam to'liq emas: masalan, +998 90 123 45 67.</p>}
+              {telefon && telefonRaqamlari(telefon) < 9 && <p className="malumot">{t("Raqam to'liq emas: masalan, +998 90 123 45 67.")}</p>}
               {joriyMijoz && !joriyMijoz.yangi && (
                 // kanvas: mavjud mijoz kartasi — avatar, ism, zakazlari soni va yorliq
                 <div className={`yz-mavjud${joriyMijoz.qora_royxat ? ' qora' : ''}`}>
                   <span className="soz-avatar" aria-hidden="true">{(joriyMijoz.fio || '?').trim().split(/\s+/).slice(0, 2).map((s) => s[0]).join('').toUpperCase()}</span>
                   <span className="soz-matn">
-                    <b>{joriyMijoz.fio || 'Ismsiz mijoz'}</b>
+                    <b>{joriyMijoz.fio || t('Ismsiz mijoz')}</b>
                     <small>
-                      {joriyMijoz.qora_royxat ? `Qora ro'yxat: ${joriyMijoz.qora_royxat_sabab}` : `${joriyMijoz.tarix.length} ta zakaz`}
+                      {joriyMijoz.qora_royxat ? t("Qora ro'yxat: {s}", { s: joriyMijoz.qora_royxat_sabab }) : tn(joriyMijoz.tarix.length, '{n} ta zakaz')}
                       {joriyMijoz.olchamlar && Object.values(joriyMijoz.olchamlar).some((v) => v != null) && (
-                        <> · o'lchamlar: {[joriyMijoz.olchamlar.kokrak, joriyMijoz.olchamlar.bel, joriyMijoz.olchamlar.son].map((v) => v ?? '—').join('/')}{joriyMijoz.olchamlar.boy ? `, bo'y ${joriyMijoz.olchamlar.boy}` : ''}</>
+                        <> · {t("o'lchamlar")}: {[joriyMijoz.olchamlar.kokrak, joriyMijoz.olchamlar.bel, joriyMijoz.olchamlar.son].map((v) => v ?? '—').join('/')}{joriyMijoz.olchamlar.boy ? `, ${t("bo'y {b}", { b: joriyMijoz.olchamlar.boy })}` : ''}</>
                       )}
                     </small>
                   </span>
-                  <span className={`soz-holat ${joriyMijoz.qora_royxat ? 'qizil' : 'yashil'}`}>{joriyMijoz.qora_royxat ? "Qora ro'yxat" : 'Mavjud mijoz'}</span>
+                  <span className={`soz-holat ${joriyMijoz.qora_royxat ? 'qizil' : 'yashil'}`}>{joriyMijoz.qora_royxat ? t("Qora ro'yxat") : t('Mavjud mijoz')}</span>
                 </div>
               )}
               {joriyMijoz?.yangi && (
-                <label><span>Yangi mijoz — F.I.O. <span className="majburiy" aria-hidden="true">*</span></span>
+                <label><span>{t('Yangi mijoz — F.I.O.')} <span className="majburiy" aria-hidden="true">*</span></span>
                   <input value={fio} required aria-invalid={ismKerak || undefined} autoComplete="off" onChange={(e) => setFio(e.target.value)} />
                 </label>
               )}
               {joriyMijoz?.yangi && !salonchi && (
                 <div className="yz-maydon">
-                  <span className="yz-yorliq" id="yz-manba">Qayerdan bildi?</span>
+                  <span className="yz-yorliq" id="yz-manba">{t('Qayerdan bildi?')}</span>
                   <div className="hisobot-chiplar yz-chiplar" role="radiogroup" aria-labelledby="yz-manba">
-                    {[['instagram', 'Instagram'], ['tavsiya', 'Tanish tavsiyasi'], ['telegram', 'Telegram'], ['boshqa', 'Boshqa']].map(([k, nom]) => (
+                    {[['instagram', 'Instagram'], ['tavsiya', t('Tanish tavsiyasi')], ['telegram', 'Telegram'], ['boshqa', t('Boshqa')]].map(([k, nom]) => (
                       <button key={k} type="button" role="radio" aria-checked={manba === k} className={manba === k ? 'faol' : ''} onClick={() => setManba(k)}>{nom}</button>
                     ))}
                   </div>
                 </div>
               )}
-              <label>Salonchi (ixtiyoriy)
-                <select value={salonchi} aria-label="Salonchi (makiyaj ustasi)" onChange={(e) => setSalonchi(e.target.value)}>
-                  <option value="">Tanlanmagan</option>
+              <label>{t('Salonchi (ixtiyoriy)')}
+                <select value={salonchi} aria-label={t('Salonchi (makiyaj ustasi)')} onChange={(e) => setSalonchi(e.target.value)}>
+                  <option value="">{t('Tanlanmagan')}</option>
                   {salonchiRoyxat.map((s) => <option key={s.id} value={s.id}>{s.ism}{s.salon_nomi ? `, ${s.salon_nomi}` : ''}</option>)}
                 </select>
-                <Info nom="Salonchi">Mijozni olib kelgan yoki tavsiya qilgan makiyaj ustasi. Unga komissiya hisoblanmaydi — faqat «Salonchilar» hisobotida kim qancha mijoz olib kelgani ko'rinadi.</Info>
+                <Info nom={t('Salonchi')}>{t("Mijozni olib kelgan yoki tavsiya qilgan makiyaj ustasi. Unga komissiya hisoblanmaydi — faqat «Salonchilar» hisobotida kim qancha mijoz olib kelgani ko'rinadi.")}</Info>
               </label>
               {tanlanganSalonchi?.instagram && (
                 <a className="tugma-havola" href={tanlanganSalonchi.instagram} target="_blank" rel="noreferrer">
-                  {tanlanganSalonchi.ism} ishlarini Instagramda ko'rish
+                  {t("{ism} ishlarini Instagramda ko'rish", { ism: tanlanganSalonchi.ism })}
                 </a>
               )}
               <SalonchiForma onYuborish={async (b) => {
@@ -629,7 +631,7 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
           {manekin && (
             <Manekin sarlavha={manekin.nomi} faylNomi={manekin.artikul} onYopish={() => setManekin(null)}
               qatlamlar={[
-                { kalit: 'libos', nomi: 'Libos', standart: { x: 0, y: 0.08, k: 0.8 }, ...manekin.manekin, saqla: (b) => manekinSaqla(manekin.id, b) },
+                { kalit: 'libos', nomi: t('Libos'), standart: { x: 0, y: 0.08, k: 0.8 }, ...manekin.manekin, saqla: (b) => manekinSaqla(manekin.id, b) },
                 // FT-5.2: zakazga tanlangan (soni > 0) va manekin rasmi bor aksessuarlar libos ustidan qo'yiladi
                 ...aksessuarlar.filter((a) => a.manekin && aksSoni[a.id] > 0)
                   .map((a) => ({ kalit: `a${a.id}`, nomi: a.nomi, ...a.manekin, saqla: (b) => aksessuarManekinSaqla(a.id, b) })),
@@ -643,39 +645,39 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
           )}
         </div>
         {qadam === 1 ? (
-        <aside className="zakaz-jami varaq" aria-label="Zakaz varaqasi">
-          <h3 className="yz-varaq-nom"><NavIkona nom="hujjat" className="tugma-ikon" />Zakaz varaqasi</h3>
+        <aside className="zakaz-jami varaq" aria-label={t('Zakaz varaqasi')}>
+          <h3 className="yz-varaq-nom"><NavIkona nom="hujjat" className="tugma-ikon" />{t('Zakaz varaqasi')}</h3>
           <VaraqSana dan={dan} gacha={gacha} />
           {/* kanvas: tanlangan kunlar uchun bo'sh liboslar */}
           {/* joy oldindan band qilinadi: sana tanlanganda qator paydo bo'lib, «Davom etish» tugmasini pastga surardi
               (jonli sinov, 2026-11-30 — tugma bosilmay qoldi) */}
           <p className={`yz-bosh${oraliqBosh === 0 ? ' yoq' : ''}`} style={oraliqBosh == null ? { visibility: 'hidden' } : undefined}
             aria-hidden={oraliqBosh == null || undefined}>{oraliqBosh
-              ? `${sanaMatniQisqa(dan)} – ${sanaMatniQisqa(gacha)} uchun ${oraliqBosh} ta libos bo'sh`
-              : oraliqBosh === 0 ? "Bu kunlarga bo'sh libos yo'q — boshqa sana tanlang" : "Kunlarni tanlang"}</p>
+              ? tn(oraliqBosh, "{d} uchun {n} ta libos bo'sh", { d: `${sanaMatniQisqa(dan)} – ${sanaMatniQisqa(gacha)}` })
+              : oraliqBosh === 0 ? t("Bu kunlarga bo'sh libos yo'q — boshqa sana tanlang") : t('Kunlarni tanlang')}</p>
           <div className="zakaz-tugmalar">
-            <button disabled={!sanaTayyor} onClick={() => { setXabar(''); setQadam(2) }}>Davom etish — liboslarni tanlash</button>
+            <button disabled={!sanaTayyor} onClick={() => { setXabar(''); setQadam(2) }}>{t('Davom etish — liboslarni tanlash')}</button>
           </div>
         </aside>
         ) : (
         // Kanvas (YangiZakaz/YangiZakazMijoz): 2-qadamda «Zakaz xulosasi», 3-qadamda «Zakaz qisqacha» — sanalar, tanlanganlar, jami
-        <aside className={`zakaz-jami yz-xulosa yz-q${qadam}`} aria-label={qadam === 2 ? 'Zakaz xulosasi' : 'Zakaz qisqacha'}>
+        <aside className={`zakaz-jami yz-xulosa yz-q${qadam}`} aria-label={qadam === 2 ? t('Zakaz xulosasi') : t('Zakaz qisqacha')}>
           <div className="sanoq-panel-bosh">
-            <h3 className="sanoq-panel-nom"><NavIkona nom="zakazlar" className="tugma-ikon" />{qadam === 2 ? 'Zakaz xulosasi' : 'Zakaz qisqacha'}</h3>
-            {tanlangan.length > 0 && <span className="soz-holat tilla">{tanlangan.length} ta libos</span>}
+            <h3 className="sanoq-panel-nom"><NavIkona nom="zakazlar" className="tugma-ikon" />{qadam === 2 ? t('Zakaz xulosasi') : t('Zakaz qisqacha')}</h3>
+            {tanlanganSoni > 0 && <span className="soz-holat tilla">{tn(tanlanganSoni, '{n} ta libos')}</span>}
           </div>
           {qadam === 3 && tanlangan[0] && (
             <div className="yz-bosh-libos">
               {tanlangan[0].rasm ? <img src={tanlangan[0].rasm} alt="" /> : <span className="varaq-siluet"><StandartRasm /></span>}
-              <span><b>{tanlangan[0].nomi}</b><small>{[tanlangan[0].artikul, tanlangan[0].kategoriya, tanlangan[0].olcham && `o'lcham ${tanlangan[0].olcham}`].filter(Boolean).join(' · ')}</small></span>
+              <span><b>{tanlangan[0].nomi}</b><small>{[tanlangan[0].artikul, tanlangan[0].kategoriya, tanlangan[0].olcham && t("o'lcham {o}", { o: tanlangan[0].olcham })].filter(Boolean).join(' · ')}</small></span>
             </div>
           )}
           {/* 3-qadamda qator doim turadi — ism yozilganda paydo bo'lib, «Zakazni saqlash» ni pastga surardi */}
-          {qadam === 3 && <p className="yz-kimga">Mijoz: <b>{mijozNomi || '—'}</b></p>}
+          {qadam === 3 && <p className="yz-kimga">{t('Mijoz')}: <b>{mijozNomi || '—'}</b></p>}
           <div className={`yz-sanalar${qadam === 2 ? ' quti' : ''}`}>
-            <div><span>Olib ketish</span><b>{sanaUzun(dan)}</b></div>
-            <div><span>Qaytarish</span><b>{sanaUzun(gacha)}</b></div>
-            {qadam === 2 && <div><span>Muddat</span><b>{kunlar(dan, gacha)} kun · <button type="button" className="havola" onClick={() => setQadam(1)}>o'zgartirish</button></b></div>}
+            <div><span>{t('Olib ketish')}</span><b>{sanaUzun(dan)}</b></div>
+            <div><span>{t('Qaytarish')}</span><b>{sanaUzun(gacha)}</b></div>
+            {qadam === 2 && <div><span>{t('Muddat')}</span><b>{tn(kunSoni, '{n} kun')} · <button type="button" className="havola" onClick={() => setQadam(1)}>{t("o'zgartirish")}</button></b></div>}
           </div>
           {qadam === 2 && (
             royxat ? (
@@ -683,9 +685,9 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
                 {tanlangan.map((l) => (
                   <li key={l.id}>
                     {l.rasm ? <img src={l.rasm} alt="" /> : <span className="varaq-siluet"><StandartRasm /></span>}
-                    <span className="soz-matn"><b>{l.nomi}</b><small>{l.artikul}{l.olcham ? ` · o'lcham ${l.olcham}` : ''}</small></span>
+                    <span className="soz-matn"><b>{l.nomi}</b><small>{l.artikul}{l.olcham ? ` · ${t("o'lcham {o}", { o: l.olcham })}` : ''}</small></span>
                     <span className="varaq-narx">{guruhla(l.ijara_narxi)}</span>
-                    <button type="button" className="yz-olib" aria-label={`${l.artikul} ${l.nomi}: olib tashlash`} onClick={() => tanlash(l)}><NavIkona nom="yop" className="tugma-ikon" /></button>
+                    <button type="button" className="yz-olib" aria-label={t('{l}: olib tashlash', { l: `${l.artikul} ${l.nomi}` })} onClick={() => tanlash(l)}><NavIkona nom="yop" className="tugma-ikon" /></button>
                   </li>
                 ))}
                 {aksessuarlar.filter((a) => aksSoni[a.id] > 0).map((a) => (
@@ -695,32 +697,32 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
                   </li>
                 ))}
               </ul>
-            ) : <p className="soz-izoh">Libos hali tanlanmagan.</p>
+            ) : <p className="soz-izoh">{t('Libos hali tanlanmagan.')}</p>
           )}
           <div className="yz-hisob">
-            <div><span>Ijara summasi</span><b>{som(asosiy)}</b></div>
-            {ustama.foiz > 0 && <div><span>Ustama {ustama.foiz}% ({ustama.nomi || 'mavsumiy'})</span><b>{som(ustamaSumma)}</b></div>}
+            <div><span>{t('Ijara summasi')}</span><b>{som(asosiy)}</b></div>
+            {ustama.foiz > 0 && <div><span>{t('Ustama {f}% ({nom})', { f: ustama.foiz, nom: ustama.nomi || t('mavsumiy') })}</span><b>{som(ustamaSumma)}</b></div>}
           </div>
-          <div className="yz-jami"><span>Jami ijara</span><small className="yz-jami-son">{tanlangan.length > 0 ? `${tanlangan.length} ta libos tanlandi` : 'Libos tanlanmagan'}</small><b>{guruhla(jami)}</b></div>
-          {qadam === 3 && <p className="yz-izoh"><NavIkona nom="soat" className="tugma-ikon" />Saqlangach libos vaqtinchalik band bo'ladi. Avans olingach — bron.</p>}
+          <div className="yz-jami"><span>{t('Jami ijara')}</span><small className="yz-jami-son">{tanlanganSoni > 0 ? tn(tanlanganSoni, '{n} ta libos tanlandi') : t('Libos tanlanmagan')}</small><b>{guruhla(jami)}</b></div>
+          {qadam === 3 && <p className="yz-izoh"><NavIkona nom="soat" className="tugma-ikon" />{t("Saqlangach libos vaqtinchalik band bo'ladi. Avans olingach — bron.")}</p>}
           <div className="zakaz-tugmalar yz-tugmalar">
             <button className="pos-tugma" onClick={davom} disabled={saqlanmoqda || tanlangan.length === 0
               || (qadam === 3 && (!telefon || !joriyMijoz || joriyMijoz.qora_royxat || ismKerak))}>
-              {qadam === 2 ? 'Davom etish' : saqlanmoqda ? 'Saqlanmoqda…' : 'Zakazni saqlash'}
+              {qadam === 2 ? t('Davom etish') : saqlanmoqda ? t('Saqlanmoqda…') : t('Zakazni saqlash')}
               <NavIkona nom={qadam === 2 ? 'ong' : 'bajarildi'} className="tugma-ikon" />
             </button>
             <button className="ikkinchi" onClick={() => setQadam(qadam - 1)}>
-              <NavIkona nom="chap" className="tugma-ikon" />{qadam === 2 ? 'Sanaga qaytish' : 'Liboslarga qaytish'}
+              <NavIkona nom="chap" className="tugma-ikon" />{qadam === 2 ? t('Sanaga qaytish') : t('Liboslarga qaytish')}
             </button>
           </div>
           {/* o'chiq «Davom etish» sababi: libos hali qo'shilmagan (tugma jim turib qolmasin) */}
           {qadam === 2 && <p className="yz-izoh"><NavIkona nom="yordam" className="tugma-ikon" />{tanlangan.length === 0
-            ? "Davom etish uchun avval libos qo'shing: ro'yxatdagi libos ostidagi «Qo'shish» ni bosing."
-            : "«Qo'shish» bosilganda libos siz uchun vaqtincha qulflanadi — boshqa sotuvchi uni ololmaydi."}</p>}
+            ? t("Davom etish uchun avval libos qo'shing: ro'yxatdagi libos ostidagi «Qo'shish» ni bosing.")
+            : t("«Qo'shish» bosilganda libos siz uchun vaqtincha qulflanadi — boshqa sotuvchi uni ololmaydi.")}</p>}
           {/* o'chiq «Zakazni saqlash» sababi — tugma ostida */}
-          {qadam === 3 && ismKerak && <p className="zakaz-sabab" role="status">Yangi mijozning ismini yozing</p>}
+          {qadam === 3 && ismKerak && <p className="zakaz-sabab" role="status">{t('Yangi mijozning ismini yozing')}</p>}
           {qadam === 3 && telefon && !joriyMijoz && telefonRaqamlari(telefon) >= 9 && (
-            <p className="zakaz-sabab" role="status">{toliqRaqam(telefon) || faqatRaqam(telefon) === qidirilgan ? 'Mijoz tekshirilmoqda…' : 'Mijozni tekshirish uchun telefon maydonidan chiqing'}</p>
+            <p className="zakaz-sabab" role="status">{toliqRaqam(telefon) || faqatRaqam(telefon) === qidirilgan ? t('Mijoz tekshirilmoqda…') : t('Mijozni tekshirish uchun telefon maydonidan chiqing')}</p>
           )}
         </aside>
         )}

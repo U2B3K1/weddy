@@ -3,16 +3,17 @@ import { kalendar, xatoMatni } from '../api'
 import NavIkona from '../components/NavIkona'
 import KpiFiltr from '../components/KpiFiltr'
 import StandartRasm from '../components/StandartRasm'
-import { HAFTA, OYLAR, bugunIso, isoOch, kunQosh, kunlarSoni, ustun } from '../components/kalendar/sana'
+import { bugunIso, haftaKuni, isoOch, kunQosh, kunlarSoni, oyKunli, oyKunliToliq, ustun } from '../components/kalendar/sana'
+import { t, tn } from '../lugat'
 
 // Tayyor davrlar; «dan» va «gacha» sanalari bilan istalgan davr (3 oygacha — server chegarasi) tanlanadi
-const KORINISH = [['kun', 'Kun', 1], ['hafta', 'Hafta', 7], ['oy', 'Oy', 31]]
+const KORINISH = [['kun', t('Kun'), 1], ['hafta', t('Hafta'), 7], ['oy', t('Oy'), 31]]
 const ENG_UZUN = 93
 // Ustun kengligi davr uzunligiga qarab: bir kun — keng, ikki haftagacha — o'rta, undan uzun — ixcham
 const korinishi = (n) => (n === 1 ? 'kun' : n <= 14 ? 'hafta' : 'oy')
 const tolaSana = (v) => v >= '2000-01-01' && v <= '2100-12-31'
-const oy = (m) => OYLAR[m].toLowerCase()
-const hafta = (s) => { const { y, m, d } = isoOch(s); return HAFTA[ustun(y, m, d)] }
+const oy = (m) => oyKunliToliq(m)
+const hafta = (s) => { const { y, m, d } = isoOch(s); const i = ustun(y, m, d); return [haftaKuni(i, true), haftaKuni(i)] }
 
 // «2 – 8 noyabr», «28 oktabr – 3 noyabr»; boshqa yil bo'lsa yili ham
 function davrNomi(dan, gacha) {
@@ -47,17 +48,17 @@ function bolaklar(l, kunlar) {
 // QA-12: bo'sh kataklar Tab tartibida libos qatoriga bitta (birinchisi); qolganlariga strelkalar bilan yuriladi —
 // ←/→ shu qatorda, ↑/↓ shu kunda boshqa libos qatoriga (129 ta Tab to'xtashi o'rniga)
 function katakdanYur(e) {
-  const t = e.target
-  if (!t.classList?.contains('bosh-katak') || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return
+  const el = e.target
+  if (!el.classList?.contains('bosh-katak') || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return
   let keyingi = null
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-    const katak = [...t.closest('tr').querySelectorAll('.bosh-katak')]
-    keyingi = katak[katak.indexOf(t) + (e.key === 'ArrowRight' ? 1 : -1)]
+    const katak = [...el.closest('tr').querySelectorAll('.bosh-katak')]
+    keyingi = katak[katak.indexOf(el) + (e.key === 'ArrowRight' ? 1 : -1)]
   } else {
-    const qatorlar = [...t.closest('table').querySelectorAll('tbody tr')]
+    const qatorlar = [...el.closest('table').querySelectorAll('tbody tr')]
     const qadam = e.key === 'ArrowDown' ? 1 : -1
-    for (let i = qatorlar.indexOf(t.closest('tr')) + qadam; i >= 0 && i < qatorlar.length && !keyingi; i += qadam) {
-      keyingi = qatorlar[i].querySelector(`.bosh-katak[data-kun="${t.dataset.kun}"]`)
+    for (let i = qatorlar.indexOf(el.closest('tr')) + qadam; i >= 0 && i < qatorlar.length && !keyingi; i += qadam) {
+      keyingi = qatorlar[i].querySelector(`.bosh-katak[data-kun="${el.dataset.kun}"]`)
     }
   }
   if (keyingi) { e.preventDefault(); keyingi.focus() }
@@ -107,8 +108,8 @@ export default function Kalendar({ onZakaz, onYangi }) {
       .then((d) => { if (!bekor) { setQatorlar(d); setXato('') } })
       .catch((e) => { if (!bekor) setXato(xatoMatni(e)) })
     yukla()
-    const t = setInterval(yukla, 5000) // FT-1.4: bandlik o'zgarishi 5 soniyadan kam vaqtda ko'rinadi
-    return () => { bekor = true; clearInterval(t) }
+    const taymer = setInterval(yukla, 5000) // FT-1.4: bandlik o'zgarishi 5 soniyadan kam vaqtda ko'rinadi
+    return () => { bekor = true; clearInterval(taymer) }
   }, [dan, gacha])
 
   const hammasi = qatorlar || []
@@ -142,36 +143,36 @@ export default function Kalendar({ onZakaz, onYangi }) {
     return { foiz: jami ? Math.round((band * 100) / jami) : 0, bosh: jami - band - bufer, vaqt: vaqt.size,
       tozalash: rows.filter((l) => l.holat === 'tozalashda').length, tamir: rows.filter((l) => l.holat === 'tamirda').length }
   }, [qatorlar, kunlar])
-  const davrSoz = { kun: 'shu kuni', hafta: 'shu hafta', oy: 'shu oyda' }[korinish] || 'shu davrda'
+  const davrSoz = { kun: t('shu kuni'), hafta: t('shu hafta'), oy: t('shu oyda') }[korinish] || t('shu davrda')
 
   const almashtirgich = telefon && (
-    <div className="bt-korinish" role="tablist" aria-label="Bandlik ko'rinishi">
-      <button type="button" role="tab" aria-selected={!jadval} className={jadval ? '' : 'faol'} onClick={() => setJadval(false)}>Kun tartibi</button>
-      <button type="button" role="tab" aria-selected={jadval} className={jadval ? 'faol' : ''} onClick={() => setJadval(true)}>Jadval</button>
+    <div className="bt-korinish" role="tablist" aria-label={t("Bandlik ko'rinishi")}>
+      <button type="button" role="tab" aria-selected={!jadval} className={jadval ? '' : 'faol'} onClick={() => setJadval(false)}>{t('Kun tartibi')}</button>
+      <button type="button" role="tab" aria-selected={jadval} className={jadval ? 'faol' : ''} onClick={() => setJadval(true)}>{t('Jadval')}</button>
     </div>
   )
   if (telefon && !jadval) {
     return (
       <div className="bandlik-sahifa bandlik-tel">
         {almashtirgich}
-        <section className="blok bt-hafta" aria-label="Davr">
+        <section className="blok bt-hafta" aria-label={t('Davr')}>
           <div className="bt-nav">
-            <button type="button" aria-label="Oldingi davr" onClick={() => siljit(kunQosh(bosh, -uzunlik))}><NavIkona nom="chap" /></button>
+            <button type="button" aria-label={t('Oldingi davr')} onClick={() => siljit(kunQosh(bosh, -uzunlik))}><NavIkona nom="chap" /></button>
             <b aria-live="polite">{davrNomi(dan, gacha)}</b>
-            <button type="button" aria-label="Keyingi davr" onClick={() => siljit(kunQosh(bosh, uzunlik))}><NavIkona nom="ong" /></button>
+            <button type="button" aria-label={t('Keyingi davr')} onClick={() => siljit(kunQosh(bosh, uzunlik))}><NavIkona nom="ong" /></button>
           </div>
           <div className="bt-kunlar">
             {kunlar.map((k) => (
               <button key={k} type="button" aria-pressed={k === varaqKuni} className={`${k === varaqKuni ? 'faol' : ''} ${k === bugun ? 'bugun' : ''}`}
-                aria-label={`${isoOch(k).d} ${oy(isoOch(k).m)}: ${bandSoni[k] || 0} ta bron`} onClick={() => setTanlangan(k)}>
+                aria-label={tn(bandSoni[k] || 0, '{s}: {n} ta bron', { s: `${isoOch(k).d} ${oy(isoOch(k).m)}` })} onClick={() => setTanlangan(k)}>
                 <small>{hafta(k)[0]}</small><b>{isoOch(k).d}</b><i className={bandSoni[k] ? 'bor' : ''} aria-hidden="true" />
               </button>
             ))}
           </div>
-          {bosh !== bugun && <button type="button" className="havola bt-bugun" onClick={() => siljit(bugun)}>Bugunga qaytish</button>}
+          {bosh !== bugun && <button type="button" className="havola bt-bugun" onClick={() => siljit(bugun)}>{t('Bugunga qaytish')}</button>}
         </section>
         {xato && <p className="xato">{xato}</p>}
-        {qatorlar ? <KunTartibi kun={varaqKuni} qatorlar={hammasi} onZakaz={onZakaz} bugun={bugun} /> : !xato && <p className="malumot">Yuklanmoqda…</p>}
+        {qatorlar ? <KunTartibi kun={varaqKuni} qatorlar={hammasi} onZakaz={onZakaz} bugun={bugun} /> : !xato && <p className="malumot">{t('Yuklanmoqda…')}</p>}
       </div>
     )
   }
@@ -180,65 +181,65 @@ export default function Kalendar({ onZakaz, onYangi }) {
     <div className="bandlik-sahifa">
     {almashtirgich}
     {qatorlar && (
-      <section className="dash-kpi bandlik-kpi" aria-label="Bandlik ko'rsatkichlari">
-        <KpiFiltr nom={`Band (${davrSoz})`} son={`${xulosa.foiz}%`} ikon="kun" rang="tilla" izoh={`${hammasi.length} libosdan`} />
-        <KpiFiltr nom="Bo'sh libos-kunlar" son={xulosa.bosh} ikon="bajarildi" rang="yashil" izoh={`${davrSoz} berish mumkin`} />
-        <KpiFiltr nom="Vaqtinchalik bron" son={xulosa.vaqt} ikon="soat" rang="sariq" izoh="avans hali olinmagan" />
-        <KpiFiltr nom="Tozalash va ta'mir" son={xulosa.tozalash + xulosa.tamir} ikon="tamir" rang="kok" izoh={`tozalash ${xulosa.tozalash} · ta'mir ${xulosa.tamir}`} />
+      <section className="dash-kpi bandlik-kpi" aria-label={t("Bandlik ko'rsatkichlari")}>
+        <KpiFiltr nom={t('Band ({d})', { d: davrSoz })} son={`${xulosa.foiz}%`} ikon="kun" rang="tilla" izoh={tn(hammasi.length, '{n} libosdan')} />
+        <KpiFiltr nom={t("Bo'sh libos-kunlar")} son={xulosa.bosh} ikon="bajarildi" rang="yashil" izoh={t('{d} berish mumkin', { d: davrSoz })} />
+        <KpiFiltr nom={t('Vaqtinchalik bron')} son={xulosa.vaqt} ikon="soat" rang="sariq" izoh={t('avans hali olinmagan')} />
+        <KpiFiltr nom={t("Tozalash va ta'mir")} son={xulosa.tozalash + xulosa.tamir} ikon="tamir" rang="kok" izoh={t("tozalash {a} · ta'mir {b}", { a: xulosa.tozalash, b: xulosa.tamir })} />
       </section>
     )}
     <div className="bandlik-tor">
     <section className="blok jadval-panel kalendar-sahifa">
       <div className="jadval-asboblar">
-        <h3 className="panel-nom">Bandlik</h3>
-        <div className="tezkor-tablar" role="tablist" aria-label="Ko'rinish">
+        <h3 className="panel-nom">{t('Bandlik')}</h3>
+        <div className="tezkor-tablar" role="tablist" aria-label={t("Ko'rinish")}>
           {KORINISH.map(([k, nom, n]) => (
             <button key={k} type="button" role="tab" aria-selected={uzunlik === n} className={uzunlik === n ? 'faol' : ''}
               onClick={() => davr(bosh, n)}>{nom}</button>
           ))}
         </div>
         <div className="kalendar-nav">
-          <button type="button" className="ikkinchi kichik" aria-label="Oldingi davr" onClick={() => siljit(kunQosh(bosh, -uzunlik))}>‹</button>
+          <button type="button" className="ikkinchi kichik" aria-label={t('Oldingi davr')} onClick={() => siljit(kunQosh(bosh, -uzunlik))}>‹</button>
           <span className="davr-nomi" aria-live="polite">{davrNomi(dan, gacha)}</span>
-          <button type="button" className="ikkinchi kichik" aria-label="Keyingi davr" onClick={() => siljit(kunQosh(bosh, uzunlik))}>›</button>
-          {bosh !== bugun && <button type="button" className="ikkinchi kichik" onClick={() => siljit(bugun)}>Bugun</button>}
+          <button type="button" className="ikkinchi kichik" aria-label={t('Keyingi davr')} onClick={() => siljit(kunQosh(bosh, uzunlik))}>›</button>
+          {bosh !== bugun && <button type="button" className="ikkinchi kichik" onClick={() => siljit(bugun)}>{t('Bugun')}</button>}
         </div>
-        <div className="davr-sanalar" role="group" aria-label="Davr">
-          <input type="date" aria-label="Davr boshi" value={danMatn} min="2000-01-01" max="2100-12-31" onChange={(e) => danTer(e.target.value)} />
+        <div className="davr-sanalar" role="group" aria-label={t('Davr')}>
+          <input type="date" aria-label={t('Davr boshi')} value={danMatn} min="2000-01-01" max="2100-12-31" onChange={(e) => danTer(e.target.value)} />
           <span aria-hidden="true">–</span>
-          <input type="date" aria-label="Davr oxiri" value={gachaMatn} min={dan} max={kunQosh(dan, ENG_UZUN - 1)} onChange={(e) => gachaTer(e.target.value)} />
+          <input type="date" aria-label={t('Davr oxiri')} value={gachaMatn} min={dan} max={kunQosh(dan, ENG_UZUN - 1)} onChange={(e) => gachaTer(e.target.value)} />
         </div>
         <label className="qidiruv-maydon">
           <NavIkona nom="qidiruv" className="tugma-ikon" />
-          <input type="search" className="jadval-qidiruv" placeholder="Artikul yoki nomi" aria-label="Libos qidirish"
+          <input type="search" className="jadval-qidiruv" placeholder={t('Artikul yoki nomi')} aria-label={t('Libos qidirish')}
             value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
       </div>
       {/* legenda — kanvasdagidek jadval ustida */}
       <p className="bandlik-izoh">
-        <span><i className="izoh-band" /> bron (avans olingan)</span>
-        <span><i className="izoh-vaqtinchalik" /> vaqtinchalik bron</span>
-        <span><i className="izoh-bufer" /> tozalash kuni</span>
-        {hammasi.some((l) => l.primerkalar?.length) && <span><i className="primerka-belgi">P</i> primerka</span>}
+        <span><i className="izoh-band" /> {t('bron (avans olingan)')}</span>
+        <span><i className="izoh-vaqtinchalik" /> {t('vaqtinchalik bron')}</span>
+        <span><i className="izoh-bufer" /> {t('tozalash kuni')}</span>
+        {hammasi.some((l) => l.primerkalar?.length) && <span><i className="primerka-belgi">P</i> {t('primerka')}</span>}
       </p>
       {xato && <p className="xato jadval-bosh">{xato}</p>}
       {qatorlar !== null && korinadi.length === 0 ? (
-        <p className="malumot jadval-bosh">{qidiruv ? `«${q}» bo'yicha libos topilmadi.` : "Hali libos yo'q."}</p>
+        <p className="malumot jadval-bosh">{qidiruv ? t("«{q}» bo'yicha libos topilmadi.", { q }) : t("Hali libos yo'q.")}</p>
       ) : (
         <div className="bandlik-ora">
           <table className={`bandlik bandlik-${korinish}`} style={{ '--kun-son': kunlar.length }} onKeyDown={katakdanYur}>
             <thead>
               <tr>
-                <th className="libos-katak">Libos <small>{hammasi.length} ta</small></th>
+                <th className="libos-katak">{t('Libos')} <small>{tn(hammasi.length, '{n} ta')}</small></th>
                 {kunlar.map((k, i) => {
                   const { d, m } = isoOch(k)
                   const son = bandSoni[k], ulush = hammasi.length ? son / hammasi.length : 0
                   return (
                     <th key={k} className={`${k === bugun ? 'bugun' : ''} ${k === varaqKuni ? 'tanlangan' : ''} ${d === 1 && i > 0 ? 'oy-boshi' : ''}`}>
                       <button type="button" className="kun-bosh" aria-pressed={k === varaqKuni}
-                        aria-label={`${d} ${oy(m)}, ${hafta(k)[1].toLowerCase()}: ${son} libos band`}
+                        aria-label={tn(son, '{s}: {n} libos band', { s: `${d} ${oy(m)}, ${hafta(k)[1].toLowerCase()}` })}
                         onClick={() => uzunlik > 1 && setTanlangan(k === tanlangan ? null : k)}>
-                        {(i === 0 || d === 1) && korinish === 'oy' && <i>{oy(m).slice(0, 3)}</i>}
+                        {(i === 0 || d === 1) && korinish === 'oy' && <i>{oyKunli(m)}</i>}
                         <small>{hafta(k)[0]}</small>
                         <b>{d}</b>
                         <span className={`kun-band ${ulush >= 0.5 ? 'qizgin' : son ? 'bor' : ''}`}>{son || '·'}</span>
@@ -261,7 +262,7 @@ export default function Kalendar({ onZakaz, onYangi }) {
                         <span className="bandlik-rasm" aria-hidden="true">{l.rasm ? <img src={l.rasm} alt="" loading="lazy" /> : <StandartRasm />}</span>
                         <span className="libos-katak-matn">
                           <b>{l.nomi}</b>
-                          <small>{l.holat !== 'bosh' ? <em>{l.holat === 'tamirda' ? "ta'mirda" : 'tozalashda'}</em> : `${l.artikul}${l.olcham ? ` · ${l.olcham}` : ''}`}</small>
+                          <small>{l.holat !== 'bosh' ? <em>{l.holat === 'tamirda' ? t("ta'mirda") : t('tozalashda')}</em> : `${l.artikul}${l.olcham ? ` · ${l.olcham}` : ''}`}</small>
                         </span>
                       </span>
                     </th>
@@ -270,13 +271,13 @@ export default function Kalendar({ onZakaz, onYangi }) {
                         className={`${s.h ? 'bron-katak' : ''} ${s.son === 1 && s.dan === bugun ? 'bugun' : ''} ${s.son === 1 && s.dan === varaqKuni ? 'tanlangan' : ''}`}>
                         {s.h && <Tasma s={s} onZakaz={onZakaz} />}
                         {onYangi && yangiMumkin(s) && (
-                          <button type="button" className="bosh-katak" title={`${l.artikul} — ${davrNomi(s.dan, s.dan)}: yangi zakaz`}
+                          <button type="button" className="bosh-katak" title={t('{l} — {s}: yangi zakaz', { l: l.artikul, s: davrNomi(s.dan, s.dan) })}
                             data-kun={s.dan} tabIndex={s.dan === birinchi ? 0 : -1}
-                            aria-label={`${l.artikul} ${l.nomi}, ${davrNomi(s.dan, s.dan)} — yangi zakaz`}
+                            aria-label={t('{l}, {s} — yangi zakaz', { l: `${l.artikul} ${l.nomi}`, s: davrNomi(s.dan, s.dan) })}
                             onClick={() => onYangi({ dan: s.dan, gacha: s.dan, libos_id: l.id })}><span aria-hidden="true">+</span></button>
                         )}
                         {s.p && (
-                          <button type="button" className="primerka-belgi" title={`Primerka ${s.p.vaqt}: #${s.p.zakaz_raqami} ${s.p.mijoz}`}
+                          <button type="button" className="primerka-belgi" title={t('Primerka {v}: #{r} {m}', { v: s.p.vaqt, r: s.p.zakaz_raqami, m: s.p.mijoz })}
                             onClick={() => onZakaz(s.p.zakaz_id)}>P</button>
                         )}
                       </td>
@@ -290,7 +291,7 @@ export default function Kalendar({ onZakaz, onYangi }) {
       )}
     </section>
     {varaqKuni && qatorlar && (
-      <aside className="blok dash-karta bandlik-yon" aria-label="Tanlangan kun">
+      <aside className="blok dash-karta bandlik-yon" aria-label={t('Tanlangan kun')}>
         <KunVaraq kun={varaqKuni} qatorlar={hammasi} onZakaz={onZakaz} bugun={bugun}
           onYop={korinish === 'kun' || !tanlangan ? null : () => setTanlangan(null)} />
       </aside>
@@ -304,15 +305,15 @@ export default function Kalendar({ onZakaz, onYangi }) {
 function Tasma({ s, onZakaz }) {
   const { turi, b } = s.h
   const chet = `${b.dan < s.dan ? 'chap-ochiq' : ''} ${(turi === 'bufer' ? b.band_gacha : b.gacha) > s.gacha ? 'ong-ochiq' : ''}`
-  if (turi === 'bufer') return <span className={`bufer-tasma ${chet}`} title={`Tozalash · #${b.zakaz_raqami ?? ''}`} />
-  const nom = b.zakaz_raqami ? `#${b.zakaz_raqami} ${b.mijoz ?? ''}` : 'band'
-  const sarlavha = `${nom} · ${davrNomi(b.dan, b.gacha)}${turi === 'vaqtinchalik' ? ' · vaqtinchalik' : ''}`
+  if (turi === 'bufer') return <span className={`bufer-tasma ${chet}`} title={`${t('Tozalash')} · #${b.zakaz_raqami ?? ''}`} />
+  const nom = b.zakaz_raqami ? `#${b.zakaz_raqami} ${b.mijoz ?? ''}` : t('band')
+  const sarlavha = `${nom} · ${davrNomi(b.dan, b.gacha)}${turi === 'vaqtinchalik' ? ` · ${t('vaqtinchalik')}` : ''}`
   if (!b.zakaz_id) return <span className={`bron-tasma k-${turi} ${chet}`} title={sarlavha}>{nom}</span>
   return <button type="button" className={`bron-tasma k-${turi} ${chet}`} title={sarlavha} onClick={() => onZakaz(b.zakaz_id)}>{nom}</button>
 }
 
 // Telefon: tanlangan kunning ish tartibi — zakaz bo'yicha kartalar (rasm, raqam va libos, nima bo'ladi, holat)
-const TARTIB = { olib: 'Olib ketadi', qaytar: 'Qaytaradi', ijara: 'Ijarada', tozalash: 'Tozalashda' }
+const TARTIB = { olib: t('Olib ketadi'), qaytar: t('Qaytaradi'), ijara: t('Ijarada'), tozalash: t('Tozalashda') }
 function KunTartibi({ kun, qatorlar, onZakaz, bugun }) {
   const ishlar = new Map()
   let bosh = 0
@@ -328,17 +329,17 @@ function KunTartibi({ kun, qatorlar, onZakaz, bugun }) {
   const bron = royxat.filter((i) => i.bolim !== 'tozalash').length, toza = royxat.length - bron
   const { d, m } = isoOch(kun)
   return (
-    <section className="blok bt-tartib" role="region" aria-label={`${d} ${oy(m)} kuni`}>
+    <section className="blok bt-tartib" role="region" aria-label={t('{s} kuni', { s: `${d} ${oy(m)}` })}>
       <div className="bt-tartib-bosh">
-        <h3>{d} {oy(m)} ({hafta(kun)[0].toLowerCase()}){kun === bugun ? ' — bugun' : ''}</h3>
-        <span className="bt-jami">Jami: {royxat.length} ta</span>
+        <h3>{d} {oy(m)} ({hafta(kun)[0].toLowerCase()}){kun === bugun ? ` — ${t('bugun')}` : ''}</h3>
+        <span className="bt-jami">{tn(royxat.length, 'Jami: {n} ta')}</span>
       </div>
       <div className="bt-sonlar">
-        <span className="bron"><NavIkona nom="kalendar" />{bron} bron</span>
-        <span className="toza"><NavIkona nom="soat" />{toza} tozalashda</span>
+        <span className="bron"><NavIkona nom="kalendar" />{tn(bron, '{n} bron')}</span>
+        <span className="toza"><NavIkona nom="soat" />{tn(toza, '{n} tozalashda')}</span>
       </div>
-      <p className="bt-bosh">{bosh} libos shu kuni bo'sh</p>
-      {royxat.length === 0 ? <p className="malumot">Bu kuni bron yo'q — hamma libos bo'sh.</p> : (
+      <p className="bt-bosh">{tn(bosh, "{n} libos shu kuni bo'sh")}</p>
+      {royxat.length === 0 ? <p className="malumot">{t("Bu kuni bron yo'q — hamma libos bo'sh.")}</p> : (
         <ul className="bt-royxat">
           {royxat.map(({ b, turi, bolim, liboslar }) => {
             const l = liboslar[0]
@@ -348,7 +349,7 @@ function KunTartibi({ kun, qatorlar, onZakaz, bugun }) {
                 <b>{b.zakaz_raqami ? `#${b.zakaz_raqami} · ` : ''}{l.nomi || l.artikul}{liboslar.length > 1 ? ` +${liboslar.length - 1}` : ''}</b>
                 <small>{TARTIB[bolim]}{b.mijoz ? ` · ${b.mijoz}` : ''}</small>
                 <span className={`bt-holat ${bolim === 'tozalash' ? 'toza' : turi === 'vaqtinchalik' ? 'vaqt' : 'bron'}`}>
-                  <i aria-hidden="true" />{bolim === 'tozalash' ? 'Tozalashda' : turi === 'vaqtinchalik' ? 'Vaqtinchalik' : 'Bron'}</span>
+                  <i aria-hidden="true" />{bolim === 'tozalash' ? t('Tozalashda') : turi === 'vaqtinchalik' ? t('Vaqtinchalik') : t('Bron')}</span>
               </span>
               {b.zakaz_id && <NavIkona nom="ong" className="zt-ong" />}
             </>
@@ -365,7 +366,7 @@ function KunTartibi({ kun, qatorlar, onZakaz, bugun }) {
   )
 }
 
-const BOLIMLAR = [['olib', 'Olib ketadi'], ['qaytar', 'Qaytaradi'], ['ijara', 'Ijarada'], ['tozalash', 'Tozalashda']]
+const BOLIMLAR = [['olib', t('Olib ketadi')], ['qaytar', t('Qaytaradi')], ['ijara', t('Ijarada')], ['tozalash', t('Tozalashda')]]
 
 // Kun varaqasi: shu kungi ish zakaz bo'yicha (bitta zakazdagi bir nechta libos — bitta qatorda)
 function KunVaraq({ kun, qatorlar, onZakaz, onYop, bugun }) {
@@ -382,21 +383,21 @@ function KunVaraq({ kun, qatorlar, onZakaz, onYop, bugun }) {
   const { d, m } = isoOch(kun)
   const bor = BOLIMLAR.filter(([k]) => guruh[k].size)
   return (
-    <div className="kun-varaq" role="region" aria-label={`${d} ${oy(m)} kuni`}>
+    <div className="kun-varaq" role="region" aria-label={t('{s} kuni', { s: `${d} ${oy(m)}` })}>
       <div className="kun-varaq-bosh">
-        <h4><b>{d}</b> {oy(m)} <em>{hafta(kun)[1].toLowerCase()}{kun === bugun ? ', bugun' : ''}</em></h4>
-        <span className="kun-varaq-xulosa">{bosh} libos bo'sh</span>
-        {onYop && <button type="button" className="ikkinchi kichik" onClick={onYop}>Yopish</button>}
+        <h4><b>{d}</b> {oy(m)} <em>{hafta(kun)[1].toLowerCase()}{kun === bugun ? `, ${t('bugun')}` : ''}</em></h4>
+        <span className="kun-varaq-xulosa">{tn(bosh, "{n} libos bo'sh")}</span>
+        {onYop && <button type="button" className="ikkinchi kichik" onClick={onYop}>{t('Yopish')}</button>}
       </div>
       {/* kanvas: kun bo'yicha to'rt son */}
       <div className="kun-qutilar">
-        <div><small>Beriladi</small><b>{guruh.olib.size}</b></div>
-        <div><small>Qaytadi</small><b>{guruh.qaytar.size}</b></div>
-        <div><small>Tozalashga</small><b>{guruh.tozalash.size}</b></div>
-        <div className="yashil"><small>Bo'sh qoladi</small><b>{bosh}</b></div>
+        <div><small>{t('Beriladi')}</small><b>{guruh.olib.size}</b></div>
+        <div><small>{t('Qaytadi')}</small><b>{guruh.qaytar.size}</b></div>
+        <div><small>{t('Tozalashga')}</small><b>{guruh.tozalash.size}</b></div>
+        <div className="yashil"><small>{t("Bo'sh qoladi")}</small><b>{bosh}</b></div>
       </div>
       {bor.length === 0 ? (
-        <p className="malumot">Bu kuni bron yo'q — hamma libos bo'sh.</p>
+        <p className="malumot">{t("Bu kuni bron yo'q — hamma libos bo'sh.")}</p>
       ) : (
         <div className="kun-guruhlar">
           {bor.map(([k, nom]) => (
@@ -405,8 +406,8 @@ function KunVaraq({ kun, qatorlar, onZakaz, onYop, bugun }) {
               <ul>
                 {[...guruh[k].values()].map(({ b, turi, liboslar }) => {
                   const ichi = <>
-                    <span><b>{b.zakaz_raqami ? `#${b.zakaz_raqami}` : 'Bron'}</b> {b.mijoz}</span>
-                    <small>{liboslar.join(', ')}{turi === 'vaqtinchalik' ? ' · vaqtinchalik' : ''}</small>
+                    <span><b>{b.zakaz_raqami ? `#${b.zakaz_raqami}` : t('Bron')}</b> {b.mijoz}</span>
+                    <small>{liboslar.join(', ')}{turi === 'vaqtinchalik' ? ` · ${t('vaqtinchalik')}` : ''}</small>
                   </>
                   return (
                     <li key={b.zakaz_id ?? liboslar[0]}>

@@ -4,6 +4,7 @@ import CalendarHeader from './CalendarHeader'
 import { MAVZULAR } from './mavzular'
 import { bugunIso, isoOch, oyQosh, oylarFarqi } from './sana'
 import TanlovPaneli from './TanlovPaneli'
+import { t } from '../../lugat'
 import './kalendar.css'
 
 // Yangi zakaz sanasi: 1-bosish — olib ketish, 2-bosish — qaytarish kuni.
@@ -38,7 +39,7 @@ export default function CalendarPage({ dan, gacha, onTanla, boshSoni }) {
   return (
     <>
     <img key={mavzu.fasl} className="kalendar-fon" src={mavzu.rasm} alt="" decoding="async" />
-    <section className="kuz" aria-label="Sana tanlash kalendari">
+    <section className="kuz" aria-label={t('Sana tanlash kalendari')}>
       <div className="kuz-ichi">
         <CalendarHeader y={y} m={m} onOy={almash} onYil={(n) => almash(n * 12)} />
         <CalendarGrid key={`${y}-${m}`} y={y} m={m} dan={dan} gacha={gacha} bugun={bugun} fokus={fokus}

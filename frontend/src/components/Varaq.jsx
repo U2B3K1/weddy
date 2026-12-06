@@ -1,4 +1,5 @@
-import { HAFTA, OYLAR, isoOch, ustun } from './kalendar/sana'
+import { haftaKuni, isoOch, oyKunliToliq, ustun } from './kalendar/sana'
+import { t, tn } from '../lugat'
 
 // Zakaz varaqasi (to'y taklifnomasidek fil suyagi qog'oz) uchun umumiy bo'laklar: «Yangi zakaz» va zakaz kartasi.
 // Stillar: ichki.css → «Zakaz varaqasi».
@@ -6,18 +7,18 @@ import { HAFTA, OYLAR, isoOch, ustun } from './kalendar/sana'
 // Olib ketish va qaytarish kunlari (ikkalasi ham hisobga olinadi): 11 → 12 = 2 kun
 const kunlar = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000) + 1
 // «11», «dekabr», «payshanba»
-const sanaQismlari = (s) => { const { y, m, d } = isoOch(s); return { kun: d, oy: OYLAR[m].toLowerCase(), hafta: HAFTA[ustun(y, m, d)][1].toLowerCase() } }
+const sanaQismlari = (s) => { const { y, m, d } = isoOch(s); return { kun: d, oy: oyKunliToliq(m), hafta: haftaKuni(ustun(y, m, d)).toLowerCase() } }
 
 export function VaraqSana({ dan, gacha }) {
   if (!dan || !gacha || gacha < dan) {
-    return <p className="varaq-izoh">Olib ketish va qaytarish kunini kalendarda belgilang.</p>
+    return <p className="varaq-izoh">{t('Olib ketish va qaytarish kunini kalendarda belgilang.')}</p>
   }
   const a = sanaQismlari(dan), b = sanaQismlari(gacha)
   return (
     <div className="varaq-sana">
-      <div><small>olib ketish</small><b>{a.kun}</b><span>{a.oy}</span><em>{a.hafta}</em></div>
-      <i>{kunlar(dan, gacha)} kun</i>
-      <div><small>qaytarish</small><b>{b.kun}</b><span>{b.oy}</span><em>{b.hafta}</em></div>
+      <div><small>{t('olib ketish')}</small><b>{a.kun}</b><span>{a.oy}</span><em>{a.hafta}</em></div>
+      <i>{tn(kunlar(dan, gacha), '{n} kun')}</i>
+      <div><small>{t('qaytarish')}</small><b>{b.kun}</b><span>{b.oy}</span><em>{b.hafta}</em></div>
     </div>
   )
 }

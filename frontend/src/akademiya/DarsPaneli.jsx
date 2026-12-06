@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { TIL, t, tn } from '../lugat'
+import { xodimIsmi } from '../nomlar'
 import { akademiyaDarslar, akademiyaQayta, darsBoshla, darsTekshir, darsYordam, saqlangan, xatoMatni } from '../api'
 import Kino from './Kino.jsx'
+import TilTugma from './TilTugma.jsx'
 import { ASOSIY_MANZIL, SAYT_MANZIL } from './host'
 import { yurit } from './yoritgich'
 
@@ -24,12 +27,13 @@ const avatar = (kalit) => `/akademiya/avatar-${kalit}.jpg`
 const DARAJA_BOR = new Set(['daraja-madina-1', 'daraja-madina-2', 'daraja-madina-3', 'daraja-nodira-1', 'daraja-nodira-2', 'daraja-nodira-3'])
 const darajaRasmi = (ustoz, raqam) => (raqam < 4 && DARAJA_BOR.has(`daraja-${ustoz}-${raqam}`) ? `daraja-${ustoz}-${raqam}` : `hero-${ustoz}`)
 const DARAJA_SOZI = {
-  2: "Birinchi qadamlar ortda qoldi: asosiy ishlarni endi o'zingiz boshlay olasiz.",
-  3: "Yo'lning yarmidan o'tdingiz: kundalik ishning ko'p qismini yordamsiz bajarasiz.",
-  4: "Deyarli hammasini o'zlashtirdingiz — endi yangi kelganlarga o'zingiz o'rgata olasiz.",
+  2: t("Birinchi qadamlar ortda qoldi: asosiy ishlarni endi o'zingiz boshlay olasiz."),
+  3: t("Yo'lning yarmidan o'tdingiz: kundalik ishning ko'p qismini yordamsiz bajarasiz."),
+  4: t("Deyarli hammasini o'zlashtirdingiz — endi yangi kelganlarga o'zingiz o'rgata olasiz."),
 }
-// Bob voqeasining ovozi tayyor boblar (`bob-<kalit>.mp3`); qolganlarida voqea faqat matn bo'lib chiqadi
+// Bob voqeasining ovozi tayyor boblar (`bob-<kalit>.mp3`, ruschasi `bob-<kalit>-ru.mp3`); qolganlarida voqea faqat matn
 const OVOZ_BOR = new Set(['birinchi-kun', 'mijoz-keldi', 'tanlov', 'toy-kuni', 'kassa', 'salon', 'libos', 'kelishuv', 'yakun', 'nazorat'])
+const OVOZ_QOSHIMCHA = TIL === 'ru' ? '-ru' : ''
 const OVOZ = 'weddy.akademiya_ovoz'  // '0' — o'quvchi ovozni o'chirib qo'ygan
 
 // «Jonli» sahna: rasm ustida shu sahnaning qisqa, ovozsiz, uzluksiz aylanadigan videosi. Harakatni kamaytirish yoki
@@ -137,14 +141,14 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
   useEffect(() => { darajaRef.current = xarita?.daraja?.raqam ?? null; tarifRef.current = { qadamTarifi, joriyKod, qadam, soni: yol.length, savol: !!joriy?.savollar?.length, oldingilar: yol.slice(0, qadam) } })
   useEffect(() => {
     if (!qadamKaliti) return undefined
-    const t = tarifRef.current
-    return yurit(oynaOl, t.qadamTarifi, {
+    const tf = tarifRef.current
+    return yurit(oynaOl, tf.qadamTarifi, {
       onHolat: setJoy,
-      oldingilar: t.oldingilar,
+      oldingilar: tf.oldingilar,
       onTugadi: () => {
-        const keyingi = t.qadam + 1
-        setQadam(t.joriyKod, keyingi)
-        if (keyingi >= t.soni) { if (t.savol) setSavolKutadi(t.joriyKod); else tekshir(t.joriyKod) }
+        const keyingi = tf.qadam + 1
+        setQadam(tf.joriyKod, keyingi)
+        if (keyingi >= tf.soni) { if (tf.savol) setSavolKutadi(tf.joriyKod); else tekshir(tf.joriyKod) }
       },
     })
   }, [qadamKaliti, oynaOl, setQadam, tekshir])
@@ -169,11 +173,11 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
   const bobSahifa = bolim === 'kabinet' ? boblar.find((b) => b.kalit === ochiqBob) : undefined
   const [salom] = useState(() => {  // sahifa ochilgan paytdagi soat bo'yicha, qayta chizishda o'zgarmaydi
     const soat = new Date().getHours()
-    return soat < 5 ? 'Xayrli tun' : soat < 12 ? 'Xayrli tong' : soat < 18 ? 'Xayrli kun' : 'Xayrli kech'
+    return soat < 5 ? t('Xayrli tun') : soat < 12 ? t('Xayrli tong') : soat < 18 ? t('Xayrli kun') : t('Xayrli kech')
   })
   // rahbar yo'lini Nodira, xodim yo'lini Madina olib boradi — shaxsiy ish kartasida o'sha ustoz
   const ustoz = boblar.some((b) => b.kalit === 'salon') ? 'nodira' : 'madina'
-  const ism = saqlangan.xodim()?.ism || ''
+  const ism = xodimIsmi(saqlangan.xodim()?.ism || '')
   // Kirish filmi: yangi o'quvchiga birinchi ochilishda o'zi chiqadi; keyin — bosh sahifadagi tugma orqali
   const [kinoKorilgan, setKinoKorilgan] = useState(() => !!localStorage.getItem(KINO))
   const [kinoQolda, setKino] = useState(false)   // tugma bilan ochilgan
@@ -186,7 +190,7 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
   const [qulfXabar, setQulfXabar] = useState('')
   const qatorBos = (x) => {
     if (x.kirish_kerak) setKirishSorov(true)
-    else if (!x.ochiq) setQulfXabar(navbat ? `Avval «${navbat.nomi}» darsini tugating — darslar ketma-ket ochiladi.` : 'Bu dars hali yopiq.')
+    else if (!x.ochiq) setQulfXabar(navbat ? t('Avval «{nom}» darsini tugating — darslar ketma-ket ochiladi.', { nom: navbat.nomi }) : t('Bu dars hali yopiq.'))
     else setTanlangan(x.kod)
   }
   const varaq = boblar.find((b) => b.kalit === varaqBob && b.varaq)
@@ -196,9 +200,9 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
   const mashqda = !!dars?.joriy && qadam < yol.length                 // yo'naltirilgan qadamlar ketyapti
   // yoritgich qadamning nishonini emas, unga olib boradigan joyni yoritgan bo'lsa — o'quvchiga sababi
   const joyIzoh = !mashqda ? '' : {
-    muqobil: yol[qadam].muqobil_matn || "Kerakli joy hozir ekranda yo'q. Avval yoritilgan tugmani bosing.",
-    ochish: "Kerakli tugma yopiq bo'lim ichida. Avval yoritilgan bo'lim nomini bosib, uni oching.",
-    qaytish: "Bu qadam boshqa sahifada. Avval ekranda yoritilgan joyni bosing — kerakli sahifaga qaytamiz.",
+    muqobil: yol[qadam].muqobil_matn || t("Kerakli joy hozir ekranda yo'q. Avval yoritilgan tugmani bosing."),
+    ochish: t("Kerakli tugma yopiq bo'lim ichida. Avval yoritilgan bo'lim nomini bosib, uni oching."),
+    qaytish: t("Bu qadam boshqa sahifada. Avval ekranda yoritilgan joyni bosing — kerakli sahifaga qaytamiz."),
   }[joy] || ''
   const faqatKor = mashqda && yol[qadam].amal === 'kor'              // yoritilgan joy faqat ko'rsatiladi (bosilmaydi)
   const korish = faqatKor && qadam === yol.length - 1                // oxirgi qadam: ko'rib, savolga javob berish
@@ -221,11 +225,11 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
 
   return (
     <>
-      <aside className="ak-panel" aria-label="Libosa Academy darslari">
+      <aside className="ak-panel" aria-label={t('Libosa Academy darslari')}>
         <header className="ak-bosh">
-          <p className="ak-yorliq">Libosa Academy</p>
+          <p className="ak-yorliq">{t('Libosa Academy')}</p>
           {d && (
-            <div className="ak-daraja" role="img" aria-label={`Daraja: ${d.nomi}, ${xarita.xp} ball`}>
+            <div className="ak-daraja" role="img" aria-label={t('Daraja: {nom}, {xp} ball', { nom: d.nomi, xp: xarita.xp })}>
               <b>{d.nomi}</b>
               <span><i style={{ width: `${darajaFoiz}%` }} /></span>
               <small>{xarita.xp} XP</small>
@@ -233,29 +237,30 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
           )}
         </header>
         {xato && <p className="ak-xato" role="alert">{xato}</p>}
-        {!xarita && !xato && <p className="ak-xira">Yuklanmoqda…</p>}
+        {!xarita && !xato && <p className="ak-xira">{t('Yuklanmoqda…')}</p>}
 
         {xarita && !dars && (
           <div className="ak-kabinet">
             {/* Chap menyu: kabinet bo'limlari; pastida ustoz mo'ralab turadi */}
-            <nav className="ak-yon" aria-label="Akademiya bo'limlari">
+            <nav className="ak-yon" aria-label={t("Akademiya bo'limlari")}>
               <p className="ak-yon-nom">Libosa <i>/</i> Academy</p>
               {/* kirish filmi — yo'lning boshi: birinchi kirishda o'zi chiqadi, keyin shu yerdan qayta ko'riladi */}
-              <button type="button" onClick={() => setKino(true)}>▶ Kirish filmi</button>
-              {[['kabinet', 'Shaxsiy kabinet'], ['varaqlar', 'Varaqlarim'], ['reyting', 'Reyting']].filter(([k]) => !(xarita.mehmon && k === 'reyting')).map(([k, nom]) => (
+              <button type="button" onClick={() => setKino(true)}>▶ {t('Kirish filmi')}</button>
+              {[['kabinet', t('Shaxsiy kabinet')], ['varaqlar', t('Varaqlarim')], ['reyting', t('Reyting')]].filter(([k]) => !(xarita.mehmon && k === 'reyting')).map(([k, nom]) => (
                 <button key={k} type="button" aria-current={bolim === k ? 'page' : undefined} onClick={() => { setBolim(k); setOchiqBob('') }}>{nom}</button>
               ))}
               {/* kursni boshidan boshlash — faqat kirgan o'quvchiga, menyuda (ega talabi, 2026-11-15); so'rov shaxsiy ish kartasida chiqadi */}
               {!xarita.mehmon && xarita.bajarilgan > 0 && (
-                <button type="button" onClick={() => { setBolim('kabinet'); setOchiqBob(''); setQaytaSoraldi(true) }}>↻ Qayta boshlash</button>
+                <button type="button" onClick={() => { setBolim('kabinet'); setOchiqBob(''); setQaytaSoraldi(true) }}>↻ {t('Qayta boshlash')}</button>
               )}
+              <TilTugma />
               <img className="ak-yon-ustoz" src={avatar(ustoz)} alt="" />
             </nav>
 
             <div className="ak-xarita">
               <header className="ak-salom">
                 <p className="ak-mono"><b>{salom}{ism ? ` // ${ism}` : ''}</b></p>
-                <p className="ak-mono">Yangi dars // yangi ko'nikma</p>
+                <p className="ak-mono">{t("Yangi dars // yangi ko'nikma")}</p>
               </header>
 
               {bolim === 'kabinet' && !bobSahifa && (
@@ -264,20 +269,20 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
                   {d && (
                     <section className="ak-shaxsiy" style={{ '--rasm': `url(/akademiya/${darajaRasmi(ustoz, d.raqam)}.jpg)` }}>
                       <Jonli nom={darajaRasmi(ustoz, d.raqam)} />
-                      <p className="ak-mono"><b>{ism || 'Xodim'}</b> // shaxsiy ish</p>
+                      <p className="ak-mono"><b>{ism || t('Xodim')}</b> // {t('shaxsiy ish')}</p>
                       <div className="ak-raqamlar">
-                        <div><small>Daraja {d.raqam} / 4</small><b>{d.nomi}</b></div>
+                        <div><small>{t('Daraja {n} / 4', { n: d.raqam })}</small><b>{d.nomi}</b></div>
                         <div className="ak-energiya">
-                          <small>Tajriba (XP)</small>
+                          <small>{t('Tajriba (XP)')}</small>
                           <span><i style={{ width: `${darajaFoiz}%` }} /></span>
                           <em>{xarita.xp}{d.keyingi ? ` / ${d.keyingi}` : ''}</em>
                         </div>
-                        <div><small>Darslar</small><b>{xarita.bajarilgan} / {xarita.jami}</b></div>
+                        <div><small>{t('Darslar')}</small><b>{xarita.bajarilgan} / {xarita.jami}</b></div>
                         {/* mehmon: kirish va a'zo bo'lish — raqamlar yonidagi bo'sh katakda (ega talabi, 2026-11-15) */}
                         {xarita.mehmon && (
                           <div className="ak-raqam-kirish">
-                            <a className="ak-tugma" href={ASOSIY_MANZIL}>Kirish</a>
-                            <a className="ak-tugma ikkinchi" href={SAYT_MANZIL}>A'zo bo'lish</a>
+                            <a className="ak-tugma" href={ASOSIY_MANZIL}>{t('Kirish')}</a>
+                            <a className="ak-tugma ikkinchi" href={SAYT_MANZIL}>{t("A'zo bo'lish")}</a>
                           </div>
                         )}
                       </div>
@@ -286,30 +291,30 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
                         {navbat ? (
                           <>
                             <button type="button" className="ak-tugma" onClick={() => setTanlangan(navbat.kod)}>
-                              {xarita.bajarilgan || navbat.joriy ? 'Davom etish' : 'Boshlash'} →
+                              {xarita.bajarilgan || navbat.joriy ? t('Davom etish') : t('Boshlash')} →
                             </button>
-                            <p><small className="ak-mono"><b>{navbatBob?.nomi}</b> · {navbat.joriy && qadam < yol.length ? 'davom etyapti' : xarita.bajarilgan ? 'navbatdagi dars' : 'birinchi dars'}</small>{navbat.nomi}</p>
+                            <p><small className="ak-mono"><b>{navbatBob?.nomi}</b> · {navbat.joriy && qadam < yol.length ? t('davom etyapti') : xarita.bajarilgan ? t('navbatdagi dars') : t('birinchi dars')}</small>{navbat.nomi}</p>
                           </>
                         ) : xarita.mehmon ? (
                           <>
                             {/* keng ekranda tugmalar shu yerda (avvalgi tartib); tor ekranda — raqamlar yonidagi katakda */}
-                            <a className="ak-tugma ak-keng-faqat" href={ASOSIY_MANZIL}>Kirish</a>
-                            <a className="ak-tugma ikkinchi ak-keng-faqat" href={SAYT_MANZIL}>A'zo bo'lish</a>
-                            <p><small className="ak-mono"><b>Bepul darslar bajarildi</b></small>Qolgan darslar uchun kirishni amalga oshiring</p>
+                            <a className="ak-tugma ak-keng-faqat" href={ASOSIY_MANZIL}>{t('Kirish')}</a>
+                            <a className="ak-tugma ikkinchi ak-keng-faqat" href={SAYT_MANZIL}>{t("A'zo bo'lish")}</a>
+                            <p><small className="ak-mono"><b>{t('Bepul darslar bajarildi')}</b></small>{t('Qolgan darslar uchun kirishni amalga oshiring')}</p>
                           </>
                         ) : (
-                          <p><small className="ak-mono"><b>Yo'l tugadi</b> · {xarita.jami} dars</small>Barcha darslar bajarildi — istalganini qayta o'tishingiz mumkin</p>
+                          <p><small className="ak-mono"><b>{t("Yo'l tugadi")}</b> · {tn(xarita.jami, '{n} dars')}</small>{t("Barcha darslar bajarildi — istalganini qayta o'tishingiz mumkin")}</p>
                         )}
                       </div>
                       {/* kursni boshidan: ball yo'qolmaydi — rekord bo'lib qoladi, reytingda kattasi turadi */}
                       {!xarita.mehmon && (xarita.bajarilgan > 0 || xarita.rekord > 0) && (
                         <p className="ak-qayta">
-                          {xarita.rekord > 0 && <span className="ak-mono">Rekord: <b>{xarita.rekord} XP</b></span>}
+                          {xarita.rekord > 0 && <span className="ak-mono">{t('Rekord:')} <b>{xarita.rekord} XP</b></span>}
                           {qaytaSoraldi && (
                             <span className="ak-qayta-sorov">
-                              Darslar yana birinchisidan ochiladi. {xarita.xp} XP rekord bo'lib qoladi — reytingda kattasi turadi.
-                              <button type="button" className="ak-tugma" disabled={!!band} onClick={kursQayta}>{band === 'qayta' ? 'Tozalanmoqda…' : 'Ha, boshidan'}</button>
-                              <button type="button" className="ak-tugma ikkinchi" disabled={!!band} onClick={() => setQaytaSoraldi(false)}>Yo'q</button>
+                              {t("Darslar yana birinchisidan ochiladi. {xp} XP rekord bo'lib qoladi — reytingda kattasi turadi.", { xp: xarita.xp })}
+                              <button type="button" className="ak-tugma" disabled={!!band} onClick={kursQayta}>{band === 'qayta' ? t('Tozalanmoqda…') : t('Ha, boshidan')}</button>
+                              <button type="button" className="ak-tugma ikkinchi" disabled={!!band} onClick={() => setQaytaSoraldi(false)}>{t("Yo'q")}</button>
                             </span>
                           )}
                         </p>
@@ -320,8 +325,8 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
 
                   {/* 3. Yo'l: raqamlangan boblar; bob bosilsa o'z sahifasi ochiladi */}
                   <header className="ak-yol-bosh">
-                    <p className="ak-mono"><b>Yo'lingiz</b></p>
-                    <p className="ak-mono">Birinchi kundan {ustoz === 'nodira' ? 'salonni boshqarishgacha' : 'mustaqil ishlashgacha'} // {boblar.length} bob</p>
+                    <p className="ak-mono"><b>{t("Yo'lingiz")}</b></p>
+                    <p className="ak-mono">{ustoz === 'nodira' ? t('Birinchi kundan salonni boshqarishgacha') : t('Birinchi kundan mustaqil ishlashgacha')} // {tn(boblar.length, '{n} bob')}</p>
                   </header>
                   <ol className="ak-yol">
                     {boblar.map((b, bi) => {
@@ -335,8 +340,8 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
                             {/* faqat joriy bob «jonlanadi» — o'nta video birdan yuklanmaydi */}
                             {shu && <Jonli nom={`bob-${b.kalit}`} />}
                             <span className="ak-bob-ust">
-                              <span className="ak-mono">{bi + 1}-qism{shu && <em>Siz shu yerdasiz</em>}</span>
-                              <span className="ak-mono">{tugagan ? 'Bajarildi' : `${bajarilgan} / ${b.darslar.length} dars`}</span>
+                              <span className="ak-mono">{t('{n}-qism', { n: bi + 1 })}{shu && <em>{t('Siz shu yerdasiz')}</em>}</span>
+                              <span className="ak-mono">{tugagan ? t('Bajarildi') : t('{a} / {b} dars', { a: bajarilgan, b: b.darslar.length })}</span>
                             </span>
                             <span className="ak-bob-nom"><b>{b.nomi}</b><i>// {b.shior}</i></span>
                             <span className="ak-bob-izoh">{b.izoh}</span>
@@ -351,10 +356,10 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
               {/* Bob sahifasi: sahna, voqea va darslar ro'yxati */}
               {bobSahifa && (
                 <section className="ak-bob-sahifa">
-                  <button type="button" className="ak-orqaga" onClick={() => setOchiqBob('')}><Belgi d={ORQAGA} />Yo'lga qaytish</button>
+                  <button type="button" className="ak-orqaga" onClick={() => setOchiqBob('')}><Belgi d={ORQAGA} />{t("Yo'lga qaytish")}</button>
                   <div className="ak-bob-banner katta" style={{ backgroundImage: `url(${bobRasmi(bobSahifa.kalit)})` }}>
                     <Jonli nom={`bob-${bobSahifa.kalit}`} />
-                    <span className="ak-mono">{boblar.indexOf(bobSahifa) + 1}-qism · {bobSahifa.shior}</span>
+                    <span className="ak-mono">{t('{n}-qism', { n: boblar.indexOf(bobSahifa) + 1 })} · {bobSahifa.shior}</span>
                     <span className="ak-bob-nom"><b>{bobSahifa.nomi}</b></span>
                   </div>
                   {/* bob voqeasi: hikoya bobdan bobga davom etadi — shu bobni olib boradigan ustoz nomidan */}
@@ -362,15 +367,15 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
                   {/* voqea ovozi: bob ochilganda o'zi boshlanadi (bob banneri bosilgani — ruxsat); o'chirib qo'ysa — eslab qoladi */}
                   {OVOZ_BOR.has(bobSahifa.kalit) && (
                     <p className="ak-bob-ovoz">
-                      {ovozYoq && <audio key={bobSahifa.kalit} src={`/akademiya/bob-${bobSahifa.kalit}.mp3`} autoPlay />}
+                      {ovozYoq && <audio key={bobSahifa.kalit} src={`/akademiya/bob-${bobSahifa.kalit}${OVOZ_QOSHIMCHA}.mp3`} autoPlay />}
                       <button type="button" className="ak-kino-ochish" aria-pressed={ovozYoq}
                         onClick={() => { localStorage.setItem(OVOZ, ovozYoq ? '0' : '1'); setOvozYoq(!ovozYoq) }}>
-                        {ovozYoq ? "Ovozni o'chirish" : '▶ Voqeani tinglash'}
+                        {ovozYoq ? t("Ovozni o'chirish") : t('▶ Voqeani tinglash')}
                       </button>
                     </p>
                   )}
                   <header className="ak-yol-bosh">
-                    <p className="ak-mono"><b>Bob darslari</b></p>
+                    <p className="ak-mono"><b>{t('Bob darslari')}</b></p>
                     <p className="ak-mono">{bobSahifa.darslar.filter((x) => x.bajarilgan).length} / {bobSahifa.darslar.length}</p>
                   </header>
                   {qulfXabar && <p className="ak-qulf-xabar" role="status">{qulfXabar}</p>}
@@ -382,7 +387,7 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
                           <button type="button" className={`ak-qator${ketyapti ? ' joriy' : ''}${x.bajarilgan ? ' bajarilgan' : ''}${x.ochiq ? '' : ' yopiq'}`} aria-disabled={!x.ochiq} onClick={() => qatorBos(x)}>
                             <span className="ak-doira" aria-hidden="true">{x.bajarilgan ? <Belgi d={HA} /> : x.ochiq ? n + 1 : <Belgi d={QULF} />}</span>
                             <span className="ak-qator-matn"><b>{x.nomi}</b><small>{x.natija}</small></span>
-                            <span className="ak-qator-holat">{ketyapti ? 'Davom etish →' : x.bajarilgan ? (x.yordam_bilan ? 'Bajarildi · yordam bilan' : 'Bajarildi') : x.ochiq ? `Ochish → +${x.xp} XP` : x.kirish_kerak ? 'Kirishni amalga oshiring' : 'Oldingi darsdan keyin'}</span>
+                            <span className="ak-qator-holat">{ketyapti ? t('Davom etish →') : x.bajarilgan ? (x.yordam_bilan ? t('Bajarildi · yordam bilan') : t('Bajarildi')) : x.ochiq ? t('Ochish → +{xp} XP', { xp: x.xp }) : x.kirish_kerak ? t('Kirishni amalga oshiring') : t('Oldingi darsdan keyin')}</span>
                           </button>
                         </li>
                       )
@@ -395,14 +400,14 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
               {bolim === 'varaqlar' && (
                 <>
                   <header className="ak-sahifa-bosh">
-                    <h1>Varaqlarim</h1>
-                    <p>Har bobni tugatsangiz, uning eslatma-varag'i ochiladi: shu bob darslarining asosiy qoidalari bir joyda. Ochildi: {ochiqVaraqlar} / {boblar.length}.</p>
+                    <h1>{t('Varaqlarim')}</h1>
+                    <p>{t("Har bobni tugatsangiz, uning eslatma-varag'i ochiladi: shu bob darslarining asosiy qoidalari bir joyda. Ochildi: {a} / {b}.", { a: ochiqVaraqlar, b: boblar.length })}</p>
                   </header>
                   <ul className="ak-varaqlar">
                     {boblar.map((b, bi) => (
                       <li key={b.kalit}>
                         <button type="button" className={`ak-varaq${b.varaq ? ' ochiq' : ''}`} disabled={!b.varaq} onClick={() => setVaraqBob(b.kalit)}>
-                          <span className="ak-mono">{bi + 1}-qism</span>
+                          <span className="ak-mono">{t('{n}-qism', { n: bi + 1 })}</span>
                           <b>{b.nomi}</b>
                           <small>{b.varaq ? `${b.varaq.length} ta qoida · ochish →` : <><Belgi d={QULF} />{b.darslar.filter((x) => !x.bajarilgan).length} ta dars qoldi</>}</small>
                         </button>
@@ -416,19 +421,19 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
               {bolim === 'reyting' && (
                 <>
                   <header className="ak-sahifa-bosh">
-                    <h1>Reyting</h1>
-                    <p>Saloningiz xodimlari oxirgi 7 kunda to'plagan ball bo'yicha. Kurs qayta boshlansa, eng yaxshi natija (rekord) qoladi: yangi ball faqat rekorddan oshganda qo'shiladi.</p>
+                    <h1>{t('Reyting')}</h1>
+                    <p>{t("Saloningiz xodimlari oxirgi 7 kunda to'plagan ball bo'yicha. Kurs qayta boshlansa, eng yaxshi natija (rekord) qoladi: yangi ball faqat rekorddan oshganda qo'shiladi.")}</p>
                   </header>
                   <ol className="ak-reyting">
                     {xarita.reyting.map((q, n) => (
                       <li key={`${q.ism}-${n}`} className={q.men ? 'men' : undefined}>
                         <span className="ak-reyting-orin">{n + 1}</span>
-                        <span className="ak-qator-matn"><b>{q.ism}{q.men ? ' (siz)' : ''}</b><small>{q.lavozim} · {q.darslar} dars</small></span>
-                        <span className="ak-reyting-ball"><b>+{q.hafta}</b><small>jami {q.xp} XP</small></span>
+                        <span className="ak-qator-matn"><b>{q.ism}{q.men ? ` ${t('(siz)')}` : ''}</b><small>{q.lavozim} · {tn(q.darslar, '{n} dars')}</small></span>
+                        <span className="ak-reyting-ball"><b>+{q.hafta}</b><small>{t('jami {xp} XP', { xp: q.xp })}</small></span>
                       </li>
                     ))}
                   </ol>
-                  {xarita.reyting.length < 2 && <p className="ak-xira ak-reyting-izoh">Hamkasblaringiz akademiyani boshlaganda shu yerda ko'rinadi.</p>}
+                  {xarita.reyting.length < 2 && <p className="ak-xira ak-reyting-izoh">{t("Hamkasblaringiz akademiyani boshlaganda shu yerda ko'rinadi.")}</p>}
                 </>
               )}
             </div>
@@ -437,7 +442,7 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
 
         {dars && (
           <article className={`ak-dars${!ochiq ? ' tanishuv' : tugadi ? ' yakun-holat' : savolVaqti && yol.length === 0 ? ' savol-holat' : ''}`}>
-            <button type="button" className="ak-orqaga" onClick={() => setTanlangan('')}><Belgi d={ORQAGA} />Darslar</button>
+            <button type="button" className="ak-orqaga" onClick={() => setTanlangan('')}><Belgi d={ORQAGA} />{t('Darslar')}</button>
             <h2>{dars.nomi}</h2>
 
             {/* 1. Hikoya: dars boshlanmagan — personaj vaziyatni aytadi */}
@@ -454,13 +459,13 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
                   </div>
                 </div>
                 <dl className="ak-malumot">
-                  <div><dt>Dars oxirida</dt><dd>{dars.natija}</dd></div>
-                  <div><dt>Mukofot</dt><dd>+{dars.xp} XP{dars.bajarilgan ? ' (olingan)' : ''}</dd></div>
+                  <div><dt>{t('Dars oxirida')}</dt><dd>{dars.natija}</dd></div>
+                  <div><dt>{t('Mukofot')}</dt><dd>+{dars.xp} XP{dars.bajarilgan ? ` ${t('(olingan)')}` : ''}</dd></div>
                 </dl>
-                {joriy && joriy.kod !== dars.kod && qadam < yol.length && <p className="ak-xira">Hozir «{joriy.nomi}» darsi ochiq. Bu darsni boshlasangiz, o'quv saloni shu dars uchun qayta tayyorlanadi.</p>}
-                {!dars.ochiq && <p className="ak-xira">Bu dars hali yopiq: darslar ketma-ket ochiladi.{navbat ? ` Avval «${navbat.nomi}» darsini tugating.` : ''}</p>}
+                {joriy && joriy.kod !== dars.kod && qadam < yol.length && <p className="ak-xira">{t("Hozir «{nom}» darsi ochiq. Bu darsni boshlasangiz, o'quv saloni shu dars uchun qayta tayyorlanadi.", { nom: joriy.nomi })}</p>}
+                {!dars.ochiq && <p className="ak-xira">{t('Bu dars hali yopiq: darslar ketma-ket ochiladi.')}{navbat ? ` ${t('Avval «{nom}» darsini tugating.', { nom: navbat.nomi })}` : ''}</p>}
                 <button type="button" className="ak-tugma keng" disabled={!!band || !dars.ochiq} onClick={() => boshla(dars.kod)}>
-                  {band === 'boshla' ? 'Tayyorlanmoqda…' : dars.bajarilgan ? "Qayta o'tish" : 'Boshlash'}
+                  {band === 'boshla' ? t('Tayyorlanmoqda…') : dars.bajarilgan ? t("Qayta o'tish") : t('Boshlash')}
                 </button>
               </>
             )}
@@ -470,25 +475,25 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
               <>
                 {mashqda && (
                   <section className="ak-qadam" aria-live="polite">
-                    <h3>{qadam + 1}-qadam / {yol.length}</h3>
+                    <h3>{t('{i}-qadam / {n}', { i: qadam + 1, n: yol.length })}</h3>
                     <p>{yol[qadam].matn}</p>
                     {joyIzoh && <p className="ak-izoh">{joyIzoh}</p>}
                     {/* tor ekranda savollar va ilova bir vaqtda ko'rinmaydi: javobni ekrandan qayta ko'rish uchun yo'l */}
                     {korish && joy !== 'topilmadi' && (
                       <p className="ak-izoh ak-tor">
-                        Javoblar ilovadagi yoritilgan joyda.
-                        <button type="button" className="ak-matn-tugma ichki" onClick={() => onRejim('mashq')}>Ekranni yana ko'rish</button>
+                        {t('Javoblar ilovadagi yoritilgan joyda.')}
+                        <button type="button" className="ak-matn-tugma ichki" onClick={() => onRejim('mashq')}>{t("Ekranni yana ko'rish")}</button>
                       </p>
                     )}
                     {/* dars o'rtasidagi «ko'rib oling» qadami: ekranda bosiladigan joy yo'q — davom etish shu yerda */}
                     {faqatKor && !korish && joy !== 'topilmadi' && (
                       // tor ekranda bu tugma «Dars» ko'rinishida — bosilgach o'quvchi yana ilovaga qaytadi
-                      <button type="button" className="ak-tugma keng" onClick={() => { otkaz(); onRejim('mashq') }}>Ko'rdim — davom etamiz</button>
+                      <button type="button" className="ak-tugma keng" onClick={() => { otkaz(); onRejim('mashq') }}>{t("Ko'rdim — davom etamiz")}</button>
                     )}
                     {joy === 'topilmadi' && (
                       <p className="ak-izoh">
-                        Bu joy ekranda ko'rinmayapti. O'ng tomondagi ilovada shu qadamni o'zingiz bajaring yoki o'tkazib yuboring.
-                        <button type="button" className="ak-matn-tugma ichki" onClick={otkaz}>Qadamni o'tkazib yuborish</button>
+                        {t("Bu joy ekranda ko'rinmayapti. O'ng tomondagi ilovada shu qadamni o'zingiz bajaring yoki o'tkazib yuboring.")}
+                        <button type="button" className="ak-matn-tugma ichki" onClick={otkaz}>{t("Qadamni o'tkazib yuborish")}</button>
                       </p>
                     )}
                   </section>
@@ -498,14 +503,14 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
                 <p className="ak-topshiriq-qisqa">{dars.topshiriq}</p>
                 {/* qadam nuqtalari — yozuvlar ostida (ega talabi) */}
                 {yol.length > 0 && (
-                  <div className="ak-nuqtalar" role="img" aria-label={`${yol.length} qadamdan ${Math.min(qadam, yol.length)} tasi bajarildi`}>
+                  <div className="ak-nuqtalar" role="img" aria-label={t('{n} qadamdan {i} tasi bajarildi', { n: yol.length, i: Math.min(qadam, yol.length) })}>
                     {yol.map((_, i) => <i key={i} className={i < qadam ? 'otgan' : i === qadam ? 'hozir' : undefined} />)}
                   </div>
                 )}
 
                 {dars.yordam.ishora && (
                   <section className="ak-yordam">
-                    <h3>Ishora</h3>
+                    <h3>{t('Ishora')}</h3>
                     <p>{dars.yordam.ishora}</p>
                   </section>
                 )}
@@ -515,17 +520,17 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
                   <figure key={i} className={`ak-sahna ${b.tur}`}>
                     <figcaption>{b.sarlavha}</figcaption>
                     <p>{b.matn}</p>
-                    {b.tugmalar?.length > 0 && <div className="ak-sahna-tugmalar" aria-hidden="true">{b.tugmalar.map((t) => <span key={t}>{t}</span>)}</div>}
+                    {b.tugmalar?.length > 0 && <div className="ak-sahna-tugmalar" aria-hidden="true">{b.tugmalar.map((x) => <span key={x}>{x}</span>)}</div>}
                   </figure>
                 ))}
 
                 {/* Avval o'rgatiladi, keyin so'raladi: savollarning javobi shu qoidalarda (va qadam matnlarida) */}
                 {savolVaqti && bilim.length > 0 && (
                   <section className="ak-bilim">
-                    <h3>Avval bilib oling</h3>
+                    <h3>{t('Avval bilib oling')}</h3>
                     <ul>{bilim.map((b, i) => <li key={i}>{b}</li>)}</ul>
                     {bilimKutadi && (
-                      <button type="button" className="ak-tugma keng" onClick={() => setOqildi(dars.kod)}>Tushundim — savollarga o'tish</button>
+                      <button type="button" className="ak-tugma keng" onClick={() => setOqildi(dars.kod)}>{t("Tushundim — savollarga o'tish")}</button>
                     )}
                   </section>
                 )}
@@ -555,29 +560,29 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
                 <div className="ak-tugmalar">
                   {savolli ? savolOchiq && (
                     <button type="button" className="ak-tugma keng" disabled={!!band || javobYetmaydi} onClick={() => tekshir(dars.kod, javob)}>
-                      {band === 'tekshir' ? 'Tekshirilmoqda…' : 'Javobni tekshirish'}
+                      {band === 'tekshir' ? t('Tekshirilmoqda…') : t('Javobni tekshirish')}
                     </button>
                   ) : !mashqda && (
                     // qadamlar tugagan, lekin natija to'g'ri chiqmagan: ilova ochiq — tuzatib, qayta tekshiradi
                     <button type="button" className="ak-tugma keng" disabled={!!band} onClick={() => tekshir(dars.kod)}>
-                      {band === 'tekshir' ? 'Tekshirilmoqda…' : 'Natijani tekshirish'}
+                      {band === 'tekshir' ? t('Tekshirilmoqda…') : t('Natijani tekshirish')}
                     </button>
                   )}
                   {dars.yordam.daraja === 0 && (
-                    <button type="button" className="ak-tugma ikkinchi keng" disabled={!!band} onClick={() => yordam(dars.kod)}>Yordam</button>
+                    <button type="button" className="ak-tugma ikkinchi keng" disabled={!!band} onClick={() => yordam(dars.kod)}>{t('Yordam')}</button>
                   )}
                   {/* darsni boshidan: yordam qatorida, kichik; qadamlar yo'qolmasligi uchun avval so'raydi.
                       Menyudagi «Qayta boshlash» — butun kurs; bu — faqat shu dars (nomi ham shunga qarab boshqa). */}
                   {darsQayta ? (
-                    <p className="ak-dars-qayta" role="alertdialog" aria-label="Darsni boshidan boshlash">
+                    <p className="ak-dars-qayta" role="alertdialog" aria-label={t('Darsni boshidan boshlash')}>
                       Qadamlar boshidan boshlanadi — davom etamizmi?
                       <span>
-                        <button type="button" className="ak-tugma" disabled={!!band} onClick={() => { setDarsQayta(false); boshla(dars.kod) }}>Ha, boshidan</button>
-                        <button type="button" className="ak-tugma ikkinchi" disabled={!!band} onClick={() => setDarsQayta(false)}>Yo'q</button>
+                        <button type="button" className="ak-tugma" disabled={!!band} onClick={() => { setDarsQayta(false); boshla(dars.kod) }}>{t('Ha, boshidan')}</button>
+                        <button type="button" className="ak-tugma ikkinchi" disabled={!!band} onClick={() => setDarsQayta(false)}>{t("Yo'q")}</button>
                       </span>
                     </p>
                   ) : (
-                    <button type="button" className="ak-matn-tugma kichik" disabled={!!band} onClick={() => setDarsQayta(true)}>Darsni boshidan boshlash</button>
+                    <button type="button" className="ak-matn-tugma kichik" disabled={!!band} onClick={() => setDarsQayta(true)}>{t('Darsni boshidan boshlash')}</button>
                   )}
                 </div>
               </>
@@ -587,23 +592,23 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
             {tugadi && (
               <div className="ak-yakun">
                 <span className="ak-yakun-belgi" aria-hidden="true"><Belgi d={HA} /></span>
-                <b>Topshiriq bajarildi</b>
+                <b>{t('Topshiriq bajarildi')}</b>
                 {natija.xp > 0 && <p className="ak-xp">+{natija.xp} XP</p>}
                 {/* hozir nima qilindi va haqiqiy ishda bundan keyin nima keladi — dars yolg'on ko'nikma qoldirmasin */}
                 {natija.xulosa && <p className="ak-xulosa">{natija.xulosa}</p>}
-                {d && <p className="ak-xira">Darajangiz: {d.nomi} · {xarita.xp} XP</p>}
+                {d && <p className="ak-xira">{t('Darajangiz: {nom} · {xp} XP', { nom: d.nomi, xp: xarita.xp })}</p>}
                 {/* bobning oxirgi darsi birinchi marta bajarildi — mukofot ochildi */}
                 {natija.xp > 0 && bobi(dars)?.varaq && (
                   <button type="button" className="ak-tugma ikkinchi keng" onClick={() => setVaraqBob(bobi(dars).kalit)}>
-                    Yangi eslatma-varaq ochildi: «{bobi(dars).nomi}»
+                    {t('Yangi eslatma-varaq ochildi: «{nom}»', { nom: bobi(dars).nomi })}
                   </button>
                 )}
                 <ul className="ak-mezonlar">
                   {natija.mezonlar.map((m, i) => <li key={i} className="ok"><Belgi d={HA} />{m.matn}</li>)}
                 </ul>
                 {natija.keyingi
-                  ? <button type="button" className="ak-tugma keng" onClick={() => setTanlangan(natija.keyingi.kod)}>Keyingi dars: {natija.keyingi.nomi}</button>
-                  : <button type="button" className="ak-tugma keng" onClick={() => setTanlangan('')}>Barcha darslar bajarildi</button>}
+                  ? <button type="button" className="ak-tugma keng" onClick={() => setTanlangan(natija.keyingi.kod)}>{t('Keyingi dars: {nom}', { nom: natija.keyingi.nomi })}</button>
+                  : <button type="button" className="ak-tugma keng" onClick={() => setTanlangan('')}>{t('Barcha darslar bajarildi')}</button>}
               </div>
             )}
           </article>
@@ -613,45 +618,45 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
       {kino && <Kino onYop={kinoYop} />}
 
       {yangiDaraja && (
-        <div className="ak-kino" role="dialog" aria-modal="true" aria-label={`Yangi daraja: ${yangiDaraja.nomi}`}>
+        <div className="ak-kino" role="dialog" aria-modal="true" aria-label={t('Yangi daraja: {nom}', { nom: yangiDaraja.nomi })}>
           <div className="ak-kino-tasvir" style={{ backgroundImage: `url(/akademiya/${darajaRasmi(ustoz, yangiDaraja.raqam)}.jpg)` }} />
           <div className="ak-kino-boshi">
-            <p className="ak-mono"><b>Yangi daraja</b> // {yangiDaraja.raqam} / 4</p>
+            <p className="ak-mono"><b>{t('Yangi daraja')}</b> // {yangiDaraja.raqam} / 4</p>
             <h1>{yangiDaraja.nomi}</h1>
             <p>{DARAJA_SOZI[yangiDaraja.raqam]}</p>
             <div className="ak-kino-tugmalar">
-              <button type="button" className="ak-tugma" autoFocus onClick={() => setYangiDaraja(null)}>Davom etish →</button>
+              <button type="button" className="ak-tugma" autoFocus onClick={() => setYangiDaraja(null)}>{t('Davom etish →')}</button>
             </div>
           </div>
         </div>
       )}
 
       {kirishSorov && (
-        <div className="ak-kir-oyna" role="dialog" aria-modal="true" aria-label="Kirish kerak" onClick={(e) => { if (e.target === e.currentTarget) setKirishSorov(false) }}>
+        <div className="ak-kir-oyna" role="dialog" aria-modal="true" aria-label={t('Kirish kerak')} onClick={(e) => { if (e.target === e.currentTarget) setKirishSorov(false) }}>
           <article>
-            <p className="ak-mono"><b>Bu dars uchun kirishni amalga oshiring</b></p>
-            <h2>Davom etish uchun kiring</h2>
-            <p>Darslarning hammasi bepul. To'liq ochilishi uchun saloningiz Libosa'da bo'lishi kerak: saloningiz bo'lsa — kiring, bo'lmasa — ulang.</p>
+            <p className="ak-mono"><b>{t('Bu dars uchun kirishni amalga oshiring')}</b></p>
+            <h2>{t('Davom etish uchun kiring')}</h2>
+            <p>{t("Darslarning hammasi bepul. To'liq ochilishi uchun saloningiz Libosa'da bo'lishi kerak: saloningiz bo'lsa — kiring, bo'lmasa — ulang.")}</p>
             <div className="ak-kirish-sorov">
-              <a className="ak-tugma" href={ASOSIY_MANZIL}>Kirish</a>
-              <a className="ak-tugma ikkinchi" href={SAYT_MANZIL}>A'zo bo'lish</a>
+              <a className="ak-tugma" href={ASOSIY_MANZIL}>{t('Kirish')}</a>
+              <a className="ak-tugma ikkinchi" href={SAYT_MANZIL}>{t("A'zo bo'lish")}</a>
             </div>
-            <button type="button" className="ak-matn-tugma" onClick={() => setKirishSorov(false)}>Yopish</button>
+            <button type="button" className="ak-matn-tugma" onClick={() => setKirishSorov(false)}>{t('Yopish')}</button>
           </article>
         </div>
       )}
       {varaq && (
-        <div className="ak-varaq-oyna" role="dialog" aria-modal="true" aria-label={`${varaq.nomi} — eslatma-varaq`}>
+        <div className="ak-varaq-oyna" role="dialog" aria-modal="true" aria-label={t('{nom} — eslatma-varaq', { nom: varaq.nomi })}>
           <article>
-            <p className="ak-mono"><b>Libosa Academy</b> // eslatma-varaq</p>
+            <p className="ak-mono"><b>Libosa Academy</b> // {t('eslatma-varaq')}</p>
             <h2>{varaq.nomi}</h2>
             <p className="ak-xira">{varaq.izoh}</p>
             <ol>
               {varaq.varaq.map((x) => <li key={x.kod}><b>{x.nomi}</b><span>{x.xulosa}</span></li>)}
             </ol>
             <div className="ak-kino-tugmalar">
-              <button type="button" className="ak-tugma" onClick={() => window.print()}>Chop etish</button>
-              <button type="button" className="ak-tugma ikkinchi" autoFocus onClick={() => setVaraqBob('')}>Yopish</button>
+              <button type="button" className="ak-tugma" onClick={() => window.print()}>{t('Chop etish')}</button>
+              <button type="button" className="ak-tugma ikkinchi" autoFocus onClick={() => setVaraqBob('')}>{t('Yopish')}</button>
             </div>
           </article>
         </div>
@@ -669,12 +674,12 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
           <span>{qadam < yol.length ? joyIzoh || yol[qadam].matn : joriy.topshiriq}</span>
           {/* «ko'rib oling» qadami: ilovada bosiladigan joy yo'q — davom etish tugmasi «Dars» ko'rinishida */}
           {/* oxirgi «ko'rib oling» qadami: savollar ham «Dars» ko'rinishida — tasma qayerga bosishni aytadi */}
-          {faqatKor && <em>{korish ? 'Savollar →' : 'Davom etish →'}</em>}
+          {faqatKor && <em>{korish ? t('Savollar →') : t('Davom etish →')}</em>}
         </button>
       )}
-      <div className="ak-almash" role="tablist" aria-label="Ko'rinish">
-        <button type="button" role="tab" aria-selected={rejim === 'dars'} onClick={() => onRejim('dars')}>Dars</button>
-        <button type="button" role="tab" aria-selected={rejim === 'mashq'} onClick={() => onRejim('mashq')}>Mashq</button>
+      <div className="ak-almash" role="tablist" aria-label={t("Ko'rinish")}>
+        <button type="button" role="tab" aria-selected={rejim === 'dars'} onClick={() => onRejim('dars')}>{t('Dars')}</button>
+        <button type="button" role="tab" aria-selected={rejim === 'mashq'} onClick={() => onRejim('mashq')}>{t('Mashq')}</button>
       </div>
     </>
   )

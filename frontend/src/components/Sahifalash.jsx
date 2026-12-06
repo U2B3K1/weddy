@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { t, TIL } from '../lugat'
 
 // Uzun ro'yxatlarni sahifalash (mijoz tomonida, ro'yxat allaqachon yuklangan): sahifa cho'zilib ketmasin
 // (Smenalar tarixi, Qurilmalar, Jurnal, Xarajatlar, Garovlar, Zakazlar…).
@@ -38,16 +39,17 @@ export function Sahifalash({ sahifa, sahifalar, jami, hajm, nomi, onTanla }) {
     }
   }
   return (
-    <nav className="sahifalash" aria-label="Sahifalar">
-      <span className="sahifalash-izoh">{jami} {nomi}dan {dan}–{gacha}</span>
-      <button type="button" className="sahifalash-tugma" aria-label="Oldingi sahifa" disabled={sahifa === 1} onClick={(e) => tanla(sahifa - 1, e)}>‹</button>
+    <nav className="sahifalash" aria-label={t('Sahifalar')}>
+      {/* o'zbekcha «34 yozuvdan 1–12» (`nomi` bilan), ruscha «1–12 из 34» */}
+      <span className="sahifalash-izoh">{TIL === 'ru' ? t('{dan}–{gacha}, jami {jami}', { jami, dan, gacha }) : `${jami} ${nomi}dan ${dan}–${gacha}`}</span>
+      <button type="button" className="sahifalash-tugma" aria-label={t('Oldingi sahifa')} disabled={sahifa === 1} onClick={(e) => tanla(sahifa - 1, e)}>‹</button>
       {raqamlar.map((r, i) => (r === '…'
         ? <span key={`b${i}`} className="sahifalash-bosh" aria-hidden="true">…</span>
         : (
-          <button key={r} type="button" className={`sahifalash-tugma${r === sahifa ? ' faol' : ''}`} aria-label={`${r}-sahifa`}
+          <button key={r} type="button" className={`sahifalash-tugma${r === sahifa ? ' faol' : ''}`} aria-label={t('{r}-sahifa', { r })}
             aria-current={r === sahifa ? 'page' : undefined} onClick={(e) => tanla(r, e)}>{r}</button>
         )))}
-      <button type="button" className="sahifalash-tugma" aria-label="Keyingi sahifa" disabled={sahifa === sahifalar} onClick={(e) => tanla(sahifa + 1, e)}>›</button>
+      <button type="button" className="sahifalash-tugma" aria-label={t('Keyingi sahifa')} disabled={sahifa === sahifalar} onClick={(e) => tanla(sahifa + 1, e)}>›</button>
     </nav>
   )
 }

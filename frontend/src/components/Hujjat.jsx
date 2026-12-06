@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { hujjat, sanaMatni, som, telefonMatni, xatoMatni } from '../api'
+import { hujjat, sanaMatni, somUz as som, telefonMatni, xatoMatni } from '../api'  // hujjat hozircha o'zbekcha (TIL_TZ, 4-bosqich)
 
 // Shartnoma, kvitansiya va garov dalolatnomasi (FT-10.2, FT-7.4). «Chop etish» brauzerning chop etish oynasini
 // ochadi — u yerdan printerga yuborish yoki PDF sifatida saqlash mumkin.

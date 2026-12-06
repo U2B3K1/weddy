@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Logo from '../components/Logo'
 import { pinLogin, qurilmaPinTasdiq, qurilmaTasdiqHolati, salonLogin, saqlangan, tarmoqXatosi, xodimlar } from '../api'
-import { belgili, qurilmaTiliniAlmashtir, t, TIL, TILLAR, tn } from '../lugat'
+import { belgili, t, TIL, tn } from '../lugat'
 import { AKADEMIYA } from '../akademiya/host'
 
 const QAYTA_URINISH = 15 * 1000         // holat olinmasa shuncha vaqtdan keyin qayta so'raladi
@@ -117,7 +117,6 @@ export default function Kirish({ onKirdi }) {
     <main className="kirish">
       <div className="kirish-panel">
         <Logo className="kirish-logo" />
-        {!AKADEMIYA && <TilTanlagich />}
         {xato && <p className="xato" role="alert">{xato}</p>}
         {qurilma ? (
           <XodimTanlash setXato={setXato} onKirdi={onKirdi}
@@ -317,19 +316,6 @@ function XodimTanlash({ setXato, onKirdi, onQurilmaOchirildi }) {
       </div>
       <button type="submit" disabled={pin.length < 4}>{t('Kirish')}</button>
     </form>
-  )
-}
-
-// Til tanlagich (kirishdan oldin — qurilma tanlovi): kirgan xodimning o'z tili profilida, u ustun turadi.
-// Til nomi o'z tilida yoziladi; tanlansa sahifa qayta yuklanadi
-function TilTanlagich() {
-  return (
-    <div className="kirish-til" role="group" aria-label={t('Ilova tili')}>
-      {Object.entries(TILLAR).map(([k, nom]) => (
-        <button key={k} type="button" lang={k} aria-pressed={k === TIL} className={k === TIL ? 'faol' : undefined}
-          onClick={() => { if (k !== TIL) qurilmaTiliniAlmashtir(k) }}>{nom}</button>
-      ))}
-    </div>
   )
 }
 

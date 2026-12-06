@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { t } from '../lugat'
 import Kino from './Kino.jsx'
+import TilTugma from './TilTugma.jsx'
 import { ASOSIY_MANZIL } from './host'
 
 // Akademiyaning ochiq bosh sahifasi (ega talabi, 2026-11-15: «vau effekt beradigan video», kirish so'ralmasin).
@@ -8,9 +10,9 @@ import { ASOSIY_MANZIL } from './host'
 // «Boshlash» — mehmon sifatida ichkariga (uchta bepul dars); kirish o'sha darslar tugaganda so'raladi.
 // joy — tor (tik) ekranda kadrning qaysi qismi ko'rinsin (qahramon yuzi kesilib qolmasin)
 const SAHNALAR = [
-  { tasvir: 'muqova-1', joy: '62%', matn: 'Nafislik tartibdan boshlanadi' },
-  { tasvir: 'muqova-2', joy: '80%', matn: "Nodira opa — salon egasi. Ishni sizga u o'rgatadi" },
-  { tasvir: 'muqova-3', joy: '74%', matn: 'Madina bugun birinchi kun ishda. Siz u bilan birga boshlaysiz' },
+  { tasvir: 'muqova-1', joy: '62%', matn: t('Nafislik tartibdan boshlanadi') },
+  { tasvir: 'muqova-2', joy: '80%', matn: t("Nodira opa — salon egasi. Ishni sizga u o'rgatadi") },
+  { tasvir: 'muqova-3', joy: '74%', matn: t('Madina bugun birinchi kun ishda. Siz u bilan birga boshlaysiz') },
   { tasvir: 'muqova-4', joy: '50%', matn: '' },   // oxirgi sahnada yozuv o'rnida sarlavha va «Boshlash»
 ]
 const N = SAHNALAR.length
@@ -43,13 +45,13 @@ export default function Muqova({ xato, band, onBoshla }) {
       sahnalar.forEach((s, i) => {
         const m = Math.abs(o - i)                              // shu sahnadan masofa
         // Sahna almashuvi — parda: keyingi sahna pastdan tepaga ochilib chiqadi (erish ham, yaqinlashish ham yo'q —
-        // ega talabi, 2026-11-15). t: 0 — hali yopiq, 1 — to'liq ochilgan.
-        const t = i === 0 ? 1 : chekla((o - i + 0.75) / 0.5)
+        // ega talabi, 2026-11-15). ochiq: 0 — hali yopiq, 1 — to'liq ochilgan.
+        const ochiq = i === 0 ? 1 : chekla((o - i + 0.75) / 0.5)
         const keyingi = i === N - 1 ? 0 : chekla((o - i - 0.25) / 0.5)   // ustidagi sahna qanchalik ochilgan
-        s.style.clipPath = t >= 1 ? 'none' : `inset(${((1 - t) * 100).toFixed(2)}% 0 0 0)`
-        if (t > 0 && t < 1) chok = 1 - t
+        s.style.clipPath = ochiq >= 1 ? 'none' : `inset(${((1 - ochiq) * 100).toFixed(2)}% 0 0 0)`
+        if (ochiq > 0 && ochiq < 1) chok = 1 - ochiq
         const v = s.querySelector('video')
-        if (v) { if (t > 0 && keyingi < 1) { if (v.paused) v.play?.().catch(() => {}) } else if (!v.paused) v.pause() }
+        if (v) { if (ochiq > 0 && keyingi < 1) { if (v.paused) v.play?.().catch(() => {}) } else if (!v.paused) v.pause() }
         // yozuv: sahna markaziga yaqinlashganda pastdan ko'tarilib chiqadi, uzoqlashganda tepaga ketadi
         const y = yozuvlar[i]
         if (y) {
@@ -72,10 +74,11 @@ export default function Muqova({ xato, band, onBoshla }) {
   return (
     <div className={`ak-kirish ak-mq${HARAKATSIZ ? ' tinch' : ''}${YOZUV ? ` yozuv-${YOZUV}` : ''}`} ref={ildiz}>
       <header className="ak-mq-tepa">
-        <span className="ak-mono"><i aria-hidden="true" /><b>Libosa Academy</b></span>
-        <nav aria-label="Akademiyaga kirish">
-          <button type="button" className="ak-tugma" disabled={band} onClick={onBoshla}>{band ? 'Tayyorlanmoqda…' : 'Boshlash →'}</button>
-          <a className="ak-tugma ikkinchi" href={ASOSIY_MANZIL}>Kirish</a>
+        <span className="ak-mono"><i aria-hidden="true" /><b>{t('Libosa Academy')}</b></span>
+        <nav aria-label={t('Akademiyaga kirish')}>
+          <TilTugma className="ak-matn-tugma ak-til" />
+          <button type="button" className="ak-tugma" disabled={band} onClick={onBoshla}>{band ? t('Tayyorlanmoqda…') : t('Boshlash →')}</button>
+          <a className="ak-tugma ikkinchi" href={ASOSIY_MANZIL}>{t('Kirish')}</a>
         </nav>
       </header>
 
@@ -96,11 +99,11 @@ export default function Muqova({ xato, band, onBoshla }) {
           </p>
         ))}
         <div className="ak-mq-yakun">
-          <h1>Salon ishini haqiqiy ilovaning o'zida o'rganing</h1>
-          <p>Hikoya ichida, qadam-baqadam. Darslar bepul — hoziroq boshlang.</p>
-          <button type="button" className="ak-tugma katta" disabled={band} onClick={onBoshla}>{band ? 'Tayyorlanmoqda…' : 'Boshlash →'}</button>
+          <h1>{t("Salon ishini haqiqiy ilovaning o'zida o'rganing")}</h1>
+          <p>{t('Hikoya ichida, qadam-baqadam. Darslar bepul — hoziroq boshlang.')}</p>
+          <button type="button" className="ak-tugma katta" disabled={band} onClick={onBoshla}>{band ? t('Tayyorlanmoqda…') : t('Boshlash →')}</button>
         </div>
-        <button type="button" className="ak-mq-pastga" aria-label="Pastga" onClick={pastga}><i aria-hidden="true" />↓</button>
+        <button type="button" className="ak-mq-pastga" aria-label={t('Pastga')} onClick={pastga}><i aria-hidden="true" />↓</button>
       </div>
       {kino && <Kino onYop={kinoYop} onTugadi={() => { kinoYop(); onBoshla() }} />}
       {/* xato sahifaning qayerida bo'lsa ham ko'rinadi («Boshlash» tepada ham, oxirida ham bor) */}

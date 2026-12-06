@@ -5,17 +5,19 @@ import {
 import SummaInput from '../components/SummaInput'
 import NavIkona from '../components/NavIkona'
 import { Yorliq } from '../components/SozlamaUI'
+import { haftaKuni, oyKunli } from '../components/kalendar/sana'
+import { t, tn } from '../lugat'
 
 const HOLAT = {
-  faol: 'Faol', rejalashtirilgan: 'Rejalashtirilgan', muddati_otgan: "Muddati o'tgan", limiti_tugagan: 'Limiti tugagan',
-  toxtatilgan: "To'xtatilgan", arxiv: 'Arxiv',
+  faol: t('Faol'), rejalashtirilgan: t('Rejalashtirilgan'), muddati_otgan: t("Muddati o'tgan"), limiti_tugagan: t('Limiti tugagan'),
+  toxtatilgan: t("To'xtatilgan"), arxiv: t('Arxiv'),
 }
-const KUNLAR = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya']
+const KUNLAR = [0, 1, 2, 3, 4, 5, 6].map((i) => haftaKuni(i, true))
 
 const qiymatMatni = (p) => {
   if (p.chegirma_turi === 'foiz') return `${p.qiymat}%`
   if (p.chegirma_turi === 'summa') return som(p.qiymat)
-  return `bepul: ${p.aksessuar || 'aksessuar'}`
+  return t('bepul: {a}', { a: p.aksessuar || t('aksessuar') })
 }
 
 // 4.18: promokodlar — faqat rahbar yaratadi va boshqaradi; har kod bo'yicha statistika (FT-21.11).
@@ -45,19 +47,19 @@ export default function Promokodlar() {
   return (
     <div className="soz-kodlar">
       <div className="soz-kichik-bosh soz-kodlar-bosh">
-        <h3>Kodlar</h3>
-        <select className="soz-tanlov" aria-label="Kod holati" value={filtr} onChange={(e) => setFiltr(e.target.value)}>
-          <option value="hammasi">Hammasi (arxivsiz)</option>
+        <h3>{t('Kodlar')}</h3>
+        <select className="soz-tanlov" aria-label={t('Kod holati')} value={filtr} onChange={(e) => setFiltr(e.target.value)}>
+          <option value="hammasi">{t('Hammasi (arxivsiz)')}</option>
           {Object.entries(HOLAT).map(([k, nom]) => <option key={k} value={k}>{nom}</option>)}
         </select>
-        <button type="button" className="ikkinchi kichik" aria-expanded={forma} onClick={() => setForma(!forma)}>{forma ? 'Yopish' : 'Promokod yaratish'}</button>
+        <button type="button" className="ikkinchi kichik" aria-expanded={forma} onClick={() => setForma(!forma)}>{forma ? t('Yopish') : t('Promokod yaratish')}</button>
       </div>
       {xabar.matn && <p className={xabar.turi === 'xato' ? 'xato' : 'soz-izoh'}>{xabar.matn}</p>}
       {forma && <PromokodForma onYuborish={(b) => bajar(() => promokodYarat(b),
-        (r) => (r.kodlar.length === 1 ? `Kod yaratildi: ${r.kodlar[0]}` : `${r.kodlar.length} ta kod yaratildi: ${r.kodlar.join(', ')}`)).then((ok) => { if (ok) setForma(false); return ok })} />}
-      {korinadigan.length === 0 ? <p className="soz-izoh">Bu holatda kod yo'q.</p> : (
+        (r) => (r.kodlar.length === 1 ? t('Kod yaratildi: {k}', { k: r.kodlar[0] }) : tn(r.kodlar.length, '{n} ta kod yaratildi: {k}', { k: r.kodlar.join(', ') }))).then((ok) => { if (ok) setForma(false); return ok })} />}
+      {korinadigan.length === 0 ? <p className="soz-izoh">{t("Bu holatda kod yo'q.")}</p> : (
         <table className="soz-jadval soz-kod-jadval">
-          <thead><tr><th>Kod</th><th className="ong">Chegirma</th><th>Muddat</th><th className="ong">Ishlatildi</th><th>Holat</th></tr></thead>
+          <thead><tr><th>{t('Kod')}</th><th className="ong">{t('Chegirma')}</th><th>{t('Muddat')}</th><th className="ong">{t('Ishlatildi')}</th><th>{t('Holat')}</th></tr></thead>
           <tbody>
             {korinadigan.map((p) => (
               <Fragment key={p.id}>
@@ -72,27 +74,27 @@ export default function Promokodlar() {
                 {ochiq === p.id && (
                   <tr className="soz-kod-tafsilot"><td colSpan={5}>
                     <p className="soz-izoh">
-                      {p.turi === 'bir_martalik' ? 'Bir martalik' : `Ko'p martalik${p.limit ? `, limit ${p.limit}` : ''}`}
-                      {p.min_summa ? ` · min. ${som(p.min_summa)}` : ''}
-                      {p.maks_chegirma ? ` · maks. ${som(p.maks_chegirma)}` : ''}
+                      {p.turi === 'bir_martalik' ? t('Bir martalik') : `${t("Ko'p martalik")}${p.limit ? `, ${t('limit {n}', { n: p.limit })}` : ''}`}
+                      {p.min_summa ? ` · ${t('min. {s}', { s: som(p.min_summa) })}` : ''}
+                      {p.maks_chegirma ? ` · ${t('maks. {s}', { s: som(p.maks_chegirma) })}` : ''}
                       {p.kategoriyalar.length > 0 ? ` · ${p.kategoriyalar.join(', ')}` : ''}
                       {p.hafta_kunlari ? ` · ${p.hafta_kunlari.map((k) => KUNLAR[k]).join(', ')}` : ''}
-                      {p.salonchi ? ` · salonchi: ${p.salonchi}` : ''}
-                      {p.tugashiga_kun !== null && p.holat === 'faol' ? ` · tugashiga ${p.tugashiga_kun} kun` : ''}
+                      {p.salonchi ? ` · ${t('salonchi: {s}', { s: p.salonchi })}` : ''}
+                      {p.tugashiga_kun !== null && p.holat === 'faol' ? ` · ${tn(p.tugashiga_kun, 'tugashiga {n} kun')}` : ''}
                     </p>
                     <p className="soz-izoh">
-                      Chegirma: {som(p.chegirma_jami)} · tushum: {som(p.tushum)} · yangi mijoz: {p.yangi_mijozlar} · qaytgan: {p.qaytgan_mijozlar}
+                      {t('Chegirma: {c} · tushum: {s} · yangi mijoz: {y} · qaytgan: {q}', { c: som(p.chegirma_jami), s: som(p.tushum), y: p.yangi_mijozlar, q: p.qaytgan_mijozlar })}
                       {p.sotuvchilar.length > 0 && ` · ${p.sotuvchilar.join(', ')}`}
                     </p>
                     {p.izoh && <p className="soz-izoh">{p.izoh}</p>}
                     <div className="soz-tugmalar">
                       {p.holat === 'toxtatilgan' || p.holat === 'arxiv' ? (
-                        <button className="ikkinchi kichik" onClick={() => bajar(() => promokodOzgartir(p.id, { holat: 'faol' }), 'Kod yoqildi.')}>Yoqish</button>
+                        <button className="ikkinchi kichik" onClick={() => bajar(() => promokodOzgartir(p.id, { holat: 'faol' }), t('Kod yoqildi.'))}>{t('Yoqish')}</button>
                       ) : (
-                        <button className="ikkinchi kichik" onClick={() => bajar(() => promokodOzgartir(p.id, { holat: 'toxtatilgan' }), "Kod to'xtatildi.")}>To'xtatish</button>
+                        <button className="ikkinchi kichik" onClick={() => bajar(() => promokodOzgartir(p.id, { holat: 'toxtatilgan' }), t("Kod to'xtatildi."))}>{t("To'xtatish")}</button>
                       )}
                       {p.holat !== 'arxiv' && (
-                        <button className="ikkinchi kichik" onClick={() => bajar(() => promokodOzgartir(p.id, { holat: 'arxiv' }), 'Kod arxivlandi.')}>Arxivlash</button>
+                        <button className="ikkinchi kichik" onClick={() => bajar(() => promokodOzgartir(p.id, { holat: 'arxiv' }), t('Kod arxivlandi.'))}>{t('Arxivlash')}</button>
                       )}
                       <Uzaytirish p={p} bajar={bajar} />
                     </div>
@@ -108,11 +110,10 @@ export default function Promokodlar() {
 }
 
 const HOLAT_RANG = { faol: 'yashil', rejalashtirilgan: 'kok', muddati_otgan: 'yopiq', limiti_tugagan: 'ogoh', toxtatilgan: 'yopiq', arxiv: 'yopiq' }
-const OY = ['yan', 'fev', 'mar', 'apr', 'may', 'iyun', 'iyul', 'avg', 'sen', 'okt', 'noy', 'dek']
-const qisqaSana = (s) => { const [, m, d] = String(s).split('-'); return `${Number(d)} ${OY[Number(m) - 1]}` }
+const qisqaSana = (s) => { const [, m, d] = String(s).split('-'); return `${Number(d)} ${oyKunli(Number(m) - 1)}` }
 const muddatMatni = (p) => {
-  if (!p.boshlanish && !p.tugash) return p.salonchi ? 'doimiy · salonchi' : 'doimiy'
-  return `${p.boshlanish ? qisqaSana(p.boshlanish) : '…'} – ${p.tugash ? qisqaSana(p.tugash) : 'muddatsiz'}`
+  if (!p.boshlanish && !p.tugash) return p.salonchi ? `${t('doimiy')} · ${t('salonchi')}` : t('doimiy')
+  return `${p.boshlanish ? qisqaSana(p.boshlanish) : '…'} – ${p.tugash ? qisqaSana(p.tugash) : t('muddatsiz')}`
 }
 
 function Uzaytirish({ p, bajar }) {
@@ -123,18 +124,18 @@ function Uzaytirish({ p, bajar }) {
     <>
       {p.turi !== 'bir_martalik' && (
         <>
-          <input type="number" min="1" value={limit} placeholder={p.limit ? `Limit: ${p.limit}` : 'Limit'} aria-label="Yangi limit"
+          <input type="number" min="1" value={limit} placeholder={p.limit ? t('Limit: {n}', { n: p.limit }) : t('Limit')} aria-label={t('Yangi limit')}
             onChange={(e) => setLimit(e.target.value)} />
           <button className="ikkinchi kichik" disabled={!(Number(limit) > 0)}
-            onClick={() => bajar(() => promokodOzgartir(p.id, { limit: Number(limit) }), 'Limit yangilandi.').then((ok) => ok && setLimit(''))}>
-            Limitni o'zgartirish
+            onClick={() => bajar(() => promokodOzgartir(p.id, { limit: Number(limit) }), t('Limit yangilandi.')).then((ok) => ok && setLimit(''))}>
+            {t("Limitni o'zgartirish")}
           </button>
         </>
       )}
-      <input type="date" value={sana} min={p.boshlanish || undefined} onChange={(e) => setSana(e.target.value)} aria-label="Yangi tugash sanasi" />
+      <input type="date" value={sana} min={p.boshlanish || undefined} onChange={(e) => setSana(e.target.value)} aria-label={t('Yangi tugash sanasi')} />
       <button className="ikkinchi kichik" disabled={!sana}
-        onClick={() => bajar(() => promokodOzgartir(p.id, { tugash: sana }), 'Muddat yangilandi.').then((ok) => ok && setSana(''))}>
-        Muddatni o'zgartirish
+        onClick={() => bajar(() => promokodOzgartir(p.id, { tugash: sana }), t('Muddat yangilandi.')).then((ok) => ok && setSana(''))}>
+        {t("Muddatni o'zgartirish")}
       </button>
     </>
   )
@@ -176,59 +177,59 @@ function PromokodForma({ onYuborish }) {
 
   return (
     <div className="soz-tahrir soz-promo-forma">
-      <h4 className="r2-kichik-sarlavha">Yangi promokod</h4>
+      <h4 className="r2-kichik-sarlavha">{t('Yangi promokod')}</h4>
       <div className="stack">
-        <label>Nechta kod
+        <label>{t('Nechta kod')}
           <input type="number" min="1" max="500" value={f.soni} onChange={set('soni')} />
         </label>
-        <label>{kop ? 'Kod boshi (ixtiyoriy, masalan TOY-)' : "Kod (bo'sh qoldirilsa tizim o'zi yaratadi)"}
+        <label>{kop ? t('Kod boshi (ixtiyoriy, masalan TOY-)') : t("Kod (bo'sh qoldirilsa tizim o'zi yaratadi)")}
           <input value={f.kod} maxLength={kop ? 10 : 30} onChange={(e) => setF({ ...f, kod: e.target.value.toUpperCase() })} />
         </label>
-        {kop ? <p className="malumot">Bir yo'la yaratilgan kodlarning har biri noyob va bir martalik bo'ladi.</p> : (
+        {kop ? <p className="malumot">{t("Bir yo'la yaratilgan kodlarning har biri noyob va bir martalik bo'ladi.")}</p> : (
           <select value={f.turi} onChange={set('turi')}>
-            <option value="kop_martalik">Ko'p martalik</option>
-            <option value="bir_martalik">Bir martalik</option>
+            <option value="kop_martalik">{t("Ko'p martalik")}</option>
+            <option value="bir_martalik">{t('Bir martalik')}</option>
           </select>
         )}
         <select value={f.chegirma_turi} onChange={set('chegirma_turi')}>
-          <option value="foiz">Foiz chegirma</option>
-          <option value="summa">Summa chegirma (so'm)</option>
-          <option value="aksessuar">Bepul aksessuar</option>
+          <option value="foiz">{t('Foiz chegirma')}</option>
+          <option value="summa">{t("Summa chegirma (so'm)")}</option>
+          <option value="aksessuar">{t('Bepul aksessuar')}</option>
         </select>
         {f.chegirma_turi === 'aksessuar' ? (
           <select value={f.aksessuar || ''} onChange={set('aksessuar')}>
-            <option value="">Aksessuarni tanlang</option>
+            <option value="">{t('Aksessuarni tanlang')}</option>
             {aks.map((a) => <option key={a.id} value={a.id}>{a.nomi}</option>)}
           </select>
         ) : (
-          <label>{f.chegirma_turi === 'foiz' ? 'Foiz (1–100)' : "Summa, so'm"}
+          <label>{f.chegirma_turi === 'foiz' ? t('Foiz (1–100)') : t("Summa, so'm")}
             {f.chegirma_turi === 'foiz'
               ? <input type="number" min="1" max="100" value={f.qiymat} onChange={set('qiymat')} />
               : <SummaInput value={f.qiymat} onChange={set('qiymat')} />}
           </label>
         )}
-        <label>Boshlanish (bo'sh — bugundan)
+        <label>{t("Boshlanish (bo'sh — bugundan)")}
           <input type="date" value={f.boshlanish || ''} onChange={set('boshlanish')} />
         </label>
         <select value={f.muddat} onChange={set('muddat')}>
-          <option value="">Muddatsiz</option>
-          <option value="1">1 oy</option><option value="3">3 oy</option><option value="6">6 oy</option>
-          <option value="sana">Tugash sanasini tanlash</option>
+          <option value="">{t('Muddatsiz')}</option>
+          <option value="1">{tn(1, '{n} oy')}</option><option value="3">{tn(3, '{n} oy')}</option><option value="6">{tn(6, '{n} oy')}</option>
+          <option value="sana">{t('Tugash sanasini tanlash')}</option>
         </select>
-        {f.muddat === 'sana' && <input type="date" value={f.tugash || ''} min={f.boshlanish || undefined} onChange={set('tugash')} aria-label="Tugash sanasi" />}
+        {f.muddat === 'sana' && <input type="date" value={f.tugash || ''} min={f.boshlanish || undefined} onChange={set('tugash')} aria-label={t('Tugash sanasi')} />}
         {!kop && f.turi === 'kop_martalik' && (
           <div className="qator keng">
-            <label>Umumiy limit<input type="number" min="1" placeholder="cheksiz" value={f.limit || ''} onChange={set('limit')} /></label>
-            <label>Bitta mijozga<input type="number" min="1" value={f.bir_mijozga} onChange={set('bir_mijozga')} /></label>
+            <label>{t('Umumiy limit')}<input type="number" min="1" placeholder={t('cheksiz')} value={f.limit || ''} onChange={set('limit')} /></label>
+            <label>{t('Bitta mijozga')}<input type="number" min="1" value={f.bir_mijozga} onChange={set('bir_mijozga')} /></label>
           </div>
         )}
         <div className="qator keng">
-          <label>Minimal summa<SummaInput value={f.min_summa || ''} onChange={set('min_summa')} /></label>
-          <label>Maks. chegirma<SummaInput value={f.maks_chegirma || ''} onChange={set('maks_chegirma')} /></label>
+          <label>{t('Minimal summa')}<SummaInput value={f.min_summa || ''} onChange={set('min_summa')} /></label>
+          <label>{t('Maks. chegirma')}<SummaInput value={f.maks_chegirma || ''} onChange={set('maks_chegirma')} /></label>
         </div>
         {kats.length > 0 && (
           <fieldset className="guruh stack">
-            <legend>Faqat shu kategoriyalar (belgilanmasa — hammasi)</legend>
+            <legend>{t('Faqat shu kategoriyalar (belgilanmasa — hammasi)')}</legend>
             {kats.map((k) => (
               <label key={k.id} className="qator">
                 <input type="checkbox" checked={tanKat.includes(k.id)} onChange={() => almash(tanKat, setTanKat, k.id)} />{k.nomi}
@@ -237,7 +238,7 @@ function PromokodForma({ onYuborish }) {
           </fieldset>
         )}
         <fieldset className="guruh">
-          <legend>Olib ketish kuni (belgilanmasa — istalgan kun)</legend>
+          <legend>{t('Olib ketish kuni (belgilanmasa — istalgan kun)')}</legend>
           <div className="qator kunlar">
             {KUNLAR.map((nom, i) => (
               <label key={nom}><input type="checkbox" checked={kunlar.includes(i)} onChange={() => almash(kunlar, setKunlar, i)} />{nom}</label>
@@ -245,18 +246,18 @@ function PromokodForma({ onYuborish }) {
           </div>
         </fieldset>
         <select value={f.salonchi || ''} onChange={set('salonchi')}>
-          <option value="">Salonchiga bog'lanmagan</option>
-          {sal.map((s) => <option key={s.id} value={s.id}>Salonchi: {s.ism}</option>)}
+          <option value="">{t("Salonchiga bog'lanmagan")}</option>
+          {sal.map((s) => <option key={s.id} value={s.id}>{t('Salonchi: {s}', { s: s.ism })}</option>)}
         </select>
         {!f.salonchi && (
           <select value={f.manba} onChange={set('manba')}>
-            <option value="aksiya">Manba: aksiya</option>
-            <option value="instagram">Manba: Instagram</option>
-            <option value="telegram">Manba: Telegram</option>
+            <option value="aksiya">{t('Manba: aksiya')}</option>
+            <option value="instagram">{t('Manba: {m}', { m: 'Instagram' })}</option>
+            <option value="telegram">{t('Manba: {m}', { m: 'Telegram' })}</option>
           </select>
         )}
-        <label>Izoh<input value={f.izoh || ''} maxLength={300} onChange={set('izoh')} /></label>
-        <button disabled={!tayyor} onClick={yubor}>Yaratish</button>
+        <label>{t('Izoh')}<input value={f.izoh || ''} maxLength={300} onChange={set('izoh')} /></label>
+        <button disabled={!tayyor} onClick={yubor}>{t('Yaratish')}</button>
       </div>
     </div>
   )

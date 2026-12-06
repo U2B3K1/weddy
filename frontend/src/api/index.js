@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { TIL, t } from '../lugat'
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || `http://${window.location.hostname}:8000/api`,
@@ -12,8 +13,8 @@ const OFLAYN = 'weddy.oflayn'
 export const saqlangan = {
   qurilma: () => localStorage.getItem(QURILMA),
   token: () => sessionStorage.getItem(TOKEN),
-  qurilmaSaqla: (t) => localStorage.setItem(QURILMA, t),
-  tokenSaqla: (t) => sessionStorage.setItem(TOKEN, t),
+  qurilmaSaqla: (k) => localStorage.setItem(QURILMA, k),
+  tokenSaqla: (k) => sessionStorage.setItem(TOKEN, k),
   chiqish: () => { sessionStorage.removeItem(TOKEN); sessionStorage.removeItem(XODIM) },
   // oflaynda sahifa yangilansa sessiyani tiklash uchun (faqat shu tab ichida)
   xodimSaqla: (x) => sessionStorage.setItem(XODIM, JSON.stringify(x)),
@@ -28,9 +29,10 @@ export const saqlangan = {
 
 api.interceptors.request.use((cfg) => {
   const q = saqlangan.qurilma()
-  const t = saqlangan.token()
+  const tok = saqlangan.token()
   if (q) cfg.headers['X-Device-Token'] = q
-  if (t && !cfg.headers.Authorization) cfg.headers.Authorization = `Bearer ${t}`  // Telegram ilovasi o'z sarlavhasini beradi
+  cfg.headers['X-Til'] = TIL  // server matni (akademiya darslari) ilova tilida — docs/TIL_TZ.md
+  if (tok && !cfg.headers.Authorization) cfg.headers.Authorization = `Bearer ${tok}`  // Telegram ilovasi o'z sarlavhasini beradi
   return cfg
 })
 
@@ -396,9 +398,9 @@ export const libosRad = (id, sabab = '') => post(`/liboslar/${id}/rad/`, { sabab
 // C-18: server matnidagi ichki kodlar («(FT-7.6)») foydalanuvchiga ko'rsatilmaydi
 const kodsiz = (m) => String(m).replace(/\s*\(FT-[\d.]+\)/g, '')
 // Standart matn (server tushunarsiz javob berganda): nima bo'lgani + nima qilish kerak — «Xatolik yuz berdi.» hech narsa demasdi
-export const xatoMatni = (e, standart = "Serverda xatolik yuz berdi. Sahifani yangilab, natijani tekshiring va qayta urinib ko'ring.") => {
+export const xatoMatni = (e, standart = t("Serverda xatolik yuz berdi. Sahifani yangilab, natijani tekshiring va qayta urinib ko'ring.")) => {
   // C-14: javob kelmadi — amal bajarildimi-yo'qmi noma'lum; foydalanuvchi buni bilishi kerak
-  if (e?.isAxiosError && !e.response) return "Server bilan aloqa uzildi — amal bajarilmagan bo'lishi mumkin. Aloqani tekshirib, natijani ko'rib qayta urining."
+  if (e?.isAxiosError && !e.response) return t("Server bilan aloqa uzildi — amal bajarilmagan bo'lishi mumkin. Aloqani tekshirib, natijani ko'rib qayta urining.")
   const d = e.response?.data
   if (!d || typeof d !== 'object') return standart // masalan, server 500 da HTML qaytarsa
   if (typeof d.detail === 'string') return kodsiz(d.detail)
@@ -410,8 +412,10 @@ export const sanaMatni = (s) => (s ? String(s).slice(0, 10).split('-').reverse()
 // Brauzerdan qat'i nazar bir xil ko'rinish: 2 400 000 so'm (hujjatlardagi matn bilan mos)
 export const guruhla = (n) => String(Math.round(Number(n || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
 // Telefon bir xil ko'rinishda: +998 90 555 12 34 (kvitansiya, kassa, zakaz kartasi); yashirilgan raqam o'zgarmaydi
-export const telefonMatni = (t) => { const m = /^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/.exec(t || ''); return m ? `+998 ${m[1]} ${m[2]} ${m[3]} ${m[4]}` : (t || '') }
-export const som = (n) => `${guruhla(n)} so'm`
+export const telefonMatni = (tel) => { const m = /^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/.exec(tel || ''); return m ? `+998 ${m[1]} ${m[2]} ${m[3]} ${m[4]}` : (tel || '') }
+// birlik ilova tilida («so'm» / «сум»); chop hujjatlari (shartnoma, kvitansiya) hozircha o'zbekcha — `somUz` (docs/TIL_TZ.md, 4-bosqich)
+export const som = (n) => `${guruhla(n)} ${t("so'm")}`
+export const somUz = (n) => `${guruhla(n)} so'm`
 
 export default api
 

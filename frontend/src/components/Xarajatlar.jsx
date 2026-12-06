@@ -13,6 +13,9 @@ import OyTanlash from './OyTanlash'
 import Sahifali from './Sahifalash'
 import SummaInput from './SummaInput'
 import Tasdiq from './Tasdiq'
+import { oyKunli } from './kalendar/sana'
+import { t, tn } from '../lugat'
+import { serverNomi } from '../nomlar'
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const oyOraligi = (oy) => { const [y, m] = oy.split('-').map(Number); return [`${oy}-01`, iso(new Date(y, m, 0))] }
@@ -22,9 +25,8 @@ const oldingiOy = (oy) => { const [y, m] = oy.split('-').map(Number); const d = 
 // tasdiq kutayotganlar tepada, pastda jami), o'ngda «Taqsimot» halqasi (turlar bo'yicha, faqat tasdiqlangan) va doimiy xarajatlar.
 // «Xarajat kiritish» — tablar qatori o'ngida, oynada. Xarajat turlari (FT-13.1) — chap ustun ostida.
 const RANGLAR = ['#F3BF70', '#79A9F2', '#62D4A3', '#B79CF2', '#F08FB8', '#F2C46D', '#7FD1D9', '#C9CCD4']
-const kunOy = (s) => { const [, m, d] = String(s).split('-'); return `${Number(d)} ${OYLAR_QISQA[Number(m) - 1]}` }
-const OYLAR_QISQA = ['yan', 'fev', 'mar', 'apr', 'may', 'iyun', 'iyul', 'avg', 'sen', 'okt', 'noy', 'dek']
-const mln = (n) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1).replace('.', ',').replace(',0', '')} mln` : guruhla(n))
+const kunOy = (s) => { const [, m, d] = String(s).split('-'); return `${Number(d)} ${oyKunli(Number(m) - 1)}` }
+const mln = (n) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1).replace('.', ',').replace(',0', '')} ${t('mln')}` : guruhla(n))
 
 export default function Xarajatlar() {
   const [oy, setOy] = useState(() => OyTanlash.joriy())
@@ -46,7 +48,7 @@ export default function Xarajatlar() {
     const nomlar = [...new Set([...bu.qatorlar, ...otgan.qatorlar].map((q) => q[0]))]
     const summa = (h, nom) => h.qatorlar.find((q) => q[0] === nom)?.[1] || 0
     setTurlar(nomlar.map((nom) => ({ nom, bu: summa(bu, nom), otgan: summa(otgan, nom) }))
-      .filter((t) => t.bu || t.otgan).sort((x, y) => y.bu - x.bu || y.otgan - x.otgan))
+      .filter((x) => x.bu || x.otgan).sort((x, y) => y.bu - x.bu || y.otgan - x.otgan))
   }, [oy])
   useEffect(() => { yukla().catch((e) => setXabar({ turi: 'xato', matn: xatoMatni(e) })) }, [yukla])
   useEffect(() => { filiallar().then((r) => setFil(r.filiallar)).catch(() => {}) }, [])
@@ -69,41 +71,41 @@ export default function Xarajatlar() {
   const ozgaruvchanNomlar = [...new Set(tasdiqlangan.filter((x) => !x.doimiy).map((x) => x.modda_nomi))]
   const filtrNomlar = [...new Set(royxat.map((x) => x.modda_nomi))]
   const koringanJami = korinadi.filter((x) => x.holat === 'tasdiqlandi').reduce((s, x) => s + x.summa, 0)
-  const qisqa = (r) => r.slice(0, 2).join(', ').toLowerCase() + (r.length > 2 ? ' va boshqalar' : '')
+  const qisqa = (r) => r.slice(0, 2).map(serverNomi).join(', ').toLowerCase() + (r.length > 2 ? ` ${t('va boshqalar')}` : '')
 
   return (
     <div className="stack xarajat-sahifa">
       <BoshAmal>
-        <button type="button" className="bosh-tugma" onClick={() => setOyna('yangi')}><NavIkona nom="qosh" className="tugma-ikon" />Xarajat kiritish</button>
+        <button type="button" className="bosh-tugma" onClick={() => setOyna('yangi')}><NavIkona nom="qosh" className="tugma-ikon" />{t('Xarajat kiritish')}</button>
       </BoshAmal>
-      <section className="dash-kpi libos-kpi" aria-label="Xarajat ko'rsatkichlari">
-        <KpiFiltr nom="Jami xarajat" son={guruhla(jami)} ikon="chiqdi" rang="pushti" izoh={`${tasdiqlangan.length} ta tasdiqlangan yozuv`} />
-        <KpiFiltr nom="Doimiy" son={guruhla(doimiySumma)} ikon="kun" rang="kok" izoh={doimiyNomlar.length ? qisqa(doimiyNomlar) : "bu oy hali yo'q"} />
-        <KpiFiltr nom="O'zgaruvchan" son={guruhla(jami - doimiySumma)} ikon="tushum" rang="tilla" izoh={ozgaruvchanNomlar.length ? qisqa(ozgaruvchanNomlar) : "bu oy hali yo'q"} />
-        <KpiFiltr nom="Tasdiq kutmoqda" son={guruhla(kutayotgan.reduce((s, x) => s + x.summa, 0))} ikon="soat" rang="sariq"
-          izoh={kutayotgan.length ? `${kutayotgan.length} ta · jamiga kirmagan` : "kutayotgani yo'q"} />
+      <section className="dash-kpi libos-kpi" aria-label={t("Xarajat ko'rsatkichlari")}>
+        <KpiFiltr nom={t('Jami xarajat')} son={guruhla(jami)} ikon="chiqdi" rang="pushti" izoh={tn(tasdiqlangan.length, '{n} ta tasdiqlangan yozuv')} />
+        <KpiFiltr nom={t('Doimiy')} son={guruhla(doimiySumma)} ikon="kun" rang="kok" izoh={doimiyNomlar.length ? qisqa(doimiyNomlar) : t("bu oy hali yo'q")} />
+        <KpiFiltr nom={t("O'zgaruvchan")} son={guruhla(jami - doimiySumma)} ikon="tushum" rang="tilla" izoh={ozgaruvchanNomlar.length ? qisqa(ozgaruvchanNomlar) : t("bu oy hali yo'q")} />
+        <KpiFiltr nom={t('Tasdiq kutmoqda')} son={guruhla(kutayotgan.reduce((s, x) => s + x.summa, 0))} ikon="soat" rang="sariq"
+          izoh={kutayotgan.length ? tn(kutayotgan.length, '{n} ta · jamiga kirmagan') : t("kutayotgani yo'q")} />
       </section>
       {xabar.matn && <p className={`amal-xabar r2-xabar${xabar.turi === 'xato' ? ' xato' : ''}`} role="status">{xabar.matn}</p>}
 
       <div className="xarajat-ikki">
         <div className="sanoq-ustun">
-          <section className="blok xarajat-panel r2-xarajat" aria-label="Xarajatlar ro'yxati">
+          <section className="blok xarajat-panel r2-xarajat" aria-label={t("Xarajatlar ro'yxati")}>
             <div className="sanoq-panel-bosh">
-              <h3 className="sanoq-panel-nom"><Belgi nom="filtr" className="tugma-ikon" />Xarajatlar</h3>
+              <h3 className="sanoq-panel-nom"><Belgi nom="filtr" className="tugma-ikon" />{t('Xarajatlar')}</h3>
               <OyTanlash value={oy} onChange={(v) => { setOy(v); setFiltr('') }} />
             </div>
             {filtrNomlar.length > 1 && (
-              <div className="hisobot-chiplar xarajat-chiplar" role="group" aria-label="Xarajat turi bo'yicha">
+              <div className="hisobot-chiplar xarajat-chiplar" role="group" aria-label={t("Xarajat turi bo'yicha")}>
                 {['', ...filtrNomlar].map((n) => (
-                  <button key={n || 'hammasi'} type="button" className={filtr === n ? 'faol' : ''} aria-pressed={filtr === n} onClick={() => setFiltr(n)}>{n || 'Hammasi'}</button>
+                  <button key={n || 'hammasi'} type="button" className={filtr === n ? 'faol' : ''} aria-pressed={filtr === n} onClick={() => setFiltr(n)}>{n ? serverNomi(n) : t('Hammasi')}</button>
                 ))}
               </div>
             )}
-            {royxat.length === 0 ? <p className="malumot jadval-bosh">Bu oyda xarajat yo'q.</p> : (
+            {royxat.length === 0 ? <p className="malumot jadval-bosh">{t("Bu oyda xarajat yo'q.")}</p> : (
               <Sahifali royxat={korinadi} hajm={15} kalit={`${oy}-${filtr}`}>{(qism) => (
                 <table className="soz-jadval r2-xarajat-jadval">
                   <thead>
-                    <tr><th>Sana</th><th>Modda</th><th>Izoh · kim yozdi</th><th className="ong">Summa</th><th>Holat</th><th aria-label="Amallar" /></tr>
+                    <tr><th>{t('Sana')}</th><th>{t('Modda')}</th><th>{t('Izoh · kim yozdi')}</th><th className="ong">{t('Summa')}</th><th>{t('Holat')}</th><th aria-label={t('Amallar')} /></tr>
                   </thead>
                   <tbody>
                     {qism.map((x) => (
@@ -112,7 +114,7 @@ export default function Xarajatlar() {
                     ))}
                   </tbody>
                   <tfoot>
-                    <tr><td>Jami</td><td colSpan={2} className="soz-mute">{kutayotgan.length ? 'tasdiq kutayotgan jamiga kirmaydi' : 'tasdiqlangan xarajatlar'}</td>
+                    <tr><td>{t('Jami')}</td><td colSpan={2} className="soz-mute">{kutayotgan.length ? t('tasdiq kutayotgan jamiga kirmaydi') : t('tasdiqlangan xarajatlar')}</td>
                       <td className="ong">−{guruhla(koringanJami)}</td><td colSpan={2} /></tr>
                   </tfoot>
                 </table>
@@ -124,28 +126,28 @@ export default function Xarajatlar() {
 
         <div className="sanoq-ustun">
           <Taqsimot turlar={turlar} oy={oy} />
-          <section className="blok xarajat-panel" aria-label="Doimiy xarajatlar">
+          <section className="blok xarajat-panel" aria-label={t('Doimiy xarajatlar')}>
             <DoimiyBlok doimiy={doimiy} royxat={royxat} moddalar={faol} fil={fil} oy={oy} bajar={bajar} />
           </section>
         </div>
       </div>
 
       {oyna === 'yangi' && (
-        <Oyna sarlavha="Xarajat qo'shish" onYop={() => setOyna(null)}>
-          <Forma moddalar={faol} onYuborish={(b) => bajar(() => xarajatYarat(b), 'Xarajat yozildi.').then((ok) => { if (ok) setOyna(null); return ok })} />
+        <Oyna sarlavha={t("Xarajat qo'shish")} onYop={() => setOyna(null)}>
+          <Forma moddalar={faol} onYuborish={(b) => bajar(() => xarajatYarat(b), t('Xarajat yozildi.')).then((ok) => { if (ok) setOyna(null); return ok })} />
         </Oyna>
       )}
       {oyna && oyna !== 'yangi' && (
-        <Oyna sarlavha={`Xarajatni tuzatish · ${sanaMatni(oyna.sana)}`} onYop={() => setOyna(null)}>
+        <Oyna sarlavha={`${t('Xarajatni tuzatish')} · ${sanaMatni(oyna.sana)}`} onYop={() => setOyna(null)}>
           <XarajatTahrir x={oyna} moddalar={faol}
             bajar={(fn, ok) => bajar(fn, ok).then((r) => { if (r) setOyna(null); return r })} />
         </Oyna>
       )}
       {radSurov && (
-        <Tasdiq sarlavha="Xarajat rad etilsinmi?" tugma="Ha, rad etish"
+        <Tasdiq sarlavha={t('Xarajat rad etilsinmi?')} tugma={t('Ha, rad etish')}
           matn={`${som(radSurov.summa)} kassadan chiqib bo'lgan: rad etilsa, bu summa ${radSurov.kiritgan || 'xodim'}ning kamomadi bo'ladi.`}
           onYop={() => setRadSurov(null)}
-          onTasdiq={() => { const x = radSurov; setRadSurov(null); bajar(() => xarajatQaror(x.id, 'rad'), `Rad etildi — ${som(x.summa)} ${x.kiritgan || 'xodim'}ning kamomadi.`) }} />
+          onTasdiq={() => { const x = radSurov; setRadSurov(null); bajar(() => xarajatQaror(x.id, 'rad'), t('Rad etildi — {s}: {kim} kamomadi.', { s: som(x.summa), kim: x.kiritgan || t('xodim') })) }} />
       )}
     </div>
   )
@@ -153,37 +155,37 @@ export default function Xarajatlar() {
 
 // «Taqsimot» — halqa diagramma: tasdiqlangan xarajatlar turlar bo'yicha; ostida ro'yxat (summa va ulush), o'tgan oy bilan farq
 function Taqsimot({ turlar, oy }) {
-  const bor = (turlar || []).filter((t) => t.bu > 0)
-  const jami = bor.reduce((s, t) => s + t.bu, 0)
-  const otgan = (turlar || []).reduce((s, t) => s + t.otgan, 0)
+  const bor = (turlar || []).filter((q) => q.bu > 0)
+  const jami = bor.reduce((s, q) => s + q.bu, 0)
+  const otgan = (turlar || []).reduce((s, q) => s + q.otgan, 0)
   const R = 54, C = 2 * Math.PI * R
   // har bo'lak boshlanishi — oldingilar uzunligi yig'indisi (render ichida o'zgaruvchi qayta yozilmasin)
-  const boshlar = bor.map((_, i) => bor.slice(0, i).reduce((s, t) => s + (t.bu / jami) * C, 0))
+  const boshlar = bor.map((_, i) => bor.slice(0, i).reduce((s, q) => s + (q.bu / jami) * C, 0))
   return (
-    <section className="blok xarajat-panel" aria-label="Taqsimot">
-      <h3 className="sanoq-panel-nom"><NavIkona nom="foiz" className="tugma-ikon" />Taqsimot</h3>
-      {!jami ? <p className="soz-izoh">Bu oy tasdiqlangan xarajat yo'q.</p> : (
+    <section className="blok xarajat-panel" aria-label={t('Taqsimot')}>
+      <h3 className="sanoq-panel-nom"><NavIkona nom="foiz" className="tugma-ikon" />{t('Taqsimot')}</h3>
+      {!jami ? <p className="soz-izoh">{t("Bu oy tasdiqlangan xarajat yo'q.")}</p> : (
         <>
           <div className="taqsimot-halqa">
-            <svg viewBox="0 0 140 140" role="img" aria-label={`Xarajatlar taqsimoti: ${bor.map((t) => `${t.nom} ${Math.round((t.bu * 100) / jami)}%`).join(', ')}`}>
+            <svg viewBox="0 0 140 140" role="img" aria-label={`${t('Xarajatlar taqsimoti')}: ${bor.map((q) => `${serverNomi(q.nom)} ${Math.round((q.bu * 100) / jami)}%`).join(', ')}`}>
               <circle cx="70" cy="70" r={R} fill="none" stroke="rgba(255,255,255,.07)" strokeWidth="16" />
-              {bor.map((t, i) => (
-                <circle key={t.nom} cx="70" cy="70" r={R} fill="none" stroke={RANGLAR[i % RANGLAR.length]} strokeWidth="16"
-                  strokeDasharray={`${Math.max((t.bu / jami) * C - 2, 0.5)} ${C}`} strokeDashoffset={-boshlar[i]} transform="rotate(-90 70 70)" />
+              {bor.map((q, i) => (
+                <circle key={q.nom} cx="70" cy="70" r={R} fill="none" stroke={RANGLAR[i % RANGLAR.length]} strokeWidth="16"
+                  strokeDasharray={`${Math.max((q.bu / jami) * C - 2, 0.5)} ${C}`} strokeDashoffset={-boshlar[i]} transform="rotate(-90 70 70)" />
               ))}
             </svg>
             <span className="taqsimot-markaz"><b>{mln(jami)}</b><small>{OyTanlash.nomi(oy)}</small></span>
           </div>
           <ul className="taqsimot-royxat">
-            {bor.map((t, i) => (
-              <li key={t.nom}>
+            {bor.map((q, i) => (
+              <li key={q.nom}>
                 <i style={{ background: RANGLAR[i % RANGLAR.length] }} aria-hidden="true" />
-                <span>{t.nom}</span><b>{guruhla(t.bu)}</b><small>{Math.round((t.bu * 100) / jami)}%</small>
+                <span>{serverNomi(q.nom)}</span><b>{guruhla(q.bu)}</b><small>{Math.round((q.bu * 100) / jami)}%</small>
               </li>
             ))}
           </ul>
           {otgan > 0 && (
-            <p className="soz-izoh">O'tgan oy jami: {guruhla(otgan)} ({jami >= otgan ? '+' : '−'}{Math.abs(Math.round(((jami - otgan) * 100) / otgan))}%).</p>
+            <p className="soz-izoh">{t("O'tgan oy jami: {s}", { s: guruhla(otgan) })} ({jami >= otgan ? '+' : '−'}{Math.abs(Math.round(((jami - otgan) * 100) / otgan))}%).</p>
           )}
         </>
       )}
@@ -197,23 +199,23 @@ function DoimiyBlok({ doimiy, royxat, moddalar, fil, oy, bajar }) {
   const [forma, setForma] = useState(false)
   const holati = (d) => {
     const bu = royxat.filter((x) => x.doimiy && x.modda === d.modda)
-    return bu.some((x) => x.holat === 'tasdiqlandi') ? ['yashil', "to'landi"] : ['yopiq', 'kutilmoqda']
+    return bu.some((x) => x.holat === 'tasdiqlandi') ? ['yashil', t("to'landi")] : ['yopiq', t('kutilmoqda')]
   }
   return (
     <>
       <div className="sanoq-panel-bosh">
-        <h3 className="sanoq-panel-nom"><Belgi nom="kun" className="tugma-ikon" />Doimiy xarajatlar</h3>
+        <h3 className="sanoq-panel-nom"><Belgi nom="kun" className="tugma-ikon" />{t('Doimiy xarajatlar')}</h3>
         <small>{OyTanlash.nomi(oy).split(' ')[0].toLowerCase()}</small>
       </div>
-      {doimiy.length === 0 && <p className="soz-izoh">Doimiy xarajat yo'q. Qo'shilsa, har oy boshida qoralama yaratiladi — siz tasdiqlaysiz yoki rad etasiz.</p>}
+      {doimiy.length === 0 && <p className="soz-izoh">{t("Doimiy xarajat yo'q. Qo'shilsa, har oy boshida qoralama yaratiladi — siz tasdiqlaysiz yoki rad etasiz.")}</p>}
       {doimiy.map((d) => <DoimiyQator key={d.id} d={d} holat={holati(d)} bajar={bajar} />)}
       <button type="button" className="ikkinchi kichik xarajat-doimiy-qosh" aria-expanded={forma} onClick={() => setForma(!forma)}>
-        {forma ? 'Yopish' : "+ Doimiy xarajat"}
+        {forma ? t('Yopish') : `+ ${t('Doimiy xarajat')}`}
       </button>
       {forma && (
         <div className="soz-tahrir">
-          <Forma moddalar={moddalar} doimiy fil={fil} tugma="Doimiy xarajat qo'shish"
-            onYuborish={(b) => bajar(() => doimiyXarajatQosh(b), "Doimiy xarajat qo'shildi.").then((ok) => { if (ok) setForma(false); return ok })} />
+          <Forma moddalar={moddalar} doimiy fil={fil} tugma={t("Doimiy xarajat qo'shish")}
+            onYuborish={(b) => bajar(() => doimiyXarajatQosh(b), t("Doimiy xarajat qo'shildi.")).then((ok) => { if (ok) setForma(false); return ok })} />
         </div>
       )}
     </>
@@ -226,23 +228,23 @@ function XarajatQator({ x, bajar, onTuzat, onRad }) {
   return (
     <tr className={`${kutmoqda ? 'r2-kutmoqda' : ''} ${x.holat === 'rad' ? 'r2-rad' : ''}`}>
       <td><b>{kunOy(x.sana)}</b></td>
-      <td>{x.modda_nomi}{x.doimiy && <small className="r2-belgi">doimiy</small>}{x.kassadan && <small className="r2-belgi">kassadan</small>}</td>
+      <td>{serverNomi(x.modda_nomi)}{x.doimiy && <small className="r2-belgi">{t('doimiy')}</small>}{x.kassadan && <small className="r2-belgi">{t('kassadan')}</small>}</td>
       <td><span className="soz-matn xarajat-izoh"><span>{x.izoh || '—'}</span><small>{x.kiritgan || '—'}</small></span></td>
       <td className="ong">{kutmoqda && !x.kassadan
-        ? <SummaInput value={summa} aria-label="Tasdiqlanadigan summa" className="r2-summa" onChange={(e) => setSumma(e.target.value)} />
+        ? <SummaInput value={summa} aria-label={t('Tasdiqlanadigan summa')} className="r2-summa" onChange={(e) => setSumma(e.target.value)} />
         : <b className="xarajat-summa">−{guruhla(x.summa)}</b>}</td>
-      <td>{kutmoqda ? <span className="soz-holat ogoh">kutilmoqda</span> : x.holat === 'rad' ? <span className="soz-holat qizil">Rad etilgan</span> : <span className="soz-mute">tasdiqlangan</span>}</td>
+      <td>{kutmoqda ? <span className="soz-holat ogoh">{t('kutilmoqda')}</span> : x.holat === 'rad' ? <span className="soz-holat qizil">{t('Rad etilgan')}</span> : <span className="soz-mute">{t('tasdiqlangan')}</span>}</td>
       <td className="r2-amallar"><div>
         {kutmoqda && (
           <>
             <button type="button" className="kichik" disabled={!x.kassadan && !(Number(summa) > 0)}
-              onClick={() => bajar(() => xarajatQaror(x.id, 'tasdiq', x.kassadan ? undefined : Number(summa)), 'Tasdiqlandi.')}>Tasdiqlash</button>
+              onClick={() => bajar(() => xarajatQaror(x.id, 'tasdiq', x.kassadan ? undefined : Number(summa)), t('Tasdiqlandi.'))}>{t('Tasdiqlash')}</button>
             {/* kassadan to'langan pul chiqib bo'lgan — rad etilsa kiritgan xodimning kamomadi bo'ladi (tasdiq oynasi bilan) */}
-            <button type="button" className="ikkinchi kichik" title={x.kassadan ? `Rad etilsa — ${x.kiritgan || 'xodim'} kamomadi` : undefined}
-              onClick={() => (x.kassadan ? onRad() : bajar(() => xarajatQaror(x.id, 'rad'), 'Rad etildi.'))}>Rad etish</button>
+            <button type="button" className="ikkinchi kichik" title={x.kassadan ? t('Rad etilsa — {kim} kamomadi', { kim: x.kiritgan || t('xodim') }) : undefined}
+              onClick={() => (x.kassadan ? onRad() : bajar(() => xarajatQaror(x.id, 'rad'), t('Rad etildi.')))}>{t('Rad etish')}</button>
           </>
         )}
-        {x.holat !== 'rad' && <button type="button" className="havola" onClick={onTuzat}>Tuzatish</button>}
+        {x.holat !== 'rad' && <button type="button" className="havola" onClick={onTuzat}>{t('Tuzatish')}</button>}
       </div></td>
     </tr>
   )
@@ -259,31 +261,31 @@ function XarajatTahrir({ x, moddalar, bajar }) {
   })
   return (
     <div className="stack">
-      <label>Xarajat turi
+      <label>{t('Xarajat turi')}
         <select value={f.modda} onChange={set('modda')}>
-          {!moddalar.some((m) => m.kod === x.modda) && <option value={x.modda}>{x.modda_nomi}</option>}
+          {!moddalar.some((m) => m.kod === x.modda) && <option value={x.modda}>{serverNomi(x.modda_nomi)}</option>}
           {moddalar.map((m) => <option key={m.kod} value={m.kod}>{m.nomi}</option>)}
         </select>
       </label>
-      {x.kassadan ? <p className="malumot">Kassadan to'langan: summa va sana o'zgartirilmaydi, bekor ham qilinmaydi.</p> : (
+      {x.kassadan ? <p className="malumot">{t("Kassadan to'langan: summa va sana o'zgartirilmaydi, bekor ham qilinmaydi.")}</p> : (
         <div className="libos-narxlar">
-          <label>Summa, so'm<SummaInput value={f.summa} onChange={set('summa')} /></label>
-          <label>Sana<input type="date" value={f.sana} onChange={set('sana')} /></label>
+          <label>{t("Summa, so'm")}<SummaInput value={f.summa} onChange={set('summa')} /></label>
+          <label>{t('Sana')}<input type="date" value={f.sana} onChange={set('sana')} /></label>
         </div>
       )}
-      <label>Izoh<input value={f.izoh} maxLength={300} onChange={set('izoh')} /></label>
+      <label>{t('Izoh')}<input value={f.izoh} maxLength={300} onChange={set('izoh')} /></label>
       <div className="qator">
         <button disabled={!x.kassadan && !(Number(f.summa) > 0)}
-          onClick={() => bajar(() => xarajatTuzat(x.id, tana()), 'Xarajat tuzatildi.')}>Saqlash</button>
+          onClick={() => bajar(() => xarajatTuzat(x.id, tana()), t('Xarajat tuzatildi.'))}>{t('Saqlash')}</button>
         {!x.kassadan && x.holat === 'tasdiqlandi' && (
-          <button className="xavfli" onClick={() => setBekorSurov(true)}>Bekor qilish</button>
+          <button className="xavfli" onClick={() => setBekorSurov(true)}>{t('Bekor qilish')}</button>
         )}
       </div>
       {bekorSurov && (
-        <Tasdiq sarlavha="Xarajat bekor qilinsinmi?" tugma="Ha, bekor qilish"
-          matn={`${x.modda_nomi}, ${som(x.summa)} — endi foydadan ayirilmaydi. Yozuv «rad etilgan» bo'lib qoladi; qaytarib bo'lmaydi.`}
+        <Tasdiq sarlavha={t('Xarajat bekor qilinsinmi?')} tugma={t('Ha, bekor qilish')}
+          matn={t("{m}, {s} — endi foydadan ayirilmaydi. Yozuv «rad etilgan» bo'lib qoladi; qaytarib bo'lmaydi.", { m: serverNomi(x.modda_nomi), s: som(x.summa) })}
           onYop={() => setBekorSurov(false)}
-          onTasdiq={() => { setBekorSurov(false); bajar(() => xarajatBekor(x.id), 'Xarajat bekor qilindi.') }} />
+          onTasdiq={() => { setBekorSurov(false); bajar(() => xarajatBekor(x.id), t('Xarajat bekor qilindi.')) }} />
       )}
     </div>
   )
@@ -296,21 +298,21 @@ function DoimiyQator({ d, holat, bajar }) {
   return (
     <div className={`tasdiq doimiy-q ${d.faol ? '' : 'bajarilgan'}`}>
       <div className="doimiy-q-bosh">
-        <span className="soz-matn"><b>{d.modda_nomi}</b><small>{[d.izoh, d.filial_nomi, !d.faol && "o'chirilgan"].filter(Boolean).join(' · ') || 'har oy'}</small></span>
+        <span className="soz-matn"><b>{serverNomi(d.modda_nomi)}</b><small>{[d.izoh, d.filial_nomi, !d.faol && t("o'chirilgan")].filter(Boolean).join(' · ') || t('har oy')}</small></span>
         <b className="doimiy-summa">{som(d.summa)}</b>
         {d.faol && <span className={`soz-holat ${holat[0]}`}>{holat[1]}</span>}
-        <button type="button" className="havola" aria-expanded={ochiq} onClick={() => setOchiq(!ochiq)}>Tahrirlash</button>
+        <button type="button" className="havola" aria-expanded={ochiq} onClick={() => setOchiq(!ochiq)}>{t('Tahrirlash')}</button>
       </div>
       {ochiq && (
         <div className="soz-tahrir">
           <div className="soz-tugmalar">
-            <SummaInput value={summa} aria-label="Summa" onChange={(e) => setSumma(e.target.value)} />
-            <input value={izoh} maxLength={300} placeholder="Izoh" aria-label="Izoh" onChange={(e) => setIzoh(e.target.value)} />
+            <SummaInput value={summa} aria-label={t('Summa')} onChange={(e) => setSumma(e.target.value)} />
+            <input value={izoh} maxLength={300} placeholder={t('Izoh')} aria-label={t('Izoh')} onChange={(e) => setIzoh(e.target.value)} />
           </div>
           <div className="soz-tugmalar">
             <button className="kichik" disabled={!(Number(summa) > 0) || (Number(summa) === d.summa && izoh === (d.izoh || ''))}
-              onClick={() => bajar(() => doimiyXarajatOzgartir(d.id, { summa: Number(summa), izoh }), 'Doimiy xarajat saqlandi.')}>Saqlash</button>
-            <button className="ikkinchi kichik" onClick={() => bajar(() => doimiyXarajatOzgartir(d.id, { faol: !d.faol }), d.faol ? "O'chirildi." : 'Yoqildi.')}>
+              onClick={() => bajar(() => doimiyXarajatOzgartir(d.id, { summa: Number(summa), izoh }), t('Doimiy xarajat saqlandi.'))}>{t('Saqlash')}</button>
+            <button className="ikkinchi kichik" onClick={() => bajar(() => doimiyXarajatOzgartir(d.id, { faol: !d.faol }), d.faol ? t("O'chirildi.") : t('Yoqildi.'))}>
               {d.faol ? "O'chirish" : 'Yoqish'}
             </button>
           </div>
@@ -324,13 +326,13 @@ function ModdaQator({ m, bajar }) {
   const [nomi, setNomi] = useState(m.nomi)
   return (
     <div className={`tasdiq ${m.faol ? '' : 'bajarilgan'}`}>
-      {!m.faol && <span className="malumot">nofaol</span>}
-      <input value={nomi} maxLength={100} aria-label="Xarajat turi nomi" onChange={(e) => setNomi(e.target.value)} />
+      {!m.faol && <span className="malumot">{t('nofaol')}</span>}
+      <input value={nomi} maxLength={100} aria-label={t('Xarajat turi nomi')} onChange={(e) => setNomi(e.target.value)} />
       <div className="qator">
         <button className="ikkinchi kichik" disabled={!nomi.trim() || nomi.trim() === m.nomi}
-          onClick={() => bajar(() => moddaOzgartir(m.id, { nomi: nomi.trim() }), "Nomi o'zgartirildi.")}>Nomini saqlash</button>
-        <button className="ikkinchi kichik" onClick={() => bajar(() => moddaOzgartir(m.id, { faol: !m.faol }), m.faol ? 'Nofaol qilindi.' : 'Faollashtirildi.')}>
-          {m.faol ? 'Nofaol qilish' : 'Faollashtirish'}
+          onClick={() => bajar(() => moddaOzgartir(m.id, { nomi: nomi.trim() }), t("Nomi o'zgartirildi."))}>{t('Nomini saqlash')}</button>
+        <button className="ikkinchi kichik" onClick={() => bajar(() => moddaOzgartir(m.id, { faol: !m.faol }), m.faol ? t('Nofaol qilindi.') : t('Faollashtirildi.'))}>
+          {m.faol ? t('Nofaol qilish') : t('Faollashtirish')}
         </button>
       </div>
     </div>
@@ -338,10 +340,10 @@ function ModdaQator({ m, bajar }) {
 }
 
 // Majburiy maydonlar « *» bilan; tugma o'chiq bo'lsa ostida nima yetishmayotgani yoziladi (B-29)
-function Forma({ moddalar, onYuborish, doimiy, fil = [], tugma = 'Xarajat kiritish' }) {
+function Forma({ moddalar, onYuborish, doimiy, fil = [], tugma = t('Xarajat kiritish') }) {
   const [f, setF] = useState(() => ({ modda: '', summa: '', izoh: '', sana: iso(new Date()), filial: '' }))
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
-  const yetishmaydi = [!f.modda && 'Xarajat turi', !(Number(f.summa) > 0) && 'Summa'].filter(Boolean)
+  const yetishmaydi = [!f.modda && t('Xarajat turi'), !(Number(f.summa) > 0) && t('Summa')].filter(Boolean)
   const yubor = () => {
     const b = { modda: f.modda, summa: Number(f.summa), izoh: f.izoh }
     if (doimiy) { if (f.filial) b.filial = Number(f.filial) } else b.sana = f.sana
@@ -349,27 +351,27 @@ function Forma({ moddalar, onYuborish, doimiy, fil = [], tugma = 'Xarajat kiriti
   }
   return (
     <div className="stack">
-      <label>Xarajat turi *
-        <select value={f.modda} onChange={set('modda')} aria-label="Xarajat turi">
-          <option value="">Tanlang</option>
-          {moddalar.map((m) => <option key={m.kod} value={m.kod}>{m.nomi}</option>)}
+      <label>{t('Xarajat turi *')}
+        <select value={f.modda} onChange={set('modda')} aria-label={t('Xarajat turi')}>
+          <option value="">{t('Tanlang')}</option>
+          {moddalar.map((m) => <option key={m.kod} value={m.kod}>{serverNomi(m.nomi)}</option>)}
         </select>
       </label>
       <div className="libos-narxlar">
-        <label>Summa, so'm *<SummaInput value={f.summa} onChange={set('summa')} /></label>
-        {!doimiy && <label>Sana<input type="date" value={f.sana} onChange={set('sana')} /></label>}
+        <label>{t("Summa, so'm *")}<SummaInput value={f.summa} onChange={set('summa')} /></label>
+        {!doimiy && <label>{t('Sana')}<input type="date" value={f.sana} onChange={set('sana')} /></label>}
       </div>
       {doimiy && fil.length > 0 && (
-        <label>Filial
+        <label>{t('Filial')}
           <select value={f.filial} onChange={set('filial')}>
-            <option value="">Butun salon uchun (umumiy)</option>
-            {fil.map((x) => <option key={x.id} value={x.id}>Filial: {x.nomi}</option>)}
+            <option value="">{t('Butun salon uchun (umumiy)')}</option>
+            {fil.map((x) => <option key={x.id} value={x.id}>{t('Filial: {f}', { f: x.nomi })}</option>)}
           </select>
         </label>
       )}
-      <label>Izoh<input value={f.izoh} maxLength={300} onChange={set('izoh')} /></label>
+      <label>{t('Izoh')}<input value={f.izoh} maxLength={300} onChange={set('izoh')} /></label>
       <button className={doimiy ? 'ikkinchi' : undefined} disabled={yetishmaydi.length > 0} onClick={yubor}>{tugma}</button>
-      {yetishmaydi.length > 0 && <p className="malumot r2-sabab">To'ldiring: {yetishmaydi.join(', ')}</p>}
+      {yetishmaydi.length > 0 && <p className="malumot r2-sabab">{t("To'ldiring: {nima}", { nima: yetishmaydi.join(', ') })}</p>}
     </div>
   )
 }
@@ -381,13 +383,13 @@ function ModdalarBloki({ moddalar, bajar }) {
   const oz = moddalar.filter((m) => !m.standart)
   return (
     <details className="blok amal">
-      <summary>Xarajat turlari</summary>
+      <summary>{t('Xarajat turlari')}</summary>
       <div className="stack">
-        <p className="malumot">Tayyor turlar: {moddalar.filter((m) => m.standart).map((m) => m.nomi).join(', ')}.</p>
+        <p className="malumot">{t('Tayyor turlar: {r}.', { r: moddalar.filter((m) => m.standart).map((m) => serverNomi(m.nomi)).join(', ') })}</p>
         {oz.map((m) => <ModdaQator key={`${m.kod}-${m.nomi}`} m={m} bajar={bajar} />)}
-        <label>Yangi xarajat turi<input value={nomi} maxLength={100} placeholder="masalan: Gul bezak" onChange={(e) => setNomi(e.target.value)} /></label>
+        <label>{t('Yangi xarajat turi')}<input value={nomi} maxLength={100} placeholder={t('masalan: Gul bezak')} onChange={(e) => setNomi(e.target.value)} /></label>
         <button className="ikkinchi" disabled={!nomi.trim()}
-          onClick={() => bajar(() => moddaQosh({ nomi, togridan: false }), "Xarajat turi qo'shildi.").then((ok) => ok && setNomi(''))}>Qo'shish</button>
+          onClick={() => bajar(() => moddaQosh({ nomi, togridan: false }), t("Xarajat turi qo'shildi.")).then((ok) => ok && setNomi(''))}>{t("Qo'shish")}</button>
       </div>
     </details>
   )

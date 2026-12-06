@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { t } from '../lugat'
 
 // Maydon yoki sarlavha yonidagi «i»: bosilganda qisqa tushuntirish chiqadi. Tashqariga bosilsa, fokus boshqa maydonga
 // o'tsa (Tab) yoki Esc — yopiladi.
@@ -21,7 +22,7 @@ export default function Info({ nom, children }) {
   }, [ochiq])
   return (
     <span className="info" ref={ref}>
-      <button type="button" className="info-tugma" aria-label="Izoh" title={`${nom} haqida`} aria-expanded={ochiq}
+      <button type="button" className="info-tugma" aria-label={t('Izoh')} title={t('{nom} haqida', { nom })} aria-expanded={ochiq}
         onClick={(e) => { e.preventDefault(); setOchiq(!ochiq) }}>i</button>
       {ochiq && <span className="info-matn" role="note" onClick={(e) => e.preventDefault()}>{children}</span>}
     </span>

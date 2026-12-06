@@ -3,6 +3,9 @@
 // to'siqlar nishon atrofini yopadi (bosilmaydi), nishonning o'zi ochiq qoladi. Ilova kodi o'zgarmaydi.
 // Qadam ta'rifi serverdan keladi (backend/apps/akademiya/darslar/asos.py dagi izohga qarang).
 
+import { HAFTA, OYLAR, haftaKuni, oyKunliToliq } from '../components/kalendar/sana'
+import { lugatOl } from '../lugat'
+
 const ID = 'ak-yoritgich'
 const CHET = 6             // nishon atrofidagi bo'sh joy, px
 const TOPILMADI_MS = 4000  // shuncha vaqt nishon ko'rinmasa — o'quvchi qotib qolmasin, panel yo'l ko'rsatadi
@@ -17,21 +20,60 @@ const korinadi = (el) => {
 const faol = (el) => !!el && !el.disabled && el.getAttribute('aria-disabled') !== 'true'
 const tozaMatn = (el) => (el.textContent || '').replace(/\s+/g, ' ').trim()
 
+// Nishon ta'rifi serverdan o'zbekcha keladi (dars fayllari o'zbekcha) — ilova ruscha bo'lsa, ekrandagi matn ruscha:
+// ta'rif ilova lug'atidan tarjima qilinadi. To'liq nom — lug'atdagi kalit; parametrli nom («300 000 so'm qabul qilish») —
+// lug'atdagi andoza bo'yicha; bo'lak (`ichida`, `boshi`) — quyidagi ro'yxatdan. Foydalanuvchi ma'lumoti (ism, artikul) o'zgarmaydi.
+const QISM_RU = {
+  "Filial qo'shildi": 'добавлен', "Qoida qo'shildi": 'добавлен', "katalogga qo'shildi": 'добавлено в каталог',
+  "qo'shildi": 'добавлен', 'katalogga chiqdi': 'добавлено в каталог', "topshirish so'rovini yuborish": 'Отправить запрос на сдачу',
+  'Inkassatsiya yozildi': 'Инкассация записана', 'Xarajat kassadan yozildi': 'Расход записан из кассы',
+  'xarajatni yozish': 'Записать расход', 'chiqarildi': 'удалено', 'ruxsat berildi': 'разрешено', 'saqlandi': 'сохран',
+  'qabul qilish': 'Принять', 'rekvizit': 'реквизит', 'Kunlik jarima': 'Штраф в день', "To'y mavsumi": 'Свадебный сезон',
+  Chilonzor: 'Чиланзар', 'Oq atlas': 'Белый атлас', masalan: 'например',
+}
+const KUN_YORLIQ = /^(\d{1,2})-([a-z]+),$/  // kalendar kuni: «12-dekabr,» → «12 декабря,»
+let andozalar = null
+function andozaTarjima(s, lugat) {
+  andozalar ??= Object.entries(lugat).filter(([k, v]) => typeof v === 'string' && /\{\w+\}/.test(k)).map(([k, v]) => {
+    const nomlar = [...k.matchAll(/\{(\w+)\}/g)].map((m) => m[1])
+    const naqsh = k.split(/\{\w+\}/).map((b) => b.replace(/[.*+?^$()|[\]\\]/g, '\\$&')).join('(.+?)')
+    return [new RegExp(`^${naqsh}$`), nomlar, v]
+  })
+  for (const [r, nomlar, v] of andozalar) {
+    const m = s.match(r)
+    if (m) return v.replace(/\{(\w+)\}/g, (x, n) => { const i = nomlar.indexOf(n); return i >= 0 ? m[i + 1] : x })
+  }
+  return s
+}
+export function ilovaMatni(s) {
+  const lugat = lugatOl()
+  if (!lugat || typeof s !== 'string' || !s) return s
+  const kun = s.match(KUN_YORLIQ)
+  const oy = kun ? OYLAR.findIndex((o) => o.toLowerCase() === kun[2]) : -1
+  if (oy >= 0) return `${kun[1]} ${oyKunliToliq(oy)},`
+  if (typeof lugat[s] === 'string') return lugat[s]
+  const hk = HAFTA.findIndex(([q]) => q === s)  // hafta kuni qisqa nomi: «Sh» → «Сб»
+  if (hk >= 0) return haftaKuni(hk, true)
+  return QISM_RU[s] ?? andozaTarjima(s, lugat)
+}
+
 // Element ta'rifi bo'yicha ekrandagi birinchi ko'rinadigan elementni topadi. Ta'rif ro'yxat bo'lishi mumkin — bir xil
 // amalning turli ekran kengligidagi joylari (masalan, keng ekranda chap menyu, telefonda pastki panel): birinchi topilgani olinadi
-export function top(doc, t, ildiz = doc) {
-  if (!t) return null
-  if (Array.isArray(t)) { for (const x of t) { const el = top(doc, x, ildiz); if (el) return el } return null }
+export function top(doc, tarif, ildiz = doc) {
+  if (!tarif) return null
+  if (Array.isArray(tarif)) { for (const x of tarif) { const el = top(doc, x, ildiz); if (el) return el } return null }
+  const tr = { ...tarif }
+  for (const k of ['matn', 'boshi', 'ichida', 'label', 'placeholder']) if (tr[k] != null) tr[k] = ilovaMatni(tr[k])
   const matn = tozaMatn
   let nomzodlar
-  try { nomzodlar = [...ildiz.querySelectorAll(t.css || 'button, [role=tab], a, input')] } catch { return null }
+  try { nomzodlar = [...ildiz.querySelectorAll(tr.css || 'button, [role=tab], a, input')] } catch { return null }
   return nomzodlar.find((el) => {
-    if (t.matn != null && matn(el) !== t.matn) return false
-    if (t.boshi != null && !matn(el).startsWith(t.boshi)) return false
-    if (t.ichida != null && !matn(el).includes(t.ichida)) return false
-    if (t.label != null && !(el.getAttribute('aria-label') || '').startsWith(t.label)) return false
-    if (t.placeholder != null && !(el.getAttribute('placeholder') || '').includes(t.placeholder)) return false
-    if (t.qiymat != null && String(el.value ?? '') !== t.qiymat) return false  // maydon qiymati (masalan, son tanlagich)
+    if (tr.matn != null && matn(el) !== tr.matn) return false
+    if (tr.boshi != null && !matn(el).startsWith(tr.boshi)) return false
+    if (tr.ichida != null && !matn(el).includes(tr.ichida)) return false
+    if (tr.label != null && !(el.getAttribute('aria-label') || '').startsWith(tr.label)) return false
+    if (tr.placeholder != null && !(el.getAttribute('placeholder') || '').includes(tr.placeholder)) return false
+    if (tr.qiymat != null && String(el.value ?? '') !== tr.qiymat) return false  // maydon qiymati (masalan, son tanlagich)
     return korinadi(el)
   }) || null
 }
@@ -102,8 +144,8 @@ export function yurit(oynaOl, qadam, { onTugadi, onHolat, oldingilar = [] }) {
     if (qaytishEl && qi != null && qaytishEl.contains(e.target)) {  // qaytish qadami bosildi — keyingisiga
       const o = oldingilar[qi]
       if (o.amal !== 'bos') return  // maydon: bosish emas, to'ldirish kutiladi (yozildi)
-      const t = o.ichki ? e.target.closest(o.ichki.css || 'button') : qaytishEl
-      if (t && (!o.ichki || o.ichki.matn == null || tozaMatn(t) === o.ichki.matn)) { otilgan = qi + 1; qi = qi + 1 < oldingilar.length ? qi + 1 : null; qiVaqt = Date.now() }
+      const el = o.ichki ? e.target.closest(o.ichki.css || 'button') : qaytishEl
+      if (el && (!o.ichki || o.ichki.matn == null || tozaMatn(el) === ilovaMatni(o.ichki.matn))) { otilgan = qi + 1; qi = qi + 1 < oldingilar.length ? qi + 1 : null; qiVaqt = Date.now() }
       return
     }
     const d = doc(); if (!d) return
@@ -112,9 +154,9 @@ export function yurit(oynaOl, qadam, { onTugadi, onHolat, oldingilar = [] }) {
     const nishon = top(d, qadam.nishon)
     if (!nishon || !nishon.contains(e.target)) return
     if (qadam.ichki) {  // nishon — maydon; qadam undagi aniq tugma bosilganda tugaydi (qaysi biri — o'quvchi tanlaydi)
-      const t = e.target.closest(qadam.ichki.css || 'button')
-      if (!t || !nishon.contains(t)) return
-      if (qadam.ichki.matn != null && tozaMatn(t) !== qadam.ichki.matn) return
+      const el = e.target.closest(qadam.ichki.css || 'button')
+      if (!el || !nishon.contains(el)) return
+      if (qadam.ichki.matn != null && tozaMatn(el) !== ilovaMatni(qadam.ichki.matn)) return
     }
     if (!qadam.tayyor) setTimeout(bitdi, 350)  // ilova bosishga javob berib ulgursin
   }
@@ -214,7 +256,7 @@ export function yurit(oynaOl, qadam, { onTugadi, onHolat, oldingilar = [] }) {
       // nishon ichidagi aniq tugma bosilishi kerak bo'lsa — o'sha tugma ko'rinsin (katta blokning o'rtasi emas):
       // telefonda zakaz kartasidagi amal tugmasi pastki menyu ostida qolib ketadi
       const ichki = qadam.ichki && !ochish && !qaytish && !muqobil
-        ? [...el.querySelectorAll(qadam.ichki.css || 'button')].find((x) => korinadi(x) && (qadam.ichki.matn == null || tozaMatn(x) === qadam.ichki.matn))
+        ? [...el.querySelectorAll(qadam.ichki.css || 'button')].find((x) => korinadi(x) && (qadam.ichki.matn == null || tozaMatn(x) === ilovaMatni(qadam.ichki.matn)))
         : null
       const kor = ichki || el
       const r = kor.getBoundingClientRect(), oyna = d.defaultView

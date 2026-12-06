@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { mavsumiyOchir, mavsumiyOzgartir, mavsumiyQosh, mavsumiyNarxlar, sanaMatni, xatoMatni } from '../api'
 import Tasdiq from './Tasdiq'
+import { haftaKuni } from './kalendar/sana'
+import { t } from '../lugat'
 
-const KUNLAR = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya']
+const KUNLAR = [0, 1, 2, 3, 4, 5, 6].map((i) => haftaKuni(i, true))
 const BOSH = { nomi: '', foiz: '', boshlanish: '', tugash: '' }
 
 // Mavjud qoidaning nomi, foizi va sanalarini tuzatish (hafta kunlari o'zgarmaydi — buning uchun qoidani qayta yarating).
@@ -12,15 +14,15 @@ function QoidaTahrir({ q, onSaqla }) {
   const tayyor = f.nomi.trim() && Number(f.foiz) > 0 && (!!f.boshlanish === !!f.tugash) && (f.boshlanish || q.hafta_kunlari)
   return (
     <div className="stack soz-tahrir">
-      <label>Nomi<input value={f.nomi} maxLength={100} onChange={set('nomi')} /></label>
-      <label>Ustama, %<input type="number" min="1" max="500" value={f.foiz} onChange={set('foiz')} /></label>
+      <label>{t('Nomi')}<input value={f.nomi} maxLength={100} onChange={set('nomi')} /></label>
+      <label>{t('Ustama, %')}<input type="number" min="1" max="500" value={f.foiz} onChange={set('foiz')} /></label>
       <div className="qator keng">
-        <label>Boshlanish<input type="date" value={f.boshlanish} onChange={set('boshlanish')} /></label>
-        <label>Tugash<input type="date" value={f.tugash} min={f.boshlanish || undefined} onChange={set('tugash')} /></label>
+        <label>{t('Boshlanish')}<input type="date" value={f.boshlanish} onChange={set('boshlanish')} /></label>
+        <label>{t('Tugash')}<input type="date" value={f.tugash} min={f.boshlanish || undefined} onChange={set('tugash')} /></label>
       </div>
       <div className="soz-tugmalar">
         <button type="button" className="kichik" disabled={!tayyor}
-          onClick={() => onSaqla({ nomi: f.nomi.trim(), foiz: f.foiz, boshlanish: f.boshlanish || null, tugash: f.tugash || null })}>Saqlash</button>
+          onClick={() => onSaqla({ nomi: f.nomi.trim(), foiz: f.foiz, boshlanish: f.boshlanish || null, tugash: f.tugash || null })}>{t('Saqlash')}</button>
       </div>
     </div>
   )
@@ -38,17 +40,17 @@ function QoidaQator({ q, bajar, onOlibTashla }) {
             {q.boshlanish && ` · ${sanaMatni(q.boshlanish)} – ${sanaMatni(q.tugash)}`}
             {q.hafta_kunlari && ` · ${q.hafta_kunlari.map((k) => KUNLAR[k]).join(', ')}`}
           </b>
-          <small>{q.faol ? "yoqilgan — mos kunda zakaz narxiga qo'shiladi" : "o'chirilgan — narxga ta'sir qilmaydi"}</small>
+          <small>{q.faol ? t("yoqilgan — mos kunda zakaz narxiga qo'shiladi") : t("o'chirilgan — narxga ta'sir qilmaydi")}</small>
         </span>
         <span className="soz-ong">
-          <button type="button" className="havola" aria-expanded={tahrir} onClick={() => setTahrir(!tahrir)}>Tahrirlash</button>
-          <button type="button" className="havola soz-mute-havola" onClick={() => bajar(() => mavsumiyOzgartir(q.id, { faol: !q.faol }), q.faol ? "Qoida o'chirildi." : 'Qoida yoqildi.')}>
-            {q.faol ? "O'chirish" : 'Yoqish'}
+          <button type="button" className="havola" aria-expanded={tahrir} onClick={() => setTahrir(!tahrir)}>{t('Tahrirlash')}</button>
+          <button type="button" className="havola soz-mute-havola" onClick={() => bajar(() => mavsumiyOzgartir(q.id, { faol: !q.faol }), q.faol ? t("Qoida o'chirildi.") : t('Qoida yoqildi.'))}>
+            {q.faol ? t("O'chirish") : t('Yoqish')}
           </button>
-          <button type="button" className="havola soz-mute-havola" onClick={onOlibTashla}>Olib tashlash</button>
+          <button type="button" className="havola soz-mute-havola" onClick={onOlibTashla}>{t('Olib tashlash')}</button>
         </span>
       </div>
-      {tahrir && <QoidaTahrir q={q} onSaqla={(b) => bajar(() => mavsumiyOzgartir(q.id, b), 'Qoida saqlandi.').then((ok) => ok && setTahrir(false))} />}
+      {tahrir && <QoidaTahrir q={q} onSaqla={(b) => bajar(() => mavsumiyOzgartir(q.id, b), t('Qoida saqlandi.')).then((ok) => ok && setTahrir(false))} />}
     </div>
   )
 }
@@ -77,40 +79,40 @@ export default function MavsumiyNarx() {
   const qosh = () => bajar(() => mavsumiyQosh({
     nomi: f.nomi.trim(), foiz: f.foiz, boshlanish: f.boshlanish || null, tugash: f.tugash || null,
     hafta_kunlari: kunlar.length > 0 ? kunlar : null,
-  }), "Qoida qo'shildi.").then((ok) => { if (ok) { setF(BOSH); setKunlar([]) } })
+  }), t("Qoida qo'shildi.")).then((ok) => { if (ok) { setF(BOSH); setKunlar([]) } })
 
   return (
     <>
       {xabar.matn && <p className={xabar.turi === 'xato' ? 'xato' : 'soz-izoh'}>{xabar.matn}</p>}
-      {qoidalar.length === 0 && <p className="soz-izoh">Qoida yo'q — ustama qo'shilmaydi.</p>}
+      {qoidalar.length === 0 && <p className="soz-izoh">{t("Qoida yo'q — ustama qo'shilmaydi.")}</p>}
       {qoidalar.map((q) => <QoidaQator key={q.id} q={q} bajar={bajar} onOlibTashla={() => setOlibTashla(q)} />)}
       {olibTashla && (
-        <Tasdiq sarlavha={`«${olibTashla.nomi}» qoidasi olib tashlansinmi?`} tugma="Ha, olib tashlash"
-          matn="Qaytarib bo'lmaydi. Vaqtincha to'xtatish uchun «O'chirish» yetarli — qoida saqlanib qoladi."
+        <Tasdiq sarlavha={t('«{nom}» qoidasi olib tashlansinmi?', { nom: olibTashla.nomi })} tugma={t('Ha, olib tashlash')}
+          matn={t("Qaytarib bo'lmaydi. Vaqtincha to'xtatish uchun «O'chirish» yetarli — qoida saqlanib qoladi.")}
           onYop={() => setOlibTashla(null)}
-          onTasdiq={() => { const q = olibTashla; setOlibTashla(null); bajar(() => mavsumiyOchir(q.id), 'Qoida olib tashlandi.') }} />
+          onTasdiq={() => { const q = olibTashla; setOlibTashla(null); bajar(() => mavsumiyOchir(q.id), t('Qoida olib tashlandi.')) }} />
       )}
       <details className="amal soz-qosh-details">
-        <summary>Qoida qo'shish</summary>
+        <summary>{t("Qoida qo'shish")}</summary>
         <div className="stack">
-          <label>Nomi *<input value={f.nomi} maxLength={100} placeholder="masalan: To'y mavsumi" onChange={set('nomi')} /></label>
-          <label>Ustama, % *<input type="number" min="1" max="500" value={f.foiz} onChange={set('foiz')} /></label>
+          <label>{t('Nomi *')}<input value={f.nomi} maxLength={100} placeholder={t("masalan: To'y mavsumi")} onChange={set('nomi')} /></label>
+          <label>{t('Ustama, % *')}<input type="number" min="1" max="500" value={f.foiz} onChange={set('foiz')} /></label>
           <div className="qator keng">
-            <label>Boshlanish<input type="date" value={f.boshlanish} onChange={set('boshlanish')} /></label>
-            <label>Tugash<input type="date" value={f.tugash} min={f.boshlanish || undefined} onChange={set('tugash')} /></label>
+            <label>{t('Boshlanish')}<input type="date" value={f.boshlanish} onChange={set('boshlanish')} /></label>
+            <label>{t('Tugash')}<input type="date" value={f.tugash} min={f.boshlanish || undefined} onChange={set('tugash')} /></label>
           </div>
           <fieldset className="guruh">
-            <legend>Hafta kunlari (belgilanmasa — har kuni)</legend>
+            <legend>{t('Hafta kunlari (belgilanmasa — har kuni)')}</legend>
             <div className="qator kunlar">
               {KUNLAR.map((nom, i) => (
                 <label key={nom}><input type="checkbox" checked={kunlar.includes(i)} onChange={() => kun(i)} />{nom}</label>
               ))}
             </div>
           </fieldset>
-          <p className="malumot">Sanalar bo'sh qolsa, qoida butun yil tanlangan hafta kunlarida ishlaydi. Bir kunga bir nechta qoida to'g'ri kelsa, eng kattasi olinadi.</p>
-          <button disabled={!tayyor} onClick={qosh}>Qo'shish</button>
-          {!tayyor && <p className="malumot r2-sabab">To'ldiring: {[!f.nomi.trim() && 'Nomi', !(Number(f.foiz) > 0) && 'Ustama',
-            !((f.boshlanish && f.tugash) || (!f.boshlanish && !f.tugash && kunlar.length > 0)) && 'ikkala sana yoki hafta kunlari'].filter(Boolean).join(', ')}</p>}
+          <p className="malumot">{t("Sanalar bo'sh qolsa, qoida butun yil tanlangan hafta kunlarida ishlaydi. Bir kunga bir nechta qoida to'g'ri kelsa, eng kattasi olinadi.")}</p>
+          <button disabled={!tayyor} onClick={qosh}>{t("Qo'shish")}</button>
+          {!tayyor && <p className="malumot r2-sabab">{t("To'ldiring: {nima}", { nima: [!f.nomi.trim() && t('Nomi'), !(Number(f.foiz) > 0) && t('Ustama'),
+            !((f.boshlanish && f.tugash) || (!f.boshlanish && !f.tugash && kunlar.length > 0)) && t('ikkala sana yoki hafta kunlari')].filter(Boolean).join(', ') })}</p>}
         </div>
       </details>
     </>

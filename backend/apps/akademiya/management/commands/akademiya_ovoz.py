@@ -12,6 +12,12 @@ Hujjat: https://www.narakeet.com/docs/automating/text-to-speech-api/
     python manage.py akademiya_ovoz --film --qayta       # kirish filmi ovozi (matn Kino.jsx dagi subtitrlardan)
 
 Ega tanlagan ovoz (2026-11-14): Narakeet «Shavkat» — bob voqealari ham, kirish filmi ham shu ovozda.
+Ruscha (`--til ru`, 2026-12-06, ega tasdiqladi): Narakeet «Sergey»; fayllar `bob-<kalit>-ru.mp3`, `kino-N-ru.mp3`.
+Matn — ekrandagi ruscha matn: bob voqeasi `tarjima.satr` dan, film — `frontend/src/lugat/ru.js` dagi subtitrdan.
+Ekranda lotincha qolgan ismlar (Madina, Nodira-opa) ovozga kirillcha yuboriladi — rus ovozi to'g'ri o'qisin.
+
+    python manage.py akademiya_ovoz --til ru --sinov     # ruscha matnlar (hech narsa yubormaydi)
+    python manage.py akademiya_ovoz --til ru --film      # ruscha film ovozi
 ffmpeg o'rnatilgan bo'lsa, fayl 64 kbit/s mono ga ixchamlanadi (sahifa yengil bo'lishi uchun).
 """
 import json
@@ -28,6 +34,38 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.akademiya.darslar import BOBLAR
+from apps.akademiya import tarjima
+
+# ekranda lotincha qoladigan so'zlar — rus ovozi uchun kirillcha (faqat ovozga yuboriladigan matnda)
+OVOZ_SOZ = {'Nodira-opa': 'Нодира-опа', 'Nodira opa': 'Нодира-опа', 'Libosa Academy': 'Либоса Академи', 'Libosa': 'Либоса'}
+_LOT = str.maketrans({'a': 'а', 'b': 'б', 'd': 'д', 'e': 'е', 'f': 'ф', 'g': 'г', 'h': 'х', 'i': 'и', 'j': 'дж', 'k': 'к',
+                      'l': 'л', 'm': 'м', 'n': 'н', 'o': 'о', 'p': 'п', 'q': 'к', 'r': 'р', 's': 'с', 't': 'т', 'u': 'у',
+                      'v': 'в', 'x': 'х', 'y': 'й', 'z': 'з'})
+
+
+def _kirillcha(soz):
+    """Lotincha ism → kirillcha (o'zbekcha o'qilishi): Madina → Мадина, Shohi → Шохи."""
+    s = soz.lower()
+    for a, b in (("o'", 'о'), ("g'", 'г'), ('sh', 'ш'), ('ch', 'ч'), ('ya', 'я'), ('yu', 'ю'), ('yo', 'ё'), ("'", '')):
+        s = s.replace(a, b)
+    s = s.translate(_LOT)
+    return s[:1].upper() + s[1:] if soz[:1].isupper() else s
+
+
+def ovozga(matn):
+    """Ruscha ekran matni → rus ovoziga yuboriladigan matn: lotincha ismlar kirillchada (SMS, PIN kabi qisqartma qoladi)."""
+    for a, b in OVOZ_SOZ.items():
+        matn = matn.replace(a, b)
+    return re.sub(r"[A-Za-z][a-z']+", lambda m: _kirillcha(m.group(0)), matn)
+
+
+def ru_js():
+    """frontend/src/lugat/ru.js dagi oddiy «'uz': 'ru'» qatorlari (film subtitrlari shu yerda)."""
+    manba = (Path(settings.BASE_DIR).parent / 'frontend' / 'src' / 'lugat' / 'ru.js').read_text(encoding='utf-8')
+    jami = {}
+    for m in re.finditer(r"""^\s*(['"])((?:\.|(?!\1).)*)\1:\s*(['"])((?:\.|(?!\3).)*)\3,\s*$""", manba, re.M):
+        jami[m.group(2).replace("\'", "'")] = m.group(4).replace("\'", "'")
+    return jami
 
 MANZIL = 'https://api.narakeet.com/text-to-speech/mp3'
 MAKS_BAYT = 1024  # qisqa matn API chegarasi
@@ -73,7 +111,8 @@ class Command(BaseCommand):
     help = "Akademiya bob voqealari uchun ovoz yaratadi (Narakeet)."
 
     def add_arguments(self, p):
-        p.add_argument('--ovoz', default='shavkat', help="Narakeet ovozi (o'zbekcha: shavkat, zulfiya, dilnoza, odina, gulnora)")
+        p.add_argument('--til', choices=['uz', 'ru'], default='uz', help="Ovoz tili: ru — ruscha matn, fayl nomi «-ru» bilan")
+        p.add_argument('--ovoz', help="Narakeet ovozi (standart: uz — shavkat, ru — sergey)")
         p.add_argument('--film', action='store_true', help="Bob voqealari o'rniga kirish filmi matnlari (kino-N.mp3)")
         p.add_argument('--tezlik', default='1', help="O'qish tezligi, masalan 0.95 yoki 1.1")
         p.add_argument('--bob', action='append', help="Faqat shu bob(lar) kaliti; ko'rsatilmasa — hammasi")
@@ -89,12 +128,23 @@ class Command(BaseCommand):
         if o['film']:
             # film matnlari bitta joyda — subtitr sifatida Kino.jsx da; ovoz o'sha matndan yoziladi
             manba = (Path(settings.BASE_DIR).parent / 'frontend' / 'src' / 'akademiya' / 'Kino.jsx').read_text(encoding='utf-8')
-            matnlar = re.findall(r'matn: "([^"]+)"', manba)  # sahna matnlari qo'shtirnoqda, ichida qo'shtirnoq yo'q
+            matnlar = re.findall(r'matn: (?:t\()?"([^"]+)"', manba)  # sahna matnlari qo'shtirnoqda (t("…") ichida)
             if not matnlar:
                 raise CommandError("Kino.jsx dan film matnlari topilmadi.")
             hammasi = [(f'kino-{n}', m) for n, m in enumerate(matnlar, 1)]
         else:
             hammasi = [(f'bob-{kalit_}', voqea) for kalit_, _n, _s, _i, voqea, _k in BOBLAR if not o['bob'] or kalit_ in o['bob']]
+        ru = o['til'] == 'ru'
+        o['ovoz'] = o['ovoz'] or ('sergey' if ru else 'shavkat')
+        if ru:
+            lugat = ru_js() if o['film'] else None
+            yangi = []
+            for nom, m in hammasi:
+                tr = lugat.get(m) if o['film'] else tarjima.satr(m)
+                if not tr or tr == m:
+                    raise CommandError(f"{nom}: ruscha matn topilmadi — avval tarjima qiling: {m[:60]}")
+                yangi.append((f'{nom}-ru', ovozga(tr)))
+            hammasi = yangi
         ishlar = [(nom, m) for nom, m in hammasi if o['qayta'] or not (papka / f'{nom}.mp3').exists()]
         if not ishlar:
             self.stdout.write("Hammasining ovozi bor. Qayta yozish uchun --qayta.")

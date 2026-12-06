@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { xatoMatni } from '../api'
+import { t } from '../lugat'
 
 const W = 800
 const H = 1200
@@ -22,7 +23,7 @@ const rasmYukla = (src, cors) => new Promise((hal, rad) => {
   const img = new Image()
   if (cors) img.crossOrigin = 'anonymous'
   img.onload = () => hal(img)
-  img.onerror = () => rad(new Error('Rasmni yuklab bo\'lmadi.'))
+  img.onerror = () => rad(new Error(t("Rasmni yuklab bo'lmadi.")))
   img.src = src
 })
 
@@ -74,7 +75,7 @@ export default function Manekin({ sarlavha, faylNomi = 'manekin', qatlamlar, onY
         if (ozgarganlar[i]) await qatlamlar[i].saqla({ x: h[i].x, y: h[i].y, kattalik: h[i].k })
       }
       setAsl(h)
-      setXabar({ turi: 'ok', matn: 'Joylashuv saqlandi — keyingi safar shu holatda ochiladi.' })
+      setXabar({ turi: 'ok', matn: t('Joylashuv saqlandi — keyingi safar shu holatda ochiladi.') })
       onSaqlandi?.(h.map((v, i) => ({ kalit: qatlamlar[i].kalit, x: v.x, y: v.y, kattalik: v.k })))
     } catch (e) { setXabar({ turi: 'xato', matn: xatoMatni(e) }) }
   }
@@ -106,19 +107,19 @@ export default function Manekin({ sarlavha, faylNomi = 'manekin', qatlamlar, onY
         a.download = nom
         a.click()
         URL.revokeObjectURL(a.href)
-        setXabar({ turi: 'ok', matn: 'Rasm yuklab olindi — mijozga Telegram orqali yuborishingiz mumkin.' })
+        setXabar({ turi: 'ok', matn: t('Rasm yuklab olindi — mijozga Telegram orqali yuborishingiz mumkin.') })
       }
     } catch (e) {
-      if (e?.name !== 'AbortError') setXabar({ turi: 'xato', matn: e.message || "Rasmni tayyorlab bo'lmadi." })
+      if (e?.name !== 'AbortError') setXabar({ turi: 'xato', matn: e.message || t("Rasmni tayyorlab bo'lmadi.") })
     }
   }
 
   return (
-    <div className="manekin-oyna" role="dialog" aria-label={`${sarlavha} — manekinda`}>
+    <div className="manekin-oyna" role="dialog" aria-label={t('{s} — manekinda', { s: sarlavha })}>
       <div className="manekin-ichki stack">
         <div className="qator manekin-sarlavha">
           <b>{sarlavha}</b>
-          <button type="button" className="ikkinchi kichik" onClick={onYopish}>Yopish</button>
+          <button type="button" className="ikkinchi kichik" onClick={onYopish}>{t('Yopish')}</button>
         </div>
         <div ref={sahna} className="manekin-sahna suriladi" style={{ backgroundImage: `url("${MANEKIN_URL}")` }}
           onPointerDown={bosildi} onPointerMove={surildi} onPointerUp={qoyildi} onPointerCancel={qoyildi} onWheel={gildirak}>
@@ -128,7 +129,7 @@ export default function Manekin({ sarlavha, faylNomi = 'manekin', qatlamlar, onY
           ))}
         </div>
         {qatlamlar.length > 1 && (
-          <div className="qator manekin-qatlamlar" role="group" aria-label="Suriladigan qatlam">
+          <div className="qator manekin-qatlamlar" role="group" aria-label={t('Suriladigan qatlam')}>
             {qatlamlar.map((q, i) => (
               <button key={q.kalit} type="button" className={`kichik ${i === faol ? '' : 'ikkinchi'}`} aria-pressed={i === faol} onClick={() => setFaol(i)}>
                 {q.nomi}{ozgarganlar[i] ? ' •' : ''}
@@ -136,17 +137,19 @@ export default function Manekin({ sarlavha, faylNomi = 'manekin', qatlamlar, onY
             ))}
           </div>
         )}
-        <label>Kattalik ({qatlamlar[faol].nomi}): {Math.round(h[faol].k * 100)}%
+        <label>{t('Kattalik')} ({qatlamlar[faol].nomi}): {Math.round(h[faol].k * 100)}%
           <input type="range" min={MIN} max={MAKS} step="0.01" value={h[faol].k} onChange={(e) => yangila((s) => ({ ...s, k: Number(e.target.value) }))} />
         </label>
         <p className="malumot">
-          {qatlamlar.length > 1 ? 'Qatlamni tanlang, so\'ng ' : ''}barmoq yoki sichqoncha bilan suring; ikki barmoq yoki g'ildirak bilan kattalashtiring.
+          {qatlamlar.length > 1
+            ? t("Qatlamni tanlang, so'ng barmoq yoki sichqoncha bilan suring; ikki barmoq yoki g'ildirak bilan kattalashtiring.")
+            : t("Barmoq yoki sichqoncha bilan suring; ikki barmoq yoki g'ildirak bilan kattalashtiring.")}
         </p>
         {xabar.matn && <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`}>{xabar.matn}</p>}
         <div className="qator">
-          <button type="button" disabled={!ozgarganlar.some(Boolean)} onClick={saqla}>Joylashuvni saqlash</button>
-          <button type="button" className="ikkinchi" onClick={() => yangila(() => qatlamlar[faol].standart || { x: 0, y: 0, k: 1 })}>Standart holat</button>
-          <button type="button" className="ikkinchi" onClick={rasmga}>Rasmni saqlash / yuborish</button>
+          <button type="button" disabled={!ozgarganlar.some(Boolean)} onClick={saqla}>{t('Joylashuvni saqlash')}</button>
+          <button type="button" className="ikkinchi" onClick={() => yangila(() => qatlamlar[faol].standart || { x: 0, y: 0, k: 1 })}>{t('Standart holat')}</button>
+          <button type="button" className="ikkinchi" onClick={rasmga}>{t('Rasmni saqlash / yuborish')}</button>
         </div>
       </div>
     </div>

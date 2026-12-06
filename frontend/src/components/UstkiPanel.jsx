@@ -7,6 +7,7 @@ import NavIkona from './NavIkona'
 import TelegramBlok from './TelegramBlok'
 import XodimMenyu from './XodimMenyu'
 import { t } from '../lugat'
+import { serverNomi } from '../nomlar'
 
 const OYLAR = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr']
 const bugunMatn = () => { const d = new Date(); return `${d.getDate()} ${t(OYLAR[d.getMonth()])}, ${d.getFullYear()}` }  // ruschada qaratqich: «6 декабря» (lugat: dinamik — oylar ru.js DINAMIK da)
@@ -107,7 +108,7 @@ export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, 
               <div className="progress" aria-hidden="true"><i style={{ '--foiz': `${(sozlash.bajarilgan / sozlash.jami) * 100}%` }} /></div>
               {sozlash.qolgan.map((q) => (
                 <button key={q.kalit} type="button" className="xabar-qadam" onClick={() => { setOchiq(null); sozlash.onQadam(q.bolim) }}>
-                  <NavIkona nom="doira" className="tugma-ikon" />{q.nomi}
+                  <NavIkona nom="doira" className="tugma-ikon" />{serverNomi(q.nomi)}
                 </button>
               ))}
             </div>

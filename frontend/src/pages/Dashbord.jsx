@@ -3,7 +3,8 @@ import { Belgi, Bosqichlar, Filiallar, Kpi as DmKpi, KartaSarlavha, LiboslarHola
 import TushumChizigi from '../components/TushumChizigi'
 import { BoshAsbob, BoshNomAmal } from '../components/BoshJoy'
 import { dashbord, dashbordPanel, filiallar, som, xatoMatni, zakazlarSahifa } from '../api'
-import { OYLAR, isoOch } from '../components/kalendar/sana'
+import { isoOch, oyKunli, oyQisqa } from '../components/kalendar/sana'
+import { t, tn } from '../lugat'
 
 // KPI va savol belgilari — ixcham stroke SVG (Lucide uslubi), yangi bog'liqlik talab qilmaydi.
 const BELGILAR = {
@@ -26,20 +27,20 @@ const Ikona = ({ nom, className = 'kpi-ikon' }) => (
 const GRAFIK_RANG = '#F3BF70'  // shisha uslubi: yorqin tilla (to'q shisha ustida kontrast yetarli)
 const DAVRLAR = [7, 30, 90, 365]
 // egasining savollari kartalarida: 1 mln dan boshlab qisqa («4 mln so'm») — «4 000 000 so'…» tor kartada qirqilardi
-const qisqaSumma = (n) => (Math.abs(n) >= 1e6 ? `${(n / 1e6).toLocaleString('uz-UZ', { maximumFractionDigits: 1 })} mln so'm` : som(n))
+const qisqaSumma = (n) => (Math.abs(n) >= 1e6 ? `${(n / 1e6).toLocaleString('uz-UZ', { maximumFractionDigits: 1 })} ${t('mln')} ${t("so'm")}` : som(n))
 // karta qiymati: «so'm» alohida — planshetda to'rt karta bir qatorda turganda (karta 200 px dan tor) yashirinadi:
 // «148.6 mln», yuqoridagi KPI'dagi «50 mln» kabi (CSS `.sav-birlik`)
-const qisqaSummaQiymat = (n) => <>{qisqaSumma(n).replace(/ so'm$/, '')}<span className="sav-birlik"> so'm</span></>
+const qisqaSummaQiymat = (n) => <>{qisqaSumma(n).replace(` ${t("so'm")}`, '')}<span className="sav-birlik"> {t("so'm")}</span></>
 // «1–9 noy» (bir oy ichida) yoki «28 okt – 3 noy»
-const davrQisqa = (dan, gacha) => { const a = isoOch(dan), b = isoOch(gacha); return a.m === b.m ? `${a.d}–${b.d} ${OYLAR[b.m].slice(0, 3).toLowerCase()}` : `${qisqaSana(dan)} – ${qisqaSana(gacha)}` }
-const qisqaSana = (iso) => { const s = isoOch(iso); return `${s.d} ${OYLAR[s.m].slice(0, 3).toLowerCase()}` }
+const davrQisqa = (dan, gacha) => { const a = isoOch(dan), b = isoOch(gacha); return a.m === b.m ? `${a.d}–${b.d} ${oyKunli(b.m)}` : `${qisqaSana(dan)} – ${qisqaSana(gacha)}` }
+const qisqaSana = (iso) => { const s = isoOch(iso); return `${s.d} ${oyKunli(s.m)}` }
 
 // Taqqoslash belgisi: oldingi teng davrga nisbatan. Oldingi davr 0 bo'lsa foiz ma'nosiz — «yangi».
 function Trend({ foiz, oldingi }) {
-  if (foiz == null) return oldingi === 0 ? <span className="trend-pill">yangi</span> : null
+  if (foiz == null) return oldingi === 0 ? <span className="trend-pill">{t('yangi')}</span> : null
   const tur = foiz > 0 ? 'osish' : foiz < 0 ? 'tushish' : ''
   return (
-    <span className={`trend-pill ${tur}`} title="Oldingi xuddi shuncha kunga nisbatan">
+    <span className={`trend-pill ${tur}`} title={t('Oldingi xuddi shuncha kunga nisbatan')}>
       {foiz > 0 ? '↑' : foiz < 0 ? '↓' : '='} {Math.abs(foiz)}%
     </span>
   )
@@ -58,8 +59,8 @@ function useSanoq(qiymat) {
     boshlandi.current = true
     const t0 = performance.now(), dav = 900
     let id
-    const qadam = (t) => {
-      const k = Math.min(1, (t - t0) / dav)
+    const qadam = (vaqt) => {
+      const k = Math.min(1, (vaqt - t0) / dav)
       setV(Math.round(qiymat * (1 - (1 - k) ** 3)))
       if (k < 1) id = requestAnimationFrame(qadam)
     }
@@ -91,29 +92,31 @@ function EgasiSavollari({ d }) {
   const foyda = d.shu_oy.taxminiy_sof_foyda
   const oldF = d.oldingi_oy_foyda
   const foyz = oldF ? Math.round(((foyda - oldF) * 100) / Math.abs(oldF)) : null
-  const t = d.tasdiq_kutmoqda
-  const qarorlar = t.chegirmalar + t.xarajatlar + t.liboslar + t.otkazmalar
-  const qarorIzoh = [t.chegirmalar && `${t.chegirmalar} ta chegirma so'rovi`, t.xarajatlar && `${t.xarajatlar} ta xarajat`,
-    t.liboslar && `${t.liboslar} ta yangi libos`, t.otkazmalar && `${t.otkazmalar} ta o'tkazma`].filter(Boolean).join(', ')
+  const tk = d.tasdiq_kutmoqda
+  const qarorlar = tk.chegirmalar + tk.xarajatlar + tk.liboslar + tk.otkazmalar
+  const qarorIzoh = [tk.chegirmalar && tn(tk.chegirmalar, "{n} ta chegirma so'rovi"), tk.xarajatlar && tn(tk.xarajatlar, '{n} ta xarajat'),
+    tk.liboslar && tn(tk.liboslar, '{n} ta yangi libos'), tk.otkazmalar && tn(tk.otkazmalar, "{n} ta o'tkazma")].filter(Boolean).join(', ')
   return (
-    <section className="dash-kpi" aria-label="Egasining savollari">
-      <Kpi ikon="tushum" rang="tilla" nom="Bu oy qancha ishladim" qiymat={<SanabChiq n={foyda} f={qisqaSummaQiymat} />}
+    <section className="dash-kpi" aria-label={t('Egasining savollari')}>
+      <Kpi ikon="tushum" rang="tilla" nom={t('Bu oy qancha ishladim')} qiymat={<SanabChiq n={foyda} f={qisqaSummaQiymat} />}
         trend={foyz != null ? <Trend foiz={foyz} oldingi={oldF} /> : null}
-        izoh={oldF != null ? `o'tgan oy: ${qisqaSumma(oldF)}` : 'sof foyda, kassa usulida'}
-        title={`Shu oydagi sof foyda: ${som(foyda)}${oldF != null ? `; o'tgan oyning shu kunlarigacha: ${som(oldF)}` : ''}. Kassa usuli: kirgan pul minus xarajat va bonus — batafsili Hisobotlar → «Oylik foyda».`} />
+        izoh={oldF != null ? t("o'tgan oy: {s}", { s: qisqaSumma(oldF) }) : t('sof foyda, kassa usulida')}
+        title={oldF != null
+          ? t("Shu oydagi sof foyda: {s}; o'tgan oyning shu kunlarigacha: {o}. Kassa usuli: kirgan pul minus xarajat va bonus — batafsili Hisobotlar → «Oylik foyda».", { s: som(foyda), o: som(oldF) })
+          : t('Shu oydagi sof foyda: {s}. Kassa usuli: kirgan pul minus xarajat va bonus — batafsili Hisobotlar → «Oylik foyda».', { s: som(foyda) })} />
       {n && (
-        <Kpi ikon="qalqon" rang={n.kamomad ? 'qizil' : 'yashil'} nom="Kassada kamomad" qiymat={n.kamomad ? qisqaSummaQiymat(n.kamomad) : "Yo'q"}
-          trend={<span className={`trend-pill ${n.kamomad ? 'tushish' : 'osish'}`}>{n.kun} kun</span>}
-          izoh={n.kamomad_xodimlar.length ? n.kamomad_xodimlar.map((x) => `${x.ism} ${som(x.summa)}`).join(', ') : `oxirgi ${n.kun} kunda farq yo'q`}
-          title={`Oxirgi ${n.kun} kunda xodimlar pulni topshirganda yoki smenani yopganda kam chiqqan naqd. Batafsil: Hisobotlar → «Kunlik kassa».`} />
+        <Kpi ikon="qalqon" rang={n.kamomad ? 'qizil' : 'yashil'} nom={t('Kassada kamomad')} qiymat={n.kamomad ? qisqaSummaQiymat(n.kamomad) : t("Yo'q")}
+          trend={<span className={`trend-pill ${n.kamomad ? 'tushish' : 'osish'}`}>{tn(n.kun, '{n} kun')}</span>}
+          izoh={n.kamomad_xodimlar.length ? n.kamomad_xodimlar.map((x) => `${x.ism} ${som(x.summa)}`).join(', ') : tn(n.kun, "oxirgi {n} kunda farq yo'q")}
+          title={tn(n.kun, 'Oxirgi {n} kunda xodimlar pulni topshirganda yoki smenani yopganda kam chiqqan naqd. Batafsil: Hisobotlar → «Kunlik kassa».')} />
       )}
-      <Kpi ikon="diqqat" rang="sariq" nom="Xodimlar nazorati" qiymat={qarorlar ? `${qarorlar} ta qaror` : "Qaror yo'q"}
-        trend={qarorlar ? <span className="trend-pill yangi">yangi</span> : null}
-        izoh={qarorIzoh || 'tasdiq kutayotgan narsa yo\'q'}
-        title="Rahbar qarori kerak: chegirma so'rovlari, xarajatlar, yangi liboslar, o'tkazmalar — qo'ng'iroqcha menyusida hal qilinadi." />
-      <Kpi ikon="mijoz" rang="qizil" nom="Qarzdorlar" qiymat={d.qarz.jami ? qisqaSummaQiymat(d.qarz.jami) : "Yo'q"}
-        izoh={d.qarz.soni ? `${d.qarz.soni} mijoz · ${d.qarz.eng_eski_kun} kun` : "qarz yo'q"}
-        title="Libos qaytarilgandan keyin to'lanmagan jarima va zarar (Umumiy hisobot → qarzdorlar)." />
+      <Kpi ikon="diqqat" rang="sariq" nom={t('Xodimlar nazorati')} qiymat={qarorlar ? tn(qarorlar, '{n} ta qaror') : t("Qaror yo'q")}
+        trend={qarorlar ? <span className="trend-pill yangi">{t('yangi')}</span> : null}
+        izoh={qarorIzoh || t("tasdiq kutayotgan narsa yo'q")}
+        title={t("Rahbar qarori kerak: chegirma so'rovlari, xarajatlar, yangi liboslar, o'tkazmalar — qo'ng'iroqcha menyusida hal qilinadi.")} />
+      <Kpi ikon="mijoz" rang="qizil" nom={t('Qarzdorlar')} qiymat={d.qarz.jami ? qisqaSummaQiymat(d.qarz.jami) : t("Yo'q")}
+        izoh={d.qarz.soni ? `${tn(d.qarz.soni, '{n} mijoz')} · ${tn(d.qarz.eng_eski_kun, '{n} kun')}` : t("qarz yo'q")}
+        title={t("Libos qaytarilgandan keyin to'lanmagan jarima va zarar (Umumiy hisobot → qarzdorlar).")} />
     </section>
   )
 }
@@ -133,16 +136,16 @@ function DiqqatTalab({ n, yaqin = [], onZakaz, onBolim }) {
   }, [])
   const bugun = new Date(new Date(hozir).toDateString()).getTime()
   const qatorlar = q ? [
-    ...q.kech.map((z) => ({ id: z.id, nom: z.mijoz, izoh: `#${z.raqam} · ${z.liboslar[0] || 'libos'} kechikdi`, tur: 'qarz',
-      belgi: `${Math.max(1, Math.round((bugun - new Date(z.qaytarish).getTime()) / 86400000))} kun` })),
+    ...q.kech.map((z) => ({ id: z.id, nom: z.mijoz, izoh: `#${z.raqam} · ${z.liboslar[0] || t('libos')} · ${t('kechikdi')}`, tur: 'qarz',
+      belgi: tn(Math.max(1, Math.round((bugun - new Date(z.qaytarish).getTime()) / 86400000)), '{n} kun') })),
     // olib ketish kuni o'tgan, mijoz kelmagan bron (libos band turibdi) — mijoz bilan gaplashib, berish yoki bekor qilish
-    ...q.olinmagan.map((z) => ({ id: z.id, nom: z.mijoz, izoh: `#${z.raqam} · ${z.liboslar[0] || 'libos'} · olib ketilmadi`, tur: 'qarz',
-      belgi: `${Math.max(1, Math.round((bugun - new Date(z.olib_ketish).getTime()) / 86400000))} kun` })),
+    ...q.olinmagan.map((z) => ({ id: z.id, nom: z.mijoz, izoh: `#${z.raqam} · ${z.liboslar[0] || t('libos')} · ${t('olib ketilmadi')}`, tur: 'qarz',
+      belgi: tn(Math.max(1, Math.round((bugun - new Date(z.olib_ketish).getTime()) / 86400000)), '{n} kun') })),
     ...q.vaqt.map((z) => {
       const soat = Math.max(1, Math.ceil((new Date(z.bron_muddati).getTime() - hozir) / 3600000))
-      return { id: z.id, nom: z.mijoz, izoh: `#${z.raqam} · ${z.liboslar[0] || 'libos'} · avans yo'q`, tur: 'vaqt', belgi: soat < 48 ? `${soat} soat` : `${Math.round(soat / 24)} kun` }
+      return { id: z.id, nom: z.mijoz, izoh: `#${z.raqam} · ${z.liboslar[0] || t('libos')} · ${t("avans yo'q")}`, tur: 'vaqt', belgi: soat < 48 ? tn(soat, '{n} soat') : tn(Math.round(soat / 24), '{n} kun') }
     }),
-    ...(n?.otkazmalar ? [{ kalit: 'otkazma', nom: "O'tkazma tasdig'i", izoh: `${n.otkazmalar} ta to'lov «keldimi?» kutmoqda`, tur: 'kok', belgi: 'kassa', bolim: 'kassa' }] : []),
+    ...(n?.otkazmalar ? [{ kalit: 'otkazma', nom: t("O'tkazma tasdig'i"), izoh: tn(n.otkazmalar, "{n} ta to'lov «keldimi?» kutmoqda"), tur: 'kok', belgi: t('kassa'), bolim: 'kassa' }] : []),
   ].slice(0, 4) : []
   const band = new Set(qatorlar.map((x) => x.id))
   // «Oldinda»: yaqin olib ketishlar (bronlar) va qaytishlar (mijozdagi liboslar) — sanasi bo'yicha, eng yaqini birinchi
@@ -155,20 +158,20 @@ function DiqqatTalab({ n, yaqin = [], onZakaz, onBolim }) {
     .slice(0, Math.max(0, 4 - qatorlar.length)) : []
   const qachon = (iso) => {
     const k = Math.round((new Date(iso).setHours(0, 0, 0, 0) - bugun) / 86400000)
-    return k <= 0 ? 'bugun' : k === 1 ? 'ertaga' : `${k} kundan keyin`
+    return k <= 0 ? t('bugun') : k === 1 ? t('ertaga') : tn(k, '{n} kundan keyin')
   }
   return (
-    <section className="blok dash-karta dash-bronlar dash-diqqat" aria-label="Diqqat talab">
-      <KartaBosh nom="Diqqat talab" ikon="diqqat">
-        <button type="button" className="havola" onClick={() => onBolim?.('zakazlar')}>Barchasi →</button>
+    <section className="blok dash-karta dash-bronlar dash-diqqat" aria-label={t('Diqqat talab')}>
+      <KartaBosh nom={t('Diqqat talab')} ikon="diqqat">
+        <button type="button" className="havola" onClick={() => onBolim?.('zakazlar')}>{t('Barchasi')} →</button>
       </KartaBosh>
       {q && qatorlar.length === 0 && (oldinda.length > 0
-        ? <p className="dash-joyida"><Ikona nom="qalqon" className="dash-joyida-ikon" />Hammasi joyida — kechikkan va olib ketilmagan zakaz yo'q</p>
+        ? <p className="dash-joyida"><Ikona nom="qalqon" className="dash-joyida-ikon" />{t("Hammasi joyida — kechikkan va olib ketilmagan zakaz yo'q")}</p>
         : (
           <div className="dash-bosh-holat">
             <span className="dash-bosh-belgi" aria-hidden="true"><Ikona nom="qalqon" /></span>
-            <b>Hammasi joyida</b>
-            <small>Kechikkan va olib ketilmagan zakaz ham, bo'shab qoladigan bron ham yo'q.</small>
+            <b>{t('Hammasi joyida')}</b>
+            <small>{t("Kechikkan va olib ketilmagan zakaz ham, bo'shab qoladigan bron ham yo'q.")}</small>
           </div>
         ))}
       {qatorlar.length > 0 && (
@@ -187,13 +190,13 @@ function DiqqatTalab({ n, yaqin = [], onZakaz, onBolim }) {
       {/* muammo kam bo'lsa bo'sh joyda — yaqin olib ketish va qaytishlar (karta qo'shnilari bilan bir balandlikda, ichi bo'sh qolmasin) */}
       {oldinda.length > 0 && (
         <>
-          <h4 className="dash-ichki-sarlavha">Oldinda</h4>
+          <h4 className="dash-ichki-sarlavha">{t('Oldinda')}</h4>
           <ul className="dash-bron-royxat">
             {oldinda.map((z) => (
               <li key={z.id}>
                 <button type="button" onClick={() => onZakaz?.(z.id)}>
                   <span className="dash-avatar" aria-hidden="true">{bosHarflar(z.mijoz)}</span>
-                  <span className="dash-bron-matn"><b>{z.mijoz}</b><small>#{z.raqam} · {z.libos || 'libos'} · {z.tur === 'olib' ? 'olib ketadi' : 'qaytaradi'} {qisqaSana(z.sana)}</small></span>
+                  <span className="dash-bron-matn"><b>{z.mijoz}</b><small>#{z.raqam} · {z.libos || t('libos')} · {z.tur === 'olib' ? t('olib ketadi {sana}', { sana: qisqaSana(z.sana) }) : t('qaytaradi {sana}', { sana: qisqaSana(z.sana) })}</small></span>
                   <span className="dash-bron-ong"><span className={`holat-pill ${z.tur === 'olib' ? 'bron' : 'berildi'}`}>{qachon(z.sana)}</span></span>
                 </button>
               </li>
@@ -209,8 +212,11 @@ function DiqqatTalab({ n, yaqin = [], onZakaz, onBolim }) {
 function Sanoq({ s }) {
   const muammo = !!s && (s.yoq > 0 || s.ortiqcha > 0)
   return (
-    <p className={`dash-sanoq${muammo ? ' muammo' : ''}`} title="Oxirgi libos sanog'i: javonda bo'lishi kerak, lekin topilmagan liboslar. Liboslar → «Sanoq».">
-      {!s ? 'Sanoq: hali sanalmagan' : `Oxirgi sanoq ${s.kun_oldin ? `${s.kun_oldin} kun oldin` : 'bugun'}: ${s.yoq ? `${s.yoq} ta yo'q` : 'hammasi joyida'}${s.ortiqcha ? `, ${s.ortiqcha} ta qaytgani kiritilmagan` : ''}`}
+    <p className={`dash-sanoq${muammo ? ' muammo' : ''}`} title={t("Oxirgi libos sanog'i: javonda bo'lishi kerak, lekin topilmagan liboslar. Liboslar → «Sanoq».")}>
+      {!s ? t('Sanoq: hali sanalmagan') : t('Oxirgi sanoq {qachon}: {natija}', {
+        qachon: s.kun_oldin ? tn(s.kun_oldin, '{n} kun oldin') : t('bugun'),
+        natija: (s.yoq ? tn(s.yoq, "{n} ta yo'q") : t('hammasi joyida')) + (s.ortiqcha ? `, ${tn(s.ortiqcha, '{n} ta qaytgani kiritilmagan')}` : ''),
+      })}
     </p>
   )
 }
@@ -219,18 +225,18 @@ function Sanoq({ s }) {
 function XodimlarKassasi({ royxat, davr }) {
   const eng = Math.max(1, ...royxat.map((x) => x.summa))
   return (
-    <section className="blok dash-karta dash-xodimlar" aria-label="Xodimlar">
-      <KartaBosh nom="Xodimlar" ikon="mijoz"><span className="malumot">kassaga · {davr}</span></KartaBosh>
+    <section className="blok dash-karta dash-xodimlar" aria-label={t('Xodimlar')}>
+      <KartaBosh nom={t('Xodimlar')} ikon="mijoz"><span className="malumot">{t('kassaga')} · {davr}</span></KartaBosh>
       {royxat.length === 0 ? (
         <div className="dash-bosh-holat">
           <span className="dash-bosh-belgi" aria-hidden="true"><Ikona nom="kassa" /></span>
-          <small>Bu davrda kassaga pul qabul qilinmagan.</small>
+          <small>{t('Bu davrda kassaga pul qabul qilinmagan.')}</small>
         </div>
       ) : (
         <ul className="dash-xodim-royxat">
           {royxat.map((x) => (
             <li key={x.ism}>
-              <span>{x.ism}{x.soni ? <small> · {x.soni} ta to'lov</small> : null}</span><b>{som(x.summa)}</b>
+              <span>{x.ism}{x.soni ? <small> · {tn(x.soni, "{n} ta to'lov")}</small> : null}</span><b>{som(x.summa)}</b>
               <span className="dash-xodim-chiziq" aria-hidden="true"><span style={{ width: `${Math.round((x.summa * 100) / eng)}%` }} /></span>
             </li>
           ))}
@@ -238,7 +244,7 @@ function XodimlarKassasi({ royxat, davr }) {
       )}
       {/* jami — kartaning pastida: xodim bitta bo'lsa ham karta tepadan pastgacha to'ladi */}
       {royxat.length > 0 && (
-        <p className="dash-xodim-jami"><span>Jami kassaga</span><b>{som(royxat.reduce((a, x) => a + x.summa, 0))}</b></p>
+        <p className="dash-xodim-jami"><span>{t('Jami kassaga')}</span><b>{som(royxat.reduce((a, x) => a + x.summa, 0))}</b></p>
       )}
     </section>
   )
@@ -284,7 +290,7 @@ function Surish({ className, nom, tor, children }) {
   return (
     <>
       <div ref={ref} className={`dm-surish ${className}`} onScroll={tor ? surildi : undefined}
-        {...(tor ? { role: 'region', 'aria-label': `${nom} — yonga suring`, tabIndex: 0 } : {})}>
+        {...(tor ? { role: 'region', 'aria-label': t('{nom} — yonga suring', { nom }), tabIndex: 0 } : {})}>
         {children}
       </div>
       {tor && soni > 1 && (
@@ -297,12 +303,11 @@ function Surish({ className, nom, tor, children }) {
 }
 
 
-const DAVR_NOMI = { 7: 'Hafta', 30: 'Oy', 90: 'Chorak', 365: 'Yil' }
-const OY_QISQA = ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyun', 'Iyul', 'Avg', 'Sen', 'Okt', 'Noy', 'Dek']
-const oyYorligi = (iso) => OY_QISQA[isoOch(iso).m]
+const DAVR_NOMI = { 7: t('Hafta'), 30: t('Oy'), 90: t('Chorak'), 365: t('Yil') }
+const oyYorligi = (iso) => oyQisqa(isoOch(iso).m)
 // «3 noy – 2 dek»; yil almashsa — boshida yil ham («3 dek 2025 – 2 dek»)
 const oraliq = (dan, gacha) => `${qisqaSana(dan)}${isoOch(dan).y !== isoOch(gacha).y ? ` ${isoOch(dan).y}` : ''} – ${qisqaSana(gacha)}`
-const isoKun = (t) => t.toLocaleDateString('sv-SE')
+const isoKun = (sana) => sana.toLocaleDateString('sv-SE')
 const davrOraligi = (k) => { const b = new Date(), a = new Date(); a.setDate(b.getDate() - (k - 1)); return oraliq(isoKun(a), isoKun(b)) }
 
 // «Yil» grafigi: oxirgi 12 ta TO'LIQ oy (joriy oy tugamagan — chiziq oxirida yolg'on «tushish» chiqmasin; maketda ham
@@ -367,24 +372,24 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
   }, [kun, filial])
   useEffect(() => {
     yukla()
-    const t = setInterval(yukla, 60000) // FT-19.1: har 1 daqiqada o'zi yangilanadi
-    return () => clearInterval(t)
+    const taymer = setInterval(yukla, 60000) // FT-19.1: har 1 daqiqada o'zi yangilanadi
+    return () => clearInterval(taymer)
   }, [yukla])
 
   const asboblar = (
     <div className="dm-asboblar">
       {fil.length > 0 && (
-        <Tanlov ikon="bino" title="Qaysi filialning ko'rsatkichlari ko'rsatilsin (qurilma filialiga ta'sir qilmaydi)"
-          matn={fil.find((f) => String(f.id) === String(filial))?.nomi || 'Butun salon'}
-          value={filial} aria-label="Ko'rsatkichlar filiali" onChange={(e) => setFilial(e.target.value)}>
-          <option value="">Butun salon</option>
+        <Tanlov ikon="bino" title={t("Qaysi filialning ko'rsatkichlari ko'rsatilsin (qurilma filialiga ta'sir qilmaydi)")}
+          matn={fil.find((f) => String(f.id) === String(filial))?.nomi || t('Butun salon')}
+          value={filial} aria-label={t("Ko'rsatkichlar filiali")} onChange={(e) => setFilial(e.target.value)}>
+          <option value="">{t('Butun salon')}</option>
           {fil.map((f) => <option key={f.id} value={f.id}>{f.nomi}</option>)}
         </Tanlov>
       )}
-      <Tanlov ikon="kalendar" title="Ko'rsatkichlar davri — oldingi xuddi shuncha kun bilan taqqoslanadi"
-        matn={<><span className="dm-davr-nomi">{DAVR_NOMI[kun]}: </span>{kun === 365 ? 'oxirgi 12 oy' : davrOraligi(kun)}</>}
-        value={kun} aria-label="Davr" onChange={(e) => setKun(Number(e.target.value))}>
-        {DAVRLAR.map((k) => <option key={k} value={k}>{DAVR_NOMI[k]}: {k === 365 ? 'oxirgi 12 oy' : davrOraligi(k)}</option>)}
+      <Tanlov ikon="kalendar" title={t("Ko'rsatkichlar davri — oldingi xuddi shuncha kun bilan taqqoslanadi")}
+        matn={<><span className="dm-davr-nomi">{DAVR_NOMI[kun]}: </span>{kun === 365 ? t('oxirgi 12 oy') : davrOraligi(kun)}</>}
+        value={kun} aria-label={t('Davr')} onChange={(e) => setKun(Number(e.target.value))}>
+        {DAVRLAR.map((k) => <option key={k} value={k}>{DAVR_NOMI[k]}: {k === 365 ? t('oxirgi 12 oy') : davrOraligi(k)}</option>)}
       </Tanlov>
     </div>
   )
@@ -394,7 +399,7 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
     return (
       <div className="dm">
         {keng ? <BoshAsbob>{asboblar}</BoshAsbob> : <BoshNomAmal>{asboblar}</BoshNomAmal>}
-        {xato ? <p className="xato">{xato}</p> : <div className="dm-skelet" aria-busy="true" aria-label="Yuklanmoqda" />}
+        {xato ? <p className="xato">{xato}</p> : <div className="dm-skelet" aria-busy="true" aria-label={t('Yuklanmoqda…')} />}
       </div>
     )
   }
@@ -428,12 +433,12 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
   const filialKartasi = kopFilial && <Filiallar royxat={p.filiallar} kun={p.kun} />
   // grafik sarlavhasidagi davr summalari (maketdagidek) — KPI'dagi raqamlarning o'zi, qayta yig'ilmaydi
   const tushumda = olchov === 'tushum'
-  const joriyJami = tushumda ? qisqa(p.tushum.jami) : `${p.zakazlar.soni} ta`
-  const oldingiJami = tushumda ? qisqa(p.tushum.oldingi_jami) : `${p.zakazlar.oldingi} ta`
+  const joriyJami = tushumda ? qisqa(p.tushum.jami) : tn(p.zakazlar.soni, '{n} ta zakaz')
+  const oldingiJami = tushumda ? qisqa(p.tushum.oldingi_jami) : tn(p.zakazlar.oldingi, '{n} ta zakaz')
   // «Bugungi nazorat» sarlavhasi va egasining savollari. Telefonda — KPI ostida (egasi, 2026-12-03): maketda hammasi
   // bitta ekranda, savollar ochilishi bilan ko'rinadi; bizda sahifa ~2 ekran, pastda bo'lsa bir ekran surish kerak edi.
   // Kattaroq ekranda — maketdagidek, maket bloklaridan keyin
-  const savollar = <><h2 className="dm-zona">Bugungi nazorat</h2><EgasiSavollari d={d} /></>
+  const savollar = <><h2 className="dm-zona">{t('Bugungi nazorat')}</h2><EgasiSavollari d={d} /></>
 
   return (
     <div className="dm">
@@ -444,53 +449,55 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
           yoylari olib tashlandi (foizlar KPI va oylik taqqoslashda) */}
       <div className={`dm-panjara${kopFilial && !planshet ? ' filialli' : ''}${tor ? ' savolli' : ''}`}>
         <div className="dm-kpilar">
-          <DmKpi ikon="kalendar" nom="Yangi zakazlar" qiymat={<SanabChiq n={p.zakazlar.soni} f={String} />}
+          <DmKpi ikon="kalendar" nom={t('Yangi zakazlar')} qiymat={<SanabChiq n={p.zakazlar.soni} f={String} />}
             oz={<Ozgarish foiz={p.zakazlar.ozgarish_foiz} oldingi={p.zakazlar.oldingi} />} qator={uchqunZ.qator} oldingi={uchqunZ.oldingi}
-            title={`Oxirgi ${p.kun} kunda birinchi to'lovi olingan zakazlar; oldingi ${p.kun} kunda: ${p.zakazlar.oldingi}`}
+            title={tn(p.kun, "Oxirgi {n} kunda birinchi to'lovi olingan zakazlar; oldingi {n} kunda: {o}", { o: p.zakazlar.oldingi })}
             onClick={() => onBolim?.('zakazlar')} />
-          <DmKpi ikon="qatlam" nom="Jami tushum"
-            qiymat={<><span className="dm-toliq"><SanabChiq n={p.tushum.jami} f={(x) => som(x).replace(" so'm", '')} /> <small>so'm</small></span><span className="dm-qisqa">{qisqa(p.tushum.jami)}</span></>}
+          <DmKpi ikon="qatlam" nom={t('Jami tushum')}
+            qiymat={<><span className="dm-toliq"><SanabChiq n={p.tushum.jami} f={(x) => som(x).replace(` ${t("so'm")}`, '')} /> <small>{t("so'm")}</small></span><span className="dm-qisqa">{qisqa(p.tushum.jami)}</span></>}
             oz={<Ozgarish foiz={p.tushum.ozgarish_foiz} oldingi={p.tushum.oldingi_jami} />} qator={uchqunT.qator} oldingi={uchqunT.oldingi}
-            title={`Oxirgi ${p.kun} kunda kirgan pul (avans, qoldiq, jarima − qaytarilgan): ${som(p.tushum.jami)}; oldingi ${p.kun} kunda: ${som(p.tushum.oldingi_jami)}`}
+            title={tn(p.kun, 'Oxirgi {n} kunda kirgan pul (avans, qoldiq, jarima − qaytarilgan): {s}; oldingi {n} kunda: {o}', { s: som(p.tushum.jami), o: som(p.tushum.oldingi_jami) })}
             onClick={() => onBolim?.('hisobotlar')} />
-          <DmKpi ikon="foiz" nom="Daromadlilik" qiymat={ren == null ? '—' : `${Math.round(ren)}%`}
-            oz={renFarq != null ? <Ozgarish foiz={renFarq} birlik=" p.p." /> : null}
-            izoh={`sof foyda ${qisqa(p.foyda.sof)}`} qator={uchqunF.qator} oldingi={uchqunF.oldingi}
-            title={`Sof foyda kirgan pulning necha foizi (oxirgi ${p.kun} kun): ${som(p.foyda.sof)}. Xarajat kiritilmagan bo'lsa 100% ga yaqin chiqadi. Kassa usulida — Hisobotlar → «Oylik foyda».`}
+          <DmKpi ikon="foiz" nom={t('Daromadlilik')} qiymat={ren == null ? '—' : `${Math.round(ren)}%`}
+            oz={renFarq != null ? <Ozgarish foiz={renFarq} birlik={` ${t('p.p.')}`} /> : null}
+            izoh={t('sof foyda {s}', { s: qisqa(p.foyda.sof) })} qator={uchqunF.qator} oldingi={uchqunF.oldingi}
+            title={tn(p.kun, "Sof foyda kirgan pulning necha foizi (oxirgi {n} kun): {s}. Xarajat kiritilmagan bo'lsa 100% ga yaqin chiqadi. Kassa usulida — Hisobotlar → «Oylik foyda».", { s: som(p.foyda.sof) })}
             onClick={() => onBolim?.('hisobotlar:pnl')} />
-          <DmKpi ikon="odamlar" nom="Faol mijozlar" qiymat={<SanabChiq n={m.faol} f={String} />}
-            oz={<Ozgarish foiz={m.faol_foiz} oldingi={m.faol_oldingi} />} izoh={`${faolYangi} tasi yangi`}
+          <DmKpi ikon="odamlar" nom={t('Faol mijozlar')} qiymat={<SanabChiq n={m.faol} f={String} />}
+            oz={<Ozgarish foiz={m.faol_foiz} oldingi={m.faol_oldingi} />} izoh={tn(faolYangi, '{n} tasi yangi')}
             qator={uchqunM.qator} oldingi={uchqunM.oldingi}
-            title={`Oxirgi ${p.kun} kunda ijara zakazi ochgan mijozlar: ${faolYangi} tasi birinchi marta, ${m.qaytgan} tasi avval ham ijaraga olgan; oldingi ${p.kun} kunda: ${m.faol_oldingi}`}
+            title={tn(p.kun, 'Oxirgi {n} kunda ijara zakazi ochgan mijozlar: {yangi} tasi birinchi marta, {qaytgan} tasi avval ham ijaraga olgan; oldingi {n} kunda: {o}', { yangi: faolYangi, qaytgan: m.qaytgan, o: m.faol_oldingi })}
             onClick={() => onBolim?.('mijozlar')} />
         </div>
         {tor && savollar}
 
-        <section className="dm-k dm-dinamika" aria-label="Tushum dinamikasi">
-          <KartaSarlavha nom={olchov === 'tushum' ? 'Tushum dinamikasi' : 'Zakazlar dinamikasi'}
-            izoh={yil ? `Oxirgi to'liq oylar (${chiziqOraligi}); uzuq chiziq — bir yil oldingi xuddi shu oylar`
-              : `Davr boshidan yig'ilib boruvchi ${olchov === 'tushum' ? 'kirgan pul' : 'yangi zakazlar soni'}: oxirgi nuqta — yuqoridagi «${olchov === 'tushum' ? 'Jami tushum' : 'Yangi zakazlar'}». Uzuq chiziq — oldingi ${p.kun} kun, xuddi shu tartibda. Nuqta ustida — o'sha kunning o'zi ham`}>
+        <section className="dm-k dm-dinamika" aria-label={t('Tushum dinamikasi')}>
+          <KartaSarlavha nom={olchov === 'tushum' ? t('Tushum dinamikasi') : t('Zakazlar dinamikasi')}
+            izoh={yil ? t("Oxirgi to'liq oylar ({oraliq}); uzuq chiziq — bir yil oldingi xuddi shu oylar", { oraliq: chiziqOraligi })
+              : olchov === 'tushum'
+                ? tn(p.kun, "Davr boshidan yig'ilib boruvchi kirgan pul: oxirgi nuqta — yuqoridagi «Jami tushum». Uzuq chiziq — oldingi {n} kun, xuddi shu tartibda. Nuqta ustida — o'sha kunning o'zi ham")
+                : tn(p.kun, "Davr boshidan yig'ilib boruvchi yangi zakazlar soni: oxirgi nuqta — yuqoridagi «Yangi zakazlar». Uzuq chiziq — oldingi {n} kun, xuddi shu tartibda. Nuqta ustida — o'sha kunning o'zi ham")}>
             <div className="dm-boshqaruv">
               {/* davr summalari (maketdagidek): KPI'dagi raqamlar; yilda — oylar oralig'i (KPI 365 kun, grafik to'liq oylar) */}
               <p className="dm-dinamika-legenda">
-                <span><i className="joriy" aria-hidden="true" />{yil ? `${chiziqOraligi}, to'liq oylar` : <>Joriy davr: <b>{joriyJami}</b></>}</span>
-                {!oldingiYoq && <span><i className="otgan" aria-hidden="true" />{yil ? 'bir yil oldin' : <>Oldingi davr: <b>{oldingiJami}</b></>}</span>}
+                <span><i className="joriy" aria-hidden="true" />{yil ? t("{oraliq}, to'liq oylar", { oraliq: chiziqOraligi }) : <>{t('Joriy davr')}: <b>{joriyJami}</b></>}</span>
+                {!oldingiYoq && <span><i className="otgan" aria-hidden="true" />{yil ? t('bir yil oldin') : <>{t('Oldingi davr')}: <b>{oldingiJami}</b></>}</span>}
               </p>
-              <div className="dm-davr kichik" role="group" aria-label="Ko'rsatkich">
-                <button type="button" aria-pressed={tushumda} className={tushumda ? 'faol' : undefined} onClick={() => setOlchov('tushum')}>Tushum</button>
-                <button type="button" aria-pressed={!tushumda} className={!tushumda ? 'faol' : undefined} onClick={() => setOlchov('zakaz')}>Zakaz</button>
+              <div className="dm-davr kichik" role="group" aria-label={t("Ko'rsatkich")}>
+                <button type="button" aria-pressed={tushumda} className={tushumda ? 'faol' : undefined} onClick={() => setOlchov('tushum')}>{t('Tushum')}</button>
+                <button type="button" aria-pressed={!tushumda} className={!tushumda ? 'faol' : undefined} onClick={() => setOlchov('zakaz')}>{t('Zakaz')}</button>
               </div>
             </div>
           </KartaSarlavha>
           <TushumChizigi key={`${olchov}${p.kun}`} kunlar={chiziq} rang={GRAFIK_RANG} past={130} birlik={tushumda ? 'som' : 'ta'}
-            nom={`${tushumda ? 'Tushum' : 'Yangi zakazlar'}${yil ? ', oylar bo\'yicha' : ', davr boshidan yig\'ilib'}`} yigma={!yil}
-            yorliq={yil ? oyYorligi : qisqaSana} oldingiNom={yil ? 'bir yil oldin' : 'oldingi davrda'} oldingiYoq={oldingiYoq} />
+            nom={tushumda ? (yil ? t("Tushum, oylar bo'yicha") : t("Tushum, davr boshidan yig'ilib")) : (yil ? t("Yangi zakazlar, oylar bo'yicha") : t("Yangi zakazlar, davr boshidan yig'ilib"))} yigma={!yil}
+            yorliq={yil ? oyYorligi : qisqaSana} oldingiNom={yil ? t('bir yil oldin') : t('oldingi davrda')} oldingiYoq={oldingiYoq} />
         </section>
 
         {/* telefonda suriladigan qator; tartib — maketdagidek (egasi, 2026-12-03): ijara tuzilmasi, oylik taqqoslash
             (oylik reja bilan), liboslar holati, eng ko'p ijaraga berilganlar, filiallar. Kattaroq ekranda kartalar panjara
             joylarida (joylashuvi CSS'da) */}
-        <Surish className="dm-tahlil" nom="Tahlil kartalari" tor={tor}>
+        <Surish className="dm-tahlil" nom={t('Tahlil kartalari')} tor={tor}>
           <Tuzilma t={p.tuzilma} kun={p.kun} />
           <OylikUstunlar qator={p.oylar.slice(-6)} oz={<Ozgarish foiz={p.osish.oy.foiz} oldingi={p.osish.oy.oldin} pill />}
             reja={p.reja} onRejaQoy={!p.reja && !filial ? () => onBolim?.('sozlamalar:dashbord') : undefined} />
@@ -507,7 +514,7 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
       {orta}
       {/* telefonda va tik planshetda — yonga suriladigan qator (planshetda ham bitta karta, keyingisi chetdan ko'rinadi):
           maketda bu kartalar yo'q, lekin egasi «nazorat qolsin» degan (2026-12-02) — sahifani cho'zmasdan turadi */}
-      <Surish className="dm-nazorat" nom="Nazorat kartalari" tor={tor || planshet}>
+      <Surish className="dm-nazorat" nom={t('Nazorat kartalari')} tor={tor || planshet}>
         <DiqqatTalab n={d.nazorat} yaqin={p.yaqin_bronlar?.royxat} onZakaz={onZakaz} onBolim={onBolim} />
         {/* suriladigan qatorda bitta slayd — ikkalasi ustma-ust, bo'yi «Diqqat talab» bilan teng (ostida bo'sh joy qolmaydi);
             ≥1024 da o'ram yo'qdek (`display: contents`), kartalar nazorat panjarasida */}

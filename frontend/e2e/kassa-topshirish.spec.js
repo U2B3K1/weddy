@@ -78,7 +78,7 @@ test('pul topshirish: rahbar → sotuvchi → rahbar; kassir rejimi', async ({ p
     await expect(oyna).toContainText("Farq: -10 000 so'm")
     await rasm(page, '2-topshirish-oynasi')
     await oyna.getByRole('button', { name: 'Topshirib chiqish' }).click()
-    await expect(page.getByText(/Pul Sotuvchiga topshirildi.*Farq: -10 000/)).toBeVisible()
+    await expect(page.getByText(/Pul topshirildi: Sotuvchi.*Farq: -10 000/)).toBeVisible()
   })
 
   await test.step('sotuvchi qabul qilmaguncha yopa olmaydi; qabul qiladi', async () => {

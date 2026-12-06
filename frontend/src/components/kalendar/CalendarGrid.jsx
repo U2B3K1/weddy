@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { HAFTA, OYLAR, haftalar, iso, isoOch, kunQosh, oyKunlari, oyQosh } from './sana'
+import { haftaKuni, haftalar, iso, isoOch, kunQosh, oyKunlari, oyKunliToliq, oyQosh, oyToliq } from './sana'
+import { t } from '../../lugat'
 
 const QADAM = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }
 
@@ -32,16 +33,17 @@ export default function CalendarGrid({ y, m, dan, gacha, bugun, fokus, klaviatur
   }
 
   const yorliq = (k, ustun) => {
-    const rol = k === dan && k === gacha ? ', olib ketish va qaytarish' : k === dan ? ', olib ketish' : k === gacha ? ', qaytarish' : ''
-    return `${Number(k.slice(8))}-${OYLAR[m].toLowerCase()}, ${HAFTA[ustun][1]}${rol}`
+    const rol = k === dan && k === gacha ? t('olib ketish va qaytarish') : k === dan ? t('olib ketish') : k === gacha ? t('qaytarish') : ''
+    const sana = t('{d}-{oy}, {hk}', { d: Number(k.slice(8)), oy: oyKunliToliq(m), hk: haftaKuni(ustun) })
+    return rol ? `${sana}, ${rol}` : sana
   }
 
   return (
     <table ref={jadval} className={`kuz-jadval${yon > 0 ? ' kuz-otish-old' : yon < 0 ? ' kuz-otish-orqa' : ''}`}
       onMouseDown={() => { klaviatura.current = false }} onMouseLeave={() => setUstida(null)}>
-      <caption className="kuz-yashirin">{OYLAR[m]} {y}</caption>
+      <caption className="kuz-yashirin">{oyToliq(m)} {y}</caption>
       <thead>
-        <tr>{HAFTA.map(([q, t]) => <th key={q} scope="col" abbr={t}>{q}</th>)}</tr>
+        <tr>{[0, 1, 2, 3, 4, 5, 6].map((i) => <th key={i} scope="col" abbr={haftaKuni(i)}>{haftaKuni(i, true)}</th>)}</tr>
       </thead>
       <tbody>
         {haftalar(y, m).map((hafta, i) => (
@@ -64,7 +66,7 @@ export default function CalendarGrid({ y, m, dan, gacha, bugun, fokus, klaviatur
                     onClick={() => { if (!otgan) { onFokus(k); onTanla(k) } }} onKeyDown={(e) => tugma(e, k)}
                     onMouseEnter={() => setUstida(k)} onFocus={() => setUstida(k)}>
                     <span className="kuz-raqam">{Number(k.slice(8))}</span>
-                    {!otgan && boshSoni && boshSoni(k) != null && <small className="kuz-bosh-son">{boshSoni(k)} bo'sh</small>}
+                    {!otgan && boshSoni && boshSoni(k) != null && <small className="kuz-bosh-son">{t("{n} bo'sh", { n: boshSoni(k) })}</small>}
                   </button>
                 </td>
               )

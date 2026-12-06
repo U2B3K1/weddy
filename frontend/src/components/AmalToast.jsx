@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom'
+import { t } from '../lugat'
 
 // Amal natijasi xabari — sahifa ustida suzib turadi, tarkibni surmaydi. Kassada xabar formaning tepasiga qo'shilib
 // hamma narsani pastga surardi va keyingi bosish boshqa tugmaga tushardi (jonli sinov, 2026-12-01: ikkita
@@ -12,7 +13,7 @@ export default function AmalToast({ xabar, onYop, children }) {
     <div key={xabar.n || xabar.matn} className={`amal-toast${xato ? ' xato' : ''}`} role={xato ? 'alert' : 'status'}
       style={{ '--toast-turadi': `${turadi}s` }}>
       <span>{xabar.matn}{children && <> {children}</>}</span>
-      {onYop && <button type="button" className="amal-toast-yop" aria-label="Xabarni yopish" onClick={onYop}>×</button>}
+      {onYop && <button type="button" className="amal-toast-yop" aria-label={t('Xabarni yopish')} onClick={onYop}>×</button>}
     </div>,
     document.body,
   )

@@ -4,6 +4,7 @@ import NavIkona from './NavIkona'
 import RasmTanlash from './RasmTanlash'
 import Tasdiq from './Tasdiq'
 import { libosTafsilot, manekinSaqla, rasmFonsiz, rasmOchir, rasmYukla, sozlamalar, xatoMatni } from '../api'
+import { t } from '../lugat'
 
 // 7.3: libos rasmlari salonda standart sharoitda olinadi; tizim ularni o'zi 800×1200 va 300×450 WebP ga keltiradi.
 export default function RasmBlok({ libosId, rahbar, onOzgardi }) {
@@ -56,41 +57,41 @@ export default function RasmBlok({ libosId, rahbar, onOzgardi }) {
         {rasmlar.map((r) => (
           <figure key={r.id} className="rasm-katak">
             {/* Klaviatura bilan ham ochiladi (B-27) */}
-            <button type="button" className="r2-rasm-tugma" aria-label="Rasmni kattalashtirish" onClick={() => setKattaRasm(r.katta)}>
-              <img src={r.kichik} alt="Libos rasmi" />
+            <button type="button" className="r2-rasm-tugma" aria-label={t('Rasmni kattalashtirish')} onClick={() => setKattaRasm(r.katta)}>
+              <img src={r.kichik} alt={t('Libos rasmi')} />
             </button>
-            {rahbar && !r.standart && <figcaption className="belgi" title="Tik (2:3) rasm eng yaxshi ko'rinadi; bu rasm chetlaridan kesilishi mumkin">nisbati 2:3 emas</figcaption>}
+            {rahbar && !r.standart && <figcaption className="belgi" title={t("Tik (2:3) rasm eng yaxshi ko'rinadi; bu rasm chetlaridan kesilishi mumkin")}>{t('nisbati 2:3 emas')}</figcaption>}
             {/* «×» faqat ruxsat bo'lsa: rahbar yoki rasmni yuklagan xodim (B-28); o'chirish tasdiq bilan (B-07) */}
-            {(r.ochira_oladi ?? rahbar) && <button type="button" className="rasm-ochir" aria-label="Rasmni o'chirish" onClick={() => setOchirSurov(r.id)}>×</button>}
+            {(r.ochira_oladi ?? rahbar) && <button type="button" className="rasm-ochir" aria-label={t("Rasmni o'chirish")} onClick={() => setOchirSurov(r.id)}>×</button>}
             {manekinYoq && (
               <button type="button" className="ikkinchi kichik rasm-manekin" disabled={tayyorlanmoqda !== null} onClick={() => manekinga(r.id)}>
-                {tayyorlanmoqda === r.id ? 'Tayyorlanmoqda…' : libos?.manekin?.rasm_id === r.id ? 'Manekin ✓' : 'Manekinga'}
+                {tayyorlanmoqda === r.id ? t('Tayyorlanmoqda…') : libos?.manekin?.rasm_id === r.id ? t('Manekin ✓') : t('Manekinga')}
               </button>
             )}
           </figure>
         ))}
-        {rasmlar.length === 0 && <p className="malumot">Rasm yo'q</p>}
+        {rasmlar.length === 0 && <p className="malumot">{t("Rasm yo'q")}</p>}
       </div>
       <RasmTanlash onTanla={tanlandi} band={yuklanmoqda} />
       <p className="malumot">
-        Har bir libos uchun 3–5 ta rasm yuklang (old, yon, orqa, tafsilot). Tik (2:3) rasm eng yaxshi ko'rinadi.
-        Telefon rasmini to'g'ridan-to'g'ri yuklash mumkin — tizim o'zi kichraytiradi.
+        {t("Har bir libos uchun 3–5 ta rasm yuklang (old, yon, orqa, tafsilot). Tik (2:3) rasm eng yaxshi ko'rinadi.")}
+        {t("Telefon rasmini to'g'ridan-to'g'ri yuklash mumkin — tizim o'zi kichraytiradi.")}
       </p>
       {manekinYoq && libos?.manekin && (
-        <button type="button" className="ikkinchi" onClick={() => setManekinOyna(true)}>Manekinda ko'rish va to'g'rilash</button>
+        <button type="button" className="ikkinchi" onClick={() => setManekinOyna(true)}>{t("Manekinda ko'rish va to'g'rilash")}</button>
       )}
       {manekinYoq && rasmlar.length > 0 && (
-        <p className="malumot">«Manekinga» — tizim rasm fonini olib tashlab, libosni manekin ustiga qo'yadi. Old tomondan, bir xil rangli fonda olingan rasmni tanlang.</p>
+        <p className="malumot">{t("«Manekinga» — tizim rasm fonini olib tashlab, libosni manekin ustiga qo'yadi. Old tomondan, bir xil rangli fonda olingan rasmni tanlang.")}</p>
       )}
       {xato && <p className="xato">{xato}</p>}
       {manekinOyna && libos?.manekin && (
         <Manekin sarlavha={libos.nomi} faylNomi={libos.artikul} onYopish={() => setManekinOyna(false)}
-          qatlamlar={[{ kalit: 'libos', nomi: 'Libos', standart: { x: 0, y: 0.08, k: 0.8 }, ...libos.manekin, saqla: (b) => manekinSaqla(libos.id, b) }]}
+          qatlamlar={[{ kalit: 'libos', nomi: t('Libos'), standart: { x: 0, y: 0.08, k: 0.8 }, ...libos.manekin, saqla: (b) => manekinSaqla(libos.id, b) }]}
           onSaqlandi={([q]) => setLibos({ ...libos, manekin: { ...libos.manekin, x: q.x, y: q.y, kattalik: q.kattalik } })} />
       )}
       {kattaRasm && <KattaRasm src={kattaRasm} onYop={() => setKattaRasm(null)} />}
       {ochirSurov && (
-        <Tasdiq sarlavha="Rasm o'chirilsinmi?" tugma="Ha, o'chirish" matn="Rasm butunlay o'chadi — qaytarib bo'lmaydi."
+        <Tasdiq sarlavha={t("Rasm o'chirilsinmi?")} tugma={t("Ha, o'chirish")} matn={t("Rasm butunlay o'chadi — qaytarib bo'lmaydi.")}
           onYop={() => setOchirSurov(null)} onTasdiq={() => { const id = ochirSurov; setOchirSurov(null); ochir(id) }} />
       )}
     </div>
@@ -110,9 +111,9 @@ function KattaRasm({ src, onYop }) {
     return () => { window.removeEventListener('keydown', esc); if (oldingi && document.contains(oldingi)) oldingi.focus?.() }
   }, [])
   return (
-    <div className="rasm-oyna" onClick={onYop} role="dialog" aria-modal="true" aria-label="Katta rasm">
-      <img src={src} alt="Libos rasmi, katta" />
-      <button type="button" className="ikkinchi r2-rasm-yop" ref={yopRef} aria-label="Yopish" onClick={onYop}><NavIkona nom="yop" className="tugma-ikon" /></button>
+    <div className="rasm-oyna" onClick={onYop} role="dialog" aria-modal="true" aria-label={t('Katta rasm')}>
+      <img src={src} alt={t('Libos rasmi, katta')} />
+      <button type="button" className="ikkinchi r2-rasm-yop" ref={yopRef} aria-label={t('Yopish')} onClick={onYop}><NavIkona nom="yop" className="tugma-ikon" /></button>
     </div>
   )
 }

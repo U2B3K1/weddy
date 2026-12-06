@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import NavIkona from './NavIkona'
+import { t } from '../lugat'
 
 const FOKUSLANADI = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -67,14 +68,14 @@ export default function Oyna({ sarlavha, onYop, children, keng = false, yon = fa
         <div className="oyna-bosh">
           {ikon && <span className="soz-plitka" aria-hidden="true"><NavIkona nom={ikon} className="tugma-ikon" /></span>}
           {izoh ? <div className="oyna-bosh-matn"><h3>{sarlavha}</h3><p>{izoh}</p></div> : <h3>{sarlavha}</h3>}
-          <button type="button" className="ikkinchi kichik oyna-yop" aria-label="Yopish" onClick={() => yopRef.current()}><NavIkona nom="yop" className="tugma-ikon" /></button>
+          <button type="button" className="ikkinchi kichik oyna-yop" aria-label={t('Yopish')} onClick={() => yopRef.current()}><NavIkona nom="yop" className="tugma-ikon" /></button>
         </div>
         {soraladi && (
           <div className="oyna-soroq" role="alert">
-            <span>Kiritilganlar o'chadi. Yopilsinmi?</span>
+            <span>{t("Kiritilganlar o'chadi. Yopilsinmi?")}</span>
             <div className="qator">
-              <button type="button" className="ikkinchi kichik" ref={davomRef} onClick={() => setSoraladi(false)}>Yo'q, davom etish</button>
-              <button type="button" className="xavfli kichik" onClick={() => yopRef.current()}>Ha, yopish</button>
+              <button type="button" className="ikkinchi kichik" ref={davomRef} onClick={() => setSoraladi(false)}>{t("Yo'q, davom etish")}</button>
+              <button type="button" className="xavfli kichik" onClick={() => yopRef.current()}>{t('Ha, yopish')}</button>
             </div>
           </div>
         )}

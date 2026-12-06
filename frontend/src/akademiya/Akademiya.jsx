@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { t } from '../lugat'
 import { akademiyaKirish, akademiyaMehmon, saqlangan, xatoMatni } from '../api'
 import DarsPaneli from './DarsPaneli.jsx'
 import Muqova from './Muqova.jsx'
@@ -78,7 +79,7 @@ export default function Akademiya() {
   const oynaOl = useCallback(() => ilova.current, [])
   const ilovaniYangila = useCallback(() => { ilova.current?.contentWindow?.location.reload() }, [])
 
-  if (holat === 'yuklanmoqda') return <div className="ak-kirish"><p className="ak-xira">Akademiya ochilmoqda…</p></div>
+  if (holat === 'yuklanmoqda') return <div className="ak-kirish"><p className="ak-xira">{t('Akademiya ochilmoqda…')}</p></div>
   // Kirish so'ralmaydi: «Boshlash» mehmon sifatida ichkariga olib kiradi; kirish bepul darslar tugaganda so'raladi
   if (holat === 'kirilmagan') return <Muqova xato={xato} band={mehmonBand} onBoshla={mehmonKir} />
   return (
@@ -88,8 +89,8 @@ export default function Akademiya() {
       <DarsPaneli rejim={rejim} onRejim={setRejim} onIlovaYangila={ilovaniYangila} oynaOl={oynaOl} onMashq={mashqHolati} />
       <div className="ak-oyna">
         {/* doimiy belgi: bu haqiqiy salon emas */}
-        <p className="ak-belgi"><b>O'quv saloni</b><span>Bu yerdagi mijoz, zakaz va pullar haqiqiy emas — haqiqiy saloningizga ta'sir qilmaydi</span></p>
-        <iframe ref={ilova} className="ak-ilova" src="/?ilova=1" title="O'quv saloni — Libosa ilovasi" />
+        <p className="ak-belgi"><b>{t("O'quv saloni")}</b><span>{t("Bu yerdagi mijoz, zakaz va pullar haqiqiy emas — haqiqiy saloningizga ta'sir qilmaydi")}</span></p>
+        <iframe ref={ilova} className="ak-ilova" src="/?ilova=1" title={t("O'quv saloni — Libosa ilovasi")} />
       </div>
     </div>
   )

@@ -32,20 +32,20 @@ Manba: egasi, 2026-12-06 — «rus tili tasir qilmabdi» (ruscha bosh sahifadan 
 
 | # | Nima | Holat |
 |---|---|---|
-| 1 | Asos: `Xodim.til` (migratsiya), `me/` da til, frontend `t()`/`tn()` va lug'at, til tanlagich (kirish ekranida va xodim menyusida), kirish ekranlari, ilova qobig'i (shapka, menyu, navigatsiya), lug'at nazorati skripti | **bajarildi (240)** — sahifalar ichi hali o'zbekcha |
-| 2 | Sahifalar — bittadan: Dashboard, Kalendar, Zakazlar/Yangi zakaz, Kassa, Katalog/Aksessuarlar, Mijozlar, Hisobotlar, Sozlamalar, Promokodlar, Yetkazib beruvchilar, Platforma | — |
+| 1 | Asos: `Xodim.til` (migratsiya), `me/` da til, frontend `t()`/`tn()` va lug'at, til tanlagich xodim menyusida (kirish ekranidagisi (241) da olib tashlandi — egasi: «bosh sahifada tanlagani yetadi»), kirish ekranlari, ilova qobig'i (shapka, menyu, navigatsiya), lug'at nazorati skripti | **bajarildi (240)** — sahifalar ichi hali o'zbekcha |
+| 2 | Sahifalar — bittadan: Dashboard, Kalendar, Zakazlar/Yangi zakaz, Kassa, Katalog/Aksessuarlar, Mijozlar, Hisobotlar, Sozlamalar, Promokodlar, Yetkazib beruvchilar, Platforma | **bajarildi (242)** — ekran matnlari; serverdan keladigan nom va xabarlar 3-bosqichda |
 | 3 | API xabarlari (backend xato va tasdiq matnlari) — so'rov tili (`Accept-Language` / xodim tili) | — |
 | 4 | Chop hujjatlari (shartnoma, kvitansiya, chek) va mijozga SMS — **qaror kerak** (quyida) | — |
 | 5 | Telegram bot va Mini App — qabul qiluvchining tilida; AI agent javobi — xodim tilida | — |
-| 6 | Academy — interfeys va dars matni | — |
-| 7 | Academy — ruscha ovozlar (VoiceLab) — **narx egasi tasdig'idan keyin** | — |
+| 6 | Academy — interfeys va dars matni | **bajarildi (242)** — interfeys `t()` bilan; dars matni serverda `apps/akademiya/tarjima.py` (`X-Til`), lug'atlar `apps/akademiya/ru/`, nazorat — `manage.py akademiya_tarjima`; ruscha rejimda o'zbekcha ovoz o'ynamaydi |
+| 7 | Academy — ruscha ovozlar | **bajarildi (242)** — egasi namunani tinglab tasdiqladi: Narakeet «Sergey»; film 5 ta (`kino-N-ru.mp3`, 39 s) va 10 bob voqeasi (`bob-<kalit>-ru.mp3`); `manage.py akademiya_ovoz --til ru [--film]` |
 
 ## Ochiq qarorlar (vaqti kelganda so'raladi)
 
 - **4-bosqich:** mijozning til maydoni yo'q. Taklif: hujjat va SMS tilini zakaz ochilganda tanlash (asl qiymat — xodim
   tili). Kirill harfli SMS bitta qismga kamroq sig'adi (70 belgi, lotin — 160) — SMS qimmatlashadi.
-- **7-bosqich:** VoiceLab hozir `uz` uchun sozlangan; ruscha ovozlar ro'yxati va narxi tekshirilib, egasiga aytiladi —
-  tasdiqsiz hech narsa yaratilmaydi.
+- **7-bosqich (bajarildi, 242):** Academy ovozlari Narakeet'da (Narakeet'da ruscha ovoz 28 ta). Egasi «Sergey» namunasini
+  tasdiqladi. Ruscha bob matni o'zgarsa — `akademiya_ovoz --til ru --bob <kalit> --qayta` (pullik so'rov).
 
 ## Nazorat
 

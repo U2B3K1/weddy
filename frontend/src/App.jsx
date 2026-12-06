@@ -25,7 +25,7 @@ import YangiZakaz from './pages/YangiZakaz'
 import Zakazlar from './pages/Zakazlar'
 import { BELGI_D } from './pages/ezazBelgi'
 import { OYLAR } from './components/kalendar/sana'
-import { bogin } from './nomlar'
+import { bogin, xodimIsmi } from './nomlar'
 import { belgili, qurilmaTiliniSaqla, t, TIL, tn } from './lugat'
 import { TIL as BOSH_TIL } from './pages/til'
 
@@ -432,7 +432,7 @@ export default function App() {
   }
   const bosh2 = BOSH[ichki && !(sahifa === 'zakazlar' && zakazId) ? `${sahifa}:${ichki.joriy}` : sahifa]
   const panelNomi = sahifa === 'bosh'
-    ? (rahbar ? <>{t('Assalomu alaykum, {ism}!', { ism: xodim.ism })} <span className="salom-qol" aria-hidden="true">👋</span></> : <><span className="salom-birinchi">{salom},</span> {xodim.ism}</>)
+    ? (rahbar ? <>{t('Assalomu alaykum, {ism}!', { ism: xodimIsmi(xodim.ism) })} <span className="salom-qol" aria-hidden="true">👋</span></> : <><span className="salom-birinchi">{salom},</span> {xodimIsmi(xodim.ism)}</>)
     : bosh2?.[0] || Object.fromEntries(bolimlar)[sahifa]
   const panelXulosa = bosh2?.[1] || null
   // Rahbar Dashboard'ida: salom va bir qator izoh (egasining maketi, 2026-12-02); «Yangi zakaz» tugmasi yo'q (2026-11-09) —
@@ -483,7 +483,7 @@ export default function App() {
       <BoshJoyi.Provider value={boshJoyi}>
       <main id="asosiy-mazmun" tabIndex={-1}>
         <UstkiPanel ikon={(sahifa === 'kassa' && kassaRoyxat.find(([id]) => id === kassaBolim)?.[2]) || { bosh: 'hisobotlar', zakazlar: 'kalendar' }[sahifa] || sahifa}
-          telefonNomi={sahifa === 'bosh' && rahbar ? [t('Assalomu alaykum, {ism}!', { ism: xodim.ism }), t('Salon biznesining bugungi holati')] : sahifa === 'kassa' ? KASSA_TELEFON[kassaBolim] || null : null}
+          telefonNomi={sahifa === 'bosh' && rahbar ? [t('Assalomu alaykum, {ism}!', { ism: xodimIsmi(xodim.ism) }), t('Salon biznesining bugungi holati')] : sahifa === 'kassa' ? KASSA_TELEFON[kassaBolim] || null : null}
           sarlavha={panelNomi} izoh={panelIzoh} xulosa={panelXulosa} xulosaRef={setXulosaJoy} xodim={xodim} rahbar={rahbar} xabarlar={xabarlar} sozlash={sozlash}
           qarorSoni={rahbar ? tk : null} onQarorOzgardi={() => dashbord('oy', '').then(setXabarD).catch(() => {})}
           onBolim={xabargaOt} onChiqish={chiqish} onRasm={rasmYukla} onRasmOchir={rasmOchir} onKassa={() => setSahifa('kassa:hisobot')}
@@ -525,7 +525,7 @@ export default function App() {
           <div className="profil-sahifa">
             <section className="blok tb-karta profil-karta" aria-label={t('Profil')}>
               <span className="profil-rasm">{xodim.rasm ? <img src={xodim.rasm} alt="" /> : <b aria-hidden="true">{(xodim.ism || '?').trim().charAt(0).toUpperCase()}</b>}</span>
-              <span className="profil-matn"><b>{xodim.ism}</b><small>{rolNomi}</small><FilialTanlov rahbar={false} /></span>
+              <span className="profil-matn"><b>{xodimIsmi(xodim.ism)}</b><small>{rolNomi}</small><FilialTanlov rahbar={false} /></span>
             </section>
             {profilBolimlari.map(([k, nom]) => (
               <button key={k} type="button" className="blok tb-karta tb-qator" onClick={() => setSahifa(k)}>

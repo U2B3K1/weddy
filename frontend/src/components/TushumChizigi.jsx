@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { som } from '../api'
-import { OYLAR, isoOch } from './kalendar/sana'
+import { isoOch, oyKunli } from './kalendar/sana'
+import { t, tn } from '../lugat'
 
 // Kunlik tushum chizig'i: tilla chiziq va ostida yumshoq nur — tanlangan davr; uzuq kulrang chiziq — undan oldingi
 // xuddi shuncha kun (taqqoslash). Nuqta ustida (yoki ←/→ bilan) — o'sha kun summasi va o'tgan davrdagi juft kuni.
@@ -10,12 +11,12 @@ const PAST = 26   // x o'qi yozuvlari
 const TEPA = 12
 
 const qisqaSumma = (n) => {
-  if (n >= 1e9) return `${(n / 1e9).toLocaleString('uz-UZ', { maximumFractionDigits: 2 })} mlrd`
-  if (n >= 1e6) return `${(n / 1e6).toLocaleString('uz-UZ', { maximumFractionDigits: 1 })} mln`
-  if (n >= 1e3) return `${Math.round(n / 1e3)} ming`
+  if (n >= 1e9) return `${(n / 1e9).toLocaleString('uz-UZ', { maximumFractionDigits: 2 })} ${t('mlrd')}`
+  if (n >= 1e6) return `${(n / 1e6).toLocaleString('uz-UZ', { maximumFractionDigits: 1 })} ${t('mln')}`
+  if (n >= 1e3) return `${Math.round(n / 1e3)} ${t('ming')}`
   return String(n)
 }
-const qisqaSana = (iso) => { const s = isoOch(iso); return `${s.d} ${OYLAR[s.m].slice(0, 3).toLowerCase()}` }
+const qisqaSana = (iso) => { const s = isoOch(iso); return `${s.d} ${oyKunli(s.m)}` }
 
 // Y o'qi uchun «yumaloq» qadam: 1, 2, 2.5, 5 × 10^n
 function qadam(maks) {
@@ -32,22 +33,22 @@ function monoton(pts) {
   if (n < 3) return pts.map((p, i) => `${i ? 'L' : 'M'}${yoz(p)}`).join(' ')
   const h = [], s = []
   for (let i = 0; i < n - 1; i++) { h[i] = pts[i + 1][0] - pts[i][0]; s[i] = (pts[i + 1][1] - pts[i][1]) / (h[i] || 1) }
-  const t = new Array(n)
+  const tg = new Array(n)
   for (let i = 1; i < n - 1; i++) {
     const p = (s[i - 1] * h[i] + s[i] * h[i - 1]) / (h[i - 1] + h[i])
-    t[i] = (Math.sign(s[i - 1]) + Math.sign(s[i])) * Math.min(Math.abs(s[i - 1]), Math.abs(s[i]), 0.5 * Math.abs(p)) || 0
+    tg[i] = (Math.sign(s[i - 1]) + Math.sign(s[i])) * Math.min(Math.abs(s[i - 1]), Math.abs(s[i]), 0.5 * Math.abs(p)) || 0
   }
-  t[0] = (3 * s[0] - t[1]) / 2
-  t[n - 1] = (3 * s[n - 2] - t[n - 2]) / 2
+  tg[0] = (3 * s[0] - tg[1]) / 2
+  tg[n - 1] = (3 * s[n - 2] - tg[n - 2]) / 2
   // chetki qiyalik ham qo'shni bo'lak bilan bir ishorada va 3 barobaridan oshmaydi (aks holda chetda chayqaladi)
   for (const [i, j] of [[0, 0], [n - 1, n - 2]]) {
-    if (Math.sign(t[i]) !== Math.sign(s[j])) t[i] = 0
-    else if (Math.abs(t[i]) > 3 * Math.abs(s[j])) t[i] = 3 * s[j]
+    if (Math.sign(tg[i]) !== Math.sign(s[j])) tg[i] = 0
+    else if (Math.abs(tg[i]) > 3 * Math.abs(s[j])) tg[i] = 3 * s[j]
   }
   return pts.map((p, i) => {
     if (i === 0) return `M${yoz(p)}`
     const o = pts[i - 1], d = h[i - 1] / 3
-    return `C${yoz([o[0] + d, o[1] + d * t[i - 1]])} ${yoz([p[0] - d, p[1] - d * t[i]])} ${yoz(p)}`
+    return `C${yoz([o[0] + d, o[1] + d * tg[i - 1]])} ${yoz([p[0] - d, p[1] - d * tg[i]])} ${yoz(p)}`
   }).join(' ')
 }
 
@@ -57,9 +58,9 @@ function monoton(pts) {
 // `oldingiYoq` — taqqoslash chizig'i chizilmaydi (o'sha davrda ma'lumot yo'q). Nuqtalar ≤13 bo'lsa — har biri o'qda yoziladi.
 // `yigma` — qator davr boshidan yig'ilib boradi (har nuqtada `kunlik` — o'sha kunning o'zi): izohda oraliq, jami va
 // o'sha kun summasi; egri — monoton.
-export default function TushumChizigi({ kunlar, rang = '#B9833A', past = ENG_PAST, birlik = 'som', nom = 'Kunlik tushum',
-  yorliq = qisqaSana, oldingiNom = 'oldingi davr', oldingiYoq = false, yigma = false }) {
-  const f = birlik === 'ta' ? (v) => `${v} ta` : som
+export default function TushumChizigi({ kunlar, rang = '#B9833A', past = ENG_PAST, birlik = 'som', nom = t('Kunlik tushum'),
+  yorliq = qisqaSana, oldingiNom = t('oldingi davr'), oldingiYoq = false, yigma = false }) {
+  const f = birlik === 'ta' ? (v) => tn(v, '{n} ta') : som
   const ref = useRef(null)
   const [en, setEn] = useState(600)
   const [BALAND, setBaland] = useState(past)
@@ -107,7 +108,7 @@ export default function TushumChizigi({ kunlar, rang = '#B9833A', past = ENG_PAS
   const tugma = (e) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
     e.preventDefault()
-    setTanlangan((t) => Math.min(n - 1, Math.max(0, (t ?? n - 1) + (e.key === 'ArrowRight' ? 1 : -1))))
+    setTanlangan((tg) => Math.min(n - 1, Math.max(0, (tg ?? n - 1) + (e.key === 'ArrowRight' ? 1 : -1))))
   }
   const k = tanlangan != null ? kunlar[tanlangan] : null
   // izoh nuqtaning yonida (sig'gan tomonida) — nuqtani o'zi yopib qo'ymasin; ikki tomonga ham sig'masa (tor grafik) — o'rtada.
@@ -125,7 +126,7 @@ export default function TushumChizigi({ kunlar, rang = '#B9833A', past = ENG_PAS
       <svg width={en} height={BALAND} role="img" tabIndex={0} onPointerMove={tanla} onPointerDown={tanla}
         onPointerLeave={(e) => { if (e.pointerType !== 'touch') setTanlangan(null) }}
         onKeyDown={tugma} onBlur={() => setTanlangan(null)}
-        aria-label={`${nom}, ${yorliq(kunlar[0].sana)} – ${yorliq(kunlar[n - 1].sana)}: jami ${f(jami)}. Kunlarni ko'rish uchun ← va → tugmalari.`}>
+        aria-label={t("{nom}, {dan} – {gacha}: jami {jami}. Kunlarni ko'rish uchun ← va → tugmalari.", { nom, dan: yorliq(kunlar[0].sana), gacha: yorliq(kunlar[n - 1].sana), jami: f(jami) })}>
         <defs>
           <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={rang} stopOpacity=".42" />
@@ -171,7 +172,7 @@ export default function TushumChizigi({ kunlar, rang = '#B9833A', past = ENG_PAS
         <div className="tc-izoh" role="status" style={{ left: izohChap(x(tanlangan)) }}>
           <small>{yigma ? `${yorliq(kunlar[0].sana)} – ${yorliq(k.sana)}` : yorliq(k.sana)}</small>
           <i className="tc-belgi" aria-hidden="true" /><b>{f(k.summa)}</b>
-          {yigma && k.kunlik != null && <span className="tc-q">shu kuni: <span className="tc-qiymat">{ishora(k.kunlik)}{f(Math.abs(k.kunlik))}</span></span>}
+          {yigma && k.kunlik != null && <span className="tc-q">{t('shu kuni')}: <span className="tc-qiymat">{ishora(k.kunlik)}{f(Math.abs(k.kunlik))}</span></span>}
           {!oldingiYoq && (
             <><i className="tc-belgi otgan" aria-hidden="true" /><span className="tc-q">{oldingiNom}: <span className="tc-qiymat">{f(k.oldingi)}</span></span></>
           )}

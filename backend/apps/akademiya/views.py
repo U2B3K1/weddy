@@ -10,7 +10,7 @@ from apps.tenants.permissions import IsStaff
 from apps.tenants.sorov_chegarasi import _ChegaraKeshi
 from apps.tenants.views import OchiqView
 
-from . import services
+from . import services, tarjima
 from .host import akademiya_hostmi
 from .services import AkademiyaXatosi
 
@@ -28,8 +28,13 @@ class AsosiyHost(BasePermission):
         return not akademiya_hostmi(request)
 
 
-def _xato(e):
-    return Response({'detail': str(e)}, status=400)
+def _xato(e, request=None):
+    return _javob(request, {'detail': str(e)}, status=400)
+
+
+def _javob(request, data, status=200):
+    """Javob o'quvchi tilida (X-Til): dars matnlari ruscha bo'lishi mumkin — tarjima.py"""
+    return Response(tarjima.qil(data, tarjima.sorov_tili(request)) if request is not None else data, status=status)
 
 
 class HavolaView(APIView):
@@ -49,7 +54,7 @@ class KirishView(OchiqView):
         try:
             o = services.kirish(str(request.data.get('kod', '')))
         except AkademiyaXatosi as e:
-            return _xato(e)
+            return _xato(e, request)
         x = o.oquv_xodim
         # Qurilmasiz token: o'quv salonida ishonchli qurilma tushunchasi yo'q
         return Response({'token': make_staff_token(x), 'xodim': {'id': x.id, 'ism': x.ism, 'rol': x.rol},
@@ -72,7 +77,7 @@ class MehmonView(OchiqView):
         try:
             o = services.mehmon_kirish()
         except AkademiyaXatosi as e:
-            return _xato(e)
+            return _xato(e, request)
         x = o.oquv_xodim
         return Response({'token': make_staff_token(x), 'xodim': {'id': x.id, 'ism': x.ism, 'rol': x.rol},
                          'kassa_rejimi': sozlama(o.oquv_salon).kassa_rejimi})
@@ -83,9 +88,9 @@ class DarslarView(APIView):
 
     def get(self, request):
         try:
-            return Response(services.darslar_royxati(services.oquvchi_ol(request.user)))
+            return _javob(request, services.darslar_royxati(services.oquvchi_ol(request.user)))
         except AkademiyaXatosi as e:
-            return _xato(e)
+            return _xato(e, request)
 
 
 class DarsBoshlashView(APIView):
@@ -94,9 +99,9 @@ class DarsBoshlashView(APIView):
 
     def post(self, request, kod):
         try:
-            return Response(services.dars_boshla(services.oquvchi_ol(request.user), kod))
+            return _javob(request, services.dars_boshla(services.oquvchi_ol(request.user), kod))
         except AkademiyaXatosi as e:
-            return _xato(e)
+            return _xato(e, request)
 
 
 class DarsTekshirView(APIView):
@@ -105,10 +110,10 @@ class DarsTekshirView(APIView):
     def post(self, request, kod):
         try:
             javob = request.data.get('javob')  # savolli darsda tanlangan variant
-            return Response(services.dars_tekshir(services.oquvchi_ol(request.user), kod,
+            return _javob(request, services.dars_tekshir(services.oquvchi_ol(request.user), kod,
                                                   str(javob)[:32] if javob is not None else None))
         except AkademiyaXatosi as e:
-            return _xato(e)
+            return _xato(e, request)
 
 
 class DarsYordamView(APIView):
@@ -117,9 +122,9 @@ class DarsYordamView(APIView):
 
     def post(self, request, kod):
         try:
-            return Response(services.dars_yordam(services.oquvchi_ol(request.user), kod))
+            return _javob(request, services.dars_yordam(services.oquvchi_ol(request.user), kod))
         except AkademiyaXatosi as e:
-            return _xato(e)
+            return _xato(e, request)
 
 
 class KursQaytaView(APIView):
@@ -128,6 +133,6 @@ class KursQaytaView(APIView):
 
     def post(self, request):
         try:
-            return Response(services.kursni_qayta_boshla(services.oquvchi_ol(request.user)))
+            return _javob(request, services.kursni_qayta_boshla(services.oquvchi_ol(request.user)))
         except AkademiyaXatosi as e:
-            return _xato(e)
+            return _xato(e, request)

@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { som } from '../api'
+import { t } from '../lugat'
+import { oyQisqa } from './kalendar/sana'
 
 // 12 oylik ustunli grafik (6.5). Bitta o'lchov — bitta grafik: tushum va sof foyda alohida chiziladi (ikki o'qli grafik emas).
 // Rang validatsiyadan o'tgan: #B9833A — qorong'i fon (dataviz validator, dark band; ilova faqat qorong'i fonda).
 // Avval standart #9a4c95 (och fon uchun) edi — Hisobotda ustunlar binafsha chiqardi. Matn doim matn rangida.
 const RANG = '#B9833A'
-const OYLAR = ['Yan', 'Fev', 'Mar', 'Apr', 'May', 'Iyn', 'Iyl', 'Avg', 'Sen', 'Okt', 'Noy', 'Dek']
 const W = 440
 const H = 150
 const CHAP = 4
@@ -14,9 +15,9 @@ const PAST = 22
 
 const qisqa = (n) => {
   const a = Math.abs(n)
-  if (a >= 1e9) return `${(n / 1e9).toFixed(1)} mlrd`
-  if (a >= 1e6) return `${(n / 1e6).toFixed(a >= 1e7 ? 0 : 1)} mln`
-  if (a >= 1e3) return `${Math.round(n / 1e3)} ming`
+  if (a >= 1e9) return `${(n / 1e9).toFixed(1)} ${t('mlrd')}`
+  if (a >= 1e6) return `${(n / 1e6).toFixed(a >= 1e7 ? 0 : 1)} ${t('mln')}`
+  if (a >= 1e3) return `${Math.round(n / 1e3)} ${t('ming')}`
   return String(n)
 }
 
@@ -57,14 +58,14 @@ export default function OylikGrafik({ sarlavha, qator, kalit, rang = RANG, yashi
   return (
     <figure className="grafik">
       <figcaption>{!yashirinSarlavha && sarlavha}{hover !== null && <span role="status">{yashirinSarlavha ? '' : ' · '}{qator[hover].oy}: <b>{som(qator[hover][kalit])}</b></span>}</figcaption>
-      {hammasiNol ? <p className="malumot">Bu davrda ma'lumot yo'q.</p> : (
+      {hammasiNol ? <p className="malumot">{t("Bu davrda ma'lumot yo'q.")}</p> : (
         <svg viewBox={`0 0 ${W} ${H}`} role="img" tabIndex={0} onMouseLeave={() => setHover(null)} onBlur={() => setHover(null)} onKeyDown={tugma}
-          aria-label={`${sarlavha}, oxirgi 12 oy. Oylarni ko'rish uchun ← va → tugmalari.`}>
+          aria-label={t("{s}, oxirgi 12 oy. Oylarni ko'rish uchun ← va → tugmalari.", { s: sarlavha })}>
           <line x1={CHAP} x2={W - CHAP} y1={nol} y2={nol} className="grafik-oq" />
           {qator.map((q, i) => {
             const x = CHAP + i * qadam + (qadam - eni) / 2
             const v = q[kalit]
-            const oy = OYLAR[Number(q.oy.slice(5)) - 1]
+            const oy = oyQisqa(Number(q.oy.slice(5)) - 1)
             return (
               <g key={q.oy}>
                 {v !== 0 && <path d={ustun(x, v)} fill={rang} opacity={hover === null || hover === i ? 1 : 0.45} />}

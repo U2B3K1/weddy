@@ -16,7 +16,9 @@ import {
 } from '../api'
 import SummaInput from '../components/SummaInput'
 import { ChekKorish, ChekMaydoni } from '../components/TolovTanlov'
-import { OYLAR } from '../components/kalendar/sana'
+import { oyKunli } from '../components/kalendar/sana'
+import { belgili, t, tn } from '../lugat'
+import { harakatTavsifi, serverNomi } from '../nomlar'
 import Sahifali from '../components/Sahifalash'
 import KpiFiltr from '../components/KpiFiltr'
 
@@ -36,7 +38,7 @@ function useBand() {
 
 const KASSA_MODDALARI = ['tozalash', 'tamir', 'transport', 'kommunal', 'reklama', 'boshqa']
 // Click/Payme hozircha ishlatilmaydi (2026-11-01) — kerak bo'lsa ro'yxatga qaytariladi, server ularni qabul qiladi
-const USULLAR = [['naqd', 'Naqd'], ['karta', 'Terminal'], ['otkazma', "O'tkazma"]]
+const USULLAR = [['naqd', t('Naqd')], ['karta', t('Terminal')], ['otkazma', t("O'tkazma")]]
 const USUL_NOMI = { ...Object.fromEntries(USULLAR), click: 'Click', payme: 'Payme' }
 // To'lov usuli ikonkalari (shisha maketidagidek): naqd — pul, terminal — karta, o'tkazma — ikki yo'nalish
 const USUL_IKON = {
@@ -45,26 +47,25 @@ const USUL_IKON = {
   otkazma: 'M4 8h14l-3-3M20 16H6l3 3',
 }
 // To'lov kutayotganlar guruhlari: bugun (olib ketish kuni kelgan yoki o'tgan bron), oldindan to'lov, qarzi bor (berilgan/qaytarilgan)
-const POS_GURUHLAR = [['bugun', 'Bugun'], ['oldin', "Oldindan to'lov"], ['qarz', 'Qarzi bor']]
-const POS_HOLAT = { vaqtinchalik: 'avanssiz', chegirma_kutilmoqda: 'chegirma kutilmoqda', bron: 'bron', berildi: 'mijozda', qaytarildi: 'qaytarilgan' }
-const OY_QISQA = ['yan', 'fev', 'mar', 'apr', 'may', 'iyun', 'iyul', 'avg', 'sen', 'okt', 'noy', 'dek']
-const sanaQisqa = (iso) => { const [, m, d] = String(iso).split('-').map(Number); return `${d} ${OY_QISQA[m - 1]}` }
+const POS_GURUHLAR = [['bugun', t('Bugun')], ['oldin', t("Oldindan to'lov")], ['qarz', t('Qarzi bor')]]
+const POS_HOLAT = { vaqtinchalik: t('avanssiz'), chegirma_kutilmoqda: t('chegirma kutilmoqda'), bron: t('bron'), berildi: t('mijozda'), qaytarildi: t('qaytarilgan') }
+const sanaQisqa = (iso) => { const [, m, d] = String(iso).split('-').map(Number); return `${d} ${oyKunli(m - 1)}` }
 // Maket: telefon kassa ekranida qisman yashirin (+998 90 *** ** 67) — mijoz yonida turgan bo'lishi mumkin
-const telefonYashir = (t) => { const r = String(t || '').replace(/\D/g, ''); return r.length === 12 && r.startsWith('998') ? `+998 ${r.slice(3, 5)} *** ** ${r.slice(10)}` : (t || '') }
+const telefonYashir = (tel) => { const r = String(tel || '').replace(/\D/g, ''); return r.length === 12 && r.startsWith('998') ? `+998 ${r.slice(3, 5)} *** ** ${r.slice(10)}` : (tel || '') }
 // Libos ustunidagi ikkinchi qator (maket): avanssiz bron qachon bo'shashi, qarzdorda — kechikish yoki qaytgan sana; aks holda ijara sanasi
 function posIzoh(x, g, bugun, hozir) {
   if (x.holat === 'vaqtinchalik' && x.bron_muddati) {
     const soat = Math.ceil((new Date(x.bron_muddati).getTime() - hozir) / 3600000)
-    const qachon = soat <= 1 ? '1 soat ichida' : soat < 48 ? `${soat} soatda` : `${Math.round(soat / 24)} kunda`
-    return { matn: `avanssiz · ${qachon} bo'shaydi`, tur: 'ogoh' }
+    const qachon = soat <= 1 ? t('1 soat ichida') : soat < 48 ? tn(soat, '{n} soatda') : tn(Math.round(soat / 24), '{n} kunda')
+    return { matn: `${t('avanssiz')} · ${t("{qachon} bo'shaydi", { qachon })}`, tur: 'ogoh' }
   }
   if (g === 'qarz') {
     if (x.holat === 'berildi' && String(x.qaytarish) < bugun) {
       const kun = Math.round((new Date(bugun).getTime() - new Date(x.qaytarish).getTime()) / 86400000)
-      return { matn: `${kun} kun kechikdi`, tur: 'qizil' }
+      return { matn: tn(kun, '{n} kun kechikdi'), tur: 'qizil' }
     }
-    if (x.holat === 'qaytarildi') return { matn: `qaytardi ${sanaQisqa(x.qaytarish)}` }
-    return { matn: `mijozda · ${sanaQisqa(x.qaytarish)} gacha` }
+    if (x.holat === 'qaytarildi') return { matn: t('qaytardi {sana}', { sana: sanaQisqa(x.qaytarish) }) }
+    return { matn: `${t('mijozda')} · ${t('{sana} gacha', { sana: sanaQisqa(x.qaytarish) })}` }
   }
   return { bugun: String(x.olib_ketish) === bugun }
 }
@@ -116,13 +117,13 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
     }
   }
 
-  if (!s) return <p className="malumot">Yuklanmoqda…</p>
+  if (!s) return <p className="malumot">{t('Yuklanmoqda…')}</p>
   const smenaYoq = !s.ochiq && SMENA_KERAK.includes(bolim)
   const kutayotgan = (
     <>
-      <Kutayotgan royxat={s.kutayotgan} onQabul={(t, summa) => bajar(() => topshiriqQabul(t.id, summa), (r) => `Qabul qilindi: ${som(r.qabul_summa)}.`)} />
-      <Otkazmalar royxat={s.otkazmalar} onTasdiq={(t, keldi) => bajar(() => otkazmaTasdiq(t.id, keldi),
-        keldi ? 'Tasdiqlandi: pul keldi.' : "Kelmadi deb belgilandi: to'lov hisobdan chiqarildi, xodimga xabar ketdi.")} />
+      <Kutayotgan royxat={s.kutayotgan} onQabul={(tp, summa) => bajar(() => topshiriqQabul(tp.id, summa), (r) => t('Qabul qilindi: {s}.', { s: som(r.qabul_summa) }))} />
+      <Otkazmalar royxat={s.otkazmalar} onTasdiq={(tp, keldi) => bajar(() => otkazmaTasdiq(tp.id, keldi),
+        keldi ? t('Tasdiqlandi: pul keldi.') : t("Kelmadi deb belgilandi: to'lov hisobdan chiqarildi, xodimga xabar ketdi."))} />
     </>
   )
 
@@ -130,33 +131,33 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
   if (bolim === 'uy' && s.pul_oladi) {
     const kirim = Object.values(s.usullar || {}).reduce((a, b) => a + b, 0)
     const usullar = Object.entries(s.usullar || {}).filter(([, v]) => v > 0)
-    const qatorlar = [['hisobot', 'Smena hisoboti', 'hujjat'], ['yangi', 'Yangi zakaz', 'yangi'], ['inkassatsiya', 'Pul topshirish', 'seyf'],
-      ['zalog', 'Garovlar', 'qalqon'], ...(rahbar ? [['tarix', 'Smenalar tarixi', 'tarix']] : [])]
+    const qatorlar = [['hisobot', t('Smena hisoboti'), 'hujjat'], ['yangi', t('Yangi zakaz'), 'yangi'], ['inkassatsiya', t('Pul topshirish'), 'seyf'],
+      ['zalog', t('Garovlar'), 'qalqon'], ...(rahbar ? [['tarix', t('Smenalar tarixi'), 'tarix']] : [])]
     const ot = (id) => { onBolim(id); window.scrollTo(0, 0) }
     return (
       <div className="pos kassa-tel kassa-uy">
-        <span className={`ku-smena${s.ochiq ? ' ochiq' : ''}`}><i aria-hidden="true" />{s.ochiq ? 'Smena ochiq' : 'Smena yopiq'}</span>
+        <span className={`ku-smena${s.ochiq ? ' ochiq' : ''}`}><i aria-hidden="true" />{s.ochiq ? t('Smena ochiq') : t('Smena yopiq')}</span>
         <AmalToast xabar={xabar} onYop={() => setXabar({ turi: '', matn: '' })} />
         {kutayotgan}
-        <section className="blok tb-karta ku-naqd" aria-label="Kassadagi naqd">
-          <h3><NavIkona nom="kassa" />Kassadagi naqd</h3>
+        <section className="blok tb-karta ku-naqd" aria-label={t('Kassadagi naqd')}>
+          <h3><NavIkona nom="kassa" />{t('Kassadagi naqd')}</h3>
           {s.ochiq ? <b>{som(s.hisobot.hisobdagi_qoldiq)}</b> : (
             <>
-              <p className="malumot">Smena yopiq — to'lov qabul qilish uchun smenani oching.</p>
-              <button type="button" className="bosh-tugma" onClick={() => ochOyna('ochish')}>Smenani ochish</button>
+              <p className="malumot">{t("Smena yopiq — to'lov qabul qilish uchun smenani oching.")}</p>
+              <button type="button" className="bosh-tugma" onClick={() => ochOyna('ochish')}>{t('Smenani ochish')}</button>
             </>
           )}
         </section>
         {s.ochiq && (
-          <section className="blok tb-karta ku-kirim" aria-label="Bugungi kirim">
-            <h3><NavIkona nom="pastga" />Bugungi kirim</h3>
+          <section className="blok tb-karta ku-kirim" aria-label={t('Bugungi kirim')}>
+            <h3><NavIkona nom="pastga" />{t('Bugungi kirim')}</h3>
             <b>{som(kirim)}</b>
-            <small>{usullar.length ? usullar.map(([u, v]) => `${USUL_NOMI[u] || u} ${som(v)}`).join(' · ') : "Bugun to'lov olinmagan"}</small>
+            <small>{usullar.length ? usullar.map(([u, v]) => `${USUL_NOMI[u] || u} ${som(v)}`).join(' · ') : t("Bugun to'lov olinmagan")}</small>
           </section>
         )}
         <div className="tb-juft">
-          <button type="button" className="blok tb-karta ku-amal" onClick={() => ot('tolov')}><NavIkona nom="qosh" /><span>Kirim</span></button>
-          <button type="button" className="blok tb-karta ku-amal" onClick={() => ot('xarajat')}><i className="ku-minus" aria-hidden="true" /><span>Chiqim</span></button>
+          <button type="button" className="blok tb-karta ku-amal" onClick={() => ot('tolov')}><NavIkona nom="qosh" /><span>{t('Kirim')}</span></button>
+          <button type="button" className="blok tb-karta ku-amal" onClick={() => ot('xarajat')}><i className="ku-minus" aria-hidden="true" /><span>{t('Chiqim')}</span></button>
         </div>
         {qatorlar.map(([id, nom, ikon]) => (
           <button key={id} type="button" className="blok tb-karta tb-qator" onClick={() => ot(id)}>
@@ -164,8 +165,8 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
           </button>
         ))}
         {oyna === 'ochish' && (
-          <Oyna sarlavha="Smenani ochish" onYop={yopOyna}>
-            <SmenaOchish seyfda={s.seyfda} xato={oynaXato} onYuborish={oynada((q, izoh) => smenaOchishIzoh(q, izoh), 'Smena ochildi.')} />
+          <Oyna sarlavha={t('Smenani ochish')} onYop={yopOyna}>
+            <SmenaOchish seyfda={s.seyfda} xato={oynaXato} onYuborish={oynada((q, izoh) => smenaOchishIzoh(q, izoh), t('Smena ochildi.'))} />
           </Oyna>
         )}
       </div>
@@ -180,9 +181,8 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
         {kutayotgan}
         {bolim === 'yangi' ? yangiZakaz : (
           <section className="blok pos-bosh">
-            <h3>Pulni kassir qabul qiladi</h3>
-            <p className="malumot">Bu salonda siz zakaz olasiz, to'lovni esa kassir qabul qiladi — mijozni kassaga yuboring.
-              Zakazingizga kirgan pul statistikada sizning nomingizga yoziladi.</p>
+            <h3>{t('Pulni kassir qabul qiladi')}</h3>
+            <p className="malumot">{t("Bu salonda siz zakaz olasiz, to'lovni esa kassir qabul qiladi — mijozni kassaga yuboring. Zakazingizga kirgan pul statistikada sizning nomingizga yoziladi.")}</p>
           </section>
         )}
       </div>
@@ -192,40 +192,40 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
   return (
     <div className={`pos kassa-tel${bolim === 'yangi' ? ' kassa-yangi' : ''}`}>
       {/* telefon: tablar o'rnida — Kassa bosh ekraniga qaytish (maket) */}
-      <button type="button" className="havola kassa-orqaga" onClick={() => { onBolim('uy'); window.scrollTo(0, 0) }}><NavIkona nom="chap" className="tugma-ikon" />Kassa</button>
+      <button type="button" className="havola kassa-orqaga" onClick={() => { onBolim('uy'); window.scrollTo(0, 0) }}><NavIkona nom="chap" className="tugma-ikon" />{t('Kassa')}</button>
       {/* «Yangi zakaz»da smena — ikkinchi darajali: telefonda bir qator (holat va naqd). «Smena hisoboti»da amallar «Kun yakuni»da. */}
       <SmenaPaneli s={s} rahbar={rahbar} ixcham={bolim === 'yangi'} amalsiz={bolim === 'hisobot' && s.men_ishtirokchi}
-        ochishTugmasi={!smenaYoq} onOch={() => ochOyna('ochish')} onQoshil={() => bajar(smenaQoshilish, "Smenaga qo'shildingiz.")}
+        ochishTugmasi={!smenaYoq} onOch={() => ochOyna('ochish')} onQoshil={() => bajar(smenaQoshilish, t("Smenaga qo'shildingiz."))}
         onChiq={() => ochOyna('chiqish')} onYop={() => ochOyna('yopish')} onHisobot={() => onBolim('hisobot')} />
       {kutayotgan}
       {xabar.bolim === bolim && (  // eski xabar boshqa bo'limga o'tganda qolib ketmasin
         <AmalToast xabar={xabar} onYop={() => setXabar({ turi: '', matn: '' })}>
           {xabar.turi === 'xato' && (
             <SmenaTugma kod={xabar.kod} onKassa={() => ochOyna('ochish')}
-              onTayyor={() => { setXabar({ turi: 'ok', matn: "Smenaga qo'shildingiz. Amalni qayta bajaring.", bolim, n: Date.now() }); yukla() }} />
+              onTayyor={() => { setXabar({ turi: 'ok', matn: t("Smenaga qo'shildingiz. Amalni qayta bajaring."), bolim, n: Date.now() }); yukla() }} />
           )}
         </AmalToast>
       )}
 
       {smenaYoq ? (
         <section className="blok pos-bosh varaq">
-          <h3>Smena yopiq</h3>
+          <h3>{t('Smena yopiq')}</h3>
           <Bezak />
-          <p className="varaq-izoh">To'lov, xarajat va inkassatsiya uchun avval smenani oching — kassadagi naqd pul sanaladi.</p>
-          <button onClick={() => ochOyna('ochish')}>Smenani ochish</button>
+          <p className="varaq-izoh">{t("To'lov, xarajat va inkassatsiya uchun avval smenani oching — kassadagi naqd pul sanaladi.")}</p>
+          <button onClick={() => ochOyna('ochish')}>{t('Smenani ochish')}</button>
         </section>
       ) : (
         <>
           {bolim === 'yangi' && yangiZakaz}
           {bolim === 'tolov' && <TolovPOS key={tolovZakaz?.n} boshZakaz={tolovZakaz?.id} onTolandi={yukla} onSmenaOchish={() => ochOyna('ochish')} onZakaz={onZakaz} />}
           {bolim === 'xarajat' && (
-            <XarajatPOS s={s} rahbar={rahbar} onYuborish={(b) => bajar(() => xarajatYarat({ ...b, kassadan: true }), rahbar ? 'Xarajat kassadan yozildi.' : "Xarajat kassadan yozildi (rahbar tasdig'ini kutadi).")} />
+            <XarajatPOS s={s} rahbar={rahbar} onYuborish={(b) => bajar(() => xarajatYarat({ ...b, kassadan: true }), rahbar ? t('Xarajat kassadan yozildi.') : t("Xarajat kassadan yozildi (rahbar tasdig'ini kutadi)."))} />
           )}
           {bolim === 'inkassatsiya' && (
             <InkassatsiyaPOS s={s} rahbarlar={s.rahbarlar} hamkasblar={s.hamkasblar || []} smenada={(s.xodimlar || []).map((x) => x.id)}
               onYuborish={(summa, izoh, k) => bajar(() => inkassatsiyaQil(k.rahbar ? { summa, izoh, rahbar: k.id } : { summa, izoh, kimga: k.id }),
-                k.ozi ? `Kassadan olindi: ${som(summa)} — smenangizdan ayirildi.` : k.rahbar ? 'Inkassatsiya yozildi — rahbar Telegramda tasdiqlaydi.'
-                  : `Pul ${k.ism}ga topshirildi — u sanab, «Qabul qildim»ni bosadi.`)} />
+                k.ozi ? t('Kassadan olindi: {s} — smenangizdan ayirildi.', { s: som(summa) }) : k.rahbar ? t('Inkassatsiya yozildi — rahbar Telegramda tasdiqlaydi.')
+                  : t('Pul topshirildi: {ism} — u sanab, «Qabul qildim»ni bosadi.', { ism: k.ism }))} />
           )}
           {bolim === 'zalog' && <ZalogTekshiruvi onOzgardi={yukla} onZakaz={onZakaz} />}
           {bolim === 'hisobot' && <SmenaKorsatkichlari s={s} />}
@@ -245,22 +245,22 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
       )}
 
       {oyna === 'ochish' && (
-        <Oyna sarlavha="Smenani ochish" onYop={yopOyna}>
+        <Oyna sarlavha={t('Smenani ochish')} onYop={yopOyna}>
           <SmenaOchish seyfda={s.seyfda} xato={oynaXato}
-            onYuborish={oynada((q, izoh) => smenaOchishIzoh(q, izoh), 'Smena ochildi.')} />
+            onYuborish={oynada((q, izoh) => smenaOchishIzoh(q, izoh), t('Smena ochildi.'))} />
         </Oyna>
       )}
       {oyna === 'chiqish' && (
-        <Oyna sarlavha="Pulni topshirib chiqish" onYop={yopOyna}>
+        <Oyna sarlavha={t('Pulni topshirib chiqish')} onYop={yopOyna}>
           <PulTopshirish s={s} xato={oynaXato} onYuborish={oynada((summa, kimga) => smenaChiqish(summa, kimga),
-            (r) => `${r.ozi ? "Chiqdingiz. Pulni o'zingiz oldingiz." : `Chiqdingiz. Pul ${r.kimga}ga topshirildi — u tasdiqlaydi.`}${r.farq ? ` Farq: ${som(r.farq)}` : ''}`)} />
+            (r) => `${r.ozi ? t("Chiqdingiz. Pulni o'zingiz oldingiz.") : t('Chiqdingiz. Pul topshirildi: {kim} — u tasdiqlaydi.', { kim: r.kimga })}${r.farq ? ` ${t('Farq: {s}', { s: som(r.farq) })}` : ''}`)} />
         </Oyna>
       )}
       {oyna === 'yopish' && (
-        <Oyna sarlavha="Smenani yopish" onYop={yopOyna} keng>
+        <Oyna sarlavha={t('Smenani yopish')} onYop={yopOyna} keng>
           <SmenaYopish hisobda={s.mening_hisobim ?? s.hisobot.hisobdagi_qoldiq} tekshirilmagan={s.zalog_tekshirilmagan} rahbarlar={s.rahbarlar} ozim={s.ozim} pulGarov={s.pul_garov}
             terminalda={s.terminal_tizimda} xato={oynaXato} onQaytish={yopOyna}
-            onYuborish={oynada((summa, izoh, rahbar, terminal) => smenaYopish(summa, izoh, rahbar, terminal), (r) => `Smena yopildi. Farq: ${som(r.farq)}`)} />
+            onYuborish={oynada((summa, izoh, rahbar, terminal) => smenaYopish(summa, izoh, rahbar, terminal), (r) => t('Smena yopildi. Farq: {s}', { s: som(r.farq) }))} />
         </Oyna>
       )}
     </div>
@@ -281,11 +281,11 @@ function SmenaPaneli({ s, rahbar, ixcham, amalsiz, ochishTugmasi, onOch, onQoshi
   if (!s.ochiq) {
     return (
       <div className={`smena-panel yopiq${ixcham ? ' ixcham' : ''}`}>
-        <span className="smena-holat"><i aria-hidden="true" />Smena yopiq{s.filial ? ` · ${s.filial}` : ''}</span>
+        <span className="smena-holat"><i aria-hidden="true" />{t('Smena yopiq')}{s.filial ? ` · ${s.filial}` : ''}</span>
         {ochishTugmasi && (<>
-          <span className="malumot">To'lov qabul qilish uchun smenani oching</span>
+          <span className="malumot">{t("To'lov qabul qilish uchun smenani oching")}</span>
           {/* «Yangi zakaz»da smena shart emas — tugma zakaz tugmalari bilan raqobat qilmasin */}
-          <button className={ixcham ? 'ikkinchi kichik' : 'kichik'} onClick={onOch}>Smenani ochish</button>
+          <button className={ixcham ? 'ikkinchi kichik' : 'kichik'} onClick={onOch}>{t('Smenani ochish')}</button>
         </>)}
       </div>
     )
@@ -294,35 +294,35 @@ function SmenaPaneli({ s, rahbar, ixcham, amalsiz, ochishTugmasi, onOch, onQoshi
   return (
     <div className={`smena-panel${ixcham ? ' ixcham' : ''}`}>
       {/* Maket (KassaShisha): «Smena ochiq · Malika │ Naqd … Terminal … O'tkazma … │ amal» */}
-      <span className="smena-holat ochiq"><i aria-hidden="true" />Smena ochiq · {s.ishtirokchilar.join(', ')}{s.filial ? ` · ${s.filial}` : ''}</span>
+      <span className="smena-holat ochiq"><i aria-hidden="true" />{t('Smena ochiq')} · {s.ishtirokchilar.join(', ')}{s.filial ? ` · ${s.filial}` : ''}</span>
       {s.yuborilgan?.length > 0 && <span className="smena-kim">
-        {s.yuborilgan.map((t) => <small key={t.id} className="malumot">{t.kimga} {som(t.summa)} ni hali tasdiqlamadi</small>)}</span>}
+        {s.yuborilgan.map((tp) => <small key={tp.id} className="malumot">{t('{kim} hali tasdiqlamadi: {s}', { kim: tp.kimga, s: som(tp.summa) })}</small>)}</span>}
       <span className="smena-ajratgich" aria-hidden="true" />
       {s.men_ishtirokchi ? (
-        <button type="button" className="smena-naqd" onClick={onHisobot} title="Sizdagi naqd (siz javob beradigan). Bosing — smena hisoboti">
-          <small>Naqd</small><b className={s.mening_hisobim < 0 ? 'qizil' : undefined}>{som(s.mening_hisobim)}</b>
+        <button type="button" className="smena-naqd" onClick={onHisobot} title={t('Sizdagi naqd (siz javob beradigan). Bosing — smena hisoboti')}>
+          <small>{t('Naqd')}</small><b className={s.mening_hisobim < 0 ? 'qizil' : undefined}>{som(s.mening_hisobim)}</b>
         </button>
       ) : (
-        <button type="button" className="smena-naqd" onClick={onHisobot} title="Kassadagi naqd (tizim bo'yicha). Bosing — smena hisoboti">
-          <small>Naqd</small><b>{som(s.hisobot.hisobdagi_qoldiq)}</b>
+        <button type="button" className="smena-naqd" onClick={onHisobot} title={t("Kassadagi naqd (tizim bo'yicha). Bosing — smena hisoboti")}>
+          <small>{t('Naqd')}</small><b>{som(s.hisobot.hisobdagi_qoldiq)}</b>
         </button>
       )}
       {!ixcham && (
-        <span className="smena-usullar" title="Shu smenada kirgan pul">
-          <span><small>Terminal</small><b>{som(s.usullar?.karta || 0)}</b></span>
-          <span><small>O'tkazma</small><b>{som(s.usullar?.otkazma || 0)}</b></span>
+        <span className="smena-usullar" title={t('Shu smenada kirgan pul')}>
+          <span><small>{t('Terminal')}</small><b>{som(s.usullar?.karta || 0)}</b></span>
+          <span><small>{t("O'tkazma")}</small><b>{som(s.usullar?.otkazma || 0)}</b></span>
           {['click', 'payme'].filter((u) => s.usullar?.[u] > 0).map((u) => <span key={u}><small>{USUL_NOMI[u]}</small><b>{som(s.usullar[u])}</b></span>)}
         </span>
       )}
       {!amalsiz && (
         <div className="smena-amallar">
           {/* rahbar odatda kuzatuvchi — qo'shilish unga ikkinchi darajali */}
-          {!s.men_ishtirokchi && <button className={rahbar ? 'ikkinchi kichik' : 'kichik'} onClick={onQoshil}>Smenaga qo'shilish</button>}
+          {!s.men_ishtirokchi && <button className={rahbar ? 'ikkinchi kichik' : 'kichik'} onClick={onQoshil}>{t("Smenaga qo'shilish")}</button>}
           {s.men_ishtirokchi && !yolgiz && (<>
-            <small className="smena-izoh">Smenani oxirgi qolgan xodim yopadi</small>
-            <button className="ikkinchi kichik" onClick={onChiq}>Pulni topshirib chiqish</button>
+            <small className="smena-izoh">{t('Smenani oxirgi qolgan xodim yopadi')}</small>
+            <button className="ikkinchi kichik" onClick={onChiq}>{t('Pulni topshirib chiqish')}</button>
           </>)}
-          {yolgiz && <button className="ikkinchi kichik" onClick={onYop}>Smenani yopish</button>}
+          {yolgiz && <button className="ikkinchi kichik" onClick={onYop}>{t('Smenani yopish')}</button>}
         </div>
       )}
     </div>
@@ -335,19 +335,19 @@ function KunYakuni({ s, onBolim, onChiq, onYop }) {
   if (!s.men_ishtirokchi) return null
   const qolganlar = (s.xodimlar || []).map((x) => x.ism)
   const qatorlar = [
-    s.kutayotgan?.length > 0 && { nom: 'Sizga topshirilgan pulni qabul qiling', izoh: "Yuqoridagi «Sizga topshirilgan pul»da sanab tasdiqlang — shundan keyin yopiladi" },
+    s.kutayotgan?.length > 0 && { nom: t('Sizga topshirilgan pulni qabul qiling'), izoh: t("Yuqoridagi «Sizga topshirilgan pul»da sanab tasdiqlang — shundan keyin yopiladi") },
     s.zalog_tekshirilmagan > 0
-      ? { nom: `${s.zalog_tekshirilmagan} ta garov tekshirilmagan`, izoh: 'Seyfdagi hujjat va tillo garovlarni joyida deb belgilang', tugma: ['Garovlarni tekshirish', () => onBolim('zalog')] }
-      : { tayyor: true, nom: 'Garovlar tekshirilgan' },
+      ? { nom: tn(s.zalog_tekshirilmagan, '{n} ta garov tekshirilmagan'), izoh: t('Seyfdagi hujjat va tillo garovlarni joyida deb belgilang'), tugma: [t('Garovlarni tekshirish'), () => onBolim('zalog')] }
+      : { tayyor: true, nom: t('Garovlar tekshirilgan') },
     qolganlar.length > 0
-      ? { nom: `Smenada yana: ${qolganlar.join(', ')}`, izoh: "Smenani oxirgi qolgan xodim yopadi. Siz ketayotgan bo'lsangiz — pulni topshirib chiqing", tugma: ['Pulni topshirib chiqish', onChiq] }
-      : { tayyor: true, nom: 'Smenada faqat siz qoldingiz' },
-    s.terminal_tizimda > 0 && { nom: `Terminal hisoboti — tizimda ${som(s.terminal_tizimda)}`, izoh: "Terminaldan kun yakuni chekini chiqaring: undagi summa smenani yopishda kiritiladi" },
+      ? { nom: t('Smenada yana: {ismlar}', { ismlar: qolganlar.join(', ') }), izoh: t("Smenani oxirgi qolgan xodim yopadi. Siz ketayotgan bo'lsangiz — pulni topshirib chiqing"), tugma: [t('Pulni topshirib chiqish'), onChiq] }
+      : { tayyor: true, nom: t('Smenada faqat siz qoldingiz') },
+    s.terminal_tizimda > 0 && { nom: t('Terminal hisoboti — tizimda {s}', { s: som(s.terminal_tizimda) }), izoh: t("Terminaldan kun yakuni chekini chiqaring: undagi summa smenani yopishda kiritiladi") },
   ].filter(Boolean)
   return (
     <section className="blok kassa-panel kun-yakuni" aria-labelledby="kun-yakuni-nom">
-      <div className="kassa-panel-bosh"><h3 id="kun-yakuni-nom"><NavIkona nom="bajarildi" className="tugma-ikon" />Kun yakuni</h3>
-        <span className="malumot">smenani yopishdan oldin</span></div>
+      <div className="kassa-panel-bosh"><h3 id="kun-yakuni-nom"><NavIkona nom="bajarildi" className="tugma-ikon" />{t('Kun yakuni')}</h3>
+        <span className="malumot">{t('smenani yopishdan oldin')}</span></div>
       {qatorlar.map((q) => (
         <div key={q.nom} className={`tasdiq-qator${q.tayyor ? ' tayyor' : ''}`}>
           <div className="kun-yakuni-band">
@@ -359,8 +359,8 @@ function KunYakuni({ s, onBolim, onChiq, onYop }) {
       ))}
       {yolgizmi(s) && (
         <div className="kun-yakuni-oxir">
-          <span className="malumot">Sizda <b>{som(s.mening_hisobim)}</b> — pulni sanab, smenani yoping</span>
-          <button onClick={onYop}>Smenani yopish</button>
+          <span className="malumot">{belgili(t('Sizda *{s}* — pulni sanab, smenani yoping', { s: som(s.mening_hisobim) }))}</span>
+          <button onClick={onYop}>{t('Smenani yopish')}</button>
         </div>
       )}
     </section>
@@ -378,23 +378,23 @@ function Otkazmalar({ royxat, onTasdiq }) {
     <section className="blok jadval-panel">
       {chekId && <ChekKorish id={chekId} onYop={() => setChekId(null)} />}
       {kelmadi && (
-        <Tasdiq sarlavha="O'tkazma kelmadimi?" tugma="Ha, kelmadi"
-          matn={`${kelmadi.zakaz ? `Zakaz #${kelmadi.zakaz} bo'yicha` : "Bu"} ${som(kelmadi.summa)} hisobdan chiqadi — mijozdan qayta olinadi `
-            + `(${kelmadi.zakaz ? "zakazda qarz bo'lib turadi" : "to'lov hisobga olinmaydi"}), ${kelmadi.xodim}ga xabar boradi. Buni qaytarib bo'lmaydi.`}
-          onYop={() => setKelmadi(null)} onTasdiq={() => { const t = kelmadi; setKelmadi(null); onTasdiq(t, false) }} />
+        <Tasdiq sarlavha={t("O'tkazma kelmadimi?")} tugma={t('Ha, kelmadi')}
+          matn={(kelmadi.zakaz ? t("Zakaz #{n} bo'yicha {s} hisobdan chiqadi — mijozdan qayta olinadi (zakazda qarz bo'lib turadi), {xodim}ga xabar boradi. Buni qaytarib bo'lmaydi.", { n: kelmadi.zakaz, s: som(kelmadi.summa), xodim: kelmadi.xodim })
+            : t("Bu {s} hisobdan chiqadi — mijozdan qayta olinadi (to'lov hisobga olinmaydi), {xodim}ga xabar boradi. Buni qaytarib bo'lmaydi.", { s: som(kelmadi.summa), xodim: kelmadi.xodim }))}
+          onYop={() => setKelmadi(null)} onTasdiq={() => { const tp = kelmadi; setKelmadi(null); onTasdiq(tp, false) }} />
       )}
-      <div className="jadval-asboblar"><h3 className="panel-nom">O'tkazmalar — hisobingizga keldimi?</h3>
-        <span className="malumot">Bank SMS i bilan solishtiring</span></div>
-      {royxat.map((t) => (
-        <div key={t.id} className="tasdiq-qator">
+      <div className="jadval-asboblar"><h3 className="panel-nom">{t("O'tkazmalar — hisobingizga keldimi?")}</h3>
+        <span className="malumot">{t('Bank SMS i bilan solishtiring')}</span></div>
+      {royxat.map((tp) => (
+        <div key={tp.id} className="tasdiq-qator">
           <div className="tasdiq-matn">
-            <b>{t.usul_nomi} · {som(t.summa)}{t.zakaz && ` · zakaz #${t.zakaz}`}</b>
-            <small>{t.tur_nomi}{t.mijoz && ` · ${t.mijoz}`} · qabul qildi: {t.xodim} · {mahalliyVaqt(t.vaqt)}</small>
+            <b>{serverNomi(tp.usul_nomi)} · {som(tp.summa)}{tp.zakaz && ` · ${t('zakaz #{n}', { n: tp.zakaz })}`}</b>
+            <small>{serverNomi(tp.tur_nomi)}{tp.mijoz && ` · ${tp.mijoz}`} · {t('qabul qildi: {xodim}', { xodim: tp.xodim })} · {mahalliyVaqt(tp.vaqt)}</small>
           </div>
           <div className="tasdiq-tugmalar">
-            {t.chek && <button className="ikkinchi kichik" onClick={() => setChekId(t.id)}>Chek</button>}
-            <button className="ikkinchi kichik" onClick={() => setKelmadi(t)}>Kelmadi</button>
-            <button className="kichik" onClick={() => onTasdiq(t, true)}>Keldi</button>
+            {tp.chek && <button className="ikkinchi kichik" onClick={() => setChekId(tp.id)}>{t('Chek')}</button>}
+            <button className="ikkinchi kichik" onClick={() => setKelmadi(tp)}>{t('Kelmadi')}</button>
+            <button className="kichik" onClick={() => onTasdiq(tp, true)}>{t('Keldi')}</button>
           </div>
         </div>
       ))}
@@ -415,24 +415,24 @@ function Kutayotgan({ royxat, onQabul }) {
   if (!royxat?.length) return null
   return (
     <section className="blok jadval-panel">
-      <div className="jadval-asboblar"><h3 className="panel-nom">Sizga topshirilgan pul</h3>
-        <span className="malumot">Sanab tasdiqlang: shundan keyin bu pulga siz javob berasiz</span></div>
-      {royxat.map((t) => (
-        <div key={t.id} className="tasdiq-qator">
+      <div className="jadval-asboblar"><h3 className="panel-nom">{t('Sizga topshirilgan pul')}</h3>
+        <span className="malumot">{t('Sanab tasdiqlang: shundan keyin bu pulga siz javob berasiz')}</span></div>
+      {royxat.map((tp) => (
+        <div key={tp.id} className="tasdiq-qator">
           <div className="tasdiq-matn">
-            <b>{t.kimdan} · {som(t.summa)}{t.rahbarga && ' · inkassatsiya'}</b>
-            <small>{mahalliyVaqt(t.vaqt)}{t.izoh && ` · ${t.izoh}`}</small>
+            <b>{tp.kimdan} · {som(tp.summa)}{tp.rahbarga && ` · ${t('inkassatsiya')}`}</b>
+            <small>{mahalliyVaqt(tp.vaqt)}{tp.izoh && ` · ${tp.izoh}`}</small>
           </div>
           <div className="tasdiq-tugmalar">
-            {boshqa[t.id] !== undefined ? (
+            {boshqa[tp.id] !== undefined ? (
               <>
-                <SummaInput aria-label="Sanalgan summa" value={boshqa[t.id]} onChange={(e) => setBoshqa({ ...boshqa, [t.id]: e.target.value })} />
-                <button className="kichik" disabled={boshqa[t.id] === ''} onClick={() => onQabul(t, Number(boshqa[t.id]))}>Shu summani qabul qilish</button>
+                <SummaInput aria-label={t('Sanalgan summa')} value={boshqa[tp.id]} onChange={(e) => setBoshqa({ ...boshqa, [tp.id]: e.target.value })} />
+                <button className="kichik" disabled={boshqa[tp.id] === ''} onClick={() => onQabul(tp, Number(boshqa[tp.id]))}>{t('Shu summani qabul qilish')}</button>
               </>
             ) : (
               <>
-                <button className="ikkinchi kichik" onClick={() => setBoshqa({ ...boshqa, [t.id]: '' })}>Boshqa summa</button>
-                <button className="kichik" onClick={() => onQabul(t)}>{som(t.summa)} qabul qildim</button>
+                <button className="ikkinchi kichik" onClick={() => setBoshqa({ ...boshqa, [tp.id]: '' })}>{t('Boshqa summa')}</button>
+                <button className="kichik" onClick={() => onQabul(tp)}>{t('{s} qabul qildim', { s: som(tp.summa) })}</button>
               </>
             )}
           </div>
@@ -447,7 +447,7 @@ function PulTopshirish({ s, xato, onYuborish }) {
   const qolganlar = s.xodimlar || []  // smenadagi boshqa xodimlar (o'zim kirmayman)
   // rahbar o'zi ketayotgan bo'lsa — «O'zim olaman» (inkassatsiya va yopishdagi kabi: tasdiq kerak emas)
   const variantlar = [...(s.ozim ? [{ ...s.ozim, ozi: true }] : []),
-    ...qolganlar.map((x) => ({ ...x, izoh: 'smenada qoladi' })), ...s.rahbarlar.filter((r) => !qolganlar.some((x) => x.id === r.id)).map((r) => ({ ...r, izoh: 'rahbar' }))]
+    ...qolganlar.map((x) => ({ ...x, izoh: t('smenada qoladi') })), ...s.rahbarlar.filter((r) => !qolganlar.some((x) => x.id === r.id)).map((r) => ({ ...r, izoh: t('rahbar') }))]
   const [kimga, setKimga] = useState('')
   const ozi = Boolean(s.ozim) && kimga === String(s.ozim.id)
   const [summa, setSumma] = useState('')
@@ -455,20 +455,20 @@ function PulTopshirish({ s, xato, onYuborish }) {
   const [band, ishla] = useBand()
   return (
     <div className="stack">
-      <p className="malumot">Tizim bo'yicha sizda: <b>{som(s.mening_hisobim)}</b>. {ozi
-        ? "Pulni sanang — o'zingiz olib ketasiz, tasdiq kerak emas."
-        : 'Pulni sanang va kimga berayotganingizni tanlang — u Telegramda (yoki ilovada) tasdiqlaydi.'} Farq bo'lsa faqat sizga yoziladi.</p>
-      <label>Kimga
+      <p className="malumot">{belgili(t("Tizim bo'yicha sizda: *{s}*.", { s: som(s.mening_hisobim) }))} {ozi
+        ? t("Pulni sanang — o'zingiz olib ketasiz, tasdiq kerak emas.")
+        : t('Pulni sanang va kimga berayotganingizni tanlang — u Telegramda (yoki ilovada) tasdiqlaydi.')} {t("Farq bo'lsa faqat sizga yoziladi.")}</p>
+      <label>{t('Kimga')}
         <select value={kimga} onChange={(e) => setKimga(e.target.value)}>
-          <option value="">— tanlang —</option>
-          {variantlar.map((x) => <option key={x.ozi ? 'ozim' : x.id} value={x.id}>{x.ozi ? "O'zim olaman" : `${x.ism} (${x.izoh})`}</option>)}
+          <option value="">{t('— tanlang —')}</option>
+          {variantlar.map((x) => <option key={x.ozi ? 'ozim' : x.id} value={x.id}>{x.ozi ? t("O'zim olaman") : `${x.ism} (${x.izoh})`}</option>)}
         </select>
       </label>
       <Summa qiymat={summa} />
       <Farq farq={farq} />
       <Klaviatura qiymat={summa} onOzgar={setSumma} />
       <OynaXato matn={xato} />
-      <button className="pos-tugma" disabled={band || summa === '' || !kimga} onClick={() => ishla(() => onYuborish(Number(summa), Number(kimga)))}>{ozi ? 'Olib chiqish' : 'Topshirib chiqish'}</button>
+      <button className="pos-tugma" disabled={band || summa === '' || !kimga} onClick={() => ishla(() => onYuborish(Number(summa), Number(kimga)))}>{ozi ? t('Olib chiqish') : t('Topshirib chiqish')}</button>
     </div>
   )
 }
@@ -478,7 +478,7 @@ function Farq({ farq }) {
   if (farq === null) return null
   return (
     <p className={`pos-farq ${farq < 0 ? 'kam' : farq > 0 ? 'ortiq' : 'teng'}`} aria-live="polite">
-      {farq === 0 ? "Farq yo'q" : <>Farq: <b>{som(farq)}</b></>}
+      {farq === 0 ? t("Farq yo'q") : belgili(t('Farq: *{s}*', { s: som(farq) }))}
     </p>
   )
 }
@@ -505,9 +505,9 @@ function Klaviatura({ qiymat, onOzgar }) {
     return () => window.removeEventListener('keydown', h)
   })
   return (
-    <div className="klaviatura" role="group" aria-label="Raqamli klaviatura" ref={joy}>
+    <div className="klaviatura" role="group" aria-label={t('Raqamli klaviatura')} ref={joy}>
       {['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', '⌫'].map((k) => (
-        <button key={k} type="button" className="ikkinchi" aria-label={k === '⌫' ? "O'chirish" : k} onClick={() => bos(k)}>{k}</button>
+        <button key={k} type="button" className="ikkinchi" aria-label={k === '⌫' ? t("O'chirish") : k} onClick={() => bos(k)}>{k}</button>
       ))}
     </div>
   )
@@ -515,7 +515,7 @@ function Klaviatura({ qiymat, onOzgar }) {
 
 const Summa = ({ qiymat, izoh }) => (
   <div className="pos-summa" aria-live="polite">
-    <b>{guruhla(qiymat)}</b><span>so'm</span>
+    <b>{guruhla(qiymat)}</b><span>{t("so'm")}</span>
     {izoh && <small>{izoh}</small>}
   </div>
 )
@@ -530,15 +530,15 @@ function SmenaOchish({ seyfda, xato, onYuborish }) {
   return (
     <div className="stack">
       <span className="malumot">{seyfda != null
-        ? <>Oldingi smena yopilganda seyfda <b>{som(seyfda)}</b> qolgan. Seyfdagi naqd pulni sanab kiriting.</>
-        : "Boshlang'ich qoldiq — seyfdagi naqd pul"}</span>
+        ? belgili(t('Oldingi smena yopilganda seyfda *{s}* qolgan. Seyfdagi naqd pulni sanab kiriting.', { s: som(seyfda) }))
+        : t("Boshlang'ich qoldiq — seyfdagi naqd pul")}</span>
       <Summa qiymat={summa} />
       <Farq farq={farq} />
       <Klaviatura qiymat={summa} onOzgar={setSumma} />
-      {!!farq && <label>Izoh (farq sababi — majburiy)<input value={izoh} maxLength={300} onChange={(e) => setIzoh(e.target.value)} /></label>}
+      {!!farq && <label>{t('Izoh (farq sababi — majburiy)')}<input value={izoh} maxLength={300} onChange={(e) => setIzoh(e.target.value)} /></label>}
       <OynaXato matn={xato} />
       <button className="pos-tugma" disabled={band || summa === '' || (!!farq && !izoh.trim())}
-        onClick={() => ishla(() => onYuborish(Number(summa), farq ? izoh.trim() : ''))}>Smenani ochish</button>
+        onClick={() => ishla(() => onYuborish(Number(summa), farq ? izoh.trim() : ''))}>{t('Smenani ochish')}</button>
     </div>
   )
 }
@@ -555,25 +555,25 @@ function SmenaYopish({ hisobda, tekshirilmagan, rahbarlar, ozim, pulGarov, termi
   const tFarq = terminal === '' ? null : Number(terminal) - terminalda
   const izohKerak = (farq !== null && farq !== 0) || (tFarq !== null && tFarq !== 0)
   // rahbar o'zi yopsa — «O'zim olaman»: pul seyfda qolmaydi, tasdiq kerak emas (ertasi kuni «seyf farqi» chiqmaydi)
-  const joylar = [['', 'Seyfda — ertangi smenaga'], ...(ozim ? [[String(ozim.id), "O'zim olaman"]] : []),
-    ...rahbarlar.map((r) => [String(r.id), `Rahbarga: ${r.ism}`])]
+  const joylar = [['', t('Seyfda — ertangi smenaga')], ...(ozim ? [[String(ozim.id), t("O'zim olaman")]] : []),
+    ...rahbarlar.map((r) => [String(r.id), t('Rahbarga: {ism}', { ism: r.ism })])]
   const ozi = Boolean(ozim) && rahbar === String(ozim.id)
   return (
     <div className="smena-yopish">
       <div className="smena-yopish-chap">
-        <div className="sy-tizim"><span>Tizim bo'yicha kassada</span><b>{som(hisobda)}</b></div>
+        <div className="sy-tizim"><span>{t("Tizim bo'yicha kassada")}</span><b>{som(hisobda)}</b></div>
         <div className="sy-maydon">
-          <span className="sy-yorliq">Sanalgan naqd</span>
-          <div className="sy-summa" aria-live="polite"><b>{summa === '' ? '0' : guruhla(summa)}</b><span>so'm</span></div>
+          <span className="sy-yorliq">{t('Sanalgan naqd')}</span>
+          <div className="sy-summa" aria-live="polite"><b>{summa === '' ? '0' : guruhla(summa)}</b><span>{t("so'm")}</span></div>
         </div>
         {farq !== null && (
           <p className={`sy-farq ${farq < 0 ? 'kam' : farq > 0 ? 'ortiq' : 'teng'}`} aria-live="polite">
-            <span>Farq</span><b>{farq === 0 ? "Farq yo'q" : som(farq)}</b>
+            <span>{t('Farq')}</span><b>{farq === 0 ? t("Farq yo'q") : som(farq)}</b>
           </p>
         )}
-        {tekshirilmagan > 0 && <p className="ogohlantirish">{tekshirilmagan} ta garov tekshirilmagan — yopishdan oldin «Garovlar» bo'limida belgilang.</p>}
+        {tekshirilmagan > 0 && <p className="ogohlantirish">{tn(tekshirilmagan, "{n} ta garov tekshirilmagan — yopishdan oldin «Garovlar» bo'limida belgilang.")}</p>}
         <div className="sy-maydon">
-          <span className="sy-yorliq" id="sy-joy">Pul qayerda qoladi?</span>
+          <span className="sy-yorliq" id="sy-joy">{t('Pul qayerda qoladi?')}</span>
           <div className="sy-joylar" role="radiogroup" aria-labelledby="sy-joy">
             {joylar.map(([v, nom]) => (
               <label key={v || 'seyf'} className={`sy-joy${rahbar === v ? ' on' : ''}`}>
@@ -581,22 +581,21 @@ function SmenaYopish({ hisobda, tekshirilmagan, rahbarlar, ozim, pulGarov, termi
               </label>
             ))}
           </div>
-          <small className="soz-mute">{ozi ? 'Pul sizda — seyfda qolmaydi, tasdiq kerak emas.' : rahbar ? 'Rahbar Telegramda (yoki ilovada) qabul qilganini tasdiqlaydi.' : 'Ertaga smenani ochgan xodim sanab qabul qiladi.'}</small>
+          <small className="soz-mute">{ozi ? t('Pul sizda — seyfda qolmaydi, tasdiq kerak emas.') : rahbar ? t('Rahbar Telegramda (yoki ilovada) qabul qilganini tasdiqlaydi.') : t('Ertaga smenani ochgan xodim sanab qabul qiladi.')}</small>
           {/* pul garov — mijozning puli: hammasi olib ketilsa, libos qaytgan kuni qaytarishga kassada naqd bo'lmaydi */}
           {rahbar && pulGarov?.jami > 0 && <GarovEslatma g={pulGarov} />}
         </div>
         {terminalda > 0 && (
           <label className="sy-maydon">
-            <span className="sy-yorliq">Terminal hisoboti — kun yakuni chekidagi summa (tizimda {som(terminalda)})
-              <Info nom="Terminal hisoboti">Kun oxirida terminaldan chiqariladigan yakuniy chekdagi jami summa. Tizimga yozilgan karta to'lovlari bilan
-                solishtiriladi: farq bo'lsa — terminaldan o'tgan, lekin tizimga yozilmagan (yoki aksincha) to'lov bor.</Info></span>
-            <SummaInput aria-label="Terminal hisoboti" value={terminal} onChange={(e) => setTerminal(e.target.value)} />
-            {tFarq !== null && <small className={tFarq ? 'qizil' : 'soz-mute'}>{tFarq ? `Terminal farqi: ${som(tFarq)}` : "Terminal bo'yicha farq yo'q"}</small>}
+            <span className="sy-yorliq">{t('Terminal hisoboti — kun yakuni chekidagi summa (tizimda {s})', { s: som(terminalda) })}
+              <Info nom={t('Terminal hisoboti')}>{t("Kun oxirida terminaldan chiqariladigan yakuniy chekdagi jami summa. Tizimga yozilgan karta to'lovlari bilan solishtiriladi: farq bo'lsa — terminaldan o'tgan, lekin tizimga yozilmagan (yoki aksincha) to'lov bor.")}</Info></span>
+            <SummaInput aria-label={t('Terminal hisoboti')} value={terminal} onChange={(e) => setTerminal(e.target.value)} />
+            {tFarq !== null && <small className={tFarq ? 'qizil' : 'soz-mute'}>{tFarq ? t('Terminal farqi: {s}', { s: som(tFarq) }) : t("Terminal bo'yicha farq yo'q")}</small>}
           </label>
         )}
         <label className="sy-maydon">
-          <span className="sy-yorliq">{izohKerak ? 'Izoh (farq sababi — majburiy)' : 'Izoh (ixtiyoriy)'}</span>
-          <textarea rows={2} value={izoh} maxLength={300} placeholder="Masalan: 50 000 — taksi, chek seyfda" onChange={(e) => setIzoh(e.target.value)} />
+          <span className="sy-yorliq">{izohKerak ? t('Izoh (farq sababi — majburiy)') : t('Izoh (ixtiyoriy)')}</span>
+          <textarea rows={2} value={izoh} maxLength={300} placeholder={t('Masalan: 50 000 — taksi, chek seyfda')} onChange={(e) => setIzoh(e.target.value)} />
         </label>
       </div>
       <div className="smena-yopish-ong">
@@ -604,16 +603,16 @@ function SmenaYopish({ hisobda, tekshirilmagan, rahbarlar, ozim, pulGarov, termi
         <OynaXato matn={xato} />
         <div className="sy-tugmalar">
           <button className="pos-tugma" disabled={summa === '' || (terminalda > 0 && terminal === '') || (izohKerak && !izoh.trim())} onClick={() => setSurov(true)}>
-            <NavIkona nom="chiqish" className="tugma-ikon" />Smenani yopish
+            <NavIkona nom="chiqish" className="tugma-ikon" />{t('Smenani yopish')}
           </button>
-          {onQaytish && <button type="button" className="ikkinchi sy-qaytish" onClick={onQaytish}>Qaytish</button>}
+          {onQaytish && <button type="button" className="ikkinchi sy-qaytish" onClick={onQaytish}>{t('Qaytish')}</button>}
         </div>
       </div>
-      <p className="sy-izoh">Yopilgan smenani o'zgartirib bo'lmaydi — farqni faqat rahbar «Smenalar tarixi»da izoh bilan tuzatadi.</p>
+      <p className="sy-izoh">{t("Yopilgan smenani o'zgartirib bo'lmaydi — farqni faqat rahbar «Smenalar tarixi»da izoh bilan tuzatadi.")}</p>
       {surov && (
-        <Tasdiq sarlavha="Smenani yopasizmi?" tugma="Smenani yopish"
-          matn={`Smena yopiladi, keyin to'lov qabul qilib bo'lmaydi. Sanalgan naqd: ${som(Number(summa))}${ozi ? " — o'zingiz olasiz, seyfda qolmaydi"
-            : rahbar ? ` — ${rahbarlar.find((r) => String(r.id) === rahbar)?.ism}ga topshiriladi, u Telegramda tasdiqlaydi` : ' — seyfda qoladi'}.`}
+        <Tasdiq sarlavha={t('Smenani yopasizmi?')} tugma={t('Smenani yopish')}
+          matn={`${t("Smena yopiladi, keyin to'lov qabul qilib bo'lmaydi. Sanalgan naqd: {s}", { s: som(Number(summa)) })}${ozi ? t(" — o'zingiz olasiz, seyfda qolmaydi")
+            : rahbar ? t(' — {ism}ga topshiriladi, u Telegramda tasdiqlaydi', { ism: rahbarlar.find((r) => String(r.id) === rahbar)?.ism }) : t(' — seyfda qoladi')}.`}
           onYop={() => setSurov(false)} onTasdiq={() => { setSurov(false); onYuborish(Number(summa), izoh.trim(), rahbar ? Number(rahbar) : undefined, terminal === '' ? undefined : Number(terminal)) }} />
       )}
     </div>
@@ -643,7 +642,7 @@ function TolovPOS({ boshZakaz, onTolandi, onSmenaOchish, onZakaz }) {
   // tasdiqlaydi), olib ketish sanasi bo'yicha — filtr va tartib serverda
   const yukla = useCallback(() => tolovKutayotganlar(q).then(setRoyxat)
     .catch((e) => setXato(xatoMatni(e))), [q])
-  useEffect(() => { const t = setTimeout(yukla, q ? 300 : 0); return () => clearTimeout(t) }, [yukla, q])
+  useEffect(() => { const taymer = setTimeout(yukla, q ? 300 : 0); return () => clearTimeout(taymer) }, [yukla, q])
 
   // Kanvas: keng ekranda ro'yxatdagi birinchi zakaz (ko'rinish tartibida) o'zi tanlangan — chek darhol to'la turadi.
   // Telefon va planshetda tanlanmaydi: u yerda chek ro'yxat ostida va tanlov ro'yxatni yig'ib qo'yadi.
@@ -694,19 +693,19 @@ function TolovPOS({ boshZakaz, onTolandi, onSmenaOchish, onZakaz }) {
       <section className={`blok jadval-panel pos-royxat${yigilgan ? ' yigilgan' : ''}`}>
         {/* Maket (KassaShisha): sarlavha belgi bilan, ostida butun enli qidiruv; ustunlar — Zakaz, Mijoz, Libos, Qoldiq */}
         <div className="jadval-asboblar pos-asboblar">
-          <h3 className="panel-nom"><NavIkona nom="katalog" className="tugma-ikon" />To'lov kutayotgan zakazlar{royxat?.length > 0 && <span className="tab-son">{royxat.length}</span>}</h3>
+          <h3 className="panel-nom"><NavIkona nom="katalog" className="tugma-ikon" />{t("To'lov kutayotgan zakazlar")}{royxat?.length > 0 && <span className="tab-son">{royxat.length}</span>}</h3>
           {/* faqat bir ustunli ekranda: yig'ilgan ro'yxatni qayta ochadi */}
-          {z && <button type="button" className="ikkinchi kichik pos-boshqa" onClick={() => tanla(null)}>Boshqa zakaz</button>}
+          {z && <button type="button" className="ikkinchi kichik pos-boshqa" onClick={() => tanla(null)}>{t('Boshqa zakaz')}</button>}
           <label className="qidiruv-maydon pos-qidiruv">
             <NavIkona nom="qidiruv" className="tugma-ikon" />
-            <input type="search" className="jadval-qidiruv" placeholder="Zakaz raqami, mijoz ismi yoki telefon bo'yicha qidirish…" aria-label="Zakaz qidirish" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input type="search" className="jadval-qidiruv" placeholder={t("Zakaz raqami, mijoz ismi yoki telefon bo'yicha qidirish…")} aria-label={t('Zakaz qidirish')} value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
         </div>
-        {royxat === null && <p className="malumot jadval-bosh">Yuklanmoqda…</p>}
-        {royxat && royxat.length === 0 && <p className="malumot jadval-bosh">{q ? `«${q}» bo'yicha zakaz topilmadi.` : "To'lov kutayotgan zakaz yo'q."}</p>}
+        {royxat === null && <p className="malumot jadval-bosh">{t('Yuklanmoqda…')}</p>}
+        {royxat && royxat.length === 0 && <p className="malumot jadval-bosh">{q ? t("«{q}» bo'yicha zakaz topilmadi.", { q }) : t("To'lov kutayotgan zakaz yo'q.")}</p>}
         {royxat?.length > 0 && (
           <Tasma className="pos-zakazlar" pastki={40}>
-            <div className="pos-jadval-bosh" aria-hidden="true"><span>Zakaz</span><span>Mijoz</span><span>Libos</span><span>Qoldiq</span></div>
+            <div className="pos-jadval-bosh" aria-hidden="true"><span>{t('Zakaz')}</span><span>{t('Mijoz')}</span><span>{t('Libos')}</span><span>{t('Qoldiq')}</span></div>
             {POS_GURUHLAR.map(([g, nom]) => {
               const qatorlar = royxat.filter((x) => posGuruhi(x, bugunIso()) === g)
               if (!qatorlar.length) return null
@@ -717,15 +716,15 @@ function TolovPOS({ boshZakaz, onTolandi, onSmenaOchish, onZakaz }) {
                     const iz = posIzoh(x, g, bugunIso(), hozir)
                     return (
                       <button key={x.id} type="button" className={`pos-zakaz${x.id === joriyId ? ' tanlandi' : ''}${g === 'qarz' ? ' qarz' : ''}`} aria-pressed={x.id === joriyId} onClick={() => tanla(x.id)}
-                        title={x.sotuvchi ? `Sotuvchi: ${x.sotuvchi}` : undefined}>
+                        title={x.sotuvchi ? t('Sotuvchi: {ism}', { ism: x.sotuvchi }) : undefined}>
                         <span className="pos-zakaz-raqam">#{x.raqam}</span>
                         <span className="pos-zakaz-mijoz"><b>{x.mijoz}</b><small>{telefonYashir(x.telefon)}</small></span>
                         <span className="pos-zakaz-libos">
                           <span className="zakaz-eskiz">{x.rasm ? <img src={x.rasm} alt="" loading="lazy" /> : <StandartRasm />}</span>
                           <span><b>{x.liboslar.join(', ') || '—'}</b>
-                            <small className={iz.tur || undefined}>{iz.matn ?? <><IjaraSana dan={x.olib_ketish} gacha={x.qaytarish} />{iz.bugun && ' · bugun'}</>}</small></span>
+                            <small className={iz.tur || undefined}>{iz.matn ?? <><IjaraSana dan={x.olib_ketish} gacha={x.qaytarish} />{iz.bugun && ` · ${t('bugun')}`}</>}</small></span>
                         </span>
-                        <span className={`pos-zakaz-summa${g === 'qarz' ? ' qarz' : ''}`}><small>{x.holat === 'vaqtinchalik' ? 'Avans kerak' : g === 'qarz' ? 'Qarz' : 'Qoldiq'}</small><b>{som(x.jami - x.tolangan)}</b></span>
+                        <span className={`pos-zakaz-summa${g === 'qarz' ? ' qarz' : ''}`}><small>{x.holat === 'vaqtinchalik' ? t('Avans kerak') : g === 'qarz' ? t('Qarz') : t('Qoldiq')}</small><b>{som(x.jami - x.tolangan)}</b></span>
                       </button>
                     )
                   })}
@@ -738,29 +737,29 @@ function TolovPOS({ boshZakaz, onTolandi, onSmenaOchish, onZakaz }) {
 
       {/* Chek — zakaz varaqasi uslubida: mijoz ismi qo'lyozmada, hisob va summa serif raqamlarda; to'langach muhr bosiladi */}
       {/* tanlanmaguncha bo'sh: bir ustunli ekranda yashirin (ro'yxat ostida ma'nosiz) */}
-      <section className={`blok pos-chek varaq${!z && !tolandi ? ' bosh' : ''}`} aria-label="To'lov" ref={chekRef}>
+      <section className={`blok pos-chek varaq${!z && !tolandi ? ' bosh' : ''}`} aria-label={t("To'lov")} ref={chekRef}>
         {tolandi && !z && (
           <div className="pos-tayyor">
             <Muhr raqam={tolandi.zakaz.raqam} />
-            <h3>To'lov qabul qilindi</h3>
+            <h3>{t("To'lov qabul qilindi")}</h3>
             <p>#{tolandi.zakaz.raqam} {tolandi.zakaz.mijoz} · <b>{som(tolandi.summa)}</b> · {USUL_NOMI[tolandi.usul]}</p>
             {/* C-03: o'tkazma rahbar «keldi» demaguncha hisobga olingan, lekin tasdiqlanmagan */}
             {tolandi.usul === 'otkazma' && soz?.otkazma_tasdigi !== false && (
-              <p className="ogohlantirish">{som(tolandi.summa)} o'tkazma rahbar tasdig'ini kutmoqda.</p>
+              <p className="ogohlantirish">{t("{s} o'tkazma rahbar tasdig'ini kutmoqda.", { s: som(tolandi.summa) })}</p>
             )}
             {onZakaz && tolandi.berish && (
-              <button className="pos-tugma" onClick={() => onZakaz(tolandi.zakaz.id, 'berish')}>Libosni berish →</button>
+              <button className="pos-tugma" onClick={() => onZakaz(tolandi.zakaz.id, 'berish')}>{t('Libosni berish →')}</button>
             )}
             <div className="qator">
-              <button className="ikkinchi" onClick={() => setChek(tolandi.zakaz.id)}>Kvitansiya</button>
-              <button className={onZakaz && tolandi.berish ? 'ikkinchi' : ''} onClick={() => setTolandi(null)}>Keyingi to'lov</button>
+              <button className="ikkinchi" onClick={() => setChek(tolandi.zakaz.id)}>{t('Kvitansiya')}</button>
+              <button className={onZakaz && tolandi.berish ? 'ikkinchi' : ''} onClick={() => setTolandi(null)}>{t("Keyingi to'lov")}</button>
             </div>
           </div>
         )}
         {!z && !tolandi && (
           <div className="pos-bosh-matn">
             <Bezak />
-            <p className="varaq-izoh">Ro'yxatdan zakazni tanlang — to'lov shu yerda qabul qilinadi.</p>
+            <p className="varaq-izoh">{t("Ro'yxatdan zakazni tanlang — to'lov shu yerda qabul qilinadi.")}</p>
           </div>
         )}
         {z && (
@@ -771,27 +770,27 @@ function TolovPOS({ boshZakaz, onTolandi, onSmenaOchish, onZakaz }) {
               <div className="pos-chek-matn">
                 <p className="varaq-kimga">#{z.raqam} · {z.mijoz}</p>
                 {z.artikul && <small>{z.artikul}</small>}
-                <span>{[z.liboslar.join(', '), z.olcham && `${z.olcham} o'lcham`, POS_HOLAT[z.holat] || z.holat].filter(Boolean).join(' · ')}</span>
+                <span>{[z.liboslar.join(', '), z.olcham && t("{o} o'lcham", { o: z.olcham }), POS_HOLAT[z.holat] || z.holat].filter(Boolean).join(' · ')}</span>
               </div>
             </div>
             <table className="pos-hisob"><tbody>
-              <tr><td>Ijara summasi:</td><td>{som(z.jami)}</td></tr>
-              <tr><td>To'langan:</td><td>{som(z.tolangan)}</td></tr>
-              <tr><td><b>{avans ? 'Avans (qoldiq):' : 'Qoldiq:'}</b></td><td><b>{som(qoldiq)}</b></td></tr>
+              <tr><td>{t('Ijara summasi:')}</td><td>{som(z.jami)}</td></tr>
+              <tr><td>{t("To'langan:")}</td><td>{som(z.tolangan)}</td></tr>
+              <tr><td><b>{avans ? t('Avans (qoldiq):') : t('Qoldiq:')}</b></td><td><b>{som(qoldiq)}</b></td></tr>
             </tbody></table>
             {z.jami === 0 ? (
               <button className="pos-tugma" disabled={band} onClick={async () => {
                 setXato(''); setBand(true)
                 try { await tolovQabul({ zakaz: z.id, tur: 'avans', summa: 0, usul: 'naqd' }); setTanlangan(null); await Promise.all([yukla(), onTolandi?.()]) } catch (e) { setXato(xatoMatni(e)) } finally { setBand(false) }
-              }}>Bronni tasdiqlash (to'liq chegirma — to'lov yo'q)</button>
+              }}>{t("Bronni tasdiqlash (to'liq chegirma — to'lov yo'q)")}</button>
             ) : null}
             {z.jami === 0 && xato && <p className="xato">{xato}</p>}
             {z.jami !== 0 && (<>
             {/* summa va «To'liq» bir qatorda (maket) */}
             <div className="pos-summa-qator">
-              <Summa qiymat={kiritilgan} izoh={Number(kiritilgan) > qoldiq ? `Qoldiqdan oshib ketdi (${som(qoldiq)})` : null} />
+              <Summa qiymat={kiritilgan} izoh={Number(kiritilgan) > qoldiq ? t('Qoldiqdan oshib ketdi ({s})', { s: som(qoldiq) }) : null} />
               <div className="pos-tez">
-                <button type="button" className="ikkinchi kichik" onClick={() => yoz(String(qoldiq))}>To'liq {guruhla(String(qoldiq))}</button>
+                <button type="button" className="ikkinchi kichik" onClick={() => yoz(String(qoldiq))}>{t("To'liq")} {guruhla(String(qoldiq))}</button>
                 {avans && [50, 30].map((f) => (
                   <button key={f} type="button" className="ikkinchi kichik" onClick={() => yoz(String(Math.round((qoldiq * f) / 100 / 1000) * 1000))}>{f}%</button>
                 ))}
@@ -799,7 +798,7 @@ function TolovPOS({ boshZakaz, onTolandi, onSmenaOchish, onZakaz }) {
             </div>
             {/* oldindan to'ldirilgan summa ustiga yozilmaydi: birinchi raqam yangi summani boshlaydi */}
             <Klaviatura qiymat={avto ? '' : summa} onOzgar={yoz} />
-            <p className="pos-yorliq" id="tolov-usuli-nom">To'lov usuli</p>
+            <p className="pos-yorliq" id="tolov-usuli-nom">{t("To'lov usuli")}</p>
             <div className="pos-usullar" role="radiogroup" aria-labelledby="tolov-usuli-nom">
               {USULLAR.map(([k, nom]) => (
                 <button key={k} type="button" role="radio" aria-checked={usul === k} className={usul === k ? 'tanlandi' : ''} onClick={() => setUsul(k)}>
@@ -815,12 +814,12 @@ function TolovPOS({ boshZakaz, onTolandi, onSmenaOchish, onZakaz }) {
                   onTayyor={() => { setXato(''); setXatoKod(''); setQoshildi(true); onTolandi?.() }} />
               </p>
             )}
-            {qoshildi && <p className="malumot">Smenaga qo'shildingiz — «Qabul qilish» ni qayta bosing.</p>}
+            {qoshildi && <p className="malumot">{t("Smenaga qo'shildingiz — «Qabul qilish» ni qayta bosing.")}</p>}
             <button className="pos-tugma" disabled={band || !(Number(kiritilgan) > 0) || Number(kiritilgan) > qoldiq || (usul === 'otkazma' && !otkazmaCheki)} onClick={qabul}>
               {!band && Number(kiritilgan) > 0 && <svg className="tugma-ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>}
-              {band ? 'Qabul qilinmoqda…' : Number(kiritilgan) > 0 ? `${som(Number(kiritilgan))} qabul qilish` : 'Qabul qilish'}
+              {band ? t('Qabul qilinmoqda…') : Number(kiritilgan) > 0 ? t('{s} qabul qilish', { s: som(Number(kiritilgan)) }) : t('Qabul qilish')}
             </button>
-            <p className="pos-chek-izoh"><NavIkona nom="hujjat" className="tugma-ikon" />Qabul qilingach kvitansiya yaratiladi</p>
+            <p className="pos-chek-izoh"><NavIkona nom="hujjat" className="tugma-ikon" />{t('Qabul qilingach kvitansiya yaratiladi')}</p>
             </>)}
           </>
         )}
@@ -837,12 +836,12 @@ function SmenaKorsatkichlari({ s }) {
   // izoh ikki qatorga o'tsa summa o'rtasidan bo'linmasin («4 050 / 000 so'm») — summa ichida bo'linmaydigan bo'shliq
   const butun = (n) => som(n).replace(/ /g, ' ')
   return (
-    <section className="dash-kpi kpi-filtrlar smena-kpi" aria-label="Smena ko'rsatkichlari">
-      <KpiFiltr nom="Kassada naqd" son={som(h.hisobdagi_qoldiq)} ikon="kassa" rang="tilla" izoh={`kun boshida ${butun(h.kun_boshidagi_qoldiq)}`} />
-      <KpiFiltr nom="Kirgan naqd" son={som(h.tushum)} ikon="tushum" rang="yashil" izoh="avans + qoldiq + jarima" />
-      <KpiFiltr nom="Terminal" son={som(s.terminal_tizimda || 0)} ikon="terminal" rang="kok" izoh="chek bilan solishtiring" />
-      <KpiFiltr nom="Chiqim" son={som(chiqim)} ikon="hamyon" rang="pushti"
-        izoh={chiqim ? `xarajat ${butun(h.xarajatlar)} · topshirildi ${butun(h.vozvrat_va_inkassatsiya)}` : "bugun chiqim yo'q"} />
+    <section className="dash-kpi kpi-filtrlar smena-kpi" aria-label={t("Smena ko'rsatkichlari")}>
+      <KpiFiltr nom={t('Kassada naqd')} son={som(h.hisobdagi_qoldiq)} ikon="kassa" rang="tilla" izoh={t('kun boshida {s}', { s: butun(h.kun_boshidagi_qoldiq) })} />
+      <KpiFiltr nom={t('Kirgan naqd')} son={som(h.tushum)} ikon="tushum" rang="yashil" izoh={t('avans + qoldiq + jarima')} />
+      <KpiFiltr nom={t('Terminal')} son={som(s.terminal_tizimda || 0)} ikon="terminal" rang="kok" izoh={t('chek bilan solishtiring')} />
+      <KpiFiltr nom={t('Chiqim')} son={som(chiqim)} ikon="hamyon" rang="pushti"
+        izoh={chiqim ? t('xarajat {x} · topshirildi {y}', { x: butun(h.xarajatlar), y: butun(h.vozvrat_va_inkassatsiya) }) : t("bugun chiqim yo'q")} />
     </section>
   )
 }
@@ -850,24 +849,24 @@ function SmenaKorsatkichlari({ s }) {
 // Kanvas «Naqd pul hisobi»: har qator + yoki − belgisi bilan, kirim yashil, chiqim qizil; pastda «Hisobdagi qoldiq»
 function Hisobot({ h, ochilgan }) {
   const qatorlar = [
-    ['Kun boshidagi qoldiq', h.kun_boshidagi_qoldiq, ''],
-    ['+ Kirgan pul (avans, qoldiq, jarima)', h.tushum, '+'], ['+ Olingan pul garovlar', h.olingan_zaloglar, '+'],
-    ['− Qaytarilgan garovlar', h.qaytarilgan_zaloglar, '−'], ['− Xarajatlar', h.xarajatlar, '−'],
-    ['− Pulni qaytarish va topshirish', h.vozvrat_va_inkassatsiya, '−'],
+    [t('Kun boshidagi qoldiq'), h.kun_boshidagi_qoldiq, ''],
+    [t('+ Kirgan pul (avans, qoldiq, jarima)'), h.tushum, '+'], [t('+ Olingan pul garovlar'), h.olingan_zaloglar, '+'],
+    [t('− Qaytarilgan garovlar'), h.qaytarilgan_zaloglar, '−'], [t('− Xarajatlar'), h.xarajatlar, '−'],
+    [t('− Pulni qaytarish va topshirish'), h.vozvrat_va_inkassatsiya, '−'],
   ]
   return (
-    <section className="blok kassa-panel kassa-daftar" aria-label="Naqd pul hisobi">
-      <div className="kassa-panel-bosh"><h3><NavIkona nom="hujjat" className="tugma-ikon" />Naqd pul hisobi</h3>
-        {ochilgan && <span className="malumot">smena {soatMatni(ochilgan)} dan</span>}</div>
+    <section className="blok kassa-panel kassa-daftar" aria-label={t('Naqd pul hisobi')}>
+      <div className="kassa-panel-bosh"><h3><NavIkona nom="hujjat" className="tugma-ikon" />{t('Naqd pul hisobi')}</h3>
+        {ochilgan && <span className="malumot">{t('smena {v} dan', { v: soatMatni(ochilgan) })}</span>}</div>
       {qatorlar.map(([n, v, b]) => (
         <div key={n} className="kassa-satr"><span>{n}</span>
           <span className={v && b === '+' ? 'kassa-kirim' : v && b === '−' ? 'kassa-chiqim' : undefined}>{v && b ? `${b}${guruhla(v)}` : guruhla(v)}</span></div>
       ))}
-      <div className="kassa-final"><span>Hisobdagi qoldiq</span><b>{som(h.hisobdagi_qoldiq)}</b></div>
+      <div className="kassa-final"><span>{t('Hisobdagi qoldiq')}</span><b>{som(h.hisobdagi_qoldiq)}</b></div>
       {Object.keys(h.sotuvchilar).length > 0 && (
-        <p className="kassa-kirimlar">Kirimlar: {Object.entries(h.sotuvchilar).map(([k, v]) => <span key={k}>{k} <b>{som(v)}</b></span>)}</p>
+        <p className="kassa-kirimlar">{t('Kirimlar:')} {Object.entries(h.sotuvchilar).map(([k, v]) => <span key={k}>{k} <b>{som(v)}</b></span>)}</p>
       )}
-      <p className="malumot">Terminal va o'tkazma kassadagi naqdga kirmaydi — ular bank orqali keladi.</p>
+      <p className="malumot">{t("Terminal va o'tkazma kassadagi naqdga kirmaydi — ular bank orqali keladi.")}</p>
     </section>
   )
 }
@@ -875,19 +874,19 @@ function Hisobot({ h, ochilgan }) {
 // Kanvas «Pul harakatlari»: smenadagi har bir to'lov — vaqt, tavsif (kim, holat), usul, summa (+ kirim / − chiqim)
 function PulHarakatlari({ royxat }) {
   return (
-    <section className="blok kassa-panel" aria-label="Pul harakatlari">
-      <div className="kassa-panel-bosh"><h3><NavIkona nom="almashtir" className="tugma-ikon" />Pul harakatlari</h3><span className="malumot">{royxat.length} ta</span></div>
-      {royxat.length === 0 ? <p className="malumot">Bu smenada hali pul harakati yo'q.</p> : (
+    <section className="blok kassa-panel" aria-label={t('Pul harakatlari')}>
+      <div className="kassa-panel-bosh"><h3><NavIkona nom="almashtir" className="tugma-ikon" />{t('Pul harakatlari')}</h3><span className="malumot">{tn(royxat.length, '{n} ta')}</span></div>
+      {royxat.length === 0 ? <p className="malumot">{t("Bu smenada hali pul harakati yo'q.")}</p> : (
         <Sahifali royxat={royxat} hajm={8}>{(qism) => (
           <div className="hisobot-ora">
             <table className="kassa-jadval harakat-jadval">
-              <thead><tr><th>Vaqt</th><th>Tavsif</th><th>Turi</th><th className="ong">Summa</th></tr></thead>
+              <thead><tr><th>{t('Vaqt')}</th><th>{t('Tavsif')}</th><th>{t('Turi')}</th><th className="ong">{t('Summa')}</th></tr></thead>
               <tbody>
                 {qism.map((x) => (
                   <tr key={x.id}>
                     <td><b>{soatMatni(x.vaqt)}</b></td>
-                    <td><span className="kassa-ikki-qator"><span>{x.tavsif}</span><small>{x.xodim}{x.holat ? ` · ${x.holat}` : ''}</small></span></td>
-                    <td><span className="kassa-tur">{x.usul_nomi}</span></td>
+                    <td><span className="kassa-ikki-qator"><span>{harakatTavsifi(x.tavsif)}</span><small>{x.xodim}{x.holat ? ` · ${serverNomi(x.holat)}` : ''}</small></span></td>
+                    <td><span className="kassa-tur">{serverNomi(x.usul_nomi)}</span></td>
                     <td className={`ong ${x.usul === 'naqd' ? (x.summa < 0 ? 'kassa-chiqim' : 'kassa-kirim') : ''}`}><b>{x.summa > 0 ? '+' : '−'}{guruhla(Math.abs(x.summa))}</b></td>
                   </tr>
                 ))}
@@ -942,56 +941,56 @@ function XarajatPOS({ s, rahbar, onYuborish }) {
   const naqd = s.mening_hisobim ?? s.hisobot.hisobdagi_qoldiq
   const n = Number(summa) || 0
   const kop = n > naqd
-  const nom = moddalar.find((m) => m.kod === modda)?.nomi || 'Xarajat'
-  const yetishmaydi = [!modda && 'modda', !(n > 0) && 'summa'].filter(Boolean)
+  const nom = serverNomi(moddalar.find((m) => m.kod === modda)?.nomi) || t('Xarajat')
+  const yetishmaydi = [!modda && t('modda'), !(n > 0) && t('summa')].filter(Boolean)
   const bugungi = (s.harakatlar || []).filter((h) => h.tur === 'xarajat')
   const [band, ishla] = useBand()
   return (
     <>
       <div className="kassa-ikki">
-        <section className="blok kassa-panel" aria-label="Xarajat moddasi">
-          <div className="kassa-panel-bosh"><h3><NavIkona nom="hujjat" className="tugma-ikon" />Xarajat moddasi</h3><span className="malumot">bittasini tanlang</span></div>
-          <div className="kassa-moddalar" role="radiogroup" aria-label="Xarajat turi">
+        <section className="blok kassa-panel" aria-label={t('Xarajat moddasi')}>
+          <div className="kassa-panel-bosh"><h3><NavIkona nom="hujjat" className="tugma-ikon" />{t('Xarajat moddasi')}</h3><span className="malumot">{t('bittasini tanlang')}</span></div>
+          <div className="kassa-moddalar" role="radiogroup" aria-label={t('Xarajat turi')}>
             {moddalar.map((m) => (
               <button key={m.kod} type="button" role="radio" aria-checked={modda === m.kod} className={modda === m.kod ? 'tanlandi' : ''} onClick={() => setModda(m.kod)}>
-                <ModdaBelgi kod={m.kod} />{m.nomi}
+                <ModdaBelgi kod={m.kod} />{serverNomi(m.nomi)}
               </button>
             ))}
           </div>
-          <label className="kassa-yorliq">Izoh
-            <textarea className="kassa-maydon" value={izoh} maxLength={300} placeholder="Nima uchun? Masalan: Bella ustaxonaga olib borildi" onChange={(e) => setIzoh(e.target.value)} />
+          <label className="kassa-yorliq">{t('Izoh')}
+            <textarea className="kassa-maydon" value={izoh} maxLength={300} placeholder={t('Nima uchun? Masalan: Bella ustaxonaga olib borildi')} onChange={(e) => setIzoh(e.target.value)} />
           </label>
         </section>
-        <section className="blok kassa-panel" aria-label="Xarajat">
-          <div className="kassa-panel-bosh"><h3><ModdaBelgi kod={modda} />{nom}</h3><span className="holat vaqtinchalik">kassadan chiqadi</span></div>
+        <section className="blok kassa-panel" aria-label={t('Xarajat')}>
+          <div className="kassa-panel-bosh"><h3><ModdaBelgi kod={modda} />{nom}</h3><span className="holat vaqtinchalik">{t('kassadan chiqadi')}</span></div>
           <Summa qiymat={summa} />
           <Klaviatura qiymat={summa} onOzgar={setSumma} />
-          <HisobSatrlari qatorlar={[['Kassada naqd', naqd], ['Yozilgandan keyin', naqd - n]]} />
-          {kop && <p className="xato">Kassadagi naqddan ko'p bo'lishi mumkin emas.</p>}
-          {!kop && yetishmaydi.length > 0 && <p className="malumot r2-sabab">Tanlang: {yetishmaydi.join(', ')}</p>}
+          <HisobSatrlari qatorlar={[[t('Kassada naqd'), naqd], [t('Yozilgandan keyin'), naqd - n]]} />
+          {kop && <p className="xato">{t("Kassadagi naqddan ko'p bo'lishi mumkin emas.")}</p>}
+          {!kop && yetishmaydi.length > 0 && <p className="malumot r2-sabab">{t('Tanlang: {nima}', { nima: yetishmaydi.join(', ') })}</p>}
           <button className="pos-tugma" disabled={band || yetishmaydi.length > 0 || kop}
             onClick={() => ishla(() => onYuborish({ modda, summa: n, izoh })).then((ok) => ok && (setSumma(''), setIzoh(''), setModda('')))}>
-            {n > 0 ? `${guruhla(n)} so'm xarajatni yozish` : 'Xarajatni yozish'}
+            {n > 0 ? t('{s} xarajatni yozish', { s: som(n) }) : t('Xarajatni yozish')}
           </button>
-          {!rahbar && <p className="izoh-q"><NavIkona nom="yordam" className="tugma-ikon" /><span>Xodim yozgan xarajat rahbar tasdiqlaguncha «kutilmoqda» bo'lib turadi.</span></p>}
+          {!rahbar && <p className="izoh-q"><NavIkona nom="yordam" className="tugma-ikon" /><span>{t("Xodim yozgan xarajat rahbar tasdiqlaguncha «kutilmoqda» bo'lib turadi.")}</span></p>}
         </section>
       </div>
       {bugungi.length > 0 && (
-        <section className="blok kassa-panel" aria-label="Bugungi xarajatlar">
-          <div className="kassa-panel-bosh"><h3><NavIkona nom="tarix" className="tugma-ikon" />Bugungi xarajatlar</h3>
-            <span className="malumot">jami {som(bugungi.reduce((a, h) => a - h.summa, 0))}</span></div>
+        <section className="blok kassa-panel" aria-label={t('Bugungi xarajatlar')}>
+          <div className="kassa-panel-bosh"><h3><NavIkona nom="tarix" className="tugma-ikon" />{t('Bugungi xarajatlar')}</h3>
+            <span className="malumot">{t('jami')} {som(bugungi.reduce((a, h) => a - h.summa, 0))}</span></div>
           <div className="hisobot-ora">
             <table className="kassa-jadval">
-              <thead><tr><th>Vaqt</th><th>Modda</th><th>Izoh</th><th>Kim</th><th className="ong">Summa</th><th>Holat</th></tr></thead>
+              <thead><tr><th>{t('Vaqt')}</th><th>{t('Modda')}</th><th>{t('Izoh')}</th><th>{t('Kim')}</th><th className="ong">{t('Summa')}</th><th>{t('Holat')}</th></tr></thead>
               <tbody>
                 {bugungi.map((h) => (
                   <tr key={h.id}>
                     <td><b>{soatMatni(h.vaqt)}</b></td>
-                    <td>{h.tavsif.replace(/^Xarajat · /, '')}</td>
+                    <td>{serverNomi(h.tavsif.replace(/^Xarajat · /, ''))}</td>
                     <td className="kassa-kesik">{h.izoh || '—'}</td>
                     <td>{h.xodim}</td>
                     <td className="ong"><b>{guruhla(-h.summa)}</b></td>
-                    <td><span className={`holat ${h.holat === 'tasdiqlandi' ? 'bron' : h.holat.startsWith('rad') ? 'qarz' : 'vaqtinchalik'}`}>{h.holat || '—'}</span></td>
+                    <td><span className={`holat ${h.holat === 'tasdiqlandi' ? 'bron' : h.holat.startsWith('rad') ? 'qarz' : 'vaqtinchalik'}`}>{h.holat ? serverNomi(h.holat) : '—'}</span></td>
                   </tr>
                 ))}
               </tbody>
@@ -1012,8 +1011,7 @@ function XarajatPOS({ s, rahbar, onYuborish }) {
 // Kassadagi naqdning bir qismi — mijozlarning pul garovi: libos qaytganda naqd qaytariladi. Pul kassadan olib ketilayotganda
 // eslatiladi (egasi, 2026-12-05: hamma naqd olib ketilgach garov qaytarilganda «hisob minusga tushdi» degan xabar kelgan)
 const GarovEslatma = ({ g }) => (
-  <p className="izoh-q"><NavIkona nom="yordam" className="tugma-ikon" /><span>Kassada mijozlarning <b>{som(g.jami)}</b> pul garovi bor ({g.soni} ta zakaz) —
-    libos qaytganda naqd qaytariladi. Shuncha pulni kassada qoldiring yoki qaytarish kuni olib keling.</span></p>
+  <p className="izoh-q"><NavIkona nom="yordam" className="tugma-ikon" /><span>{belgili(tn(g.soni, 'Kassada mijozlarning *{s}* pul garovi bor ({n} ta zakaz) — libos qaytganda naqd qaytariladi. Shuncha pulni kassada qoldiring yoki qaytarish kuni olib keling.', { s: som(g.jami) }))}</span></p>
 )
 
 function InkassatsiyaPOS({ s, rahbarlar, hamkasblar, smenada, onYuborish }) {
@@ -1025,72 +1023,73 @@ function InkassatsiyaPOS({ s, rahbarlar, hamkasblar, smenada, onYuborish }) {
   const [kalit, setKalit] = useState(s.ozim ? `o:${s.ozim.id}` : rahbarlar.length === 1 ? `r:${rahbarlar[0].id}` : tanlov.length === 1 ? tanlov[0].kalit : '')
   const [summa, setSumma] = useState('')
   const [izoh, setIzoh] = useState('')
-  const kimga = tanlov.find((t) => t.kalit === kalit)
+  const kimga = tanlov.find((x) => x.kalit === kalit)
   const sizda = s.mening_hisobim ?? s.hisobot.hisobdagi_qoldiq
   const n = Number(summa) || 0
   const kop = n > sizda
   const [band, ishla] = useBand()
-  if (!tanlov.length) return <section className="blok pos-tor"><p className="malumot">Pul topshiradigan rahbar yoki smenadagi hamkasb yo'q.</p></section>
+  if (!tanlov.length) return <section className="blok pos-tor"><p className="malumot">{t("Pul topshiradigan rahbar yoki smenadagi hamkasb yo'q.")}</p></section>
   const oxirgi = s.topshiriqlarim?.[0]
   return (
     <>
       <div className="kassa-ikki">
-        <section className="blok kassa-panel" aria-label="Kimga topshirasiz">
-          <div className="kassa-panel-bosh"><h3><NavIkona nom="mijozlar" className="tugma-ikon" />Kimga topshirasiz?</h3></div>
-          <div className="kassa-oluvchilar" role="radiogroup" aria-label="Kimga">
-            {tanlov.map((t) => (
-              <button key={t.kalit} type="button" role="radio" aria-checked={kalit === t.kalit} className={`oluvchi${kalit === t.kalit ? ' tanlandi' : ''}`}
-                onClick={() => setKalit(t.kalit)}>
+        <section className="blok kassa-panel" aria-label={t('Kimga topshirasiz?')}>
+          <div className="kassa-panel-bosh"><h3><NavIkona nom="mijozlar" className="tugma-ikon" />{t('Kimga topshirasiz?')}</h3></div>
+          <div className="kassa-oluvchilar" role="radiogroup" aria-label={t('Kimga')}>
+            {tanlov.map((x) => (
+              <button key={x.kalit} type="button" role="radio" aria-checked={kalit === x.kalit} className={`oluvchi${kalit === x.kalit ? ' tanlandi' : ''}`}
+                onClick={() => setKalit(x.kalit)}>
                 <span className="oluvchi-radio" aria-hidden="true" />
-                <span className="oluvchi-avatar" aria-hidden="true">{bosHarf(t.ism)}</span>
-                <span className="oluvchi-matn"><b>{t.ozi ? "O'zim olaman" : t.ism}</b>
-                  <small>{t.ozi ? 'Rahbar · tasdiq kerak emas' : t.rahbar ? 'Rahbar · Telegram orqali tasdiqlaydi' : smenada.includes(t.id) ? 'Smenada · pul kassada qoladi' : "Hamkasb · berilganda smenaga qo'shiladi"}</small></span>
+                <span className="oluvchi-avatar" aria-hidden="true">{bosHarf(x.ism)}</span>
+                <span className="oluvchi-matn"><b>{x.ozi ? t("O'zim olaman") : x.ism}</b>
+                  <small>{x.ozi ? t('Rahbar · tasdiq kerak emas') : x.rahbar ? t('Rahbar · Telegram orqali tasdiqlaydi') : smenada.includes(x.id) ? t('Smenada · pul kassada qoladi') : t("Hamkasb · berilganda smenaga qo'shiladi")}</small></span>
               </button>
             ))}
           </div>
           {kimga && (
             <p className="izoh-q"><NavIkona nom="yordam" className="tugma-ikon" /><span>{kimga.ozi
-              ? "Pul kassadan chiqadi va darhol hisobingizdan ayiriladi — siz rahbarsiz, tasdiq kerak emas. Smena yopilganda kamomad bo'lib chiqmaydi."
+              ? t("Pul kassadan chiqadi va darhol hisobingizdan ayiriladi — siz rahbarsiz, tasdiq kerak emas. Smena yopilganda kamomad bo'lib chiqmaydi.")
               : kimga.rahbar
-              ? "Pul kassadan chiqadi — rahbar sanab, Telegramda tasdiqlaydi; shundan keyin smenangizdan ayiriladi."
-              : `Pul kassada qoladi: sizning hisobingizdan ${kimga.ism}ning hisobiga o'tadi${smenada.includes(kimga.id) ? '' : ` (${kimga.ism} smenaga qo'shiladi)`}. ${kimga.ism} sanab, «Qabul qildim»ni bosadi.`}</span></p>
+              ? t('Pul kassadan chiqadi — rahbar sanab, Telegramda tasdiqlaydi; shundan keyin smenangizdan ayiriladi.')
+              : smenada.includes(kimga.id) ? t("Pul kassada qoladi: sizning hisobingizdan {ism}ning hisobiga o'tadi. {ism} sanab, «Qabul qildim»ni bosadi.", { ism: kimga.ism })
+              : t("Pul kassada qoladi: sizning hisobingizdan {ism}ning hisobiga o'tadi ({ism} smenaga qo'shiladi). {ism} sanab, «Qabul qildim»ni bosadi.", { ism: kimga.ism })}</span></p>
           )}
-          <label className="kassa-yorliq">Izoh
-            <textarea className="kassa-maydon kichik" value={izoh} maxLength={300} placeholder="Masalan: kunduzgi naqdni rahbarga topshirish" onChange={(e) => setIzoh(e.target.value)} />
+          <label className="kassa-yorliq">{t('Izoh')}
+            <textarea className="kassa-maydon kichik" value={izoh} maxLength={300} placeholder={t('Masalan: kunduzgi naqdni rahbarga topshirish')} onChange={(e) => setIzoh(e.target.value)} />
           </label>
         </section>
-        <section className="blok kassa-panel" aria-label="Topshiriladigan summa">
-          <div className="kassa-panel-bosh"><h3><NavIkona nom="almashtir" className="tugma-ikon" />Topshiriladigan summa</h3>
-            {sizda > 0 && <button type="button" className="ikkinchi kichik" onClick={() => setSumma(String(sizda))}>Hammasi · {guruhla(sizda)}</button>}</div>
+        <section className="blok kassa-panel" aria-label={t('Topshiriladigan summa')}>
+          <div className="kassa-panel-bosh"><h3><NavIkona nom="almashtir" className="tugma-ikon" />{t('Topshiriladigan summa')}</h3>
+            {sizda > 0 && <button type="button" className="ikkinchi kichik" onClick={() => setSumma(String(sizda))}>{t('Hammasi')} · {guruhla(sizda)}</button>}</div>
           <Summa qiymat={summa} />
           <Klaviatura qiymat={summa} onOzgar={setSumma} />
-          <HisobSatrlari qatorlar={[['Sizda', sizda], [kimga?.ozi ? 'Olinadi' : 'Topshiriladi', n], ['Keyin sizda', sizda - n]]} />
-          {kop && <p className="xato">Sizdagi naqddan ko'p topshirib bo'lmaydi.</p>}
+          <HisobSatrlari qatorlar={[[t('Sizda'), sizda], [kimga?.ozi ? t('Olinadi') : t('Topshiriladi'), n], [t('Keyin sizda'), sizda - n]]} />
+          {kop && <p className="xato">{t("Sizdagi naqddan ko'p topshirib bo'lmaydi.")}</p>}
           {!kop && n > 0 && kimga?.rahbar && s.pul_garov?.jami > 0 && sizda - n < s.pul_garov.jami && <GarovEslatma g={s.pul_garov} />}
           <button className="pos-tugma" disabled={band || !kimga || !(n > 0) || kop}
             onClick={() => ishla(() => onYuborish(n, izoh, kimga)).then((ok) => ok && (setSumma(''), setIzoh('')))}>
             {/* C-27: hamkasbga berish inkassatsiya emas — pul kassada qoladi */}
-            {!kimga ? 'Topshirish' : kimga.ozi ? 'Kassadan olish' : kimga.rahbar ? `${kimga.ism}ga topshirish so'rovini yuborish` : `${kimga.ism}ga berish`}
+            {!kimga ? t('Topshirish') : kimga.ozi ? t('Kassadan olish') : kimga.rahbar ? t("{ism}ga topshirish so'rovini yuborish", { ism: kimga.ism }) : t('{ism}ga berish', { ism: kimga.ism })}
           </button>
         </section>
       </div>
       {oxirgi && (
-        <section className="blok kassa-panel" aria-label="Oxirgi topshirish">
-          <div className="kassa-panel-bosh"><h3><NavIkona nom="bajarildi" className="tugma-ikon" />Oxirgi topshirish</h3>
-            <span className="malumot">{som(oxirgi.summa)} · {oxirgi.ozi ? "o'zingiz oldingiz" : `${oxirgi.kimga}ga`}</span></div>
+        <section className="blok kassa-panel" aria-label={t('Oxirgi topshirish')}>
+          <div className="kassa-panel-bosh"><h3><NavIkona nom="bajarildi" className="tugma-ikon" />{t('Oxirgi topshirish')}</h3>
+            <span className="malumot">{som(oxirgi.summa)} · {oxirgi.ozi ? t("o'zingiz oldingiz") : t('{ism}ga', { ism: oxirgi.kimga })}</span></div>
           {oxirgi.ozi ? (
             <ol className="kassa-qadamlar">
               <li className="bajarildi"><span className="qadam-doira" aria-hidden="true"><NavIkona nom="bajarildi" /></span>
-                <span><b>Kassadan olindi</b><small>{soatMatni(oxirgi.vaqt)} · smenangizdan ayirildi</small></span></li>
+                <span><b>{t('Kassadan olindi')}</b><small>{soatMatni(oxirgi.vaqt)} · {t('smenangizdan ayirildi')}</small></span></li>
             </ol>
           ) : (
           <ol className="kassa-qadamlar">
             <li className="bajarildi"><span className="qadam-doira" aria-hidden="true"><NavIkona nom="xabar" /></span>
-              <span><b>So'rov</b><small>{oxirgi.kimdan} yubordi · {soatMatni(oxirgi.vaqt)}</small></span></li>
+              <span><b>{t("So'rov")}</b><small>{t('{ism} yubordi', { ism: oxirgi.kimdan })} · {soatMatni(oxirgi.vaqt)}</small></span></li>
             <li className={oxirgi.holat === 'qabul' ? 'bajarildi' : ''}><span className="qadam-doira" aria-hidden="true"><NavIkona nom="kassa" /></span>
-              <span><b>Sanaldi</b><small>{oxirgi.holat === 'qabul' ? `${oxirgi.kimga}: ${som(oxirgi.qabul_summa)}` : `${oxirgi.kimga} sanamoqda`}</small></span></li>
+              <span><b>{t('Sanaldi')}</b><small>{oxirgi.holat === 'qabul' ? `${oxirgi.kimga}: ${som(oxirgi.qabul_summa)}` : t('{ism} sanamoqda', { ism: oxirgi.kimga })}</small></span></li>
             <li className={oxirgi.holat === 'qabul' ? 'bajarildi' : ''}><span className="qadam-doira" aria-hidden="true"><NavIkona nom="bajarildi" /></span>
-              <span><b>Tasdiqlandi</b><small>{oxirgi.holat === 'qabul' ? 'smenangizdan ayirildi' : 'kutilmoqda'}</small></span></li>
+              <span><b>{t('Tasdiqlandi')}</b><small>{oxirgi.holat === 'qabul' ? t('smenangizdan ayirildi') : t('kutilmoqda')}</small></span></li>
           </ol>
           )}
         </section>
@@ -1102,7 +1101,7 @@ function InkassatsiyaPOS({ s, rahbarlar, hamkasblar, smenada, onYuborish }) {
 // FT-12.5: kun oxirida salonda saqlanayotgan hujjat va tillo garovlar «joyida» deb belgilanadi.
 // Kanvas: tepada 3 ko'rsatkich (pul, hujjat, buyum), chapda jadval (belgilash katakchasi, zakaz, garov, qaytarish sharti,
 // tekshiruv), o'ngda tanlangan garov tafsiloti va «joyida emas» (izoh bilan).
-const ZALOG_TEKSHIRUV = { true: ['joyida ✓', 'yashil'], false: ['joyida emas', 'qizil'], null: ['tekshirilmagan', 'ogoh'] }
+const ZALOG_TEKSHIRUV = { true: [t('joyida ✓'), 'yashil'], false: [t('joyida emas'), 'qizil'], null: [t('tekshirilmagan'), 'ogoh'] }
 function ZalogTekshiruvi({ onOzgardi, onZakaz }) {
   const [royxat, setRoyxat] = useState(null)
   const [pul, setPul] = useState(null)
@@ -1125,30 +1124,30 @@ function ZalogTekshiruvi({ onOzgardi, onZakaz }) {
   const tekshiruv = (x) => ZALOG_TEKSHIRUV[String(x.joyida ?? null)]
   return (
     <>
-      <section className="dash-kpi kpi-filtrlar zalog-kpi" aria-label="Garov ko'rsatkichlari">
-        <KpiFiltr nom="Pul garovlar" son={som(pul?.jami || 0)} ikon="hamyon" rang="tilla" izoh={`${pul?.soni || 0} ta · seyfda`} />
-        <KpiFiltr nom="Hujjatlar" son={hujjat.length} ikon="hujjat" rang="kok" izoh="pasport, guvohnoma" />
-        <KpiFiltr nom="Buyumlar" son={tillo.length} ikon="uzuk" rang="pushti" izoh="tillo buyumlar" />
+      <section className="dash-kpi kpi-filtrlar zalog-kpi" aria-label={t("Garov ko'rsatkichlari")}>
+        <KpiFiltr nom={t('Pul garovlar')} son={som(pul?.jami || 0)} ikon="hamyon" rang="tilla" izoh={`${tn(pul?.soni || 0, '{n} ta')} · ${t('seyfda')}`} />
+        <KpiFiltr nom={t('Hujjatlar')} son={hujjat.length} ikon="hujjat" rang="kok" izoh={t('pasport, guvohnoma')} />
+        <KpiFiltr nom={t('Buyumlar')} son={tillo.length} ikon="uzuk" rang="pushti" izoh={t('tillo buyumlar')} />
       </section>
       <div className={`kassa-asosiy${z ? '' : ' bitta'}`}>
-        <section className="blok kassa-panel" aria-label="Saqlanayotgan garovlar">
-          <div className="kassa-panel-bosh"><h3><NavIkona nom="qalqon" className="tugma-ikon" />Saqlanayotgan garovlar</h3>
-            {royxat?.length > 0 && <span className={`holat ${tekshirildi === royxat.length ? 'bron' : 'vaqtinchalik'}`}>joyida tekshirildi: {tekshirildi} / {royxat.length}</span>}</div>
+        <section className="blok kassa-panel" aria-label={t('Saqlanayotgan garovlar')}>
+          <div className="kassa-panel-bosh"><h3><NavIkona nom="qalqon" className="tugma-ikon" />{t('Saqlanayotgan garovlar')}</h3>
+            {royxat?.length > 0 && <span className={`holat ${tekshirildi === royxat.length ? 'bron' : 'vaqtinchalik'}`}>{t('joyida tekshirildi: {a} / {b}', { a: tekshirildi, b: royxat.length })}</span>}</div>
           {xato && <p className="xato">{xato}</p>}
-          {royxat === null && !xato && <p className="malumot">Yuklanmoqda…</p>}
-          {royxat && royxat.length === 0 && <p className="malumot">Salonda saqlanayotgan hujjat yoki tillo garov yo'q.</p>}
+          {royxat === null && !xato && <p className="malumot">{t('Yuklanmoqda…')}</p>}
+          {royxat && royxat.length === 0 && <p className="malumot">{t("Salonda saqlanayotgan hujjat yoki tillo garov yo'q.")}</p>}
           {royxat?.length > 0 && (
             <Sahifali royxat={royxat} hajm={10}>{(qism) => (
               <div className="hisobot-ora">
                 <table className="kassa-jadval zalog-jadval">
-                  <thead><tr><th><span className="sr-only">Joyida</span></th><th>Zakaz · mijoz</th><th>Garov</th><th>Qaytarish sharti</th><th>Tekshirildi</th></tr></thead>
+                  <thead><tr><th><span className="sr-only">{t('Joyida')}</span></th><th>{t('Zakaz · mijoz')}</th><th>{t('Garov')}</th><th>{t('Qaytarish sharti')}</th><th>{t('Tekshirildi')}</th></tr></thead>
                   <tbody>
                     {qism.map((x) => (
                       <tr key={x.id} className={z?.id === x.id ? 'tanlandi' : undefined}>
-                        <td><input type="checkbox" className="zalog-belgi" checked={x.joyida === true} aria-label={`#${x.zakaz_raqami} ${x.mijoz} — joyida`}
+                        <td><input type="checkbox" className="zalog-belgi" checked={x.joyida === true} aria-label={`#${x.zakaz_raqami} ${x.mijoz} — ${t('joyida')}`}
                           onChange={() => (x.joyida === true ? setTanlangan(x.id) : belgila(x, true))} /></td>
                         <td><button type="button" className="zalog-tugma" onClick={() => setTanlangan(x.id)}><b>#{x.zakaz_raqami}</b><span>{x.mijoz}</span></button></td>
-                        <td><span className="kassa-ikki-qator"><span>{x.turi_nomi || x.turi}</span><small>{x.tavsif}</small></span></td>
+                        <td><span className="kassa-ikki-qator"><span>{serverNomi(x.turi_nomi) || x.turi}</span><small>{x.tavsif}</small></span></td>
                         <td className="zalog-shart">{x.shart}</td>
                         <td><span className={`zalog-tek ${tekshiruv(x)[1]}`}>{tekshiruv(x)[0]}</span></td>
                       </tr>
@@ -1158,26 +1157,25 @@ function ZalogTekshiruvi({ onOzgardi, onZakaz }) {
               </div>
             )}</Sahifali>
           )}
-          <p className="izoh-q"><NavIkona nom="yordam" className="tugma-ikon" /><span>Smena yopilishidan oldin har bir garovni seyfda ko'rib, «joyida» deb belgilang.
-            Garov ijara tushumiga kirmaydi — u mijozning puli yoki buyumi.</span></p>
+          <p className="izoh-q"><NavIkona nom="yordam" className="tugma-ikon" /><span>{t("Smena yopilishidan oldin har bir garovni seyfda ko'rib, «joyida» deb belgilang. Garov ijara tushumiga kirmaydi — u mijozning puli yoki buyumi.")}</span></p>
         </section>
         {z && (
-          <section className="blok kassa-panel" aria-label="Garov tafsiloti">
-            <div className="kassa-panel-bosh"><h3><NavIkona nom="qalqon" className="tugma-ikon" />#{z.zakaz_raqami} garov</h3>
+          <section className="blok kassa-panel" aria-label={t('Garov tafsiloti')}>
+            <div className="kassa-panel-bosh"><h3><NavIkona nom="qalqon" className="tugma-ikon" />{t('#{n} garov', { n: z.zakaz_raqami })}</h3>
               <span className={`zalog-tek ${tekshiruv(z)[1]}`}>{tekshiruv(z)[0]}</span></div>
-            <div className="kassa-satr"><span>Mijoz</span><span>{z.mijoz}</span></div>
-            <div className="kassa-satr"><span>Turi</span><span>{z.turi_nomi || z.turi}</span></div>
-            <div className="kassa-satr"><span>Tavsif</span><span>{z.tavsif}</span></div>
-            {z.olingan && <div className="kassa-satr"><span>Olingan</span><span>{mahalliyVaqt(z.olingan)}</span></div>}
-            <div className="kassa-satr"><span>Saqlanadi</span><span>{z.yorliq ? `Seyf · ${z.yorliq}` : 'Seyf (kassa)'}</span></div>
+            <div className="kassa-satr"><span>{t('Mijoz')}</span><span>{z.mijoz}</span></div>
+            <div className="kassa-satr"><span>{t('Turi')}</span><span>{serverNomi(z.turi_nomi) || z.turi}</span></div>
+            <div className="kassa-satr"><span>{t('Tavsif')}</span><span>{z.tavsif}</span></div>
+            {z.olingan && <div className="kassa-satr"><span>{t('Olingan')}</span><span>{mahalliyVaqt(z.olingan)}</span></div>}
+            <div className="kassa-satr"><span>{t('Saqlanadi')}</span><span>{z.yorliq ? `${t('Seyf')} · ${z.yorliq}` : t('Seyf (kassa)')}</span></div>
             <div className="kassa-ajratgich" role="separator" />
-            <div className="kassa-satr"><span>Qaytarish sharti</span><span>{z.shart}</span></div>
+            <div className="kassa-satr"><span>{t('Qaytarish sharti')}</span><span>{z.shart}</span></div>
             <div className="zalog-amallar">
-              <button type="button" className={z.joyida === true ? 'kichik' : 'ikkinchi kichik'} onClick={() => belgila(z, true)}>Joyida</button>
-              <input placeholder="Yo'q bo'lsa izoh" aria-label="Yo'q bo'lsa izoh" value={izoh} maxLength={300} onChange={(e) => setIzoh(e.target.value)} />
-              <button type="button" className="ikkinchi kichik" disabled={!izoh.trim()} onClick={() => belgila(z, false)}>Yo'q</button>
+              <button type="button" className={z.joyida === true ? 'kichik' : 'ikkinchi kichik'} onClick={() => belgila(z, true)}>{t('Joyida')}</button>
+              <input placeholder={t("Yo'q bo'lsa izoh")} aria-label={t("Yo'q bo'lsa izoh")} value={izoh} maxLength={300} onChange={(e) => setIzoh(e.target.value)} />
+              <button type="button" className="ikkinchi kichik" disabled={!izoh.trim()} onClick={() => belgila(z, false)}>{t("Yo'q")}</button>
             </div>
-            {onZakaz && <button type="button" className="ikkinchi kassa-toliq" onClick={() => onZakaz(z.zakaz_id)}>Zakazni ochish</button>}
+            {onZakaz && <button type="button" className="ikkinchi kassa-toliq" onClick={() => onZakaz(z.zakaz_id)}>{t('Zakazni ochish')}</button>}
           </section>
         )}
       </div>
@@ -1188,9 +1186,9 @@ function ZalogTekshiruvi({ onOzgardi, onZakaz }) {
 // FT-12.11: yopilgan smenani faqat rahbar o'zgartiradi (qayta sanash natijasi); o'zgarish jurnalga yoziladi.
 // Kanvas: chapda jadval (sana, xodim, vaqt, hisobda, sanaldi, farq, holat), o'ngda tanlangan smena tafsiloti va «Tuzatish».
 // «Faqat farqlilar» — kassa, terminal yoki seyf farqi bilan yopilgan smenalar (serverda); xodim bo'yicha — sahifada.
-const farqBelgi = (f) => (f == null ? ['—', ''] : f === 0 ? ["Farq yo'q", 'yashil'] : f < 0 ? [som(f), 'qizil'] : [`+${som(f)}`, 'ogoh'])
+const farqBelgi = (f) => (f == null ? ['—', ''] : f === 0 ? [t("Farq yo'q"), 'yashil'] : f < 0 ? [som(f), 'qizil'] : [`+${som(f)}`, 'ogoh'])
 // «7 noyabr» (shu yil), «30 dekabr 2025» (boshqa yil)
-const kunOyMatni = (iso) => { const [y, m, d] = String(iso).split('-').map(Number); return `${d} ${OYLAR[m - 1].toLowerCase()}${y !== new Date().getFullYear() ? ` ${y}` : ''}` }
+const kunOyMatni = (iso) => { const [y, m, d] = String(iso).split('-').map(Number); return `${d} ${oyKunli(m - 1)}${y !== new Date().getFullYear() ? ` ${y}` : ''}` }
 function YopilganSmenalar() {
   const [royxat, setRoyxat] = useState(null)
   const [farqli, setFarqli] = useState(false)
@@ -1204,45 +1202,45 @@ function YopilganSmenalar() {
   const yopTuzat = useCallback(() => setTuzat(null), [])
   const saqla = async (s, body) => {
     await smenaTuzat(s.id, body)  // xato bo'lsa oyna o'zi ko'rsatadi
-    setTuzat(null); setXabar({ turi: 'ok', matn: 'Smena tuzatildi.' }); await yukla()
+    setTuzat(null); setXabar({ turi: 'ok', matn: t('Smena tuzatildi.') }); await yukla()
   }
   const xodimlar = [...new Set((royxat || []).map((s) => s.ochgan))]
   const korinadi = (royxat || []).filter((s) => !xodim || s.ochgan === xodim)
-  const t = korinadi.find((s) => s.id === tanlangan) || korinadi.find((s) => s.yopilgan) || korinadi[0]
+  const sm = korinadi.find((s) => s.id === tanlangan) || korinadi.find((s) => s.yopilgan) || korinadi[0]
   return (
     <>
       <div className="kassa-asosiy">
-        <section className="blok kassa-panel" aria-label="Smenalar tarixi">
-          <div className="kassa-panel-bosh"><h3><NavIkona nom="tarix" className="tugma-ikon" />Smenalar</h3>
+        <section className="blok kassa-panel" aria-label={t('Smenalar tarixi')}>
+          <div className="kassa-panel-bosh"><h3><NavIkona nom="tarix" className="tugma-ikon" />{t('Smenalar')}</h3>
             <div className="kassa-filtr">
-              <button type="button" className="bugun-chip" aria-pressed={farqli} onClick={() => { setXabar({ turi: '', matn: '' }); setFarqli(!farqli) }}>Faqat farqlilar</button>
+              <button type="button" className="bugun-chip" aria-pressed={farqli} onClick={() => { setXabar({ turi: '', matn: '' }); setFarqli(!farqli) }}>{t('Faqat farqlilar')}</button>
               {xodimlar.length > 1 && (
-                <select className="kichik-tanlov" aria-label="Xodim" value={xodim} onChange={(e) => setXodim(e.target.value)}>
-                  <option value="">Xodim: hammasi</option>
+                <select className="kichik-tanlov" aria-label={t('Xodim')} value={xodim} onChange={(e) => setXodim(e.target.value)}>
+                  <option value="">{t('Xodim: hammasi')}</option>
                   {xodimlar.map((x) => <option key={x} value={x}>{x}</option>)}
                 </select>
               )}
             </div>
           </div>
           {xabar.matn && <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`} role="status">{xabar.matn}</p>}
-          {royxat && korinadi.length === 0 && <p className="malumot">{farqli ? "Farq bilan yopilgan smena yo'q." : "Smena yo'q."}</p>}
+          {royxat && korinadi.length === 0 && <p className="malumot">{farqli ? t("Farq bilan yopilgan smena yo'q.") : t("Smena yo'q.")}</p>}
           {korinadi.length > 0 && (
             <Sahifali royxat={korinadi} hajm={10} kalit={`${farqli}|${xodim}`}>{(qism) => (
               <div className="hisobot-ora">
                 <table className="kassa-jadval tarix-jadval">
-                  <thead><tr><th>Sana</th><th>Xodim</th><th>Vaqt</th><th className="ong">Hisobda</th><th className="ong">Sanaldi</th><th>Farq</th><th>Holat</th></tr></thead>
+                  <thead><tr><th>{t('Sana')}</th><th>{t('Xodim')}</th><th>{t('Vaqt')}</th><th className="ong">{t('Hisobda')}</th><th className="ong">{t('Sanaldi')}</th><th>{t('Farq')}</th><th>{t('Holat')}</th></tr></thead>
                   <tbody>
                     {qism.map((s) => {
                       const [fm, fc] = farqBelgi(s.yopilgan ? s.farq : null)
                       return (
-                        <tr key={s.id} className={`bosiladi${t?.id === s.id ? ' tanlandi' : ''}`} onClick={() => setTanlangan(s.id)}>
-                          <td><button type="button" className="tarix-sana" aria-pressed={t?.id === s.id}>{kunOyMatni(s.sana)}</button></td>
+                        <tr key={s.id} className={`bosiladi${sm?.id === s.id ? ' tanlandi' : ''}`} onClick={() => setTanlangan(s.id)}>
+                          <td><button type="button" className="tarix-sana" aria-pressed={sm?.id === s.id}>{kunOyMatni(s.sana)}</button></td>
                           <td>{s.ochgan}{s.filial ? <small className="malumot"> · {s.filial}</small> : ''}</td>
                           <td className="malumot">{soatMatni(s.ochilgan)} – {s.yopilgan ? soatMatni(s.yopilgan) : ''}</td>
                           <td className="ong">{s.hisobdagi_qoldiq == null ? '—' : guruhla(s.hisobdagi_qoldiq)}</td>
                           <td className="ong">{s.fakt_qoldiq == null ? '—' : guruhla(s.fakt_qoldiq)}</td>
                           <td>{fc ? <span className={`kassa-pill ${fc}`}>{fm}</span> : <span className="malumot">—</span>}</td>
-                          <td><span className={`holat ${s.yopilgan ? 'yopilgan' : 'vaqtinchalik'}`}>{s.yopilgan ? 'Yopilgan' : 'Ochiq'}</span></td>
+                          <td><span className={`holat ${s.yopilgan ? 'yopilgan' : 'vaqtinchalik'}`}>{s.yopilgan ? t('Yopilgan') : t('Ochiq')}</span></td>
                         </tr>
                       )
                     })}
@@ -1252,33 +1250,33 @@ function YopilganSmenalar() {
             )}</Sahifali>
           )}
         </section>
-        {t && (
-          <section className="blok kassa-panel" aria-label="Smena tafsiloti">
-            <div className="kassa-panel-bosh"><h3><NavIkona nom="kalendar" className="tugma-ikon" />{kunOyMatni(t.sana)} · {t.ochgan}</h3>
-              <span className={`holat ${t.yopilgan ? 'yopilgan' : 'vaqtinchalik'}`}>{t.yopilgan ? 'Yopilgan' : 'Ochiq'}</span></div>
-            <div className="kassa-satr"><span>Vaqt</span><b>{soatMatni(t.ochilgan)} – {t.yopilgan ? soatMatni(t.yopilgan) : 'hozir'}</b></div>
-            <div className="kassa-satr"><span>Kun boshida</span><b>{som(t.boshlangich_qoldiq)}</b></div>
-            {t.yopilgan && <>
-              <div className="kassa-satr"><span>Hisobda</span><b>{som(t.hisobdagi_qoldiq)}</b></div>
-              <div className="kassa-satr"><span>Sanaldi</span><b>{som(t.fakt_qoldiq)}</b></div>
-              <div className="kassa-satr"><span>Farq</span><b className={t.farq < 0 ? 'kassa-chiqim' : t.farq > 0 ? 'kassa-ogoh' : 'kassa-kirim'}>{t.farq ? som(t.farq) : "farq yo'q"}</b></div>
+        {sm && (
+          <section className="blok kassa-panel" aria-label={t('Smena tafsiloti')}>
+            <div className="kassa-panel-bosh"><h3><NavIkona nom="kalendar" className="tugma-ikon" />{kunOyMatni(sm.sana)} · {sm.ochgan}</h3>
+              <span className={`holat ${sm.yopilgan ? 'yopilgan' : 'vaqtinchalik'}`}>{sm.yopilgan ? t('Yopilgan') : t('Ochiq')}</span></div>
+            <div className="kassa-satr"><span>{t('Vaqt')}</span><b>{soatMatni(sm.ochilgan)} – {sm.yopilgan ? soatMatni(sm.yopilgan) : t('hozir')}</b></div>
+            <div className="kassa-satr"><span>{t('Kun boshida')}</span><b>{som(sm.boshlangich_qoldiq)}</b></div>
+            {sm.yopilgan && <>
+              <div className="kassa-satr"><span>{t('Hisobda')}</span><b>{som(sm.hisobdagi_qoldiq)}</b></div>
+              <div className="kassa-satr"><span>{t('Sanaldi')}</span><b>{som(sm.fakt_qoldiq)}</b></div>
+              <div className="kassa-satr"><span>{t('Farq')}</span><b className={sm.farq < 0 ? 'kassa-chiqim' : sm.farq > 0 ? 'kassa-ogoh' : 'kassa-kirim'}>{sm.farq ? som(sm.farq) : t("farq yo'q")}</b></div>
             </>}
-            {!!t.terminal_farq && <div className="kassa-satr"><span>Terminal farqi</span><b className="kassa-chiqim">{som(t.terminal_farq)}</b></div>}
-            {!!t.seyf_farq && <div className="kassa-satr"><span>Seyf farqi (ochishda)</span><b className="kassa-chiqim">{som(t.seyf_farq)}</b></div>}
-            {t.zalog_tekshirilmagan > 0 && <div className="kassa-satr"><span>Garov tekshirilmagan</span><b className="kassa-ogoh">{t.zalog_tekshirilmagan} ta</b></div>}
-            {t.zalog_yoq > 0 && <div className="kassa-satr"><span>Garov joyida emas</span><b className="kassa-chiqim">{t.zalog_yoq} ta</b></div>}
-            {(t.izoh || t.ochish_izohi) && (
-              <p className="izoh-q kassa-izoh-blok"><NavIkona nom="yordam" className="tugma-ikon" /><span>{t.izoh}{t.izoh && t.ochish_izohi ? ' · ' : ''}{t.ochish_izohi && `ochishda: ${t.ochish_izohi}`}</span></p>
+            {!!sm.terminal_farq && <div className="kassa-satr"><span>{t('Terminal farqi')}</span><b className="kassa-chiqim">{som(sm.terminal_farq)}</b></div>}
+            {!!sm.seyf_farq && <div className="kassa-satr"><span>{t('Seyf farqi (ochishda)')}</span><b className="kassa-chiqim">{som(sm.seyf_farq)}</b></div>}
+            {sm.zalog_tekshirilmagan > 0 && <div className="kassa-satr"><span>{t('Garov tekshirilmagan')}</span><b className="kassa-ogoh">{tn(sm.zalog_tekshirilmagan, '{n} ta')}</b></div>}
+            {sm.zalog_yoq > 0 && <div className="kassa-satr"><span>{t('Garov joyida emas')}</span><b className="kassa-chiqim">{tn(sm.zalog_yoq, '{n} ta')}</b></div>}
+            {(sm.izoh || sm.ochish_izohi) && (
+              <p className="izoh-q kassa-izoh-blok"><NavIkona nom="yordam" className="tugma-ikon" /><span>{sm.izoh}{sm.izoh && sm.ochish_izohi ? ' · ' : ''}{sm.ochish_izohi && t('ochishda: {izoh}', { izoh: sm.ochish_izohi })}</span></p>
             )}
-            {t.yopilgan
-              ? <button type="button" className="ikkinchi kassa-toliq" onClick={() => setTuzat(t)}>Tuzatish</button>
-              : <p className="malumot">Smena hali ochiq — yopilganda sanalgan summa va farq shu yerda chiqadi.</p>}
-            {t.yopilgan && <p className="malumot">Tuzatish — qayta sanash natijasi; har o'zgarish jurnalda qayd etiladi.</p>}
+            {sm.yopilgan
+              ? <button type="button" className="ikkinchi kassa-toliq" onClick={() => setTuzat(sm)}>{t('Tuzatish')}</button>
+              : <p className="malumot">{t('Smena hali ochiq — yopilganda sanalgan summa va farq shu yerda chiqadi.')}</p>}
+            {sm.yopilgan && <p className="malumot">{t("Tuzatish — qayta sanash natijasi; har o'zgarish jurnalda qayd etiladi.")}</p>}
           </section>
         )}
       </div>
       {tuzat && (
-        <Oyna sarlavha={`Smenani tuzatish · ${sanaMatni(tuzat.sana)}`} onYop={yopTuzat}>
+        <Oyna sarlavha={`${t('Smenani tuzatish')} · ${sanaMatni(tuzat.sana)}`} onYop={yopTuzat}>
           <SmenaTuzatish s={tuzat} onSaqla={(body) => saqla(tuzat, body)} />
         </Oyna>
       )}
@@ -1299,14 +1297,13 @@ function SmenaTuzatish({ s, onSaqla }) {
   }
   return (
     <div className="stack">
-      <p className="malumot">{s.ochgan} ochgan smena. Tizim bo'yicha kassada: <b>{som(s.hisobdagi_qoldiq)}</b>, yopishda sanalgan: <b>{som(s.fakt_qoldiq)}</b>.
-        Pul qayta sanalgan bo'lsa — yangi summani kiriting, o'zgarish jurnalga yoziladi.</p>
-      <label>Sanalgan summa<SummaInput value={fakt} onChange={(e) => setFakt(e.target.value)} /></label>
+      <p className="malumot">{belgili(t("{ism} ochgan smena. Tizim bo'yicha kassada: *{a}*, yopishda sanalgan: *{b}*. Pul qayta sanalgan bo'lsa — yangi summani kiriting, o'zgarish jurnalga yoziladi.", { ism: s.ochgan, a: som(s.hisobdagi_qoldiq), b: som(s.fakt_qoldiq) }))}</p>
+      <label>{t('Sanalgan summa')}<SummaInput value={fakt} onChange={(e) => setFakt(e.target.value)} /></label>
       <Farq farq={farq} />
-      <label>Izoh{farq ? ' (farq sababi — majburiy)' : ''}<input value={izoh} maxLength={300} onChange={(e) => setIzoh(e.target.value)} /></label>
+      <label>{farq ? t('Izoh (farq sababi — majburiy)') : t('Izoh')}<input value={izoh} maxLength={300} onChange={(e) => setIzoh(e.target.value)} /></label>
       <OynaXato matn={xato} />
       <button className="pos-tugma" disabled={band || fakt === '' || !ozgardi || (!!farq && !izoh.trim())} onClick={saqla}>
-        {band ? 'Saqlanmoqda…' : 'Tuzatishni saqlash'}
+        {band ? t('Saqlanmoqda…') : t('Tuzatishni saqlash')}
       </button>
     </div>
   )

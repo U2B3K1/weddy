@@ -3761,15 +3761,8 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 @media (hover: none) {
   .ilova .pastki :is(.nav-asosiy, .nav-sozlama-joy .sozlama-guruh) button:hover:not(.faol):not(:disabled) { background: none; color: var(--matn-yorug); }
 }
-/* ---------- Til tanlagich (docs/TIL_TZ.md): kirish ekranida (qurilma tanlovi) va xodim menyusida (o'z profilida) ----------
-   Til nomi o'z tilida; tanlangan til tilla chegarali. Kirish ekranida logo ostida markazda — ko'zga tashlanadi, lekin asosiy
-   amaldan (salon logini, «Kim kirmoqda?») e'tiborni tortmaydi */
-.kirish .kirish-til { align-self: center; display: inline-flex; gap: 4px; padding: 3px; margin-top: -6px;
-  border: 1px solid rgba(255, 255, 255, .12); border-radius: 999px; background: rgba(18, 11, 8, .3); }
-.kirish .kirish-til button { min-height: 36px; padding: 0 16px; border: 1px solid transparent; border-radius: 999px; background: none;
-  box-shadow: none; color: var(--matn-2); font: 600 14px/1 var(--sans); }
-.kirish .kirish-til button:hover:not(.faol) { color: var(--oq); background: rgba(255, 255, 255, .06); filter: none; }
-.kirish .kirish-til button.faol { border-color: rgba(243, 191, 112, .55); background: rgba(243, 191, 112, .14); color: var(--tilla); }
+/* ---------- Til tanlagich (docs/TIL_TZ.md): xodim menyusida (o'z profilida). Kirishdan oldingi til — bosh sahifadagi UZ/RU
+   tanlovidan (kirish ekranida tanlagich yo'q). Til nomi o'z tilida; tanlangan til tilla chegarali ---------- */
 .ustki-menyu .menyu-til { display: flex; align-items: center; gap: 4px; padding: 4px 8px; }
 .ustki-menyu .menyu-til > span { flex: 1; color: var(--matn-2); font-size: 13px; font-weight: 600; }
 :where(.ilova) .ustki-menyu .menyu-til button { min-height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: 999px; font-size: 13px; color: var(--matn-2); }

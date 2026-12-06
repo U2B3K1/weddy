@@ -1,4 +1,4 @@
-import { t } from './lugat'
+import { t, TIL } from './lugat'
 
 // Serverdan keladigan kodlarning ekrandagi nomlari — xom kod («sana_kochirildi») foydalanuvchiga ko'rinmasin.
 // Fayl yuklanganda bir marta tarjima qilinadi — til ilova yuklanishidan oldin aniqlangan (lugat/index.js)
@@ -23,3 +23,19 @@ const BOGINLAR = Object.fromEntries(['Integrat|siyalar', 'Akses|suarlar', 'Promo
   'Инвен|тари|зация', 'Постав|щики', 'Инкас|сация', 'Аксес|суары', 'Настрой|ки', 'Парт|нёры', 'Интегра|ции', 'Промо|коды']
   .map((s) => [s.replaceAll('|', ''), s.replaceAll('|', YUMSHOQ_TIRE)]))
 export const bogin = (matn) => String(matn ?? '').replace(/\S+/g, (s) => BOGINLAR[s] || s)
+
+// Serverdan o'zbekcha keladigan qat'iy nomlar (to'lov turi va usuli, standart xarajat moddasi, garov turi, holat) — ekranda
+// ilova tilida. Salonning o'zi yozgan nom (o'z moddasi) lug'atda yo'q — o'zgarmay qoladi. Ro'yxat: ru.js → DINAMIK
+export const serverNomi = (s) => (s ? t(s) : s)  // lugat: dinamik — ru.js DINAMIK da
+// Akademiya mehmonining ismi serverda «Mehmon» (o'quv saloni xodimi) — ilova tilida ko'rsatiladi; boshqa ismlar o'zgarmaydi
+export const xodimIsmi = (ism) => (ism === 'Mehmon' ? t('Mehmon') : ism)
+
+// Kassa «Pul harakatlari» tavsifi: «Qoldiq to'lov · #96 Kamola», «Xarajat · Reklama», «Topshirildi · Malikaga»
+export function harakatTavsifi(s) {
+  const [bosh, ...qolgan] = String(s || '').split(' · ')
+  if (!qolgan.length) return serverNomi(bosh)
+  let dum = qolgan.join(' · ')
+  if (bosh === 'Xarajat') dum = serverNomi(dum)
+  else if (bosh === 'Topshirildi' && TIL === 'ru') dum = dum.replace(/ga$/, '')  // «Сдано · Malika»
+  return `${serverNomi(bosh)} · ${dum}`
+}
