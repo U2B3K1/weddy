@@ -18,9 +18,13 @@ class YordamView(APIView):
     def get(self, request):
         from .yordam import havola
         h = havola(request.user)
-        return Response({'havola': h, 'sabab': None if h else (
+        sabab = None if h else (
             "O'quv salonida qo'llab-quvvatlash yo'q." if request.salon.oquv
-            else "Qo'llab-quvvatlash hozircha ulanmagan: platformaning Telegram boti sozlanmagan.")})
+            else "Qo'llab-quvvatlash hozircha ulanmagan: platformaning Telegram boti sozlanmagan.")
+        from apps.tenants import tarjima  # `sabab` umumiy tarjimaga kirmaydi (odatda xodim yozgan matn) — shu yerda
+        if sabab and tarjima.javob_tili(request) == 'ru':
+            sabab = tarjima.satr(sabab)
+        return Response({'havola': h, 'sabab': sabab})
 
 
 class TelegramView(APIView):

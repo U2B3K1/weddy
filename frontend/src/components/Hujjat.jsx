@@ -1,21 +1,48 @@
 import { useEffect, useState } from 'react'
-import { hujjat, sanaMatni, somUz as som, telefonMatni, xatoMatni } from '../api'  // hujjat hozircha o'zbekcha (TIL_TZ, 4-bosqich)
+import { guruhla, hujjat, hujjatTili, sanaMatni, telefonMatni, xatoMatni } from '../api'
+import { t } from '../lugat'
+
+// Hujjat tili tanlagichi: til nomi o'z tilida yoziladi (mijoz tilini tanlash uchun)
+const HUJJAT_TILLARI = [['uz', "O'zbekcha"], ['ru', 'Русский']]
 
 // Shartnoma, kvitansiya va garov dalolatnomasi (FT-10.2, FT-7.4). «Chop etish» brauzerning chop etish oynasini
 // ochadi — u yerdan printerga yuborish yoki PDF sifatida saqlash mumkin.
+// Hujjat matni zakazda tanlangan tilda (TIL_TZ, 4-bosqich): bandlar va sahifa yozuvlari (h.yozuv) serverdan shu tilda
+// keladi; tugmalar va tanlagich — xodimning ilova tilida.
 export default function Hujjat({ zakazId, tur, onYop }) {
   const [h, setH] = useState(null)
   const [xato, setXato] = useState('')
+  const [band, setBand] = useState(false)
 
   useEffect(() => {
     hujjat(zakazId, tur).then(setH).catch((e) => setXato(xatoMatni(e)))
   }, [zakazId, tur])
 
+  // y('Mijoz:') — hujjat tilidagi yozuv; {joy} lar qiymat bilan to'ldiriladi
+  const y = (k, p = {}) => (h?.yozuv?.[k] ?? k).replace(/\{(\w+)\}/g, (m, j) => (j in p ? p[j] : m))
+  const som = (n) => `${guruhla(n)} ${y("so'm")}`
+
+  const tilniAlmashtir = (til) => {
+    if (!h || til === h.til) return
+    setBand(true)
+    setXato('')
+    hujjatTili(zakazId, til).then(() => hujjat(zakazId, tur)).then(setH)
+      .catch((e) => setXato(xatoMatni(e))).finally(() => setBand(false))
+  }
+
   return (
     <div className="hujjat-oyna">
       <div className="hujjat-tugmalar chop-etilmaydi">
-        <button className="ikkinchi" onClick={onYop}>← Orqaga</button>
-        {h && <button onClick={() => window.print()}>Chop etish / PDF</button>}
+        <button className="ikkinchi" onClick={onYop}>{t('← Orqaga')}</button>
+        {h && <button onClick={() => window.print()}>{t('Chop etish / PDF')}</button>}
+        {h && (
+          <label className="hujjat-til">
+            {t('Hujjat tili')}
+            <select value={h.til || 'uz'} disabled={band} onChange={(e) => tilniAlmashtir(e.target.value)}>
+              {HUJJAT_TILLARI.map(([k, nom]) => <option key={k} value={k}>{nom}</option>)}
+            </select>
+          </label>
+        )}
       </div>
       {xato && <p className="xato">{xato}</p>}
       {h && (
@@ -28,23 +55,23 @@ export default function Hujjat({ zakazId, tur, onYop }) {
           <table className="hujjat-tomonlar"><tbody>
             <tr>
               <td>
-                <b>Salon:</b> {h.salon.yuridik_nom}<br />
-                {h.salon.stir && <>STIR: {h.salon.stir}<br /></>}
+                <b>{y('Salon:')}</b> {h.salon.yuridik_nom}<br />
+                {h.salon.stir && <>{y('STIR:')} {h.salon.stir}<br /></>}
                 {h.salon.manzil && <>{h.salon.manzil}<br /></>}
-                {h.salon.telefon && <>Tel.: {telefonMatni(h.salon.telefon)}</>}
+                {h.salon.telefon && <>{y('Tel.:')} {telefonMatni(h.salon.telefon)}</>}
               </td>
               <td>
-                <b>Mijoz:</b> {h.mijoz.fio || '________________'}<br />
-                Tel.: {telefonMatni(h.mijoz.telefon)}<br />
-                Olib ketish: {sanaMatni(h.olib_ketish)}<br />
-                Qaytarish: {sanaMatni(h.qaytarish)}
+                <b>{y('Mijoz:')}</b> {h.mijoz.fio || '________________'}<br />
+                {y('Tel.:')} {telefonMatni(h.mijoz.telefon)}<br />
+                {y('Olib ketish:')} {sanaMatni(h.olib_ketish)}<br />
+                {y('Qaytarish:')} {sanaMatni(h.qaytarish)}
               </td>
             </tr>
           </tbody></table>
 
           {h.pozitsiyalar && (
             <table className="hujjat-jadval">
-              <thead><tr><th>№</th><th>Buyum</th><th>Ijara narxi</th></tr></thead>
+              <thead><tr><th>№</th><th>{y('Buyum')}</th><th>{y('Ijara narxi')}</th></tr></thead>
               <tbody>
                 {h.pozitsiyalar.map((p, i) => (
                   <tr key={i}><td>{i + 1}</td><td>{p.nomi}</td><td>{som(p.narx)}</td></tr>
@@ -55,16 +82,16 @@ export default function Hujjat({ zakazId, tur, onYop }) {
 
           {h.tolovlar && (
             <table className="hujjat-jadval">
-              <thead><tr><th>Sana</th><th>To'lov</th><th>Usul</th><th>Summa</th><th>Qabul qildi</th></tr></thead>
+              <thead><tr><th>{y('Sana')}</th><th>{y("To'lov")}</th><th>{y('Usul')}</th><th>{y('Summa')}</th><th>{y('Qabul qildi')}</th></tr></thead>
               <tbody>
                 {/* C-09: qaytarilgan pul manfiy; rahbar «kelmadi» degan o'tkazma chizilgan — hisobga olinmagan */}
-                {h.tolovlar.map((t, i) => (
-                  <tr key={i} className={t.kelmadi ? 'hujjat-kelmadi' : undefined}>
-                    <td>{sanaMatni(t.sana)}</td>
-                    <td>{t.tur}{t.kelmadi && <small> (kelmadi — hisobga olinmagan)</small>}</td>
-                    <td>{t.usul}</td>
-                    <td>{t.kelmadi ? <s>{som(t.summa)}</s> : t.summa < 0 ? `−${som(-t.summa)}` : som(t.summa)}</td>
-                    <td>{t.xodim}</td>
+                {h.tolovlar.map((tl, i) => (
+                  <tr key={i} className={tl.kelmadi ? 'hujjat-kelmadi' : undefined}>
+                    <td>{sanaMatni(tl.sana)}</td>
+                    <td>{tl.tur}{tl.kelmadi && <small> ({y('kelmadi — hisobga olinmagan')})</small>}</td>
+                    <td>{tl.usul}</td>
+                    <td>{tl.kelmadi ? <s>{som(tl.summa)}</s> : tl.summa < 0 ? `−${som(-tl.summa)}` : som(tl.summa)}</td>
+                    <td>{tl.xodim}</td>
                   </tr>
                 ))}
               </tbody>
@@ -73,21 +100,21 @@ export default function Hujjat({ zakazId, tur, onYop }) {
 
           {h.narx && (
             <table className="hujjat-jami"><tbody>
-              {h.narx.ustama > 0 && <tr><td>Mavsumiy ustama</td><td>{som(h.narx.ustama)}</td></tr>}
-              {h.narx.chegirma > 0 && <tr><td>Chegirma</td><td>−{som(h.narx.chegirma)}</td></tr>}
-              <tr><td><b>Jami</b></td><td><b>{som(h.narx.jami)}</b></td></tr>
-              <tr><td>To'langan</td><td>{som(h.narx.tolangan)}</td></tr>
+              {h.narx.ustama > 0 && <tr><td>{y('Mavsumiy ustama')}</td><td>{som(h.narx.ustama)}</td></tr>}
+              {h.narx.chegirma > 0 && <tr><td>{y('Chegirma')}</td><td>−{som(h.narx.chegirma)}</td></tr>}
+              <tr><td><b>{y('Jami')}</b></td><td><b>{som(h.narx.jami)}</b></td></tr>
+              <tr><td>{y("To'langan")}</td><td>{som(h.narx.tolangan)}</td></tr>
               {h.narx.bekor ? (<>
                 {/* bekor qilingan zakaz: mijoz qarzdor emas — qoldiq o'rniga qaytarilgan va ushlab qolingan */}
-                <tr><td>Qaytarildi</td><td>{h.narx.qaytarildi ? `−${som(h.narx.qaytarildi)}` : som(0)}</td></tr>
-                <tr><td>Ushlab qolindi</td><td>{som(h.narx.ushlab_qolindi)}</td></tr>
-              </>) : <tr><td>Qoldiq</td><td>{som(h.narx.qoldiq)}</td></tr>}
+                <tr><td>{y('Qaytarildi')}</td><td>{h.narx.qaytarildi ? `−${som(h.narx.qaytarildi)}` : som(0)}</td></tr>
+                <tr><td>{y('Ushlab qolindi')}</td><td>{som(h.narx.ushlab_qolindi)}</td></tr>
+              </>) : <tr><td>{y('Qoldiq')}</td><td>{som(h.narx.qoldiq)}</td></tr>}
             </tbody></table>
           )}
 
           {h.zaloglar && (
             <table className="hujjat-jadval">
-              <thead><tr><th>Yorliq</th><th>Turi</th><th>Tavsif</th><th>Olingan</th><th>Qaytarilgan</th></tr></thead>
+              <thead><tr><th>{y('Yorliq')}</th><th>{y('Turi')}</th><th>{y('Tavsif')}</th><th>{y('Olingan')}</th><th>{y('Qaytarilgan')}</th></tr></thead>
               <tbody>
                 {h.zaloglar.map((z) => (
                   <tr key={z.yorliq}>
@@ -102,10 +129,10 @@ export default function Hujjat({ zakazId, tur, onYop }) {
 
           {h.qaytarish_akti && (
             <p>
-              Qaytarish: {sanaMatni(h.qaytarish_akti.sana)}. Holat tekshiruvi: {h.qaytarish_akti.tekshiruv.toLowerCase()}.
-              {h.qaytarish_akti.kechikish_kunlari > 0 && ` Kechikish: ${h.qaytarish_akti.kechikish_kunlari} kun.`}
-              {h.qaytarish_akti.jarima > 0 && ` Jarima: ${som(h.qaytarish_akti.jarima)} (garovdan ushlandi: ${som(h.qaytarish_akti.ushlab_qolingan)}, qarz: ${som(h.qaytarish_akti.qarz)}).`}
-              {h.qaytarish_akti.tortilgan_gr != null && ` Tillo buyum qayta tortildi: ${h.qaytarish_akti.tortilgan_gr} g — ${h.qaytarish_akti.ogirlik_mos ? 'mos keldi' : 'mos kelmadi'}.`}
+              {y('Qaytarish: {sana}. Holat tekshiruvi: {tekshiruv}.', { sana: sanaMatni(h.qaytarish_akti.sana), tekshiruv: h.qaytarish_akti.tekshiruv.toLowerCase() })}
+              {h.qaytarish_akti.kechikish_kunlari > 0 && y(' Kechikish: {kun} kun.', { kun: h.qaytarish_akti.kechikish_kunlari })}
+              {h.qaytarish_akti.jarima > 0 && y(' Jarima: {jarima} (garovdan ushlandi: {ushlandi}, qarz: {qarz}).', { jarima: som(h.qaytarish_akti.jarima), ushlandi: som(h.qaytarish_akti.ushlab_qolingan), qarz: som(h.qaytarish_akti.qarz) })}
+              {h.qaytarish_akti.tortilgan_gr != null && y(' Tillo buyum qayta tortildi: {gr} g — {mos}.', { gr: h.qaytarish_akti.tortilgan_gr, mos: y(h.qaytarish_akti.ogirlik_mos ? 'mos keldi' : 'mos kelmadi') })}
             </p>
           )}
 
@@ -118,7 +145,7 @@ export default function Hujjat({ zakazId, tur, onYop }) {
           <table className="hujjat-imzolar"><tbody>
             <tr>{h.imzolar.map((i) => <td key={i}>{i}: ____________________</td>)}</tr>
           </tbody></table>
-          <p className="hujjat-izoh">Zakazni rasmiylashtirdi: {h.sotuvchi}</p>
+          <p className="hujjat-izoh">{y('Zakazni rasmiylashtirdi: {ism}', { ism: h.sotuvchi })}</p>
         </article>
       )}
     </div>

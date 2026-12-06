@@ -24,7 +24,7 @@ def zakaz_json(z):
         'olib_ketish': z.olib_ketish, 'qaytarish': z.qaytarish,
         'asosiy_narx': z.asosiy_narx, 'ustama': z.ustama, 'ustama_foiz': z.ustama_foiz,
         'chegirma': z.chegirma, 'jami': z.jami,
-        'promokod': z.promokod.kod if z.promokod_id else None, 'promokod_chegirma': z.promokod_chegirma,
+        'promokod': z.promokod.kod if z.promokod_id else None, 'promokod_chegirma': z.promokod_chegirma, 'hujjat_tili': z.hujjat_tili,
         'liboslar': [p.libos_id for p in z.pozitsiyalar.all()],
         'aksessuarlar': [a.dona.yorliq for a in z.aksessuarlar.all()],
         # C-07/C-17: narxni o'zgartiradigan amaldan keyin — yangi jami, qoldiq va shu amalda mijozga qaytarilgan pul
@@ -72,6 +72,7 @@ class ZakazYaratishSerializer(serializers.Serializer):
     manba = serializers.ChoiceField(choices=Mijoz.Manba.choices, required=False,
                                     error_messages={'invalid_choice': "«{input}» — noma'lum manba. Ro'yxatdan tanlang."})
     toy_sanasi = serializers.DateField(required=False, allow_null=True)
+    hujjat_tili = serializers.ChoiceField(choices=['uz', 'ru'], required=False, default='uz')
 
 
 class ZakazlarView(APIView):
@@ -94,7 +95,7 @@ class ZakazlarView(APIView):
                                    salonchi=salonchi, manba=d.get('manba'), filial=joriy_filial(request),
                                    fio=d['fio'], olib_ketish=d['dan'], qaytarish=d['gacha'],
                                    libos_idlari=d['liboslar'], aksessuar_idlari=d['aksessuarlar'],
-                                   toy_sanasi=d.get('toy_sanasi'))
+                                   toy_sanasi=d.get('toy_sanasi'), hujjat_tili=d['hujjat_tili'])
         except BandlikXatosi as e:
             return Response({'detail': str(e)}, status=409)
         except IntegrityError:

@@ -2826,4 +2826,9 @@ export default {
   'Boshlash': 'Начать',
   'Bajarildi': 'Пройдено',
   "Ovozni o'chirish": 'Выключить звук',
+  // — Chop hujjatlari tili (4-bosqich): Hujjat.jsx tugmalari, Yangi zakaz —
+  '← Orqaga': '← Назад',
+  'Chop etish / PDF': 'Печать / PDF',
+  'Hujjat tili': 'Язык документа',
+  'Shartnoma va chek tili': 'Язык договора и чека',
 }

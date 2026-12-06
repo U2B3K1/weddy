@@ -16,7 +16,7 @@ from .pricing import mavsumiy_foiz, narx_hisobla
 @transaction.atomic
 def zakaz_yaratish(*, salon, xodim, telefon, olib_ketish, qaytarish, libos_idlari,
                    ustama_foiz=None, fio='', aksessuar_idlari=(), salonchi=None, manba=None, filial=None,
-                   toy_sanasi=None):
+                   toy_sanasi=None, hujjat_tili='uz'):
     """Zakazni saqlaydi: barcha liboslar band qilinadi yoki hech biri (FT-2.7, FT-3.4, FT-10.1).
 
     Zakaz avans kiritilmaguncha «vaqtinchalik bron» holatida bo'ladi (FT-2.5).
@@ -84,7 +84,8 @@ def zakaz_yaratish(*, salon, xodim, telefon, olib_ketish, qaytarish, libos_idlar
         asosiy_narx=hisob['asosiy_narx'], ustama=hisob['ustama'],
         chegirma=hisob['chegirma'], jami=hisob['jami'],
         # QA-17 (b): bekor qilish qoidasi shu paytdagi sozlamadan qotiriladi (shartnoma shu qoida bilan chop etiladi)
-        qaytarish_qoidasi=soz.qaytarish_qoidasi, qaytarish_asosi=soz.qaytarish_asosi, avans_foizi=soz.avans_foizi)
+        qaytarish_qoidasi=soz.qaytarish_qoidasi, qaytarish_asosi=soz.qaytarish_asosi, avans_foizi=soz.avans_foizi,
+        hujjat_tili=hujjat_tili if hujjat_tili in ('uz', 'ru') else 'uz')
     for l in liboslar:
         ZakazPozitsiya.objects.create(salon=salon, zakaz=zakaz, libos=l, narx=l.ijara_narxi, zalog=l.zalog)
         bron_qilish(salon=salon, libos=l, olib_ketish=olib_ketish, qaytarish=qaytarish,

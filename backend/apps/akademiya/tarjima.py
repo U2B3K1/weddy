@@ -70,12 +70,11 @@ def andoza_kaliti(n):
     return ''.join(qism)
 
 
-@lru_cache(maxsize=1)
-def andozalar():
-    """Manba fayllaridagi tarjimasi bor f-satrlar: (regex, kalit, joylar) ro'yxati. Uzunroq (aniqroq) andoza oldin."""
-    ru = lugat()
+def andozalar_yasash(fayllar, ru):
+    """Manba fayllaridagi tarjimasi bor f-satrlar: (regex, kalit, joylar) ro'yxati. Uzunroq (aniqroq) andoza oldin.
+    Server xabarlari (apps/tenants/tarjima.py) ham shu yadrodan foydalanadi."""
     natija = {}
-    for fayl in manbalar():
+    for fayl in fayllar:
         for n in ast.walk(ast.parse(fayl.read_text(encoding='utf-8'))):
             if not isinstance(n, ast.JoinedStr):
                 continue
@@ -91,17 +90,22 @@ def andozalar():
     return sorted(((r, k, j) for k, (r, j) in natija.items()), key=lambda x: -len(x[1]))
 
 
+@lru_cache(maxsize=1)
+def andozalar():
+    return andozalar_yasash(manbalar(), lugat())
+
+
 def _sana(m):
     kun, oy, hafta = m.group(1), m.group(2), m.group(3)
     s = f'{kun} {OYLAR_RU[OYLAR.index(oy)]}'
     return f'{s} ({HAFTA_RU[HAFTA.index(hafta)]})' if hafta else s
 
 
-def satr(s):
-    """Bitta satr: lug'atda — tarjimasi; andozaga tushsa — ruscha andoza qiymatlari bilan; aks holda o'zgarmaydi."""
+def satr_tarjima(s, ru, andozalar_ruyxati, ichki):
+    """Bitta satr: lug'atda — tarjimasi; andozaga tushsa — ruscha andoza qiymatlari bilan (qiymatlar `ichki` bilan
+    o'giriladi); aks holda o'zgarmaydi."""
     if not s or not isinstance(s, str):
         return s
-    ru = lugat()
     if s in ru:
         return ru[s]
     m = _SOM.match(s)
@@ -109,14 +113,21 @@ def satr(s):
         return f'{m.group(1)} сум'
     if _SANA.fullmatch(s):
         return _SANA.sub(_sana, s)
-    for naqsh, kalit, joylar in andozalar():
+    for naqsh, kalit, joylar in andozalar_ruyxati:
         m = naqsh.match(s)
         if m:
             qiymat = {}
             for joy, q in zip(joylar, m.groups()):
-                qiymat.setdefault(joy, satr(q))
+                qiymat.setdefault(joy, ichki(q))
             return _JOY.sub(lambda x: qiymat.get(x.group(0), x.group(0)), ru[kalit])
     return s
+
+
+def satr(s):
+    """Bitta satr: lug'atda — tarjimasi; andozaga tushsa — ruscha andoza qiymatlari bilan; aks holda o'zgarmaydi."""
+    if not s or not isinstance(s, str):
+        return s
+    return satr_tarjima(s, lugat(), andozalar(), satr)
 
 
 def qil(data, til):

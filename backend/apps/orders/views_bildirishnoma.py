@@ -75,13 +75,16 @@ def bildirishnomalar(salon, xodim, hozir=None):
     bugun = timezone.localdate()
     zakazlar = Zakaz.objects.filter(salon=salon)
     rahbar = xodim.rol == xodim.Rol.RAHBAR
+    # matn — to'liq f-satr (son ichida): ruschada son gap oxirida turadi (apps/tenants/tarjima.py andozasi)
     for tur, son, matn in (
-        ('olib', 0 if rahbar else BUGUN_FILTRLARI['bugun_olib'](zakazlar).count(), "ta mijoz bugun libos olib ketadi — qoldiq va garovni oling"),
-        ('qaytar', 0 if rahbar else BUGUN_FILTRLARI['bugun_qaytar'](zakazlar).count(), "ta libos bugun qaytariladi"),
-        ('kechikkan', _kechikkan(zakazlar).count(), "ta kechikkan qaytarish — mijozga qo'ng'iroq qiling"),
+        ('olib', 0 if rahbar else BUGUN_FILTRLARI['bugun_olib'](zakazlar).count(),
+         lambda n: f"{n} ta mijoz bugun libos olib ketadi — qoldiq va garovni oling"),
+        ('qaytar', 0 if rahbar else BUGUN_FILTRLARI['bugun_qaytar'](zakazlar).count(),
+         lambda n: f"{n} ta libos bugun qaytariladi"),
+        ('kechikkan', _kechikkan(zakazlar).count(), lambda n: f"{n} ta kechikkan qaytarish — mijozga qo'ng'iroq qiling"),
     ):
         if son:
-            xabarlar.append({'kalit': f'{tur}-{bugun}', 'tur': tur, 'soni': son, 'matn': f'{son} {matn}'})
+            xabarlar.append({'kalit': f'{tur}-{bugun}', 'tur': tur, 'soni': son, 'matn': matn(son)})
     qongiroq = 0 if rahbar else sum(1 for e in eslatmalar(salon, bugun) if not e['boglangan'])
     if qongiroq:
         xabarlar.append({'kalit': f'qongiroq-{bugun}', 'tur': 'qongiroq', 'soni': qongiroq,

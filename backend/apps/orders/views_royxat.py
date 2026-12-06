@@ -528,22 +528,51 @@ class RahbarDashbordView(APIView):
         })
 
 
+# Hujjatda tarjima qilinmaydigan qismlar: salon va mijoz rekvizitlari, xodim ismi, garov yorlig'i
+HUJJAT_TEGILMAYDI = frozenset({'salon', 'mijoz', 'sotuvchi', 'xodim', 'yorliq'})
+
+
 class HujjatView(APIView):
-    """GET /api/zakazlar/<id>/hujjat/?tur=shartnoma|kvitansiya|dalolatnoma — chop etish uchun ma'lumot."""
+    """GET /api/zakazlar/<id>/hujjat/?tur=shartnoma|kvitansiya|dalolatnoma — chop etish uchun ma'lumot.
+
+    Hujjat zakazda tanlangan tilda (`Zakaz.hujjat_tili`), xodimning ilova tilidan qat'i nazar (TIL_TZ, 4-bosqich);
+    xato xabari esa — xodim tilida. PATCH {til} — zakazning hujjat tilini almashtirish (chop oynasidagi tanlagich).
+    """
     permission_classes = [IsStaff]
 
-    def get(self, request, pk):
+    def _zakaz(self, request, pk):
         zakaz = (Zakaz.objects.filter(salon=request.salon, id=pk)
                  .select_related('salon', 'mijoz', 'sotuvchi').first())
         if not zakaz:
             raise NotFound('Zakaz topilmadi.')
+        return zakaz
+
+    def get(self, request, pk):
+        from apps.tenants import tarjima
+        zakaz = self._zakaz(request, pk)
         fn = hujjatlar.TURLAR.get(request.query_params.get('tur', 'shartnoma'))
         if not fn:
             return Response({'detail': "Hujjat turi noto'g'ri."}, status=400)
+        til = zakaz.hujjat_tili if zakaz.hujjat_tili in tarjima.TILLAR else 'uz'
         try:
-            return Response(fn(zakaz))
+            data = fn(zakaz, tarjima.satr if til == 'ru' else hujjatlar._ozi)
         except hujjatlar.HujjatXatosi as e:
             return Response({'detail': str(e)}, status=409)
+        javob = Response({**tarjima.qil(data, til, tegilmaydi=HUJJAT_TEGILMAYDI), 'til': til})
+        javob.til_tayyor = True  # renderer xodim tiliga qayta o'girmasin
+        return javob
+
+    def patch(self, request, pk):
+        if (rad := yozish_taqiqi(request, self)):
+            return rad
+        zakaz = self._zakaz(request, pk)
+        til = request.data.get('til')
+        if til not in ('uz', 'ru'):
+            return Response({'detail': "Til noto'g'ri."}, status=400)
+        if zakaz.hujjat_tili != til:
+            zakaz.hujjat_tili = til
+            zakaz.save(update_fields=['hujjat_tili'])
+        return Response({'til': til})
 
 
 class OflaynToplamView(APIView):

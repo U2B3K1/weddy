@@ -112,6 +112,9 @@ class Zakaz(SalonModel):
     qaytarish_qoidasi = models.JSONField(null=True, blank=True)
     qaytarish_asosi = models.CharField(max_length=10, blank=True, default='')
     avans_foizi = models.PositiveSmallIntegerField(null=True, blank=True)
+    # Mijozga beriladigan hujjatlar (shartnoma, kvitansiya, garov dalolatnomasi) tili — zakaz ochilganda tanlanadi,
+    # xodimning ilova tilidan alohida (docs/TIL_TZ.md, 4-bosqich)
+    hujjat_tili = models.CharField(max_length=2, choices=[('uz', "O'zbekcha"), ('ru', 'Русский')], default='uz')
     yaratilgan = models.DateTimeField(auto_now_add=True)
 
     class Meta:

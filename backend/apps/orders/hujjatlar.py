@@ -1,6 +1,11 @@
 """Chop etiladigan hujjatlar: shartnoma (FT-10.2, FT-10.3, FT-16.1), kvitansiya va garov dalolatnomasi (FT-7.4).
 
 Server hujjat ma'lumotini va avtomatik bandlarni beradi; brauzer uni chop etadi yoki PDF ga saqlaydi.
+
+Til (docs/TIL_TZ.md, 4-bosqich): hujjat zakazda tanlangan tilda (`Zakaz.hujjat_tili`). Matn o'zbekcha yoziladi;
+bo'laklardan yig'iladigan gaplar (garov, bekor qilish bandi) `tr` bilan bo'lak-bo'lak o'giriladi, qolgani
+`HujjatView` da butunligicha (apps/tenants/tarjima.py). `YOZUVLAR` — sahifadagi qat'iy yozuvlar (ustun nomlari va h.k.):
+ular ham hujjat tilida bo'lishi uchun serverdan keladi.
 """
 from django.utils import timezone
 
@@ -19,6 +24,21 @@ def _som(n):
     return f'{n:,}'.replace(',', ' ') + " so'm"
 
 
+def _ozi(s):
+    return s
+
+
+# Hujjat sahifasidagi qat'iy yozuvlar (Hujjat.jsx) — kalit o'zbekcha, qiymati hujjat tilida; {…} — joy
+YOZUVLAR = (
+    'Salon:', 'Mijoz:', 'STIR:', 'Tel.:', 'Olib ketish:', 'Qaytarish:', 'Buyum', 'Ijara narxi', 'Sana', "To'lov",
+    'Usul', 'Summa', 'Qabul qildi', 'kelmadi — hisobga olinmagan', 'Mavsumiy ustama', 'Chegirma', 'Jami', "To'langan",
+    'Qaytarildi', 'Ushlab qolindi', 'Qoldiq', 'Yorliq', 'Turi', 'Tavsif', 'Olingan', 'Qaytarilgan',
+    'Qaytarish: {sana}. Holat tekshiruvi: {tekshiruv}.', ' Kechikish: {kun} kun.',
+    ' Jarima: {jarima} (garovdan ushlandi: {ushlandi}, qarz: {qarz}).', ' Tillo buyum qayta tortildi: {gr} g — {mos}.',
+    'mos keldi', 'mos kelmadi', 'Zakazni rasmiylashtirdi: {ism}', "so'm",
+)
+
+
 def _asos(zakaz):
     salon, m = zakaz.salon, zakaz.mijoz
     return {
@@ -29,6 +49,7 @@ def _asos(zakaz):
         'mijoz': {'fio': m.fio, 'telefon': m.telefon},
         'sotuvchi': zakaz.sotuvchi.ism if zakaz.sotuvchi else '',
         'olib_ketish': zakaz.olib_ketish, 'qaytarish': zakaz.qaytarish,
+        'yozuv': {k: k for k in YOZUVLAR},
     }
 
 
@@ -42,9 +63,10 @@ def _pozitsiyalar(zakaz):
     return qatorlar
 
 
+PUL_ZALOG_DUM = ("Garov ijara haqi emas va libos shartnomada ko'rsatilgan holatda qaytarilganda to'liq qaytariladi; "
+                 "jarima yoki zarar bo'lsa, summasi garovdan ushlab qolinadi.")
 ZALOG_MATNI = {
-    'pul': "Mijoz garov sifatida pul qoldiradi. Garov ijara haqi emas va libos shartnomada ko'rsatilgan holatda "
-           "qaytarilganda to'liq qaytariladi; jarima yoki zarar bo'lsa, summasi garovdan ushlab qolinadi.",
+    'pul': "Mijoz garov sifatida pul qoldiradi. " + PUL_ZALOG_DUM,
     'hujjat': "Mijoz garov sifatida hujjat qoldiradi. Hujjat salonda seyfda saqlanadi va libos qaytarilganda "
               "qaytariladi; jarima yoki zarar bo'lsa, u to'lanmaguncha hujjat qaytarilmaydi.",
     'tillo': "Mijoz garov sifatida tillo buyum qoldiradi. Buyum tavsifi va og'irligi dalolatnomada yoziladi, "
@@ -52,10 +74,21 @@ ZALOG_MATNI = {
 }
 
 
-def shartnoma(zakaz):
+def _zalog_turi(t, tr):
+    return tr(Zalog.Turi(t).label).lower()
+
+
+def _pul_zalog_matni(summa, tr):
+    """«Mijoz garov sifatida pul qoldiradi (1 000 000 so'm). Garov ijara haqi emas…» — summa ma'lum bo'lsa qavsda."""
+    bosh = (f"Mijoz garov sifatida pul qoldiradi ({_som(summa)})." if summa
+            else "Mijoz garov sifatida pul qoldiradi.")
+    return tr(bosh) + ' ' + tr(PUL_ZALOG_DUM)
+
+
+def shartnoma(zakaz, tr=_ozi):
     """Shartnoma admin panel sozlamalariga qarab shakllanadi (FT-10.3, FT-16.1).
 
-    Chegirma tasdiqlanmaguncha shartnoma chop etilmaydi (FT-11.3).
+    Chegirma tasdiqlanmaguncha shartnoma chop etilmaydi (FT-11.3). `tr` — bo'lak tarjimasi (modul hujjatiga qarang).
     """
     if zakaz.holat == Zakaz.Holat.CHEGIRMA_KUTILMOQDA:
         raise HujjatXatosi("Chegirma tasdiqlanmaguncha shartnoma va kvitansiya chop etilmaydi.")
@@ -81,23 +114,21 @@ def shartnoma(zakaz):
     pul_zalog = (sum(z.summa for z in zakaz.zaloglar.filter(turi=Zalog.Turi.PUL)) if 'pul' in olingan
                  else sum(p.zalog for p in zakaz.pozitsiyalar.all()))
     if olingan:
-        zalog_matni = ' '.join(ZALOG_MATNI[t] for t in turlar)
-        if pul_zalog:
-            zalog_matni = zalog_matni.replace('pul qoldiradi.', f'pul qoldiradi ({_som(pul_zalog)}).', 1)
+        zalog_matni = ' '.join(_pul_zalog_matni(pul_zalog, tr) if t == 'pul' else tr(ZALOG_MATNI[t]) for t in turlar)
     else:
-        nomlar = ', '.join(Zalog.Turi(t).label.lower() for t in turlar)
+        # pul garovi summasi ma'lum bo'lsa nomi yonida: «pul — 1 000 000 so'm, hujjat»
+        nomlar = ', '.join(f'{_zalog_turi(t, tr)} — {tr(_som(pul_zalog))}' if t == 'pul' and pul_zalog
+                           else _zalog_turi(t, tr) for t in turlar)
         # jarima oqibati faqat yoqilgan garov turlari bo'yicha yoziladi (FT-16.1)
         oqibat = []
         if 'pul' in turlar:
-            oqibat.append('summasi pul garovidan ushlab qolinadi')
-        buyumlar = ' yoki '.join(Zalog.Turi(t).label.lower() for t in turlar if t != 'pul')
+            oqibat.append(tr('summasi pul garovidan ushlab qolinadi'))
+        buyumlar = tr(' yoki ').join(_zalog_turi(t, tr) for t in turlar if t != 'pul')
         if buyumlar:
-            oqibat.append(f"{buyumlar} jarima to'lanmaguncha qaytarilmaydi")
-        if 'pul' in turlar and pul_zalog:
-            nomlar = nomlar.replace('pul', f'pul — {_som(pul_zalog)}', 1)
-        zalog_matni = (f"Libos berilayotganda mijoz garov qoldiradi ({nomlar}). Garov ijara haqi emas va libos "
-                       "shartnomadagi holatda qaytarilganda to'liq qaytariladi; jarima yoki zarar bo'lsa, "
-                       + ', '.join(oqibat) + '.')
+            oqibat.append(tr(f"{buyumlar} jarima to'lanmaguncha qaytarilmaydi"))
+        zalog_matni = tr(f"Libos berilayotganda mijoz garov qoldiradi ({nomlar}). Garov ijara haqi emas va libos "
+                         "shartnomadagi holatda qaytarilganda to'liq qaytariladi; jarima yoki zarar bo'lsa, "
+                         ) + ', '.join(oqibat) + '.'
     bandlar.append({'sarlavha': 'Garov', 'matn': zalog_matni})
 
     bandlar.append({
@@ -117,13 +148,13 @@ def shartnoma(zakaz):
     qoida, asos, avans_foizi = bekor_qoidasi(zakaz)  # QA-17: zakazga qotirilgan qoida (eski zakazda — joriy sozlama)
     for i, (kun, foiz) in enumerate(qoida):
         if kun > 0:
-            yuqori = f' ({qoida[i - 1][0] - 1} kungacha)' if i > 0 else ''
-            qismlar.append(f"{kun} kun va undan ko'p{yuqori} qolganda — {foiz}%")
+            yuqori = tr(f' ({qoida[i - 1][0] - 1} kungacha)') if i > 0 else ''
+            qismlar.append(tr(f"{kun} kun va undan ko'p{yuqori} qolganda — {foiz}%"))
         else:
             oldingi = qoida[i - 1][0] if i > 0 else 0
-            qismlar.append((f"{oldingi} kundan kam qolganda" if oldingi else 'istalgan vaqtda') + f" — {foiz}%")
+            qismlar.append(tr(f"{oldingi} kundan kam qolganda — {foiz}%") if oldingi else tr(f"istalgan vaqtda — {foiz}%"))
     bandlar.append({'sarlavha': 'Bekor qilish va avansni qaytarish',
-                    'matn': bekor_qilish_matni(zakaz, asos, avans_foizi, qismlar)})
+                    'matn': bekor_qilish_matni(zakaz, asos, avans_foizi, qismlar, tr)})
 
     # Salonning o'z bandlari (admin paneldan); avtomatik bandlar sozlamalarga bog'liq bo'lgani uchun tahrirlanmaydi
     for b in soz.shartnoma_bandlari or []:
@@ -144,24 +175,25 @@ def shartnoma(zakaz):
     }
 
 
-def bekor_qilish_matni(zakaz, asos, avans_foizi, qismlar):
-    """Shartnomaning bekor qilish bandi zakazga qotirilgan qoidani aniq aytadi (C-21, QA-17), raqamli misol bilan."""
-    boshi = "Zakaz libos berilgunga qadar bekor qilinishi mumkin. "
-    oxiri = ". Libos berilgandan keyin zakaz bekor qilinmaydi, faqat muddatidan oldin qaytariladi."
+def bekor_qilish_matni(zakaz, asos, avans_foizi, qismlar, tr=_ozi):
+    """Shartnomaning bekor qilish bandi zakazga qotirilgan qoidani aniq aytadi (C-21, QA-17), raqamli misol bilan.
+    `qismlar` allaqachon hujjat tilida; qolgan bo'laklar `tr` bilan o'giriladi."""
+    boshi = tr("Zakaz libos berilgunga qadar bekor qilinishi mumkin. ")
+    oxiri = tr(". Libos berilgandan keyin zakaz bekor qilinmaydi, faqat muddatidan oldin qaytariladi.")
     if asos == 'tolangan':
-        return (boshi + "To'langan summaning qaytariladigan qismi olib ketish sanasigacha qolgan kunga bog'liq: "
+        return (boshi + tr("To'langan summaning qaytariladigan qismi olib ketish sanasigacha qolgan kunga bog'liq: ")
                 + '; '.join(qismlar) + oxiri)
     if avans_foizi:
         avans = zakaz.jami * avans_foizi // 100
-        return (boshi + f"Avans — zakaz summasining {avans_foizi}% i (bu zakazda {_som(zakaz.jami)} dan {_som(avans)}). "
-                "Avansning qaytariladigan qismi olib ketish sanasigacha qolgan kunga bog'liq: " + '; '.join(qismlar)
-                + ". Avansdan ortiq oldindan to'langan summa to'liq qaytariladi" + oxiri)
-    return (boshi + "Avansning qaytariladigan qismi olib ketish sanasigacha qolgan kunga bog'liq: " + '; '.join(qismlar)
-            + ". Avans — bron qilishda avans sifatida to'langan summa; avansdan tashqari oldindan to'langan summa "
-            "to'liq qaytariladi" + oxiri)
+        return (boshi + tr(f"Avans — zakaz summasining {avans_foizi}% i (bu zakazda {_som(zakaz.jami)} dan {_som(avans)}). "
+                           "Avansning qaytariladigan qismi olib ketish sanasigacha qolgan kunga bog'liq: ") + '; '.join(qismlar)
+                + tr(". Avansdan ortiq oldindan to'langan summa to'liq qaytariladi") + oxiri)
+    return (boshi + tr("Avansning qaytariladigan qismi olib ketish sanasigacha qolgan kunga bog'liq: ") + '; '.join(qismlar)
+            + tr(". Avans — bron qilishda avans sifatida to'langan summa; avansdan tashqari oldindan to'langan summa "
+                 "to'liq qaytariladi") + oxiri)
 
 
-def kvitansiya(zakaz):
+def kvitansiya(zakaz, tr=_ozi):
     """To'lovlar kvitansiyasi (C-09): mijozga qaytarilgan pul manfiy va «Qaytarildi» nomi bilan; rahbar «kelmadi»
     degan o'tkazma `kelmadi: true` (hisobga olinmagan — chizib ko'rsatiladi); bekor qilingan zakazda pastki blok
     «To'langan · Qaytarildi · Ushlab qolindi» (qoldiq yo'q — mijoz hech narsa qarzdor emas)."""
@@ -192,7 +224,7 @@ def kvitansiya(zakaz):
     }
 
 
-def dalolatnoma(zakaz):
+def dalolatnoma(zakaz, tr=_ozi):
     """Garov qabul qilish va qaytarish dalolatnomasi; sotuvchi va mijoz imzolaydi (FT-7.4, FT-7.5)."""
     zaloglar = list(zakaz.zaloglar.all())
     if not zaloglar:

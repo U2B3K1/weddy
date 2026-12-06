@@ -1912,6 +1912,10 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
 /* C-28: hujjat ekrani och fonda — «← Orqaga» (ikkinchi darajali tugma) to'q matnli bo'lsin */
 .ilova .hujjat-oyna .hujjat-tugmalar button.ikkinchi { background: #fff; color: #1d2433; border: 1px solid #8d94a1; box-shadow: none; }
 .ilova .hujjat-oyna .hujjat-tugmalar button.ikkinchi:hover:not(:disabled) { background: #eceaf0; filter: none; }
+/* Hujjat tili tanlagichi (TIL_TZ, 4-bosqich): och fonda to'q yozuv, tugmalar qatorida */
+.ilova .hujjat-oyna .hujjat-tugmalar { flex-wrap: wrap; align-items: center; }
+.ilova .hujjat-oyna .hujjat-til { display: flex; flex-direction: row; align-items: center; white-space: nowrap; gap: 8px; margin: 0; color: #1d2433; font-size: 14px; }
+.ilova .hujjat-oyna .hujjat-til select { width: auto; min-height: 40px; background: #fff; color: #1d2433; border: 1px solid #8d94a1; }
 
 /* C-30 (ichki.css: ikonka paneli 700–1199 px): «Dashboard» so'z o'rtasidan sinmasin */
 @media (min-width: 700px) and (max-width: 1199px) {

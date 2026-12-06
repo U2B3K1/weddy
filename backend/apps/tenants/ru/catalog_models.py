@@ -1,0 +1,6 @@
+"""catalog/models.py — ruscha tarjima (apps/tenants/tarjima.py). Kalit — o'zbekcha satr."""
+
+RU = {
+    'Rasm':
+        'Фото',
+}

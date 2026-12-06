@@ -9,7 +9,7 @@ import CalendarPage from '../components/kalendar/CalendarPage'
 import { Bezak, Muhr, VaraqSana } from '../components/Varaq'
 import { BoshXulosa } from '../components/BoshJoy'
 import { bugunIso, kunQosh, oyKunli, oyKunliToliq } from '../components/kalendar/sana'
-import { t, tn } from '../lugat'
+import { ilovaTili, t, tn } from '../lugat'
 import { kalendar, aksessuarManekinSaqla, boshAksessuarlar, filiallar, boshLiboslar, kategoriyalar, mijozQidir, qulf, qulfOchir, manekinSaqla, salonchiQosh, salonchilar, saqlangan, som, guruhla, ustamaFoiz, zakazYarat } from '../api'
 import SummaInput from '../components/SummaInput'
 
@@ -125,6 +125,8 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
   const [manba, setManba] = useState('boshqa')
   const [salonchiRoyxat, setSalonchiRoyxat] = useState([])
   const [salonchi, setSalonchi] = useState(q0.salonchi || '')
+  // Mijozga beriladigan hujjatlar (shartnoma, chek) tili — xodim tilidan alohida (TIL_TZ, 4-bosqich); boshida ilova tili
+  const [hujjatTili, setHujjatTili] = useState(q0.hujjatTili || ilovaTili())
   useEffect(() => { salonchilar().then(setSalonchiRoyxat).catch(() => {}) }, [])
   const tanlanganSalonchi = salonchiRoyxat.find((s) => String(s.id) === String(salonchi))
   const [bandlar, setBandlar] = useState(false)
@@ -159,8 +161,8 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
 
   // Qoralama: 10 daqiqa harakatsizlikdan keyin chiqib ketilsa yoki sahifa yangilansa yarim zakaz yo'qolmaydi.
   useEffect(() => {
-    try { sessionStorage.setItem(qoralamaKaliti(), JSON.stringify({ qadam, dan, gacha, telefon, fio, salonchi })) } catch { /* xotira yopiq */ }
-  }, [qadam, dan, gacha, telefon, fio, salonchi])
+    try { sessionStorage.setItem(qoralamaKaliti(), JSON.stringify({ qadam, dan, gacha, telefon, fio, salonchi, hujjatTili })) } catch { /* xotira yopiq */ }
+  }, [qadam, dan, gacha, telefon, fio, salonchi, hujjatTili])
 
   const aksJami = aksessuarlar.reduce((s, a) => s + a.ijara_narxi * (aksSoni[a.id] || 0), 0)
   const asosiy = tanlangan.reduce((s, l) => s + l.ijara_narxi, 0) + aksJami
@@ -253,7 +255,7 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
     try {
       const yaratildi = await zakazYarat({ telefon, fio: joriyMijoz.yangi ? fio.trim() : '', manba: joriyMijoz.yangi && !salonchi ? manba : undefined,
         salonchi: salonchi ? Number(salonchi) : undefined, dan, gacha, liboslar: tanlangan.map((l) => l.id),
-        aksessuarlar: Object.entries(aksSoni).flatMap(([id, n]) => Array(n).fill(Number(id))) })
+        aksessuarlar: Object.entries(aksSoni).flatMap(([id, n]) => Array(n).fill(Number(id))), hujjat_tili: hujjatTili })
       try { sessionStorage.removeItem(qoralamaKaliti()) } catch { /* xotira yopiq */ }
       qulflangan.current = [] // server qulflarni o'zi olib tashladi
       setZakaz(yaratildi)
@@ -609,6 +611,15 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
                   </div>
                 </div>
               )}
+              <div className="yz-maydon">
+                <span className="yz-yorliq" id="yz-hujjat-tili">{t('Shartnoma va chek tili')}</span>
+                {/* til nomi o'z tilida — mijozga qaysi tilda berilishini tanlash uchun */}
+                <div className="hisobot-chiplar yz-chiplar" role="radiogroup" aria-labelledby="yz-hujjat-tili">
+                  {[['uz', "O'zbekcha"], ['ru', 'Русский']].map(([k, nom]) => (
+                    <button key={k} type="button" role="radio" aria-checked={hujjatTili === k} className={hujjatTili === k ? 'faol' : ''} onClick={() => setHujjatTili(k)}>{nom}</button>
+                  ))}
+                </div>
+              </div>
               <label>{t('Salonchi (ixtiyoriy)')}
                 <select value={salonchi} aria-label={t('Salonchi (makiyaj ustasi)')} onChange={(e) => setSalonchi(e.target.value)}>
                   <option value="">{t('Tanlanmagan')}</option>

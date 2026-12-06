@@ -166,6 +166,8 @@ if DEBUG:
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': ['apps.tenants.auth.StaffTokenAuthentication'],
     'DEFAULT_PERMISSION_CLASSES': ['apps.tenants.permissions.IsStaff'],
+    # Javob xodim tilida (Xodim.til / X-Til): server xabarlari ruschaga o'giriladi — apps/tenants/tarjima.py
+    'DEFAULT_RENDERER_CLASSES': ['apps.tenants.tarjima.TilliJSONRenderer', 'rest_framework.renderers.BrowsableAPIRenderer'],
     'EXCEPTION_HANDLER': 'apps.tenants.kiritish.xato_ishlovchi',  # bazaga sig'maydigan qiymat — 400
     # JSON tanasi har doim lug'at (ro'yxat/son kelsa 400), NUL bayt rad etiladi — apps/tenants/kiritish.py
     'DEFAULT_PARSER_CLASSES': ['apps.tenants.kiritish.LugatJSONParser', 'rest_framework.parsers.FormParser',

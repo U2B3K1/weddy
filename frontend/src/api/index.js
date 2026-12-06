@@ -31,7 +31,7 @@ api.interceptors.request.use((cfg) => {
   const q = saqlangan.qurilma()
   const tok = saqlangan.token()
   if (q) cfg.headers['X-Device-Token'] = q
-  cfg.headers['X-Til'] = TIL  // server matni (akademiya darslari) ilova tilida — docs/TIL_TZ.md
+  cfg.headers['X-Til'] = TIL  // server xabarlari va akademiya darslari ilova tilida (profil tili bo'sh bo'lsa) — docs/TIL_TZ.md
   if (tok && !cfg.headers.Authorization) cfg.headers.Authorization = `Bearer ${tok}`  // Telegram ilovasi o'z sarlavhasini beradi
   return cfg
 })
@@ -274,6 +274,8 @@ export const xodimQosh = (body) => post('/xodimlar-boshqaruv/', body)
 export const xodimOzgartir = (id, body) => patch(`/xodimlar-boshqaruv/${id}/`, body)
 export const xodimTelegramUlash = (id) => post(`/xodimlar-boshqaruv/${id}/telegram-ulash/`)
 export const hujjat = (zakazId, tur) => get(`/zakazlar/${zakazId}/hujjat/`, { tur })
+// Zakazning hujjat tili (shartnoma, kvitansiya, dalolatnoma) — chop oynasidagi tanlagichdan
+export const hujjatTili = (zakazId, til) => patch(`/zakazlar/${zakazId}/hujjat/`, { til })
 export const salonRekvizit = () => get('/salon/')
 export const salonRekvizitSaqla = (body) => patch('/salon/', body)
 export const kalendar = (dan, gacha) => get('/bronlar/kalendar/', { dan, gacha })
@@ -413,9 +415,8 @@ export const sanaMatni = (s) => (s ? String(s).slice(0, 10).split('-').reverse()
 export const guruhla = (n) => String(Math.round(Number(n || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
 // Telefon bir xil ko'rinishda: +998 90 555 12 34 (kvitansiya, kassa, zakaz kartasi); yashirilgan raqam o'zgarmaydi
 export const telefonMatni = (tel) => { const m = /^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/.exec(tel || ''); return m ? `+998 ${m[1]} ${m[2]} ${m[3]} ${m[4]}` : (tel || '') }
-// birlik ilova tilida («so'm» / «сум»); chop hujjatlari (shartnoma, kvitansiya) hozircha o'zbekcha — `somUz` (docs/TIL_TZ.md, 4-bosqich)
+// birlik ilova tilida («so'm» / «сум»); chop hujjatlarida — hujjat tilida (Hujjat.jsx, h.yozuv)
 export const som = (n) => `${guruhla(n)} ${t("so'm")}`
-export const somUz = (n) => `${guruhla(n)} so'm`
 
 export default api
 

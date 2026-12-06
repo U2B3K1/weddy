@@ -282,8 +282,10 @@ def pnl_tafsilot(salon, yil, oy, qator, filial=None):
         for t in (Tolov.objects.filter(tolov_filiali(filial), salon=salon, tur__in=turlar, vaqt__date__range=(boshi, oxiri))
                   .select_related('zakaz__mijoz').order_by('vaqt')):
             z = t.zakaz
-            matn = t.get_tur_display() + (f' · zakaz #{z.raqam} · {z.mijoz.fio or z.mijoz.telefon}' if z else '')
-            qosh(f'{matn} · {t.get_usul_display()}', t.summa, timezone.localtime(t.vaqt).date(), z)
+            # butun gap bitta f-satr — tarjimada andoza bo'lib mos kelsin (apps/tenants/tarjima.py)
+            matn = (f'{t.get_tur_display()} · zakaz #{z.raqam} · {z.mijoz.fio or z.mijoz.telefon} · {t.get_usul_display()}'
+                    if z else f'{t.get_tur_display()} · {t.get_usul_display()}')
+            qosh(matn, t.summa, timezone.localtime(t.vaqt).date(), z)
     elif qator == 'kelmadi':
         for t in (Tolov.objects.filter(tolov_filiali(filial), salon=salon, tasdiq=Tolov.Tasdiq.KELMADI,
                                        tur__in=[Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ], tasdiq_vaqti__date__range=(boshi, oxiri))
