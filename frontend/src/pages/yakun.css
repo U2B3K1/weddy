@@ -6,7 +6,7 @@
    --p (0..1) — blok ichidagi aylantirish ulushi, uni Reklama.jsx [data-sahna] bloklarga yozadi.
    Ranglar sahifaning yuqorisidagidek: to'q ko'k fon, tilla va fil suyagi. */
 
-.rk-yk { position: relative; z-index: 2; --yk-fon: #0c1321; }
+.rk-yk { position: relative; z-index: 2; --yk-fon: #100c05; }
 .rk-yk-yol { position: relative; }
 .rk-yk-pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
 .rk-yk-raqam { background: var(--yk-fon); }
@@ -34,7 +34,7 @@
   content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.14'/%3E%3C/svg%3E"),
-    linear-gradient(180deg, rgba(12, 19, 33, .5), rgba(12, 19, 33, .08) 34%, rgba(12, 19, 33, .12) 62%, rgba(12, 19, 33, .7));
+    linear-gradient(180deg, rgba(16, 12, 5, .5), rgba(16, 12, 5, .08) 34%, rgba(16, 12, 5, .12) 62%, rgba(16, 12, 5, .7));
 }
 .rk-yk-chaqiriq .rk-yk-pin > :not(video) { z-index: 2; }
 
@@ -43,24 +43,24 @@
 .rk-yk-kichik {
   position: absolute; left: 0; right: 0; top: clamp(110px, 17vh, 190px); width: fit-content; margin: 0 auto !important; text-align: left; pointer-events: none;
   font-family: var(--serif); font-weight: 400; text-transform: uppercase; line-height: 1.04; letter-spacing: .02em;
-  font-size: clamp(34px, 6vw, 118px); color: #fff6dc; text-shadow: 0 2px 40px rgba(12, 19, 33, .45);
+  font-size: clamp(34px, 6vw, 118px); color: #fff6dc; text-shadow: 0 2px 40px rgba(16, 12, 5, .45);
   opacity: calc(1 - var(--kc));
 }
 /* line-height qatorning o'zida: .rk p { line-height: 1.6 } ustunroq va <p> nikini bosib ketadi */
 .rk-yk-kichik i { display: block; padding: .04em .04em .1em; line-height: 1.04; font-style: normal; opacity: calc(.0 + var(--ka)); transform: translateY(calc((1 - var(--ka)) * .5em)); }
 .rk-yk-kichik i + i { margin-left: 1.9em; opacity: var(--kb); transform: translateY(calc((1 - var(--kb)) * .5em)); color: #f3d6a8;
-  text-shadow: 0 2px 22px rgba(12, 19, 33, .75), 0 0 60px rgba(12, 19, 33, .5); }
+  text-shadow: 0 2px 22px rgba(16, 12, 5, .75), 0 0 60px rgba(16, 12, 5, .5); }
 
 .rk-yk-savol { position: absolute; left: 0; right: 0; top: clamp(110px, 17vh, 190px); text-align: center; pointer-events: none; }
 .rk-yk-chaqiriq h2 {
   margin: 0; display: inline-block; text-align: left;
   font-family: var(--serif); font-weight: 400; text-transform: uppercase;
   font-size: clamp(34px, 6vw, 118px); line-height: 1.04; letter-spacing: .02em; color: #fff6dc;
-  text-shadow: 0 2px 40px rgba(12, 19, 33, .45);
+  text-shadow: 0 2px 40px rgba(16, 12, 5, .45);
 }
 /* qator harflarni kesadi: ular ostidan ko'tarilib chiqadi */
 .rk-yk-chaqiriq h2 span { display: block; overflow: hidden; white-space: nowrap; padding: .04em .04em .1em; }
-.rk-yk-chaqiriq h2 span + span { display: inline-block; vertical-align: top; margin-left: 1.9em; color: #f3d6a8; text-shadow: 0 2px 22px rgba(12, 19, 33, .75), 0 0 60px rgba(12, 19, 33, .5); }
+.rk-yk-chaqiriq h2 span + span { display: inline-block; vertical-align: top; margin-left: 1.9em; color: #f3d6a8; text-shadow: 0 2px 22px rgba(16, 12, 5, .75), 0 0 60px rgba(16, 12, 5, .5); }
 .rk-yk-chaqiriq h2 span + span + span { margin-left: .2em; }
 .rk-yk-chaqiriq h2 i {
   display: inline-block; font-style: normal;
@@ -70,7 +70,7 @@
 .rk-yk-past { position: absolute; left: 31%; bottom: 13vh; max-width: min(34ch, 60vw); }
 .rk-yk-izoh {
   margin: 0 !important; font-family: var(--serif); font-weight: 400; letter-spacing: .01em; line-height: 1.24;
-  font-size: clamp(16px, 1.55vw, 28px); color: #fff6dc; text-shadow: 0 2px 26px rgba(12, 19, 33, .6);
+  font-size: clamp(16px, 1.55vw, 28px); color: #fff6dc; text-shadow: 0 2px 26px rgba(16, 12, 5, .6);
 }
 .rk-yk-izoh i { font-style: normal; --y: clamp(0, var(--w) - var(--i), 1); opacity: calc(var(--y) * .78 + clamp(0, var(--w) + 1.5 - var(--i), 1) * .22); }
 .rk-yk-chaqiriq .rk-tugma { margin-top: 3.4vh; opacity: var(--t); transform: translateY(calc((1 - var(--t)) * 20px)); pointer-events: auto; }
@@ -87,15 +87,16 @@
    guldastalar undan ajralib turadi. Aylantirganda sekin yaqinlashadi va raqamlarga qarshi tomonga siljiydi. */
 .rk-yk-fon {
   position: absolute; inset: -4%; width: 108%; height: 108%; object-fit: cover; display: block; z-index: 0;
-  filter: saturate(1.08) contrast(1.03); opacity: calc(var(--k) * .58);
+  /* «A'zo bo'lish» sahnasidagi iliq tilla-sepiya tus (egasi, 2026-12-06) — pardalar ham to'q jigarrang (16, 12, 5) */
+  filter: sepia(1) saturate(1.6) hue-rotate(-12deg) brightness(1.3) contrast(1.1); opacity: calc(var(--k) * .85);
   transform: translate3d(calc((var(--q) - .5) * 4vw), 0, 0) scale(calc(1 + var(--q) * .08));
 }
 /* chap tomonda (raqamlar) va chetlarda yengil qoraytirish — wireframe chizmani o'chirmay, matn o'qilishini ta'minlaydi */
 .rk-yk-raqam .rk-yk-pin::before {
   content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background:
-    linear-gradient(90deg, rgba(12, 19, 33, .6), rgba(12, 19, 33, .16) 42%, transparent 64%),
-    radial-gradient(120% 90% at 50% 42%, transparent 44%, rgba(12, 19, 33, .55));
+    linear-gradient(90deg, rgba(16, 12, 5, .6), rgba(16, 12, 5, .16) 42%, transparent 64%),
+    radial-gradient(120% 90% at 50% 42%, transparent 44%, rgba(16, 12, 5, .55));
 }
 .rk-yk-raqam .rk-yk-pin::after {
   content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;

@@ -11,8 +11,11 @@
 
 /* har slaydga 55vh aylantirish yo'li; oxirgi slayd ham shuncha turib, keyin bo'lim yuqoriga ketadi */
 .rk-tv-yol { position: relative; z-index: 2; height: calc(100vh + (var(--soni, 8) - 1) * 55vh); }
+/* slayder pinlanganda tepa-pastdagi niqob orqasidan sahifaning to'q ko'k foni ko'rinmasin — yo'l ham iliq to'q jigarrang;
+   faqat bo'limga kirish va chiqishda sahifa foniga asta o'tadi (2026-12-06, iliq tilla-sepiya tus) */
+.rk-tv-yol { background: linear-gradient(transparent, #100c05 60vh, #100c05 calc(100% - 60vh), transparent); }
 .rk-tv {
-  --tv-fon: #0c1321; --tv-vaqt: 1.15s; --tv-egri: cubic-bezier(.65, 0, .25, 1);
+  --tv-fon: #100c05; --tv-vaqt: 1.15s; --tv-egri: cubic-bezier(.65, 0, .25, 1);
   position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden;
   background: var(--tv-fon); color: var(--oq);
   /* tepa va pastda sahifaning umumiy foniga yumshoq qo'shiladi */
@@ -37,21 +40,24 @@
 @keyframes rk-tv-chapdan { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 
 .rk-tv-fon {
-  position: absolute; inset: -3%; width: 106%; height: 106%; object-fit: cover; display: block; opacity: .58;
+  position: absolute; inset: -3%; width: 106%; height: 106%; object-fit: cover; display: block; opacity: .8;
+  /* «A'zo bo'lish» sahnasidagi iliq tilla-sepiya tus (egasi: «shu slayddagi kabi effekt kerak», 2026-12-06) — to'q ko'k
+     fon to'q jigarrangga, sim-karkas chiziqlar brend tillasiga o'tadi; pardalar ham to'q jigarrang (16, 12, 5) */
+  filter: sepia(1) saturate(1.6) hue-rotate(-12deg) brightness(1.3) contrast(1.1);
   transform: translate3d(calc(var(--mx, 0) * -22px), calc(var(--my, 0) * -14px), 0);
   transition: transform .9s var(--yumshoq);
 }
 /* ochilayotgan kadrning foni biroz kattaroqdan o'z o'lchamiga qaytadi — nur ortidan "o'tirib" keladi */
 .rk-tv-kiruvchi .rk-tv-fon { animation: rk-tv-otir var(--tv-vaqt) var(--tv-egri) both; }
-@keyframes rk-tv-otir { from { scale: 1.08; opacity: .9; } to { scale: 1; opacity: .58; } }
+@keyframes rk-tv-otir { from { scale: 1.08; opacity: .9; } to { scale: 1; opacity: .8; } }
 /* o'ng tomon matn uchun qoraytiriladi, chetlar so'nadi; kelin ortida ham fon chiziqlari xiralashadi */
 .rk-tv-kadr::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background:
     radial-gradient(calc(var(--kh, 60) * .42vh) calc(var(--kh, 60) * .6vh) at calc(var(--kx, 34) * 1%) calc(var(--ky, 90) * 1% - var(--kh, 60) * .45vh),
-      rgba(12, 19, 33, .8), rgba(12, 19, 33, .45) 60%, transparent),
-    linear-gradient(90deg, transparent 40%, rgba(12, 19, 33, .8) 62%, rgba(12, 19, 33, .92)),
-    radial-gradient(120% 90% at 30% 55%, transparent 45%, rgba(12, 19, 33, .85));
+      rgba(16, 12, 5, .8), rgba(16, 12, 5, .45) 60%, transparent),
+    linear-gradient(90deg, transparent 40%, rgba(16, 12, 5, .8) 62%, rgba(16, 12, 5, .92)),
+    radial-gradient(120% 90% at 30% 55%, transparent 45%, rgba(16, 12, 5, .85));
 }
 
 /* Kelin: tilla sim-karkas video, oyog'i (--kx, --ky) nuqtada — fondagi polda turadi. Videoda figuraning oyog'i
@@ -62,13 +68,14 @@
   height: min(calc(var(--kh, 60) * 1.22vh), 50vw); aspect-ratio: 1;
   transform: translate3d(calc(-50% + var(--mx, 0) * 26px), calc(-90% + var(--my, 0) * 10px), 0);
   transition: transform .9s var(--yumshoq);
-  mix-blend-mode: lighten; filter: brightness(1.18) contrast(1.06);
+  /* sepiya: videoning to'q ko'k foni (lighten bilan) iliq fon ustida ko'kish pol qoldirmasin — fon bilan bir tusda (2026-12-06) */
+  mix-blend-mode: lighten; filter: sepia(1) saturate(1.4) hue-rotate(-8deg) brightness(1.18) contrast(1.06);
   -webkit-mask-image: radial-gradient(closest-side, #000 78%, transparent);
   mask-image: radial-gradient(closest-side, #000 78%, transparent);
   cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; outline: none;
 }
 .rk-tv-kelin:active { cursor: grabbing; }
-.rk-tv-kelin:focus-visible { filter: brightness(1.4) contrast(1.06); }
+.rk-tv-kelin:focus-visible { filter: sepia(1) saturate(1.4) hue-rotate(-8deg) brightness(1.4) contrast(1.06); }
 .rk-tv-kelin video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
 .rk-tv-kadr:not(.rk-tv-faol) .rk-tv-kelin { pointer-events: none; }
 
@@ -146,7 +153,7 @@
 /* --- Strelkalar --- */
 .rk-tv-strelka {
   position: absolute; top: 50%; width: 68px; height: 68px; margin-top: -34px; padding: 0; border-radius: 50%; cursor: pointer;
-  display: grid; place-items: center; background: rgba(12, 19, 33, .35); color: var(--oq);
+  display: grid; place-items: center; background: rgba(16, 12, 5, .35); color: var(--oq);
   border: 1px solid rgba(251, 246, 238, .55); backdrop-filter: blur(4px);
   transition: background .3s ease, color .3s ease, border-color .3s ease, transform .4s var(--yumshoq);
 }
@@ -165,12 +172,12 @@
   /* faqat matn orti (chap past) va strelkalar tasmasi qoraytiriladi — kelin oyog'i ostidagi pol ko'rinib turadi */
   .rk-tv-kadr::after {
     background:
-      linear-gradient(0deg, rgba(12, 19, 33, .9) 9%, transparent 22%),
-      radial-gradient(95% 48% at 0% 70%, rgba(12, 19, 33, .94) 50%, transparent);
+      linear-gradient(0deg, rgba(16, 12, 5, .9) 9%, transparent 22%),
+      radial-gradient(95% 48% at 0% 70%, rgba(16, 12, 5, .94) 50%, transparent);
   }
   .rk-tv-kelin { left: 77%; top: calc(100svh - 124px); height: min(52svh, 116vw); }
   .rk-tv-matn > :not(h2) { max-width: 58%; }
-  .rk-tv-matn h2 { text-shadow: 0 2px 18px rgba(12, 19, 33, .9); }
+  .rk-tv-matn h2 { text-shadow: 0 2px 18px rgba(16, 12, 5, .9); }
   .rk-tv-matn li { padding: 6px 0; }
   .rk-tv-shior { margin: 10px 0 12px; }
   .rk-tv-nuqtalar { margin-top: 14px; }

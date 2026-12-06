@@ -252,20 +252,26 @@
    pastki +32 px — oyoqning yumaloq tepasi ostida. */
 .rk-haqida { position: relative; z-index: 1; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: clamp(22px, 4.2vh, 52px);
   min-height: 100vh; min-height: 100svh; padding: clamp(92px, 13vh, 120px) var(--chet) calc(clamp(28px, 6vh, 72px) + 32px); background: #0c1321; color: var(--oq); }
-.rk-haqida-fon { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; object-position: 30% 50%; opacity: .58;
-  filter: saturate(1.08) contrast(1.03); pointer-events: none; }
-/* parda: «Imkoniyatlar» va «Raqamlarda» dagidek yengil — tilla sim-karkas chizma brend sarig'ida ko'rinib turadi (avval qalin
-   parda uni kulrangga aylantirardi, egasi: «brend sariqligi kerak … bir xillik bo'ladi», 2026-12-06). Faqat sarlavha ustida
-   (yuqori-chap) va pastda (oyoq bilan qo'shilish) qoraytiriladi, chetlar yumshoq so'nadi. */
+.rk-haqida-fon { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; object-position: 30% 50%; pointer-events: none;
+  filter: sepia(.88) saturate(1.6) hue-rotate(-12deg) brightness(1.35) contrast(1.1); }
+/* «A'zo bo'lish» sahnasidagi effekt (egasi rasm bilan: «shu slayddagi kabi effekt kerak», 2026-12-06): rasm to'liq ko'rinadi va
+   o'sha filtr bilan butunlay iliq tilla-sepiya tusga o'tadi (to'q ko'k fon — to'q jigarrang, sim-karkas chiziqlar — tilla); parda
+   ham o'sha: chapdan (sarlavha) va pastdan to'q jigarrang, yuqoridan yengil tilla yog'du. */
 .rk-haqida::after { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
-  background: linear-gradient(90deg, rgba(12, 19, 33, .5), rgba(12, 19, 33, .12) 45%, transparent 70%),
-    linear-gradient(180deg, rgba(12, 19, 33, .35), transparent 30%, transparent 78%, rgba(12, 19, 33, .7)),
-    radial-gradient(120% 90% at 50% 45%, transparent 50%, rgba(12, 19, 33, .5)); }
+  background: linear-gradient(90deg, rgba(16, 12, 5, .78), rgba(20, 15, 7, .45) 44%, rgba(20, 15, 7, .12) 76%),
+    linear-gradient(0deg, rgba(16, 12, 5, .86), transparent 30%), linear-gradient(180deg, rgba(228, 193, 150, .32), rgba(204, 152, 102, .08)); }
+/* 1100 px dan tor ekranda sarlavha va lid butun kenglikda, yuqori yarmida turadi — u yerdagi yorug' tilla pardalar matn bilan
+   to'qnashmasin: yuqori yarim to'q jigarrang bilan qoraytiriladi, kartalar ortida chizma ochiqroq qoladi */
+@media (max-width: 1099px) {
+  .rk-haqida::after { background: linear-gradient(180deg, rgba(16, 12, 5, .62), rgba(16, 12, 5, .8) 22%, rgba(16, 12, 5, .68) 46%,
+      rgba(20, 15, 7, .28) 62%, rgba(20, 15, 7, .28) 82%, rgba(16, 12, 5, .82)), linear-gradient(180deg, rgba(228, 193, 150, .2), rgba(204, 152, 102, .06)); }
+}
 .rk-haqida > :not(.rk-haqida-fon) { position: relative; z-index: 1; }
 .rk-haqida-bosh { display: grid; gap: clamp(12px, 2vh, 18px); width: 100%; max-width: 1360px; }
 .rk-haqida-bosh .rk-ustki { margin: 0; }
 .rk-haqida-h2 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: clamp(30px, 4.4vw, 64px); line-height: 1.04; color: var(--oq); text-wrap: balance; text-shadow: 0 2px 30px rgba(14, 26, 43, .5); }
-.rk-haqida-lid { margin: 0; max-width: 58ch; font-size: clamp(14px, 1.2vw, 17px); line-height: 1.6; color: rgba(251, 246, 238, .8); }
+.rk-haqida-lid { margin: 0; max-width: 58ch; font-size: clamp(14px, 1.2vw, 17px); line-height: 1.6; color: rgba(251, 246, 238, .86);
+  text-shadow: 0 1px 2px rgba(16, 12, 5, .75), 0 0 16px rgba(16, 12, 5, .8); }
 @media (min-width: 1100px) {
   .rk-haqida-bosh { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); column-gap: clamp(48px, 6vw, 110px); align-items: end; }
   .rk-haqida-bosh .rk-ustki { grid-column: 1 / -1; }
