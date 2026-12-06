@@ -88,7 +88,9 @@
 .rk-yk-fon {
   position: absolute; inset: -4%; width: 108%; height: 108%; object-fit: cover; display: block; z-index: 0;
   /* «A'zo bo'lish» sahnasidagi iliq tilla-sepiya tus (egasi, 2026-12-06) — pardalar ham to'q jigarrang (16, 12, 5) */
-  filter: sepia(1) saturate(1.6) hue-rotate(-12deg) brightness(1.3) contrast(1.1); opacity: calc(var(--k) * .85);
+  /* «Imkoniyatlar» bilan bir xil yorqinlik (egasi: «men ko'rsatgan boshqa slaydlarni ham mosla», 2026-12-06): eng yorug'
+     chiziqlar ~ rgb(127,95,64) — guldasta va raqamlar ajralib turadi */
+  filter: sepia(1) saturate(1.6) hue-rotate(-12deg) brightness(1) contrast(1.1); opacity: calc(var(--k) * .55);
   transform: translate3d(calc((var(--q) - .5) * 4vw), 0, 0) scale(calc(1 + var(--q) * .08));
 }
 /* chap tomonda (raqamlar) va chetlarda yengil qoraytirish — wireframe chizmani o'chirmay, matn o'qilishini ta'minlaydi */

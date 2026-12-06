@@ -251,20 +251,22 @@
    bo'lim ekran balandligida (100svh), mazmun o'rtada. Telefonda 2 ustun, 700 px dan 4 ustun. Yuqori bo'shliq — shapka ostidan,
    pastki +32 px — oyoqning yumaloq tepasi ostida. */
 .rk-haqida { position: relative; z-index: 1; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: clamp(22px, 4.2vh, 52px);
-  min-height: 100vh; min-height: 100svh; padding: clamp(92px, 13vh, 120px) var(--chet) calc(clamp(28px, 6vh, 72px) + 32px); background: #0c1321; color: var(--oq); }
+  min-height: 100vh; min-height: 100svh; padding: clamp(92px, 13vh, 120px) var(--chet) calc(clamp(28px, 6vh, 72px) + 32px); background: #100c05; color: var(--oq); }
 .rk-haqida-fon { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; object-position: 30% 50%; pointer-events: none;
-  filter: sepia(.88) saturate(1.6) hue-rotate(-12deg) brightness(1.35) contrast(1.1); }
+  /* «Imkoniyatlar» va «Raqamlarda» bilan bir xil yorqinlik (egasi: «men ko'rsatgan boshqa slaydlarni ham mosla», 2026-12-06):
+     eng yorug' chiziqlar ~ rgb(137,104,70); parda shunga yarasha yengilroq */
+  filter: sepia(1) saturate(1.6) hue-rotate(-12deg) brightness(1) contrast(1.1); opacity: .58; }
 /* «A'zo bo'lish» sahnasidagi effekt (egasi rasm bilan: «shu slayddagi kabi effekt kerak», 2026-12-06): rasm to'liq ko'rinadi va
    o'sha filtr bilan butunlay iliq tilla-sepiya tusga o'tadi (to'q ko'k fon — to'q jigarrang, sim-karkas chiziqlar — tilla); parda
    ham o'sha: chapdan (sarlavha) va pastdan to'q jigarrang, yuqoridan yengil tilla yog'du. */
 .rk-haqida::after { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
-  background: linear-gradient(90deg, rgba(16, 12, 5, .78), rgba(20, 15, 7, .45) 44%, rgba(20, 15, 7, .12) 76%),
-    linear-gradient(0deg, rgba(16, 12, 5, .86), transparent 30%), linear-gradient(180deg, rgba(228, 193, 150, .32), rgba(204, 152, 102, .08)); }
+  background: linear-gradient(90deg, rgba(16, 12, 5, .5), rgba(20, 15, 7, .2) 44%, transparent 76%),
+    linear-gradient(0deg, rgba(16, 12, 5, .7), transparent 30%), linear-gradient(180deg, rgba(228, 193, 150, .12), rgba(204, 152, 102, .03)); }
 /* 1100 px dan tor ekranda sarlavha va lid butun kenglikda, yuqori yarmida turadi — u yerdagi yorug' tilla pardalar matn bilan
    to'qnashmasin: yuqori yarim to'q jigarrang bilan qoraytiriladi, kartalar ortida chizma ochiqroq qoladi */
 @media (max-width: 1099px) {
-  .rk-haqida::after { background: linear-gradient(180deg, rgba(16, 12, 5, .62), rgba(16, 12, 5, .8) 22%, rgba(16, 12, 5, .68) 46%,
-      rgba(20, 15, 7, .28) 62%, rgba(20, 15, 7, .28) 82%, rgba(16, 12, 5, .82)), linear-gradient(180deg, rgba(228, 193, 150, .2), rgba(204, 152, 102, .06)); }
+  .rk-haqida::after { background: linear-gradient(180deg, rgba(16, 12, 5, .45), rgba(16, 12, 5, .6) 22%, rgba(16, 12, 5, .45) 46%,
+      rgba(20, 15, 7, .1) 62%, rgba(20, 15, 7, .1) 82%, rgba(16, 12, 5, .7)), linear-gradient(180deg, rgba(228, 193, 150, .08), rgba(204, 152, 102, .02)); }
 }
 .rk-haqida > :not(.rk-haqida-fon) { position: relative; z-index: 1; }
 .rk-haqida-bosh { display: grid; gap: clamp(12px, 2vh, 18px); width: 100%; max-width: 1360px; }
