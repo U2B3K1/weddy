@@ -307,7 +307,7 @@ export default function Reklama({ onKirish }) {
           Bo'lim boshqa sahnalar kabi bitta ekran: mazmun shunga sig'adi (reklama.css). Ro'yxat — «Imkoniyatlar» slayderining
           o'z ma'lumoti (Tashvishlar.jsx), takrorlanmaydi. */}
       <section className="rk-haqida" aria-labelledby="rk-haqida-sarlavha">
-        <img className="rk-haqida-fon" src="/tashvish/fon-1.jpg" alt="" loading="lazy" decoding="async" />
+        <img className="rk-haqida-fon" src="/tashvish/fon-3.jpg" alt="" loading="lazy" decoding="async" />
         <div className="rk-haqida-bosh">
           <p className="rk-ustki">{M.haqida.ustki}</p>
           <h2 className="rk-haqida-h2" id="rk-haqida-sarlavha">{M.haqida.h2[0]}<em>{M.haqida.h2[1]}</em>{M.haqida.h2[2]}</h2>
@@ -317,7 +317,6 @@ export default function Reklama({ onKirish }) {
           {SLAYDLAR.map((s, i) => (
             <li key={s.nom}>
               <p className="rk-haqida-nom">
-                <img src={`/tashvish/kelin-${i + 1}.jpg`} alt="" loading="lazy" decoding="async" width="40" height="40" />
                 <span>{ikki(i + 1)}</span>{s.nom}
               </p>
               <h3>{s.shior}</h3>
