@@ -74,14 +74,16 @@ def kunlik_matn(salon, bugun, sarlavha='Kunlik hisobot'):
         kassa = 'Kassa farqi: smena hali yopilmagan'
     else:
         kassa = 'Kassa: bugun smena ochilmagan'
-    return (f"{sarlavha} · {bugun:%d.%m.%Y}\nTushum: {som(tushum)}\n"
-            f"{'Mijozlarga qaytarilgan pul: ' + som(r['qaytarilgan_pul']) + chr(10) if r['qaytarilgan_pul'] else ''}"
-            f"{filial_qatorlari(r['filiallar'])}"
-            f"{reja_qatori(salon, bugun)}"
-            f"{'Shundan naqdsiz: ' + naqdsiz + chr(10) if naqdsiz else ''}"
-            f"Yangi bronlar: {yangi}\nBerilgan liboslar: {berilgan}\nQaytarilgan: {qaytgan}\n"
-            f"{'Bekor qilingan zakazlar: ' + str(r['bekor']) + chr(10) if r['bekor'] else ''}"
-            f"{kassa}")
+    # har qator alohida f-satr — rahbar ruscha tanlagan bo'lsa navbatda qatorma-qator o'giriladi (notify/til.py)
+    qatorlar = [f"{sarlavha} · {bugun:%d.%m.%Y}", f"Tushum: {som(tushum)}"]
+    if r['qaytarilgan_pul']:
+        qatorlar.append(f"Mijozlarga qaytarilgan pul: {som(r['qaytarilgan_pul'])}")
+    qatorlar.append(filial_qatorlari(r['filiallar']) + reja_qatori(salon, bugun)
+                    + (f"Shundan naqdsiz: {naqdsiz}\n" if naqdsiz else '') + f"Yangi bronlar: {yangi}")
+    qatorlar += [f"Berilgan liboslar: {berilgan}", f"Qaytarilgan: {qaytgan}"]
+    if r['bekor']:
+        qatorlar.append(f"Bekor qilingan zakazlar: {r['bekor']}")
+    return '\n'.join(qatorlar + [kassa])
 
 
 def kunlik_hisobotlarni_yoz(bugun=None, hozir=None):

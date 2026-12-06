@@ -7,13 +7,15 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import close_old_connections
 from django.utils import timezone
 
-from apps.notify import bot_menyu, telegram, yordam
+from apps.notify import bot_menyu, telegram, til, yordam
 from apps.notify.services import (korsat_tugma_ishla, kutayotganlarni_yubor, qurilma_start_ishla, start_ishla,
                                   start_ishla_platforma, tugma_ishla)
 
 log = logging.getLogger(__name__)
 # Telegramdagi buyruqlar ro'yxati (setMyCommands; «/» yozilganda chiqadi). Pastki menyu yo'q — «menyu» buyrug'i ham.
 BUYRUQLAR = [{'command': 'yordam', 'description': "Qo'llab-quvvatlash: savol yoki muammo yozish"}]
+# Telegram ilovasi ruscha odamlarga (language_code=ru) — ruscha tavsif
+BUYRUQLAR_RU = [{'command': 'yordam', 'description': 'Поддержка: написать вопрос или проблему'}]
 NAVBAT_MUDDATI = 8  # soniya: navbatdagi xabarlarni yuborish bir aylanishda shundan oshmaydi (tugmalar kutib qolmasin)
 SEKIN = 3  # soniya: bundan uzoq ishlagan yangilanish jurnalga yoziladi
 # getUpdates kutish muddati (long poll). 25 s edi: javobi yo'qolgan so'rov (serverdan Telegramga ulanish ba'zan
@@ -100,11 +102,24 @@ def _erkin_savol(chat_id, matn, m=None):
                 and agent.media_mumkin() and agent.avto_faol())
 
 
+def _suhbat_chati(u):
+    """Yangilanishni yuborgan odamning shaxsiy chati (guruh — None): javoblar uning tilida ketadi."""
+    if 'callback_query' in u:
+        return (u['callback_query'].get('from') or {}).get('id')
+    chat = (u.get('message') or {}).get('chat') or {}
+    return chat.get('id') if chat.get('type') == 'private' else None
+
+
 def yangilanishni_ishla(u, token=None):
     """Bitta Telegram yangilanishi: `/start <kod>`, buyruq, erkin matn (savol — yordamchiga) yoki xabar ostidagi tugma.
 
-    Oxirgi javob matnini qaytaradi (test uchun).
+    Oxirgi javob matnini qaytaradi (test uchun; o'zbekchada — javob tili `til.suhbatda` da, yuborishda o'giriladi).
     """
+    with til.suhbatda(_suhbat_chati(u)):
+        return _ishla(u, token)
+
+
+def _ishla(u, token=None):
     tk = {'token': token} if token else {}
     if 'message' in u:
         m = u['message']
@@ -137,7 +152,7 @@ def yangilanishni_ishla(u, token=None):
             muddati_otgan = r.tugaydi <= timezone.now()
             # Menyu tugmasi, buyruq yoki chek so'roviga javob — rejimdan chiqadi va odatdagidek ishlanadi.
             # Raqam yoki telefonning o'zi ham oddiy xabar (egasi, 2026-11-29: «yuboraversin juda qimmatli malumot bo'lmaydi»)
-            if buyruq or bot_menyu.menyu_tugmasimi(matn) or javobga.startswith(bot_menyu.CHEK_SORAV):
+            if buyruq or bot_menyu.menyu_tugmasimi(matn) or bot_menyu.chek_sorovimi(javobga):
                 yordam.tugat(chat_id)
                 if not muddati_otgan:
                     _xizmat_javobi(chat_id, "💬 Qo'llab-quvvatlash yozish rejimi tugadi.", tk)
@@ -185,7 +200,8 @@ def yangilanishni_ishla(u, token=None):
             javob = start_ishla_platforma(chat_id, kod)
             if javob is None:
                 javob = start_ishla(chat_id, kod)
-            telegram.xabar_yubor(chat_id, javob, **tk)
+            # chat shu kod bilan hozirgina ulandi — til suhbat boshida hali noma'lum edi
+            telegram.xabar_yubor(chat_id, til.matn(javob, til.chat_tili(chat_id)), **tk)
             return javob
         if _erkin_savol(chat_id, matn):
             # Erkin matn — savol: yordamchi javob beradi (zakaz qidiruvi yo'q — bot salon bazasini o'qimaydi)
@@ -305,6 +321,7 @@ class Command(BaseCommand):
                     buyruqlar_qoyildi = token
                     if not _tinchgina('setMyCommands', _token=token, commands=BUYRUQLAR):
                         self.stderr.write('Telegram menyusiga buyruqlarni qo\'yib bo\'lmadi')
+                    _tinchgina('setMyCommands', _token=token, commands=BUYRUQLAR_RU, language_code='ru')
                     from apps.notify.miniilova import menyu_tugmasi  # «Menu» o'rnida — Telegram ichidagi ilova
                     tugma = menyu_tugmasi()
                     if tugma and not _tinchgina('setChatMenuButton', _token=token, menu_button=tugma):

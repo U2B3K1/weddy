@@ -348,7 +348,8 @@ DARS_MAKS = 2  # javob ostidagi Akademiya havolalari
 # ---------- til: o'zbekcha yoki ruscha ----------
 # Xodim botga ruscha ham yozishi, ruscha ovoz ham yuborishi mumkin — birinchi xabari ovoz bo'lsa ham (egasi, 2026-11-29).
 # Til har xabarning o'zidan aniqlanadi (yozilgan matn yoki ovozdan olingan matn); AI javobini o'zi shu tilda yozadi,
-# tayyor matnlar esa `tilda` orqali o'tadi. Bildirishnomalar va ilova — o'zbekcha (til tanlovi yo'q).
+# tayyor matnlar esa `tilda` orqali o'tadi. Xabardan til aniqlanmasa — xodim profilidagi til (TIL_TZ, 5-bosqich).
+# Bildirishnomalar va bot menyusi — xodim profilidagi tilda (notify/til.py); agent matnlari u yerdagi lug'atga kirmaydi.
 _KIRILL = re.compile('[а-яёўқғҳ]')
 _UZ_KIRILL = re.compile('[ўқғҳ]')       # faqat o'zbek kirillida
 _RU_HARF = re.compile('[ыщ]')           # o'zbek kirillida yo'q
@@ -416,11 +417,13 @@ def tilda(matn, til):
 
 
 def chat_tili(chat_id, gacha=None):
-    """Shu odamning oxirgi ma'noli xabari tili (bir kun ichida) — hozirgi xabaridan til aniqlanmasa (ovoz, rasm)."""
+    """Shu odamning oxirgi ma'noli xabari tili (bir kun ichida) — hozirgi xabaridan til aniqlanmasa (ovoz, rasm).
+    U ham bo'lmasa — xodim profilda tanlagan til (TIL_TZ, 5-bosqich); profil tili yo'q — None (ikki tilda)."""
+    from .til import profil_tili
     qs = AgentTaklif.objects.filter(murojaat__chat_id=chat_id, yaratilgan__gt=timezone.now() - timedelta(days=1))
     if gacha:
         qs = qs.filter(id__lt=gacha)
-    return xabar_tili(qs.exclude(savol='').order_by('-id').values_list('savol', flat=True).first())
+    return xabar_tili(qs.exclude(savol='').order_by('-id').values_list('savol', flat=True).first()) or profil_tili(chat_id)
 
 
 def _oldingi_til(t):

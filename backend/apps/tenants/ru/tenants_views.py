@@ -19,6 +19,10 @@ RU = {
         'PIN на устройстве',
     "PIN ko'p marta xato kiritildi: kirish 15 daqiqaga to'xtatildi.":
         'PIN введён неверно слишком много раз: вход приостановлен на 15 минут.',
+    '{xodim.ism} PIN kodi 5 marta xato kiritildi va 15 daqiqaga bloklandi.':
+        'PIN-код сотрудника {xodim.ism} введён неверно 5 раз — вход заблокирован на 15 минут.',
+    '🔓 Blokdan chiqarish':
+        '🔓 Разблокировать',
     'Xodim topilmadi.':
         'Сотрудник не найден.',
     "Telegram kodni yuborib bo'lmadi. Birozdan keyin urinib ko'ring.":

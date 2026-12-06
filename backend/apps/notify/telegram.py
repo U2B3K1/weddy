@@ -17,6 +17,8 @@ import uuid
 
 from django.conf import settings
 
+from . import til as _til
+
 TIMEOUT = 5
 ULANISH_TIMEOUT = 2  # soniya: bitta manzilga TCP ulanish uchun; osilsa — keyingi manzil (IPv4 → IPv6)
 # Tugma javobi va xabarni tahrirlash: takrorlansa zarar yo'q (ikkinchi marta — «message is not modified» yoki
@@ -121,7 +123,10 @@ def sozlangan(salon=None):
 
 
 def api(metod, _token=None, **params):
-    """Bot API metodini chaqiradi va `result` ni qaytaradi. `_token` berilmasa platforma boti ishlatiladi."""
+    """Bot API metodini chaqiradi va `result` ni qaytaradi. `_token` berilmasa platforma boti ishlatiladi.
+    Bot suhbatdagi odamga javob berayotgan bo'lsa (`til.suhbatda`), matn va tugma yozuvlari uning tilida ketadi."""
+    if (suhbat := _til.suhbat_tili(metod, params)) is not None:
+        params = _til.parametrlar(metod, params, suhbat)
     token = _token or token_ol()
     if not token:
         raise TelegramXatosi('Telegram bot sozlanmagan.')
@@ -222,6 +227,8 @@ def fayl_yubor(chat_id, nom, mazmun, izoh='', token=None, metod='sendDocument', 
     token = token or token_ol()
     if not token:
         raise TelegramXatosi('Telegram bot sozlanmagan.')
+    if izoh and (suhbat := _til.suhbat_tili(metod, {'chat_id': chat_id})) is not None:
+        izoh = _til.matn(izoh, suhbat)
     if len(mazmun) > FAYL_MAKS_BAYT:
         raise TelegramXatosi('Fayl Telegram chegarasidan katta.')
     chegara = '----libosa' + uuid.uuid4().hex

@@ -19,7 +19,7 @@ from django.utils import timezone
 from apps.tenants.models import Ariza, IshonchliQurilma, Salon, Xodim, jurnalga_yoz, platforma_sozlama
 from apps.tenants.permissions import salon_yoza_oladimi
 
-from . import telegram
+from . import telegram, til
 from .models import KirishKodi, TelegramUlash, Xabar
 
 log = logging.getLogger(__name__)
@@ -124,8 +124,9 @@ def _yubor(xabar_id):
             return None
         matn, tugmalar = xabar.matn, xabar.tugmalar
         if bot_soz(xabar.xodim)['maxfiy'] and xabar.tur not in ARXIV_TURLAR:  # chatda mazmun ko'rinmaydi — xodim tugmani bosgandagina ochiladi
-            matn = f"🔔 {xabar.xodim.salon.nomi}: yangi xabar"
-            tugmalar = [[{'text': "👁 Ko'rsatish", 'callback_data': f'k:{xabar.id}'}]]
+            t = til.xodim_tili(xabar.xodim)
+            matn = til.matn(f"🔔 {xabar.xodim.salon.nomi}: yangi xabar", t)
+            tugmalar = til.tugmalar([[{'text': "👁 Ko'rsatish", 'callback_data': f'k:{xabar.id}'}]], t)
         try:
             telegram.xabar_yubor(xabar.xodim.telegram_id, matn, tugmalar,
                                  **({'jim': True} if xabar.tur in JIM_TURLAR else {}))
@@ -150,6 +151,8 @@ def xabar_yoz(xodim, tur, matn, tugmalar=None, kalit='', darhol=True):
     """
     if xabar_ochirilganmi(xodim, tur):
         return None  # xodim bu guruhni botda o'zi o'chirgan — yozilmaydi ham (qayta yoqsa keyingisi keladi)
+    t = til.xodim_tili(xodim)  # matn navbatga xodimning tilida yoziladi (docs/TIL_TZ.md, 7-qoida)
+    matn, tugmalar = til.matn(matn, t), til.tugmalar(tugmalar, t)
     keyin = None
     if not xodim.telegram_id:
         holat = Xabar.Holat.ULANMAGAN
@@ -223,7 +226,7 @@ def _jamla(navbat, hozir):
     with transaction.atomic():
         # Bir vaqtda ikki jarayon (bot va cron) jamlasa, ikki xil jamlanma chiqardi — qatorlar qulflanadi,
         # band qatorlar shu safar o'tkazib yuboriladi
-        kutganlar = (navbat.filter(keyin__isnull=False).exclude(tur='jamlanma')
+        kutganlar = (navbat.filter(keyin__isnull=False).exclude(tur='jamlanma').select_related('xodim')
                      .select_for_update(skip_locked=True, of=('self',)).order_by('id'))
         guruhlar = {}
         for x in kutganlar:
@@ -239,9 +242,10 @@ def _jamla(navbat, hozir):
                     joriy = ''
                 joriy += ('\n\n' if joriy else '') + x.matn[:JAMLANMA_MAKS]
             bolaklar.append(joriy)
+            sarlavha = til.matn(f"🗞 Jamlanma · {len(xabarlar)} ta xabar", til.xodim_tili(xabarlar[0].xodim))
             for i, bolak in enumerate(bolaklar):
                 Xabar.objects.create(salon_id=xabarlar[0].salon_id, xodim_id=xodim_id, tur='jamlanma', keyin=hozir,
-                                     matn=(f"🗞 Jamlanma · {len(xabarlar)} ta xabar\n\n" if not i else '') + bolak)
+                                     matn=(sarlavha + '\n\n' if not i else '') + bolak)
             Xabar.objects.filter(id__in=[x.id for x in xabarlar]).update(
                 holat=Xabar.Holat.YUBORILDI, yuborilgan=hozir, xato_matni='jamlanmada')
 
@@ -840,8 +844,9 @@ def kirish_kodi_yubor(xodim, qurilma=None):
             f"Yoki ilovada kirish kodi: {kod}\n5 daqiqa amal qiladi. Hech kimga bermang.")
     tugmalar = [[{'text': '✅ Ruxsat berish', 'callback_data': f'kr:{k.id}:r'},
                  {'text': '❌ Bu men emas', 'callback_data': f'kr:{k.id}:y'}]]
+    t = til.xodim_tili(xodim)
     try:
-        telegram.xabar_yubor(xodim.telegram_id, matn, tugmalar=tugmalar)
+        telegram.xabar_yubor(xodim.telegram_id, til.matn(matn, t), tugmalar=til.tugmalar(tugmalar, t))
     except telegram.TelegramXatosi:
         return False
     return True

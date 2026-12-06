@@ -33,7 +33,8 @@ def _chegirma_matni(c):
     if c.holat == ChegirmaSorovi.Holat.TASDIQLANDI:
         miqdor = f': {_som(c.tasdiqlangan_summa)}' if c.tasdiqlangan_summa else ''
         return f'{kim} — {nima} tasdiqlandi{miqdor}'
-    return f"{kim} — {nima} rad etildi{f': «{c.rahbar_izohi}»' if c.rahbar_izohi else ''}"
+    sabab = f': «{c.rahbar_izohi}»' if c.rahbar_izohi else ''  # ichma-ich f-satr tarjima andozasiga tushmaydi
+    return f'{kim} — {nima} rad etildi{sabab}'
 
 
 def bildirishnomalar(salon, xodim, hozir=None):

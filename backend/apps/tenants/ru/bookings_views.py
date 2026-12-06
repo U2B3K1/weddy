@@ -6,7 +6,7 @@ RU = {
     "Qaytarish sanasi olib ketishdan oldin bo'lishi mumkin emas.":
         'Дата возврата не может быть раньше даты выдачи.',
     'Topilmadi.':
-        'Неверный период или больше 3 месяцев.',
+        'Не найдено.',
     "Oraliq noto'g'ri yoki 3 oydan uzun.":
         'Неверный период или длиннее 3 месяцев.',
 }

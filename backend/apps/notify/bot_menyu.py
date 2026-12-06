@@ -66,10 +66,11 @@ def start_matni(chat_id):
         return ("Libosa boti. To'lov so'rovlari, yangi so'rovlar va ogohlantirishlar shu chatga o'zi keladi.\n"
                 f"Salonlar, obunalar va platforma holati — {ILOVA_QAYERDA}.")
     from .agent import avto_faol
-    return ("Libosa boti. Eslatma, hisobot va qaror so'rovlari shu chatga o'zi keladi.\n"
-            f"Sozlamalar va boshqa bo'limlar — {ILOVA_QAYERDA}.\n"
-            + ("Savolingiz bo'lsa, shu yerga yozing — dasturda nimani qayerdan topishni tushuntiraman." if avto_faol()
-               else "Savol yoki muammo bo'lsa — /yordam."))
+    return '\n'.join([  # qatorlar alohida — ruscha xodimga har biri o'giriladi (notify/til.py)
+        "Libosa boti. Eslatma, hisobot va qaror so'rovlari shu chatga o'zi keladi.",
+        f"Sozlamalar va boshqa bo'limlar — {ILOVA_QAYERDA}.",
+        "Savolingiz bo'lsa, shu yerga yozing — dasturda nimani qayerdan topishni tushuntiraman." if avto_faol()
+        else "Savol yoki muammo bo'lsa — /yordam."])
 
 
 def menyu_yoq_matni(chat_id):
@@ -81,6 +82,8 @@ TOLOV_SORAV = "✍️ Yangi to'lov ma'lumotini shu xabarga javob qilib yozing"
 TOLOV_MAKS = 1000
 # Rahbar shu xabarga javob qilib yuborgan rasm/PDF — to'lov cheki (platforma egasiga uzatiladi)
 CHEK_SORAV = "🧾 To'lov chekini shu xabarga javob qilib yuboring"
+# So'rovdagi salon qatori boshi (javobdan salon shu qator bo'yicha topiladi): o'zbekcha va ruscha so'rovda
+CHEK_SALON = ('Salon: ', 'Салон: ')
 CHEK_KUNLIK_MAKS = 5
 ROYXAT_MAKS = 15
 
@@ -198,9 +201,13 @@ def zakaz_matni(z, sarlavha=''):
     qatorlar.append(f'📅 {z.olib_ketish:%d.%m.%Y} → {z.qaytarish:%d.%m.%Y}')
     if z.filial_id and kop_filialli(z.salon):
         qatorlar.append(f'🏬 {z.filial.nomi}')
-    pul = f'💵 Jami {som(z.jami)}'
-    if z.holat != z.Holat.BEKOR:
-        pul += f" · to'langan {som(tolangan)}" + (f' · qoldiq {som(z.jami - tolangan)}' if z.jami > tolangan else '')
+    # Qator bitta f-satr: ruscha xodimga butunligicha o'giriladi (notify/til.py)
+    if z.holat == z.Holat.BEKOR:
+        pul = f'💵 Jami {som(z.jami)}'
+    elif z.jami > tolangan:
+        pul = f"💵 Jami {som(z.jami)} · to'langan {som(tolangan)} · qoldiq {som(z.jami - tolangan)}"
+    else:
+        pul = f"💵 Jami {som(z.jami)} · to'langan {som(tolangan)}"
     qatorlar.append(pul)
     if z.sotuvchi_id:
         qatorlar.append(f'Sotuvchi: {z.sotuvchi.ism}')
@@ -219,8 +226,9 @@ def _kassa(x):
     for s in smenalar:
         h = kassa_hisobot(s)
         naqdsiz = ' · '.join(f'{nom}: {som(summa)}' for nom, summa in _usullar(smena_usullari(s)))
+        ochgan = f' ({s.ochgan.ism})' if s.ochgan_id else ''
         javob.append(('\n'.join(q for q in [
-            f"💰 Kassa{' · ' + s.filial.nomi if s.filial_id else ''} — smena ochiq" + (f' ({s.ochgan.ism})' if s.ochgan_id else ''),
+            f"💰 Kassa{' · ' + s.filial.nomi if s.filial_id else ''} — smena ochiq{ochgan}",
             f"Kassadagi naqd (hisob bo'yicha): {som(h['hisobdagi_qoldiq'])}",
             f"Bugungi naqd tushum: {som(h['tushum'])}",
             f"Naqdsiz — {naqdsiz}" if naqdsiz else '',
@@ -392,9 +400,11 @@ def _sozlama_sahifasi(x, bolim='bosh'):
                  [t(_belgi(s['maxfiy']) + 'Yashirin', 'maxfiy', 1)], orqaga])
     yoqilgan = sum(1 for k in guruhlar if k not in ochirilgan)
     kutadi = len([k for k in toifalar if k in s['tinch_kutadi']])
+    # Qiymatlar butun f-satr (qo'shib yig'ilmaydi): ruscha xodimga «Nom: qiymat» qatorining ikki tomoni o'giriladi
     holat = {'tur': f'{yoqilgan}/{len(guruhlar)} yoqilgan',
-             'esl': f"{s['eslatma']:02d}:00" + (', primerkadan 1 soat oldin ham' if s['primerka'] else ''),
-             'tinch': tinch + (f', {kutadi} ta muhim xabar ertalabgacha kutadi' if s['tinch'] and kutadi else ''),
+             'esl': (f"{s['eslatma']:02d}:00, primerkadan 1 soat oldin ham" if s['primerka']
+                     else f"{s['eslatma']:02d}:00"),
+             'tinch': (f'{tinch}, {kutadi} ta muhim xabar ertalabgacha kutadi' if s['tinch'] and kutadi else tinch),
              'maxfiy': 'yashirin' if s['maxfiy'] else "to'liq matn"}
     bolimlar = SOZLAMA_BOLIMLARI
     tugmalar = [[t(nom, k)] for k, nom in bolimlar.items()]
@@ -431,7 +441,8 @@ def sozlama_tugma(chat_id, data):
     if bolim == 'tur' and qiymat in XABAR_GURUHLARI and x.rol in XABAR_GURUHLARI[qiymat][2]:
         ochirilgan = set(x.bot_ochirilgan or []) ^ {qiymat}
         x.bot_ochirilgan = sorted(ochirilgan & set(XABAR_GURUHLARI))
-        javob = XABAR_GURUHLARI[qiymat][0] + (": o'chirildi" if qiymat in ochirilgan else ': yoqildi')
+        nom = XABAR_GURUHLARI[qiymat][0]
+        javob = f"{nom}: o'chirildi" if qiymat in ochirilgan else f'{nom}: yoqildi'
     elif bolim == 'esl' and son in ESLATMA_SOATLARI:
         s['eslatma'] = son
     elif bolim == 'esl' and qiymat == 'p':
@@ -475,8 +486,16 @@ def tolov_holati(salon):
     oxirgi = ObunaTolovi.objects.filter(salon=salon, holat=ObunaTolovi.Holat.QABUL).order_by('-qaror_vaqt').first()
     if not oxirgi:
         return kutilmoqda, ''
-    return kutilmoqda, (f"Oxirgi to'lov: {timezone.localtime(oxirgi.qaror_vaqt):%d.%m.%Y} — {oxirgi.oylar} oy"
-                        + (f', {som(oxirgi.summa)}' if oxirgi.summa else ''))
+    sana = timezone.localtime(oxirgi.qaror_vaqt)
+    return kutilmoqda, (f"Oxirgi to'lov: {sana:%d.%m.%Y} — {oxirgi.oylar} oy, {som(oxirgi.summa)}" if oxirgi.summa
+                        else f"Oxirgi to'lov: {sana:%d.%m.%Y} — {oxirgi.oylar} oy")
+
+
+def tarif_qatori(tarif):
+    """«Tarif: Standart — oyiga 300 000 so'm» (bot va Telegram ilovasi; bitta f-satr — ruschaga butun o'giriladi)."""
+    if tarif.oylik_narx:
+        return f'Tarif: {tarif.nomi} — oyiga {som(tarif.oylik_narx)}'
+    return f'Tarif: {tarif.nomi}'
 
 
 def _tolov(x):
@@ -486,7 +505,7 @@ def _tolov(x):
     if s.holat == Salon.Holat.FAQAT_KORISH:
         qatorlar.append("Salon hozir «faqat ko'rish» rejimida — to'lovdan keyin to'liq ochiladi.")
     if s.tarif_id:
-        qatorlar.append(f'Tarif: {s.tarif.nomi}' + (f' — oyiga {som(s.tarif.oylik_narx)}' if s.tarif.oylik_narx else ''))
+        qatorlar.append(tarif_qatori(s.tarif))
     kutilmoqda, oxirgi_qator = tolov_holati(s)
     if kutilmoqda:
         qatorlar.append("⏳ To'lovingiz tekshirilmoqda — platforma egasi tasdiqlagach xabar keladi.")
@@ -516,6 +535,17 @@ def chek_tugma(chat_id, data):
              {'force_reply': True, 'input_field_placeholder': 'Chek rasmi'})]
 
 
+def _ikki_tilda(s):
+    """O'zbekcha satr va uning ruschasi: ruscha rahbarga so'rov ruscha ketadi (til.py), javobi ham ruscha so'rovga keladi."""
+    from apps.tenants.tarjima import satr
+    return (s, satr(s))
+
+
+def chek_sorovimi(javobga):
+    """Foydalanuvchi chek so'roviga (o'zbekcha yoki ruscha) javob qildimi."""
+    return (javobga or '').startswith(_ikki_tilda(CHEK_SORAV))
+
+
 def chek_ishla(chat_id, xabar, javobga=''):
     """Rasm yoki fayl keldi. Faqat rahbar va faqat chek so'roviga javob bo'lsa — egaga uzatiladi."""
     from django.core.cache import cache
@@ -524,9 +554,9 @@ def chek_ishla(chat_id, xabar, javobga=''):
     rahbarlar = [x for x in xodimlar(chat_id) if x.rol == R]
     if not rahbarlar:
         return [("Bot rasm va fayllarni qabul qilmaydi.", None)]
-    if not (javobga or '').startswith(CHEK_SORAV):
+    if not chek_sorovimi(javobga):
         return [("To'lov chekini yuborish uchun: «Libosa» tugmasi → «To'lov» → «Chek yuborish».", None)]
-    nom = next((q[7:].strip() for q in javobga.split('\n') if q.startswith('Salon: ')), '')
+    nom = next((q.split(':', 1)[1].strip() for q in javobga.split('\n') if q.startswith(CHEK_SALON)), '')
     x = next((x for x in rahbarlar if x.salon.nomi == nom), None) or (rahbarlar[0] if len(rahbarlar) == 1 else None)
     if not x:
         return [("Salon aniqlanmadi. «Libosa» tugmasi → «To'lov» → «Chek yuborish» ni qaytadan bosing.", None)]
@@ -887,19 +917,20 @@ OBUNA_ESLATMA_KUNLARI = (3, 1, 0, -1, -Salon.OGOHLANTIRISH_KUN)
 
 def obuna_xabar_matni(salon, muddat, qolgan):
     tur = 'Sinov' if salon.obuna_tugaydi is None else 'Obuna'
+    # `qanday` — andoza ichida joy: ruscha rahbarga xabar butunligicha o'giriladi (notify/til.py)
     qanday = "\nQanday to'lash — pastdagi «💳 To'lov» tugmasida."
     if qolgan > 0:
         return (f"⏳ {salon.nomi}: {tur.lower()} muddati {muddat:%d.%m.%Y} da tugaydi — {qolgan} kun qoldi.\n"
-                "Salon uzilishsiz ishlashi uchun obunani uzaytiring." + qanday)
+                f"Salon uzilishsiz ishlashi uchun obunani uzaytiring.{qanday}")
     if qolgan == 0:
         return (f"⏳ {salon.nomi}: {tur.lower()} muddati bugun tugaydi.\n"
-                "Salon uzilishsiz ishlashi uchun obunani uzaytiring." + qanday)
+                f"Salon uzilishsiz ishlashi uchun obunani uzaytiring.{qanday}")
     kun = Salon.OGOHLANTIRISH_KUN + qolgan  # «faqat ko'rish»gacha qolgan to'liq ish kunlari (bugundan tashqari)
     if kun <= 0:
         return (f"⚠️ {salon.nomi}: {tur.lower()} muddati {muddat:%d.%m.%Y} da tugagan. Ertadan salon «faqat ko'rish» rejimiga "
-                "o'tadi: yangi zakaz ochilmaydi, boshlangan zakazlarni yakunlash mumkin. Obunani bugun uzaytiring." + qanday)
+                f"o'tadi: yangi zakaz ochilmaydi, boshlangan zakazlarni yakunlash mumkin. Obunani bugun uzaytiring.{qanday}")
     return (f"⚠️ {salon.nomi}: {tur.lower()} muddati {muddat:%d.%m.%Y} da tugadi. Salon yana {kun} kun odatdagidek ishlaydi, "
-            "keyin «faqat ko'rish» rejimiga o'tadi. Obunani uzaytiring." + qanday)
+            f"keyin «faqat ko'rish» rejimiga o'tadi. Obunani uzaytiring.{qanday}")
 
 
 def obuna_ogohlantirishi(bugun=None, hozir=None):

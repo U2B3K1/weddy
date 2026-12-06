@@ -24,9 +24,13 @@ from apps.akademiya import tarjima as yadro
 
 TILLAR = yadro.TILLAR
 ILOVALAR = Path(__file__).parents[1]  # apps/
-# Tarjima qilinadigan ilovalar. notify ning bot, eslatma va AI agent matnlari — 5-bosqich (qabul qiluvchining tili)
+# Tarjima qilinadigan ilovalar. notify dan — API, bot va Mini App matnlari (5-bosqich: qabul qiluvchining tilida,
+# apps/notify/til.py). AI agent (`agent.py`) o'z tilini o'zi tanlaydi — ko'rsatmalari lug'atga kirmaydi; platforma
+# egasiga boradigan matnlar (`egaga.py`, `yurak.py`) o'zbekcha qoladi.
 ILOVA_NOMLARI = ('bookings', 'cash', 'catalog', 'finance', 'orders', 'tenants')
-NOTIFY_FAYLLARI = ('views.py', 'sms.py', 'telegram.py')
+NOTIFY_FAYLLARI = ('views.py', 'sms.py', 'telegram.py', 'services.py', 'bot_menyu.py', 'haftalik.py', 'yordam.py',
+                   'miniilova.py', 'ilova_malumot.py', 'management/commands/telegram_bot.py',
+                   'management/commands/eslatmalarni_yuborish.py', 'management/commands/kunlik_hisobot.py')
 # Muvaffaqiyatli javobda tarjima qilinadigan kalitlar — server yozgan xabarlar. `izoh` va `sabab` bu yerda yo'q: ular
 # deyarli hamma joyda xodim yozgan matn (to'lov, xarajat, mijoz izohi) — tahrir oynasida ruschasi ko'rinib, saqlanganda
 # bazaga ruscha yozilib qolardi (hisobot izohlarini frontend `hMatn` bilan o'zi o'giradi)

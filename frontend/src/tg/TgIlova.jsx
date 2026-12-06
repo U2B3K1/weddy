@@ -1,20 +1,25 @@
 import { useCallback, useEffect, useState } from 'react'
 import { tgEga, tgHolat, tgSozla, tgTolov, tgYordam } from '../api'
+import { TIL, t, tilniYukla } from '../lugat'
 import Platforma, { PLATFORMA_BOLIMLARI } from './Platforma'
 import { initData, nusxala, tanlovTitrash, tayyor, titrat, yop } from './telegram'
 
 // Telegram ichidagi ilova (botdagi «Libosa» tugmasi): rahbar — Bugun, Sozlamalar, To'lov; boshqa xodim — Sozlamalar.
 // Ma'lumot kalitlari backend'dan keladi (backend/apps/notify/ilova_malumot.py *_malumot).
+// Til — botdagi bilan bir xil: server birinchi javobda xodim profilidagi tilni aytadi (`til`), ilova shu tilga o'tadi;
+// server matnlari (bugungi ishlar, sozlama nomlari, obuna holati) o'zi o'girilgan keladi. Platforma egasi — o'zbekcha.
 
 const OYLAR = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr']
+const OYLAR_RU = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря']
 const RANGLAR = ['#F3BF70', '#79A9F2', '#62D4A3', '#C79BE8', '#F08089']
 const som = (n) => `${Math.round(n || 0).toLocaleString('ru-RU').replace(/,/g, ' ')}`
 const soat = (h) => `${String(h).padStart(2, '0')}:00`
 const sana = (s) => {
   const [k, o, y] = String(s || '').split('.')
-  return OYLAR[o - 1] ? `${+k} ${OYLAR[o - 1]}, ${y}` : s
+  const oy = (TIL === 'ru' ? OYLAR_RU : OYLAR)[o - 1]
+  return oy ? `${+k} ${oy}, ${y}` : s
 }
-const xatoMatni = (e, zaxira) => e?.response?.data?.detail || (e?.response ? zaxira : "Internet yo'q. Qayta urinib ko'ring.")
+const xatoMatni = (e, zaxira) => e?.response?.data?.detail || (e?.response ? zaxira : t("Internet yo'q. Qayta urinib ko'ring."))
 
 function Belgi({ d, o = 18 }) {
   return (
@@ -27,17 +32,17 @@ function Belgi({ d, o = 18 }) {
 
 function Bugun({ d, yangila, yuklanmoqda }) {
   const jami = d.t || 0
-  const usullar = [['Naqd', d.n], ...(d.u || [])].filter((u) => u[1] > 0)
-  const kassa = d.o ? ['ok', 'Smena ochiq'] : d.f == null ? ['', 'Bugun smena ochilmagan']
-    : d.f === 0 ? ['ok', 'Kassa farqsiz'] : ['xato', `Kassa farqi: ${som(d.f)} so'm`]
+  const usullar = [[t('Naqd'), d.n], ...(d.u || [])].filter((u) => u[1] > 0)
+  const kassa = d.o ? ['ok', t('Smena ochiq')] : d.f == null ? ['', t('Bugun smena ochilmagan')]
+    : d.f === 0 ? ['ok', t('Kassa farqsiz')] : ['xato', t("Kassa farqi: {summa} so'm", { summa: som(d.f) })]
   return (
     <>
       <section className="tg-karta tg-tushum">
-        <p className="tg-izoh">Bugungi tushum · {d.v} holatiga</p>
-        <p className="tg-katta">{som(jami)} <small>so'm</small></p>
+        <p className="tg-izoh">{t('Bugungi tushum · {vaqt} holatiga', { vaqt: d.v })}</p>
+        <p className="tg-katta">{som(jami)} <small>{t("so'm")}</small></p>
         {jami > 0 && usullar.length > 0 ? (
           <>
-            <div className="tg-chiziq" role="img" aria-label="To'lov usullari ulushi">
+            <div className="tg-chiziq" role="img" aria-label={t("To'lov usullari ulushi")}>
               {usullar.map((u, i) => <i key={u[0]} style={{ width: `${(u[1] / jami) * 100}%`, background: RANGLAR[i % 5] }} />)}
             </div>
             <ul className="tg-qatorlar">
@@ -46,20 +51,20 @@ function Bugun({ d, yangila, yuklanmoqda }) {
               ))}
             </ul>
           </>
-        ) : <p className="tg-izoh">Bugun hali tushum yo'q.</p>}
+        ) : <p className="tg-izoh">{t("Bugun hali tushum yo'q.")}</p>}
       </section>
       <section className="tg-karta">
-        <h2>Zakaz va libos</h2>
+        <h2>{t('Zakaz va libos')}</h2>
         <ul className="tg-qatorlar tg-katta-qator">
-          <li><span className="tg-doira" style={{ background: '#62D4A3' }}><Belgi d="M12 5v14M5 12h14" o={13} /></span>Yangi bron<b>{d.y}</b></li>
-          <li><span className="tg-doira" style={{ background: '#79A9F2' }}><Belgi d="M7 17 17 7M8 7h9v9" o={13} /></span>Berildi<b>{d.b}</b></li>
-          <li><span className="tg-doira" style={{ background: '#F3BF70' }}><Belgi d="M17 7 7 17M16 17H7V8" o={13} /></span>Qaytdi<b>{d.q}</b></li>
+          <li><span className="tg-doira" style={{ background: '#62D4A3' }}><Belgi d="M12 5v14M5 12h14" o={13} /></span>{t('Yangi bron')}<b>{d.y}</b></li>
+          <li><span className="tg-doira" style={{ background: '#79A9F2' }}><Belgi d="M7 17 17 7M8 7h9v9" o={13} /></span>{t('Berildi')}<b>{d.b}</b></li>
+          <li><span className="tg-doira" style={{ background: '#F3BF70' }}><Belgi d="M17 7 7 17M16 17H7V8" o={13} /></span>{t('Qaytdi')}<b>{d.q}</b></li>
         </ul>
       </section>
       <div className="tg-past">
         <span className={`tg-holat ${kassa[0]}`}>{kassa[1]}</span>
         <button type="button" className="tg-tugma" onClick={yangila} disabled={yuklanmoqda}>
-          <Belgi d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5" o={15} />{yuklanmoqda ? 'Yangilanmoqda…' : 'Yangilash'}
+          <Belgi d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5" o={15} />{yuklanmoqda ? t('Yangilanmoqda…') : t('Yangilash')}
         </button>
       </div>
     </>
@@ -81,28 +86,28 @@ function Sozlamalar({ d, sozla, band }) {
   return (
     <>
       <section className="tg-karta">
-        <h2>Qaysi xabarlar kelsin</h2>
+        <h2>{t('Qaysi xabarlar kelsin')}</h2>
         {d.g.map(([k, nom, on]) => (
           <Kalit key={k} nom={nom} yoqilgan={on} band={band} bos={() => sozla('tur', k)} />
         ))}
-        <p className="tg-izoh">Qaror va pul bilan bog'liq xabarlar, yangi zakaz doim keladi.</p>
+        <p className="tg-izoh">{t("Qaror va pul bilan bog'liq xabarlar, yangi zakaz doim keladi.")}</p>
       </section>
       <section className="tg-karta">
-        <h2>Eslatma vaqti</h2>
-        <p className="tg-izoh">Kunlik eslatmalar (olib ketadi, qaytaradi, kechikdi) ertalab soat nechada kelsin?</p>
+        <h2>{t('Eslatma vaqti')}</h2>
+        <p className="tg-izoh">{t('Kunlik eslatmalar (olib ketadi, qaytaradi, kechikdi) ertalab soat nechada kelsin?')}</p>
         <div className="tg-chiplar">
           {d.h.map((h) => (
             <button type="button" key={h} className={h === d.e ? 'on' : ''} aria-pressed={h === d.e} disabled={band}
               onClick={() => h !== d.e && sozla('esl', h)}>{soat(h)}</button>
           ))}
         </div>
-        <Kalit nom="Primerkadan 1 soat oldin ham" yoqilgan={d.p} band={band} bos={() => sozla('esl', 'p')} />
+        <Kalit nom={t('Primerkadan 1 soat oldin ham')} yoqilgan={d.p} band={band} bos={() => sozla('esl', 'p')} />
       </section>
       <section className="tg-karta">
-        <h2>Maxfiylik</h2>
-        <p className="tg-izoh">Telefon ekranida xabar qanday ko'rinsin?</p>
-        {[[0, "To'liq matn", "Xabar chatda darhol o'qiladi"],
-          [1, 'Yashirin', 'Chatda faqat «yangi xabar» chiqadi, mazmuni bosilganda ochiladi']].map(([q, nom, izoh]) => {
+        <h2>{t('Maxfiylik')}</h2>
+        <p className="tg-izoh">{t("Telefon ekranida xabar qanday ko'rinsin?")}</p>
+        {[[0, t("To'liq matn"), t("Xabar chatda darhol o'qiladi")],
+          [1, t('Yashirin'), t('Chatda faqat «yangi xabar» chiqadi, mazmuni bosilganda ochiladi')]].map(([q, nom, izoh]) => {
           const tanlangan = (d.z ? 1 : 0) === q
           return (
             <button type="button" key={q} className={`tg-variant${tanlangan ? ' on' : ''}`} aria-pressed={tanlangan}
@@ -126,8 +131,8 @@ function Tolov({ d, amal, band }) {
   const [nusxa, setNusxa] = useState('')
   useEffect(() => {
     if (nusxa !== 'ok') return undefined
-    const t = setTimeout(() => setNusxa(''), 2000)
-    return () => clearTimeout(t)
+    const taymer = setTimeout(() => setNusxa(''), 2000)
+    return () => clearTimeout(taymer)
   }, [nusxa])
   const nusxalash = async () => {
     const ok = await nusxala(d.k)
@@ -138,12 +143,12 @@ function Tolov({ d, amal, band }) {
     <>
       {/* Obuna holati — ixcham, eng tepada: ochgan odam avval muddatni ko'radi */}
       <div className="tg-obuna">
-        {d.w && <p className="tg-holat kut">To'lovingiz tekshirilmoqda — tasdiqlangach xabar keladi</p>}
+        {d.w && <p className="tg-holat kut">{t("To'lovingiz tekshirilmoqda — tasdiqlangach xabar keladi")}</p>}
         <p className={`tg-holat ${d.r ? 'xato' : 'ok'}`}>{d.o}</p>
         {d.n && <p className="tg-izoh tg-obuna-ost">{d.n}</p>}
       </div>
       {!d.bor ? (
-        <section className="tg-karta"><p>To'lov ma'lumoti hali kiritilmagan. Platforma egasi bilan bog'laning.</p></section>
+        <section className="tg-karta"><p>{t("To'lov ma'lumoti hali kiritilmagan. Platforma egasi bilan bog'laning.")}</p></section>
       ) : (
         <>
           {d.k ? (
@@ -153,19 +158,19 @@ function Tolov({ d, amal, band }) {
               <div className="tg-raqam-qator">
                 <p className="tg-raqam">{guruhla(d.k)}</p>
                 <button type="button" className={`tg-nusxa${nusxa === 'ok' ? ' ok' : ''}`} onClick={nusxalash}
-                  aria-label={nusxa === 'ok' ? 'Nusxalandi' : 'Karta raqamini nusxalash'}>
+                  aria-label={nusxa === 'ok' ? t('Nusxalandi') : t('Karta raqamini nusxalash')}>
                   <Belgi d={nusxa === 'ok' ? 'M5 12l5 5 9-10' : 'M9 9h11v11H9zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1'} o={19} />
                 </button>
               </div>
-              {d.i && <p className="tg-egasi">Karta egasi<b>{d.i}</b></p>}
+              {d.i && <p className="tg-egasi">{t('Karta egasi')}<b>{d.i}</b></p>}
             </div>
           ) : d.z ? <section className="tg-karta"><p className="tg-matn">{d.z}</p></section> : null}
           <button type="button" className="tg-asosiy tg-chek" disabled={band} onClick={() => amal('chek')}>
-            <Belgi d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4" o={17} />Chek yuborish
+            <Belgi d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4" o={17} />{t('Chek yuborish')}
           </button>
           <p className="tg-izoh tg-markaz" role="status">
-            {nusxa === 'ok' ? 'Karta raqami nusxalandi.' : nusxa === 'xato' ? 'Nusxalanmadi: raqamni bosib turib nusxalang.'
-              : "To'lagach chek rasmini (skrinshot) yoki PDF faylini yuboring — tekshirilgach obuna uzaytiriladi."}
+            {nusxa === 'ok' ? t('Karta raqami nusxalandi.') : nusxa === 'xato' ? t('Nusxalanmadi: raqamni bosib turib nusxalang.')
+              : t("To'lagach chek rasmini (skrinshot) yoki PDF faylini yuboring — tekshirilgach obuna uzaytiriladi.")}
           </p>
           {d.k && d.z && <section className="tg-karta"><p className="tg-izoh tg-matn">{d.z}</p></section>}
         </>
@@ -179,15 +184,15 @@ function Tolov({ d, amal, band }) {
 function Yordam({ boshla, band }) {
   return (
     <section className="tg-karta">
-      <h2>Savol yoki muammo</h2>
-      <p>Savolingizni yozing — matn yoki skrinshot. Javob shu bot chatiga keladi.</p>
+      <h2>{t('Savol yoki muammo')}</h2>
+      <p>{t('Savolingizni yozing — matn yoki skrinshot. Javob shu bot chatiga keladi.')}</p>
       <ol className="tg-qadamlar">
-        <li>«Savol yozish» ni bosing — ilova yopiladi.</li>
-        <li>Chatda savolingizni yuboring.</li>
-        <li>Tugatish — /bekor.</li>
+        <li>{t('«Savol yozish» ni bosing — ilova yopiladi.')}</li>
+        <li>{t('Chatda savolingizni yuboring.')}</li>
+        <li>{t('Tugatish — /bekor.')}</li>
       </ol>
       <button type="button" className="tg-asosiy" disabled={band} onClick={boshla}>
-        <Belgi d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z" o={18} />Savol yozish
+        <Belgi d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-6.4A8 8 0 1 1 21 12z" o={18} />{t('Savol yozish')}
       </button>
     </section>
   )
@@ -195,6 +200,7 @@ function Yordam({ boshla, band }) {
 
 // ---------- Ilova ----------
 
+// Yozuvlar render paytida t() dan o'tadi: fayl yuklanganda ilova tili hali ma'lum emas (serverdan keladi)
 const RAHBAR_BOLIMLARI = [['bugun', 'Bugun'], ['sozlama', 'Sozlamalar'], ['tolov', "To'lov"], ['yordam', 'Yordam']]
 const XODIM_BOLIMLARI = [['bugun', 'Bugun'], ['sozlama', 'Sozlamalar'], ['yordam', 'Yordam']]
 // Pastki panel belgilari (24×24, bitta yo'l)
@@ -221,16 +227,20 @@ export default function TgIlova() {
   const yukla = useCallback(() => {
     if (!kirish) return Promise.resolve()
     setBand(true)
-    return tgHolat(kirish).then((h) => { setHolat(h); setXato('') })
-      .catch((e) => setXato(xatoMatni(e, "Ma'lumot ochilmadi. Ilovani botdan qayta oching.")))
+    return tgHolat(kirish)
+      .then(async (h) => {
+        if ((h.til || 'uz') !== TIL) await tilniYukla(h.til)   // birinchi javobdan: ilova xodimning tiliga o'tadi
+        setHolat(h); setXato('')
+      })
+      .catch((e) => setXato(xatoMatni(e, t("Ma'lumot ochilmadi. Ilovani botdan qayta oching."))))
       .finally(() => setBand(false))
   }, [kirish])
 
   useEffect(() => { tayyor(); yukla() }, [yukla])
   useEffect(() => {
     if (!xabar) return undefined
-    const t = setTimeout(() => setXabar(null), 2600)
-    return () => clearTimeout(t)
+    const taymer = setTimeout(() => setXabar(null), 2600)
+    return () => clearTimeout(taymer)
   }, [xabar])
 
   // Tanlov: 'ega' (platforma) yoki xodim id si. Bir akkaunt ham ega, ham salon xodimi bo'lishi mumkin — tepada almashtiriladi
@@ -252,22 +262,22 @@ export default function TgIlova() {
     setBand(true)
     tgYordam(kirish, x.id)
       .then((r) => { setXabar(['ok', r.javob]); titrat(); setTimeout(yop, 1200) })   // savol chatda yoziladi
-      .catch((e) => setXabar(['xato', xatoMatni(e, "Bajarilmadi. Qayta urinib ko'ring.")]))
+      .catch((e) => setXabar(['xato', xatoMatni(e, t("Bajarilmadi. Qayta urinib ko'ring."))]))
       .finally(() => setBand(false))
   }
   const egaAmal = (malumot, keyin) => {
     setBand(true)
     tgEga(kirish, malumot)
       .then((r) => { setHolat((h) => ({ ...h, platforma: r.platforma })); setXabar(['ok', r.javob]); titrat(); keyin?.() })
-      .catch((e) => setXabar(['xato', xatoMatni(e, "Bajarilmadi. Qayta urinib ko'ring.")]))
+      .catch((e) => setXabar(['xato', xatoMatni(e, t("Bajarilmadi. Qayta urinib ko'ring."))]))
       .finally(() => setBand(false))
   }
 
   const sozla = (b, q) => {
     setBand(true)
     tgSozla(kirish, x.id, b, String(q))
-      .then((r) => { yangi({ sozlama: r.sozlama }); setXabar(['ok', r.javob || 'Saqlandi']); titrat() })
-      .catch((e) => setXabar(['xato', xatoMatni(e, 'Saqlanmadi. Qayta bosing.')]))
+      .then((r) => { yangi({ sozlama: r.sozlama }); setXabar(['ok', r.javob || t('Saqlandi')]); titrat() })
+      .catch((e) => setXabar(['xato', xatoMatni(e, t('Saqlanmadi. Qayta bosing.'))]))
       .finally(() => setBand(false))
   }
   const amal = (a) => {
@@ -279,24 +289,24 @@ export default function TgIlova() {
         titrat()
         if (a === 'chek') setTimeout(yop, 1200)   // chek rasmi chatda yuboriladi — bot so'rovi shu yerda kutadi
       })
-      .catch((e) => setXabar(['xato', xatoMatni(e, "Bajarilmadi. Qayta urinib ko'ring.")]))
+      .catch((e) => setXabar(['xato', xatoMatni(e, t("Bajarilmadi. Qayta urinib ko'ring."))]))
       .finally(() => setBand(false))
   }
 
   let ichi
   if (!kirish) {
-    ichi = <section className="tg-karta"><h2>Telegram ilovasi</h2><p>Bu sahifa Libosa botidagi «Libosa» tugmasi orqali ochiladi.</p></section>
+    ichi = <section className="tg-karta"><h2>{t('Telegram ilovasi')}</h2><p>{t('Bu sahifa Libosa botidagi «Libosa» tugmasi orqali ochiladi.')}</p></section>
   } else if (xato && !holat) {
     ichi = (
       <section className="tg-karta"><p>{xato}</p>
-        <button type="button" className="tg-tugma" onClick={yukla} disabled={band}>Qayta urinish</button></section>
+        <button type="button" className="tg-tugma" onClick={yukla} disabled={band}>{t('Qayta urinish')}</button></section>
     )
   } else if (!holat) {
-    ichi = <p className="tg-izoh tg-markaz" aria-live="polite">Yuklanmoqda…</p>
+    ichi = <p className="tg-izoh tg-markaz" aria-live="polite">{t('Yuklanmoqda…')}</p>
   } else if (!x && !egami) {
     ichi = (
       <section className="tg-karta">
-        <p>Bu Telegram akkaunt hali salonga ulanmagan. Libosa ilovasida «Telegramni ulash» tugmasini bosing.</p>
+        <p>{t('Bu Telegram akkaunt hali salonga ulanmagan. Libosa ilovasida «Telegramni ulash» tugmasini bosing.')}</p>
       </section>
     )
   } else {
@@ -309,7 +319,7 @@ export default function TgIlova() {
             <>
               <section className="tg-karta"><p className="tg-matn tg-kun-matn">{x.kun}</p></section>
               <div className="tg-past tg-ong">
-                <button type="button" className="tg-tugma" onClick={yukla} disabled={band}>{band ? 'Yangilanmoqda…' : 'Yangilash'}</button>
+                <button type="button" className="tg-tugma" onClick={yukla} disabled={band}>{band ? t('Yangilanmoqda…') : t('Yangilash')}</button>
               </div>
             </>
           ))}
@@ -326,9 +336,10 @@ export default function TgIlova() {
       bilim: ['Bilim bazasi', 'Agent javoblari'],
       tolov: ["To'lov ma'lumoti", 'Rahbarlar ko\'radigan matn'] }[joriy]
     : !x ? ['Libosa', '']
-      : joriy === 'bugun' ? ['Bugun', rahbar ? sana(x.bugun.d) : x.salon]
-        : joriy === 'tolov' ? ["To'lov", 'Obuna']
-          : joriy === 'yordam' ? ["Qo'llab-quvvatlash", 'Libosa jamoasi bilan aloqa'] : ['Sozlamalar', 'Bot xabarlari qachon va qanday kelsin']
+      : joriy === 'bugun' ? [t('Bugun'), rahbar ? sana(x.bugun.d) : x.salon]
+        : joriy === 'tolov' ? [t("To'lov"), t('Obuna')]
+          : joriy === 'yordam' ? [t("Qo'llab-quvvatlash"), t('Libosa jamoasi bilan aloqa')]
+            : [t('Sozlamalar'), t('Bot xabarlari qachon va qanday kelsin')]
   const joriyTanlov = egami ? 'ega' : x?.id
   const panel = holat && (egami || x)
   const bolimTanla = (k) => {
@@ -348,7 +359,7 @@ export default function TgIlova() {
         <h1>{sarlavha}</h1>
         {izoh && <p className="tg-izoh-sarlavha">{izoh}</p>}
         {tanlovlar.length > 1 && (
-          <div className="tg-salonlar" role="group" aria-label="Salon">
+          <div className="tg-salonlar" role="group" aria-label={t('Salon')}>
             {tanlovlar.map(([k, nom]) => (
               <button type="button" key={k} className={k === joriyTanlov ? 'on' : ''} aria-pressed={k === joriyTanlov}
                 onClick={() => { setTanlangan(k); window.scrollTo(0, 0) }}>{nom}</button>
@@ -359,12 +370,12 @@ export default function TgIlova() {
       <main className="tg-ichi" key={`${joriyTanlov}-${joriy}`}>{ichi}</main>
       {xabar && <p className={`tg-xabar ${xabar[0]}`} role="status">{xabar[1]}</p>}
       {panel && (
-        <nav className="tg-pastki" aria-label="Bo'limlar">
+        <nav className="tg-pastki" aria-label={t("Bo'limlar")}>
           {bolimlar.map(([k, nom]) => (
             <button type="button" key={k} className={k === joriy ? 'on' : ''} aria-current={k === joriy ? 'page' : undefined}
               onClick={() => bolimTanla(k)}>
               <span className="tg-pastki-belgi"><Belgi d={BELGILAR[k]} o={22} /></span>
-              <span>{nom}</span>
+              <span>{egami ? nom : t(nom)}</span>{/* lugat: dinamik — RAHBAR_BOLIMLARI yozuvlari */}
             </button>
           ))}
         </nav>

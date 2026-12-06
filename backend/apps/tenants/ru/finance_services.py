@@ -9,6 +9,10 @@ RU = {
         'Этот месяц закрыт: сначала откройте месяц.',
     "Bu oy yopilgan: uni faqat rahbar o'zgartira oladi.":
         'Этот месяц закрыт: изменить его может только руководитель.',
+    "🧾 {x.kiritgan.ism if x.kiritgan_id else 'Xodim'} xarajat kiritdi: {modda_nomlari(x.salon).get(x.modda, x.modda)} — {som(x.summa)}{' (kassadan)' if x.tolov_id else ''}{izoh}.":
+        "🧾 {x.kiritgan.ism if x.kiritgan_id else 'Xodim'} внес(ла) расход: {modda_nomlari(x.salon).get(x.modda, x.modda)} — {som(x.summa)}{' (kassadan)' if x.tolov_id else ''}{izoh}.",
+    ' (kassadan)':
+        ' (из кассы)',
     'Xarajatni faqat rahbar tasdiqlaydi.':
         'Расход подтверждает только руководитель.',
     'Qaror allaqachon qabul qilingan.':
@@ -61,6 +65,10 @@ RU = {
         'расход #{eski.id}',
     'komissiya 0':
         'комиссия 0',
+    'Bank komissiyasi ({usul}), {yil}-{oy:02d}':
+        'Банковская комиссия ({usul}), {yil}-{oy:02d}',
     "ko'chirma {kochirma_summa}, komissiya {komissiya}":
         'выписка {kochirma_summa}, комиссия {komissiya}',
+    "🧾 {x.kiritgan.ism if x.kiritgan_id else 'Xodim'} xarajat kiritdi: {modda_nomlari(x.salon).get(x.modda, x.modda)} — {som(x.summa)}{' (kassadan)' if x.tolov_id else ''}{f' · «{x.izoh}»' if x.izoh else ''}.":
+        "🧾 {x.kiritgan.ism if x.kiritgan_id else 'Xodim'} внес(ла) расход: {modda_nomlari(x.salon).get(x.modda, x.modda)} — {som(x.summa)}{' (kassadan)' if x.tolov_id else ''}{f' · «{x.izoh}»' if x.izoh else ''}.",
 }

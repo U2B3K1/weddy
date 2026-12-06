@@ -114,20 +114,22 @@ def sanoq_yakunlash(*, salon, xodim, sanoq, izoh=''):
     sanoq.save()
 
     from apps.notify.services import rahbarlarga
-    matn = (f"Libos sanog'i{' · ' + sanoq.filial.nomi if sanoq.filial_id else ''}, sanadi: {xodim.ism}.\n"
-            f"Salonda bo'lishi kerak: {sanoq.kutilgan}, joyida: {sanoq.topilgan}.")
+    # har qator bitta f-satr — ruscha rahbarga navbatda qatorma-qator o'giriladi (notify/til.py)
+    qatorlar = [f"Libos sanog'i{' · ' + sanoq.filial.nomi if sanoq.filial_id else ''}, sanadi: {xodim.ism}.",
+                f"Salonda bo'lishi kerak: {sanoq.kutilgan}, joyida: {sanoq.topilgan}."]
     if yoq:
-        matn += f"\n❗ Yo'q ({len(yoq)}): " + ', '.join(f'{q.belgi} {q.nomi}' for q in yoq[:20])
-        if len(yoq) > 20:
-            matn += f' va yana {len(yoq) - 20} ta'
+        nomlar = ', '.join(f'{q.belgi} {q.nomi}' for q in yoq[:20])
+        qatorlar.append(f"❗ Yo'q ({len(yoq)}): {nomlar} va yana {len(yoq) - 20} ta" if len(yoq) > 20
+                        else f"❗ Yo'q ({len(yoq)}): {nomlar}")
     if ortiqcha:
-        matn += (f"\nMijozda bo'lishi kerak edi, lekin javonda ({len(ortiqcha)}): "
-                 + ', '.join(q.belgi for q in ortiqcha[:20]) + ' — qaytarilgani tizimga kiritilmagan.')
+        belgilar = ', '.join(q.belgi for q in ortiqcha[:20])
+        qatorlar.append(f"Mijozda bo'lishi kerak edi, lekin javonda ({len(ortiqcha)}): {belgilar}"
+                        " — qaytarilgani tizimga kiritilmagan.")
     if not yoq and not ortiqcha:
-        matn += '\nHammasi joyida.'
+        qatorlar.append('Hammasi joyida.')
     if sanoq.izoh:
-        matn += f'\nIzoh: {sanoq.izoh}'
-    rahbarlarga(salon, 'libos_sanogi', matn)
+        qatorlar.append(f'Izoh: {sanoq.izoh}')
+    rahbarlarga(salon, 'libos_sanogi', '\n'.join(qatorlar))
     return sanoq
 
 

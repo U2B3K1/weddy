@@ -89,12 +89,13 @@ def tolov_qabul(salon_id, oylar, kim, tolov_id=None, summa=None, manba=ObunaTolo
     s.obunani_yangila()
     from apps.notify.services import som
     # Rahbarga to'lov cheki: pul qabul qilingani, qaysi davr uchun va obuna qachongacha
-    _rahbarlarga(s, f"🧾 To'lov cheki № {t.id}\n"
-                 f"✅ {s.nomi}: obuna {t.yangi_obuna:%d.%m.%Y} gacha uzaytirildi ({oylar} oy"
-                 + (f', {som(summa)}' if summa else '') + ').\n'
-                 f"Qabul qilindi: {timezone.localtime(t.qaror_vaqt):%d.%m.%Y %H:%M}"
-                 + (f"\nOldingi muddat: {t.eski_obuna:%d.%m.%Y}" if t.eski_obuna else ''),
-                 f'obuna-tolov:{t.id}:qabul')
+    # qatorlar alohida f-satr — ruscha rahbarga navbatda qatorma-qator o'giriladi (notify/til.py)
+    davr = f'{oylar} oy, {som(summa)}' if summa else f'{oylar} oy'
+    qatorlar = [f"🧾 To'lov cheki № {t.id}", f"✅ {s.nomi}: obuna {t.yangi_obuna:%d.%m.%Y} gacha uzaytirildi ({davr}).",
+                f"Qabul qilindi: {timezone.localtime(t.qaror_vaqt):%d.%m.%Y %H:%M}"]
+    if t.eski_obuna:
+        qatorlar.append(f"Oldingi muddat: {t.eski_obuna:%d.%m.%Y}")
+    _rahbarlarga(s, '\n'.join(qatorlar), f'obuna-tolov:{t.id}:qabul')
     return t
 
 
@@ -132,8 +133,9 @@ def tolov_bekor(tolov_id, kim):
     s.save(update_fields=['obuna_tugaydi'])
     s.obunani_yangila()
     muddat = s.obuna_muddati()
-    _rahbarlarga(s, f"⚠️ {s.nomi}: obuna to'lovi bekor qilindi (xato kiritilgan edi). "
-                 + (f"Muddat: {muddat:%d.%m.%Y}." if muddat else ''), f'obuna-tolov:{t.id}:bekor')
+    _rahbarlarga(s, f"⚠️ {s.nomi}: obuna to'lovi bekor qilindi (xato kiritilgan edi). Muddat: {muddat:%d.%m.%Y}."
+                 if muddat else f"⚠️ {s.nomi}: obuna to'lovi bekor qilindi (xato kiritilgan edi).",
+                 f'obuna-tolov:{t.id}:bekor')
     return t
 
 

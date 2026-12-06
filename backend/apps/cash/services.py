@@ -265,8 +265,8 @@ def otkazma_tasdiqlash(*, salon, rahbar, tolov, keldi):
     t.save(update_fields=['tasdiq', 'tasdiqlagan', 'tasdiq_vaqti'])
     if keldi:  # sotuvchi mijozni kuzatib qo'yishi mumkin; mijozga kvitansiya endi boradi
         from apps.notify.services import som, xabar_yoz
-        xabar_yoz(t.xodim, 'otkazma_keldi', f"✅ {t.get_usul_display()} {som(t.summa)}"
-                  f"{f' (zakaz #{t.zakaz.raqam})' if t.zakaz_id else ''} rahbar hisobiga keldi.")
+        zakazi = f' (zakaz #{t.zakaz.raqam})' if t.zakaz_id else ''  # ichma-ich f-satr andozaga tushmaydi
+        xabar_yoz(t.xodim, 'otkazma_keldi', f"✅ {t.get_usul_display()} {som(t.summa)}{zakazi} rahbar hisobiga keldi.")
         from apps.notify.sms import kvitansiya_yoz
         kvitansiya_yoz(t)
     if not keldi:
@@ -290,8 +290,9 @@ def otkazma_tasdiqlash(*, salon, rahbar, tolov, keldi):
             _log(z, rahbar, 'otkazma_kelmadi', f"{t.get_tur_display()} {t.get_usul_display()} {t.summa}",
                  f"qoldiq {z.jami - tolangan_summa(z)}", f"qabul qilgan: {t.xodim.ism}")
         from apps.notify.services import som, xabar_yoz
+        zakazi = f' (zakaz #{z.raqam})' if z else ''  # ichma-ich f-satr andozaga tushmaydi
         xabar_yoz(t.xodim, 'otkazma_kelmadi',
-                  f"❗ {t.get_usul_display()} {som(t.summa)}{f' (zakaz #{z.raqam})' if z else ''} rahbar hisobiga kelmadi. "
+                  f"❗ {t.get_usul_display()} {som(t.summa)}{zakazi} rahbar hisobiga kelmadi. "
                   f"To'lov hisobdan chiqarildi — mijoz bilan bog'laning.")
     return t
 
@@ -456,8 +457,12 @@ def _topshirish_xabari(t):
     """Qabul qiluvchiga Telegramda tugmali xabar (ulanmagan bo'lsa ilovada «Qabul qilish» tugmasi bor)."""
     from apps.notify.services import som, xabar_yoz
     joy = f' · {t.smena.filial.nomi}' if t.smena.filial_id else ''
-    matn = (f"💵 {t.kimdan.ism} sizga {som(t.summa)} naqd topshirdi{' (inkassatsiya)' if t.rahbarga else ''}{joy}.\n"
-            f"Sanab, tasdiqlang." + (f'\nIzoh: {t.izoh}' if t.izoh else ''))
+    # qatorlar alohida — ruscha xodimga navbatda qatorma-qator o'giriladi (notify/til.py)
+    qatorlar = [f"💵 {t.kimdan.ism} sizga {som(t.summa)} naqd topshirdi{' (inkassatsiya)' if t.rahbarga else ''}{joy}.",
+                "Sanab, tasdiqlang."]
+    if t.izoh:
+        qatorlar.append(f'Izoh: {t.izoh}')
+    matn = '\n'.join(qatorlar)
     tugmalar = [[{'text': f'✅ {som(t.summa)} qabul qildim', 'callback_data': f'kt:{t.id}:q'},
                  {'text': '✏️ Boshqa summa', 'callback_data': f'kt:{t.id}:b'}]]
     xabar_yoz(t.kimga, 'kassa_topshirish', matn, tugmalar)

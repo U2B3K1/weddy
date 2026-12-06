@@ -39,12 +39,30 @@ RU = {
         'отдал(а) больше наличных, чем записано в кассе — возможно, в кассу добавлены деньги, не записанные в системе',
     '{xodim.ism} hisobi minusga tushdi ({som(qoldiq)}): {sabab}. Kassa → smena hisoboti.':
         'Счёт сотрудника {xodim.ism} ушёл в минус ({som(qoldiq)}): {sabab}. Касса → отчёт смены.',
+    ' · zakaz #{tolov.zakaz.raqam} ({tolov.zakaz.mijoz.fio or tolov.zakaz.mijoz.telefon})':
+        ' · заказ #{tolov.zakaz.raqam} ({tolov.zakaz.mijoz.fio or tolov.zakaz.mijoz.telefon})',
+    '💳 {tolov.get_usul_display()}: {som(tolov.summa)}{z}\n{tolov.get_tur_display()}, qabul qildi: {tolov.xodim.ism}.\nHisobingizga tushdimi? Bank SMS ini tekshirib tasdiqlang.':
+        '💳 {tolov.get_usul_display()}: {som(tolov.summa)}{z}\n{tolov.get_tur_display()}, принял(а): {tolov.xodim.ism}.\nПоступило на ваш счёт? Проверьте SMS банка и подтвердите.',
+    '✅ Keldi':
+        '✅ Поступило',
+    '❌ Kelmadi':
+        '❌ Не поступило',
+    "🧾 Chekni ko'rish":
+        '🧾 Посмотреть чек',
     "O'tkazmani faqat rahbar tasdiqlaydi.":
         'Перевод подтверждает только руководитель.',
     "Bu to'lov allaqachon tasdiqlangan.":
         'Этот платёж уже подтверждён.',
     "Bu to'lov tasdiq talab qilmaydi.":
         'Этот платёж не требует подтверждения.',
+    ' (zakaz #{t.zakaz.raqam})':
+        ' (заказ #{t.zakaz.raqam})',
+    '✅ {t.get_usul_display()} {som(t.summa)}{zakazi} rahbar hisobiga keldi.':
+        '✅ {t.get_usul_display()} {som(t.summa)}{zakazi} поступило на счёт руководителя.',
+    ' (zakaz #{z.raqam})':
+        ' (заказ #{z.raqam})',
+    "❗ {t.get_usul_display()} {som(t.summa)}{zakazi} rahbar hisobiga kelmadi. To'lov hisobdan chiqarildi — mijoz bilan bog'laning.":
+        '❗ {t.get_usul_display()} {som(t.summa)}{zakazi} не поступило на счёт руководителя. Оплата списана с учёта — свяжитесь с клиентом.',
     "To'lovni faqat rahbar tuzatadi.":
         'Платёж исправляет только руководитель.',
     'Tuzatish sababini yozing.':
@@ -61,10 +79,28 @@ RU = {
         'Неверный способ оплаты.',
     "Hech narsa o'zgarmadi.":
         'Ничего не изменилось.',
+    "✏️ Zakaz #{zakaz.raqam} to'lovingizni rahbar tuzatdi: {eski} → {yangi}. Sabab: {sabab.strip()}":
+        '✏️ Руководитель исправил вашу оплату по заказу #{zakaz.raqam}: {eski} → {yangi}. Причина: {sabab.strip()}',
+    'Xarajat · {nomlar.get(x.modda, x.modda)}':
+        'Расход · {nomlar.get(x.modda, x.modda)}',
+    'Topshirildi · {tp.kimga.ism}ga':
+        'Передано · {tp.kimga.ism}',
     "Avval {t.kimdan.ism} topshirgan pulni ({t.summa:,} so'm) qabul qiling.":
         'Сначала примите деньги, сданные {t.kimdan.ism} ({t.summa:,} сум).',
     'Pulni smenadagi xodimga yoki rahbarga topshirish mumkin.':
         'Деньги можно сдать сотруднику в смене или руководителю.',
+    "💵 {t.kimdan.ism} sizga {som(t.summa)} naqd topshirdi{' (inkassatsiya)' if t.rahbarga else ''}{joy}.":
+        "💵 {t.kimdan.ism} передал(а) вам {som(t.summa)} наличными{' (inkassatsiya)' if t.rahbarga else ''}{joy}.",
+    ' (inkassatsiya)':
+        ' (инкассация)',
+    'Sanab, tasdiqlang.':
+        'Пересчитайте и подтвердите.',
+    'Izoh: {t.izoh}':
+        'Комментарий: {t.izoh}',
+    '✅ {som(t.summa)} qabul qildim':
+        '✅ Принял(а) {som(t.summa)}',
+    '✏️ Boshqa summa':
+        '✏️ Другая сумма',
     "Rahbar kassadan o'zi oldi":
         'Руководитель сам забрал из кассы',
     '{kimga.ism}ga topshirildi':
@@ -87,6 +123,10 @@ RU = {
         'Снимите отчёт терминала (чек закрытия дня) и введите сумму из него.',
     'Terminal hisoboti tizimdagidan farq qiladi: izoh majburiy.':
         'Отчёт терминала отличается от системы: комментарий обязателен.',
+    "Kassa farqi: {som(farq)}{' · ' + smena.filial.nomi if smena.filial_id else ''}\nSmena {smena.sana:%d.%m.%Y}, yopdi: {xodim.ism}.\nHisobda {som(hisobdagi)}, sanaldi {som(fakt_qoldiq)}.\nIzoh: {izoh}":
+        "Разница в кассе: {som(farq)}{' · ' + smena.filial.nomi if smena.filial_id else ''}\nСмена {smena.sana:%d.%m.%Y}, закрыл(а): {xodim.ism}.\nПо учёту {som(hisobdagi)}, пересчитано {som(fakt_qoldiq)}.\nКомментарий: {izoh}",
+    "Terminal hisoboti farqi: {som(t_farq)}{' · ' + smena.filial.nomi if smena.filial_id else ''}\nSmena {smena.sana:%d.%m.%Y}, yopdi: {xodim.ism}.\nTizimda terminal orqali {som(t_tizim)}, terminal hisobotida {som(terminal)}.\nIzoh: {izoh}":
+        "Разница с отчётом терминала: {som(t_farq)}{' · ' + smena.filial.nomi if smena.filial_id else ''}\nСмена {smena.sana:%d.%m.%Y}, закрыл(а): {xodim.ism}.\nВ системе через терминал {som(t_tizim)}, в отчёте терминала {som(terminal)}.\nКомментарий: {izoh}",
     "Hisobingizda buncha naqd yo'q.":
         'На вашем счёте нет столько наличных.',
     '{kimga.ism} boshqa kassaning smenasida — avval u yerdan chiqsin.':
@@ -97,6 +137,12 @@ RU = {
         'Уже принято.',
     "Summa manfiy bo'lishi mumkin emas.":
         'Сумма не может быть отрицательной.',
+    '✅ {xodim.ism} siz topshirgan {som(qabul)} ni qabul qildi ({timezone.localtime(t.qabul_vaqti):%d.%m %H:%M}).':
+        '✅ {xodim.ism} принял(а) переданные вами {som(qabul)} ({timezone.localtime(t.qabul_vaqti):%d.%m %H:%M}).',
     'Topshirishda kelishmovchilik: {t.kimdan.ism} {som(t.summa)} topshirdim dedi, {xodim.ism} {som(qabul)} sanab qabul qildi (farq {som(qabul - t.summa)}).':
         'Расхождение при сдаче: {t.kimdan.ism} сообщил(а), что сдал(а) {som(t.summa)}, {xodim.ism} насчитал(а) и принял(а) {som(qabul)} (разница {som(qabul - t.summa)}).',
+    "✅ {t.get_usul_display()} {som(t.summa)}{f' (zakaz #{t.zakaz.raqam})' if t.zakaz_id else ''} rahbar hisobiga keldi.":
+        "✅ {t.get_usul_display()} {som(t.summa)}{f' (zakaz #{t.zakaz.raqam})' if t.zakaz_id else ''} поступило на счёт руководителя.",
+    "❗ {t.get_usul_display()} {som(t.summa)}{f' (zakaz #{z.raqam})' if z else ''} rahbar hisobiga kelmadi. To'lov hisobdan chiqarildi — mijoz bilan bog'laning.":
+        "❗ {t.get_usul_display()} {som(t.summa)}{f' (zakaz #{z.raqam})' if z else ''} не поступило на счёт руководителя. Оплата списана с учёта — свяжитесь с клиентом.",
 }

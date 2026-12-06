@@ -43,8 +43,10 @@ def haftalik_matn(salon, bugun=None):
     oldingi = _tushum(salon, dan - timedelta(days=7), dan - timedelta(days=1))
     if oldingi:
         farq = round((tushum - oldingi) * 100 / oldingi)
-        solishtirish = f"oldingi haftadan {abs(farq)}% {'ko‘p' if farq > 0 else 'kam'}" if farq else 'oldingi hafta bilan teng'
-        solishtirish = solishtirish.replace('‘', "'") + f' ({som(oldingi)})'
+        # butun bo'lak bitta f-satr — ruscha rahbarga andoza bilan o'giriladi (notify/til.py)
+        yonalish = "ko'p" if farq > 0 else 'kam'
+        solishtirish = (f'oldingi haftadan {abs(farq)}% {yonalish} ({som(oldingi)})' if farq
+                        else f'oldingi hafta bilan teng ({som(oldingi)})')
     else:
         solishtirish = "oldingi haftada tushum bo'lmagan"
     zakazlar = Zakaz.objects.filter(salon=salon).exclude(holat=Zakaz.Holat.BEKOR)
@@ -68,7 +70,7 @@ def haftalik_matn(salon, bugun=None):
     if bosh_soni:
         nomlar = ', '.join(f'{b.nomi} ({b.artikul})' for b in bosh[:BOSH_ROYXAT])
         qatorlar += ['', f"{BOSH_KUN} kundan beri zakazsiz: {bosh_soni} ta libos",
-                     nomlar + (f' va yana {bosh_soni - BOSH_ROYXAT} ta' if bosh_soni > BOSH_ROYXAT else '')]
+                     f'{nomlar} va yana {bosh_soni - BOSH_ROYXAT} ta' if bosh_soni > BOSH_ROYXAT else nomlar]
     return '\n'.join(qatorlar)
 
 

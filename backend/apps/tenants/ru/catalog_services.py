@@ -13,6 +13,8 @@ RU = {
         'платье {libos.artikul}',
     '{libos.nomi}, narx {ijara_narxi}, holat {libos.holat}':
         '{libos.nomi}, цена {ijara_narxi}, состояние {libos.holat}',
+    "{xodim.ism} yangi libos qo'shdi: {libos.artikul} {libos.nomi}.\nNarx va tannarxni kiritib tasdiqlang.":
+        '{xodim.ism} добавил(а) новое платье: {libos.artikul} {libos.nomi}.\nУкажите цену и себестоимость и подтвердите.',
     "«Gacha» raqami «Dan» raqamidan kichik bo'lmasin.":
         'Номер «До» не должен быть меньше номера «От».',
     "Bir safarda ko'pi bilan {OMMAVIY_MAKS} ta libos qo'shiladi (siz {gacha - dan + 1} ta kiritdingiz).":
@@ -29,6 +31,8 @@ RU = {
         '{yangi[0]}–{yangi[-1]}, {kategoriya.nomi}, цена {ijara_narxi}, состояние {holat}',
     ', {len(otkazildi)} tasi avval bor edi':
         ', {len(otkazildi)} из них уже были',
+    "{xodim.ism} {len(yangi)} ta libos qo'shdi: {yangi[0]}–{yangi[-1]} ({kategoriya.nomi}).\nNarx va tannarxni kiritib tasdiqlang.":
+        '{xodim.ism} добавил(а) платьев: {len(yangi)} — {yangi[0]}–{yangi[-1]} ({kategoriya.nomi}).\nУкажите цену и себестоимость и подтвердите.',
     'Libosni faqat rahbar tasdiqlaydi.':
         'Платье подтверждает только руководитель.',
     'Libos tasdiq kutmayapti.':
@@ -71,6 +75,8 @@ RU = {
         'аксессуар {kod}',
     '{a.nomi}, {soni} dona, narx {ijara_narxi}, holat {a.holat}':
         '{a.nomi}, {soni} шт., цена {ijara_narxi}, состояние {a.holat}',
+    "{xodim.ism} yangi aksessuar qo'shdi: {a.kod} {a.nomi} ({soni} dona).\nNarx va tannarxni kiritib tasdiqlang.":
+        '{xodim.ism} добавил(а) новый аксессуар: {a.kod} {a.nomi} ({soni} шт.).\nУкажите цену и себестоимость и подтвердите.',
     "Dona soni 1 dan 200 gacha bo'lishi kerak.":
         'Количество единиц должно быть от 1 до 200.',
     'Aksessuarni faqat rahbar tasdiqlaydi.':

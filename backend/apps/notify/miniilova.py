@@ -18,7 +18,7 @@ from rest_framework.response import Response
 from apps.tenants.models import Xodim, platforma_sozlama
 from apps.tenants.views import OchiqView
 
-from . import agent, bot_menyu, telegram
+from . import agent, bot_menyu, telegram, til
 from .models import BilimMaqola
 from .services import som
 
@@ -78,15 +78,40 @@ def _tolov(x):
     return d
 
 
-def xodim_holati(x):
-    """Bitta salon uchun ilova ko'radigan hamma narsa (ilova_malumot.py)."""
+def _tilda(d, t):
+    """Ilova ma'lumotidagi server matnlari `t` tilida (docs/TIL_TZ.md, 5-bosqich). Faqat nomlangan maydonlar o'giriladi:
+    kalitlar bir harfli va bir xil harf turli ekranda boshqa narsa (kod qiymatlari, salon nomi, ega kiritgan to'lov
+    matni) — ularga tegilmaydi."""
+    if t != 'ru' or not d:
+        return d
+    d = dict(d)
+    if 'g' in d:  # sozlama: xabar guruhlari va muhim toifalar nomlari
+        d['g'] = [[k, til.matn(nom, t), *qolgan] for k, nom, *qolgan in d['g']]
+        d['m'] = [[k, til.matn(nom, t), *qolgan] for k, nom, *qolgan in d['m']]
+    if 'u' in d:  # bugun: naqdsiz to'lov usullari nomlari
+        d['u'] = [[til.matn(nom, t), summa] for nom, summa in d['u']]
+    if 'o' in d and 'k' in d:  # to'lov: obuna holati, tarif va oxirgi to'lov qatorlari
+        d.update({k: til.matn(d[k], t) for k in ('o', 'n', 'l')})
+    return d
+
+
+def xodim_holati(x, t='uz'):
+    """Bitta salon uchun ilova ko'radigan hamma narsa (ilova_malumot.py), `t` tilida."""
     from .ilova_malumot import bugun_malumot, sozlama_malumot
     rahbar = x.rol == R
     return {'id': x.id, 'ism': x.ism, 'rol': x.rol, 'salon': x.salon.nomi, 'salon_id': x.salon_id,
-            'bugun': bugun_malumot(x.salon, x.id) if rahbar else None,
-            'kun': None if rahbar else bot_menyu.bugun_matni(x),  # sotuvchi/kassir: bugungi ishlar matni
-            'sozlama': sozlama_malumot(x),
-            'tolov': _tolov(x) if rahbar else None}
+            'bugun': _tilda(bugun_malumot(x.salon, x.id), t) if rahbar else None,
+            'kun': None if rahbar else til.matn(bot_menyu.bugun_matni(x), t),  # sotuvchi/kassir: bugungi ishlar matni
+            'sozlama': _tilda(sozlama_malumot(x), t),
+            'tolov': _tilda(_tolov(x), t) if rahbar else None}
+
+
+def _javob(data, t):
+    """Javobdagi xabar (`javob`, `detail`) — foydalanuvchi tilida; renderer qayta o'girmaydi (`til_tayyor`)."""
+    holat = data.pop('_status', 200)
+    r = Response({k: til.matn(v, t) if k in ('javob', 'detail') else v for k, v in data.items()}, status=holat)
+    r.til_tayyor = True
+    return r
 
 
 class TgHolatView(OchiqView):
@@ -94,8 +119,9 @@ class TgHolatView(OchiqView):
     def get(self, request):
         uid = foydalanuvchi(request)
         ega = bot_menyu.egami(uid)
-        return Response({'xodimlar': [xodim_holati(x) for x in bot_menyu.xodimlar(uid)],
-                         'ega': ega, 'platforma': platforma_holati() if ega else None})
+        t = til.chat_tili(uid)  # ilova tili — botdagi bilan bir xil (xodim profilidagi til; ega — o'zbekcha)
+        return _javob({'til': t, 'xodimlar': [xodim_holati(x, t) for x in bot_menyu.xodimlar(uid)],
+                       'ega': ega, 'platforma': platforma_holati() if ega else None}, t)
 
 
 class TgSozlamaView(OchiqView):
@@ -111,7 +137,8 @@ class TgSozlamaView(OchiqView):
             raise PermissionDenied(javob)
         x.refresh_from_db()
         from .ilova_malumot import sozlama_malumot
-        return Response({'javob': javob, 'sozlama': sozlama_malumot(x)})
+        t = til.chat_tili(uid)
+        return _javob({'javob': javob, 'sozlama': _tilda(sozlama_malumot(x), t)}, t)
 
 
 class TgTolovView(OchiqView):
@@ -124,9 +151,10 @@ class TgTolovView(OchiqView):
         if request.data.get('amal') != 'chek':  # «To'ladim (cheksiz)» olib tashlangan — to'lov faqat chek bilan
             raise PermissionDenied("Noma'lum amal.")
         ((matn, belgi),) = bot_menyu.chek_tugma(uid, f'tc:{x.id}')
+        t = til.chat_tili(uid)
         if not _chatga(uid, matn, belgi):
-            return Response({'detail': "Bot xabar yubora olmadi. Birozdan keyin qayta urinib ko'ring."}, status=503)
-        return Response({'javob': "Chatga qayting: bot chek rasmini so'radi."})
+            return _javob({'detail': "Bot xabar yubora olmadi. Birozdan keyin qayta urinib ko'ring.", '_status': 503}, t)
+        return _javob({'javob': "Chatga qayting: bot chek rasmini so'radi."}, t)
 
 
 class TgYordamView(OchiqView):
@@ -140,17 +168,20 @@ class TgYordamView(OchiqView):
         xid = request.data.get('xodim')
         x = _xodim(uid, xid) if xid else None
         ((matn, _),) = yordam.boshlash(uid, x)
+        t = til.chat_tili(uid)
         if matn not in (yordam.SAVOL_MATNI, yordam.SAVOL_MATNI_BOT):  # ega manzili yo'q va h.k.
-            return Response({'detail': matn}, status=503)
+            return _javob({'detail': matn, '_status': 503}, t)
         if not _chatga(uid, matn):
             yordam.tugat(uid)
-            return Response({'detail': "Bot xabar yubora olmadi. Birozdan keyin qayta urinib ko'ring."}, status=503)
-        return Response({'javob': "Chatga qayting va savolingizni yozing."})
+            return _javob({'detail': "Bot xabar yubora olmadi. Birozdan keyin qayta urinib ko'ring.", '_status': 503}, t)
+        return _javob({'javob': "Chatga qayting va savolingizni yozing."}, t)
 
 
 def _chatga(uid, matn, belgi=None):
+    """Ilovadan turib chatga xabar (chek so'rovi, qo'llab-quvvatlash kirishi) — botdagidek odamning tilida."""
     try:
-        telegram.api('sendMessage', chat_id=uid, text=matn, **({'reply_markup': belgi} if belgi else {}))
+        with til.suhbatda(uid):
+            telegram.api('sendMessage', chat_id=uid, text=matn, **({'reply_markup': belgi} if belgi else {}))
         return True
     except telegram.TelegramXatosi:
         return False

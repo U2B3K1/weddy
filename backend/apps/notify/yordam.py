@@ -26,7 +26,7 @@ from django.utils import timezone
 
 from apps.tenants.models import Salon, Xodim, platforma_sozlama
 
-from . import telegram
+from . import telegram, til
 from .models import Murojaat, YordamMavzu, YordamRejimi
 
 REJIM_MUDDATI = timedelta(minutes=30)
@@ -368,13 +368,15 @@ def _foydalanuvchiga(chat_id, javob_id, manba_chat, m, tur, kw):
     javob = {'chat_id': chat_id, **kw}
     if javob_id:
         javob['reply_parameters'] = {'message_id': javob_id, 'allow_sending_without_reply': True}
+    # sarlavha — foydalanuvchining tilida (eganing o'z matni o'girilmaydi; bot ega bilan suhbatda — o'zi o'girmaydi)
+    sarlavha = til.matn(JAVOB_SARLAVHASI, til.chat_tili(chat_id))
     try:
         if tur == 'matn':
-            telegram.api('sendMessage', text=f"{JAVOB_SARLAVHASI}:\n\n{m['text']}"[:4096], **javob)
+            telegram.api('sendMessage', text=f"{sarlavha}:\n\n{m['text']}"[:4096], **javob)
         elif tur in IZOHLI_TURLAR:
             izoh = (m.get('caption') or '').strip()
             telegram.api('copyMessage', from_chat_id=manba_chat, message_id=m['message_id'],
-                         caption=(JAVOB_SARLAVHASI + (f"\n\n{izoh}" if izoh else ''))[:1024], **javob)
+                         caption=(sarlavha + (f"\n\n{izoh}" if izoh else ''))[:1024], **javob)
         else:
             telegram.api('copyMessage', from_chat_id=manba_chat, message_id=m['message_id'], **javob)
     except telegram.TelegramXatosi as e:

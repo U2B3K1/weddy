@@ -52,9 +52,10 @@ def xarajat_kiritish(*, salon, xodim, modda, summa, sana=None, usul='naqd', izoh
 def xarajat_xabar_matni(x):
     from apps.notify.services import som
     from .moddalar import modda_nomlari
+    izoh = f' · «{x.izoh}»' if x.izoh else ''  # ichma-ich f-satr andozaga tushmaydi (ruscha rahbarga o'giriladi)
     return (f"🧾 {x.kiritgan.ism if x.kiritgan_id else 'Xodim'} xarajat kiritdi: "
             f"{modda_nomlari(x.salon).get(x.modda, x.modda)} — {som(x.summa)}"
-            f"{' (kassadan)' if x.tolov_id else ''}{f' · «{x.izoh}»' if x.izoh else ''}.")
+            f"{' (kassadan)' if x.tolov_id else ''}{izoh}.")
 
 
 def xarajat_tugmalari(x):

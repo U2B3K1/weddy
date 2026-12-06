@@ -82,8 +82,11 @@ def _qaytmagan_liboslar(hozir):
             continue
         kun = (bugun - z.qaytarish).days
         liboslar = ', '.join(f'{p.libos.artikul} {p.libos.nomi}' for p in z.pozitsiyalar.all())
-        matn = (f"⏰ Zakaz #{z.raqam} · {z.mijoz.fio or 'mijoz'} ({z.mijoz.telefon}): {liboslar} "
-                f"{'bugun qaytarilishi kerak edi' if not kun else f'{kun} kun kechikmoqda'}, lekin «Qaytarildi» deb qabul qilinmagan.\n"
+        # ichma-ich f-satr andozaga tushmaydi — holat alohida (ruscha xodimga navbatda o'giriladi, notify/til.py)
+        holat = f'{kun} kun kechikmoqda' if kun else 'bugun qaytarilishi kerak edi'
+        # « — » — libos nomi va holat orasida aniq chegara (ikkalasi qiymat: bo'shliq bilan andoza ularni ajrata olmaydi)
+        matn = (f"⏰ Zakaz #{z.raqam} · {z.mijoz.fio or 'mijoz'} ({z.mijoz.telefon}): {liboslar} — "
+                f"{holat}, lekin «Qaytarildi» deb qabul qilinmagan.\n"
                 f"Libos qaytgan bo'lsa — tizimda qabul qiling; qaytmagan bo'lsa — mijoz bilan bog'laning.")
         kalit = f'qaytmadi:{z.id}:{bugun}'
         if z.sotuvchi and z.sotuvchi.faol and z.sotuvchi.rol != Xodim.Rol.RAHBAR:
