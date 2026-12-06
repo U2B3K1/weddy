@@ -40,18 +40,19 @@
 @keyframes rk-tv-chapdan { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 
 .rk-tv-fon {
-  position: absolute; inset: -3%; width: 106%; height: 106%; object-fit: cover; display: block; opacity: .6;
+  position: absolute; inset: -3%; width: 106%; height: 106%; object-fit: cover; display: block; opacity: .5;
   /* «A'zo bo'lish» sahnasidagi iliq tilla-sepiya tus (egasi: «shu slayddagi kabi effekt kerak», 2026-12-06) — to'q ko'k
      fon to'q jigarrangga, sim-karkas chiziqlar brend tillasiga o'tadi; pardalar ham to'q jigarrang (16, 12, 5) */
   /* xiraroq (egasi «fikring» rasmi, 2026-12-06): fon kelin bilan bir xil yorqinlikda edi — ko'z kelinni topmasdi, mayda yozuvlar
-     o'qilmasdi. Endi fondagi eng yorug' chiziqlar ~ rgb(150,115,78) — tilla, lekin kelindan (~240+) ancha xira */
+     o'qilmasdi. Endi fondagi eng yorug' chiziqlar ~ rgb(128,98,67) (egasi: «fon qismini ozroq qorong'ulashtir» — .6 → .5) —
+     tilla, lekin kelindan (~240+) ancha xira */
   filter: sepia(1) saturate(1.6) hue-rotate(-12deg) brightness(1) contrast(1.1);
   transform: translate3d(calc(var(--mx, 0) * -22px), calc(var(--my, 0) * -14px), 0);
   transition: transform .9s var(--yumshoq);
 }
 /* ochilayotgan kadrning foni biroz kattaroqdan o'z o'lchamiga qaytadi — nur ortidan "o'tirib" keladi */
 .rk-tv-kiruvchi .rk-tv-fon { animation: rk-tv-otir var(--tv-vaqt) var(--tv-egri) both; }
-@keyframes rk-tv-otir { from { scale: 1.08; opacity: .8; } to { scale: 1; opacity: .6; } }
+@keyframes rk-tv-otir { from { scale: 1.08; opacity: .7; } to { scale: 1; opacity: .5; } }
 /* o'ng tomon matn uchun qoraytiriladi, chetlar so'nadi; kelin ortida ham fon chiziqlari xiralashadi */
 .rk-tv-kadr::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
