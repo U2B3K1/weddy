@@ -430,8 +430,9 @@ def tugma_ishla(chat_id, data):
         return boglandim_tugma_ishla(chat_id, int(qismlar[1]), qismlar[2])
     if len(qismlar) == 2 and qismlar[0] == 'ar' and qismlar[1].isdigit():
         return ariza_tugma_ishla(chat_id, int(qismlar[1]))
-    if len(qismlar) == 3 and qismlar[0] == 'ob' and qismlar[1].isdigit() and qismlar[2] in ('1', '3', 'r'):
-        return obuna_tugma_ishla(chat_id, int(qismlar[1]), qismlar[2])
+    if (len(qismlar) in (3, 4) and qismlar[0] == 'ob' and qismlar[1].isdigit() and qismlar[2] in ('1', '3', 'r')
+            and (len(qismlar) == 3 or qismlar[3].isdigit())):
+        return obuna_tugma_ishla(chat_id, int(qismlar[1]), qismlar[2], int(qismlar[3]) if len(qismlar) == 4 else None)
     if len(qismlar) == 2 and qismlar[0] == 'tl' and qismlar[1].isdigit():
         return toladim_tugma_ishla(chat_id, int(qismlar[1]))
     if len(qismlar) != 3 or qismlar[0] != 'ch' or not qismlar[1].isdigit() or qismlar[2] not in ('t', 'r'):
@@ -646,12 +647,15 @@ def obuna_tugmalari(tolov):
     from apps.tenants.obuna import yangi_tarifmi
     tarif = tolov.tarif if yangi_tarifmi(tolov, tolov.salon) else tolov.salon.tarif
     narx = tarif.oylik_narx if tarif else 0
-    return [[{'text': f'✅ {oy} oy' + (f' — {som(narx * oy)}' if narx else ''), 'callback_data': f'ob:{tolov.id}:{oy}'}]
+    # 4-qism — so'ralgan tarif (0 — tarifsiz): rahbar keyin boshqa tarif uchun chek yuborsa, eski tugma boshqa summani yozmasin
+    return [[{'text': f'✅ {oy} oy' + (f' — {som(narx * oy)}' if narx else ''),
+              'callback_data': f'ob:{tolov.id}:{oy}:{tolov.tarif_id or 0}'}]
             for oy in (1, 3)] + [[{'text': '❌ Rad etish', 'callback_data': f'ob:{tolov.id}:r'}]]
 
 
-def obuna_tugma_ishla(chat_id, tolov_id, qaror):
-    """`ob:<id>:<1|3|r>` — platforma egasining to'lov so'rovi bo'yicha qarori."""
+def obuna_tugma_ishla(chat_id, tolov_id, qaror, tarif_id=None):
+    """`ob:<id>:<1|3|r>[:<tarif>]` — platforma egasining to'lov so'rovi bo'yicha qarori. Tarifsiz eski tugmalar
+    faqat so'rovda yangi tarif bo'lmasa ishlaydi (tarif = 0 deb tekshiriladi)."""
     from apps.tenants import obuna
     from apps.tenants.models import ObunaTolovi
     if platforma_sozlama().telegram_chat_id != chat_id:
@@ -663,7 +667,8 @@ def obuna_tugma_ishla(chat_id, tolov_id, qaror):
         if qaror == 'r':
             obuna.tolov_rad(t.id, 'bot')
             return "Rad etildi. Rahbarga xabar berildi."
-        t = obuna.tolov_qabul(t.salon_id, int(qaror), 'bot', tolov_id=t.id, manba=ObunaTolovi.Manba.BOT)
+        t = obuna.tolov_qabul(t.salon_id, int(qaror), 'bot', tolov_id=t.id, manba=ObunaTolovi.Manba.BOT,
+                              tarif_id=tarif_id if tarif_id is not None else 0)
     except obuna.ObunaXatosi as e:
         return str(e)
     return (f"Qabul qilindi: {t.oylar} oy" + (f', {som(t.summa)}' if t.summa else '')

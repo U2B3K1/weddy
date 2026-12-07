@@ -554,8 +554,17 @@ class TolovTests(Base):
         self.assertIn("Yangi tarif uchun to'lov: «Premium-r»", kw['caption'])
         self.assertIn('kun kuyadi', kw['caption'])
         self.assertEqual(kw['reply_markup']['inline_keyboard'][0][0]['text'], "✅ 1 oy — 900 000 so'm")  # yangi tarif narxi
+        eski_tugma = kw['reply_markup']['inline_keyboard'][0][0]['callback_data']
+        self.assertEqual(eski_tugma, f'ob:{tolov.id}:1:{premium.id}')
+        # qo'lda kiritish (salon kartasi) tarif so'roviga jimgina yozilmaydi
+        self.assertIn('Avval shu so', bot_menyu._tolov_tasdiq(self.salon.id, 1)[0][0])
+        from apps.tenants import obuna
+        with self.assertRaisesMessage(obuna.ObunaXatosi, 'Avval shu so'):
+            obuna.tolov_qabul(self.salon.id, 1, 'egasi')
+        # legacy tugma (tarifsiz) va boshqa tarifli tugma — so'rov o'zgargan
+        self.assertIn("So'rov o'zgargan", self.bos(EGA_CHAT, f'ob:{tolov.id}:1'))
         with self.captureOnCommitCallbacks(execute=True):
-            javob = self.bos(EGA_CHAT, f'ob:{tolov.id}:1')
+            javob = self.bos(EGA_CHAT, eski_tugma)
         self.assertIn('Tarif endi «Premium-r»', javob)
         self.salon.refresh_from_db()
         self.assertEqual(self.salon.tarif_id, premium.id)
@@ -600,7 +609,7 @@ class TolovTests(Base):
         self.assertEqual((tolov.holat, tolov.chek_fayl, tolov.xodim_id), ('kutilmoqda', 'CHEK1', self.rahbar.id))
         tugmalar = self.api.call_args[1]['reply_markup']['inline_keyboard']
         self.assertEqual([(t['text'], t['callback_data']) for q in tugmalar for t in q],
-                         [("✅ 1 oy — 300 000 so'm", f'ob:{tolov.id}:1'), ("✅ 3 oy — 900 000 so'm", f'ob:{tolov.id}:3'),
+                         [("✅ 1 oy — 300 000 so'm", f'ob:{tolov.id}:1:0'), ("✅ 3 oy — 900 000 so'm", f'ob:{tolov.id}:3:0'),
                           ('❌ Rad etish', f'ob:{tolov.id}:r')])
         self.assertIn('faqat platforma egasiga', self.bos(RAHBAR_CHAT, f'ob:{tolov.id}:1'))  # rahbar o'zi tasdiqlay olmaydi
         self.api.reset_mock()
@@ -762,7 +771,7 @@ class TolovTests(Base):
         self.bos(EGA_CHAT, 'e:ob_tekshir')
         chat, matn, tugmalar, _ = self.yuborilgan[-1]  # kutayotgan so'rov — o'z tugmalari bilan
         self.assertIn('chek yuborilgan · Rahbar', matn)
-        self.assertEqual(tugmalar[0][0]['callback_data'], f'ob:{kutmoqda.id}:1')
+        self.assertEqual(tugmalar[0][0]['callback_data'], f'ob:{kutmoqda.id}:1:0')
         self.yoz(RAHBAR_CHAT, '💼 Obunalar')  # eski menyu yorlig'i — bo'lim ochilmaydi
         self.assertNotIn('Shu oy:', self.matnlar())
         s = platforma_sozlama()

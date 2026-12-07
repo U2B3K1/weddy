@@ -915,6 +915,13 @@ def _tolov_tasdiq(salon_id, oylar):
     s = Salon.objects.select_related('tarif').filter(id=salon_id).first()
     if not s or oylar not in TOLOV_OYLARI:
         return [("Salon topilmadi.", None)]
+    from apps.tenants.models import ObunaTolovi
+    sorov = ObunaTolovi.objects.filter(salon=s, holat=ObunaTolovi.Holat.KUTILMOQDA).select_related('tarif').first()
+    if sorov and obuna.yangi_tarifmi(sorov, s):  # qo'lda kiritish tarif so'roviga jimgina yozilmaydi (obuna.tolov_qabul)
+        return [(f"💳 {s.nomi}: rahbar «{sorov.tarif.nomi}» tarifiga o'tish uchun chek yuborgan. "
+                 "Avval shu so'rovni qabul qiling yoki rad eting.",
+                 [[{'text': '🧾 Tekshirish kerak', 'callback_data': 'e:ob_tekshir'}],
+                  [{'text': '‹ Ortga', 'callback_data': f'e:s:{s.id}'}]])]
     summa = obuna.standart_summa(s, oylar)
     yangi = obuna.keyingi_muddat(s, oylar)
     summa_matni = som(summa) if summa else "tarifda narx yo'q — keyin panelda kiritasiz"

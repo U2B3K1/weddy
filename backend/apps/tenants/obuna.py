@@ -159,8 +159,9 @@ def tolov_sorovi(salon, xodim=None, chek_fayl='', chek_tur='', izoh='', tarif=No
 
 
 @transaction.atomic
-def tolov_qabul(salon_id, oylar, kim, tolov_id=None, summa=None, manba=ObunaTolovi.Manba.PANEL):
-    """To'lovni qabul qiladi: tarixga yoziladi va obuna `oylar` oyga uzayadi. `tolov_id` — kutayotgan so'rov."""
+def tolov_qabul(salon_id, oylar, kim, tolov_id=None, summa=None, manba=ObunaTolovi.Manba.PANEL, tarif_id=None):
+    """To'lovni qabul qiladi: tarixga yoziladi va obuna `oylar` oyga uzayadi. `tolov_id` — kutayotgan so'rov.
+    `tarif_id` — egasi bosgan tugmadagi so'ralgan tarif (0 — tarifsiz): so'rov keyin o'zgargan bo'lsa qabul qilinmaydi."""
     if not 1 <= oylar <= MAKS_OY:
         raise ObunaXatosi(f"Oy soni 1 dan {MAKS_OY} gacha bo'lishi kerak.")
     s = Salon.objects.select_for_update(of=('self',)).select_related('tarif').filter(id=salon_id).first()
@@ -179,6 +180,13 @@ def tolov_qabul(salon_id, oylar, kim, tolov_id=None, summa=None, manba=ObunaTolo
             raise ObunaXatosi(f"Bu so'rov bo'yicha qaror qabul qilingan: {t.get_holat_display().lower()}.")
     # Yangi tarif uchun to'lov: salon shu tarifga o'tadi, muddat bugundan yangidan (eski tarifning qolgan kunlari kuyadi)
     yangi = t.tarif if yangi_tarifmi(t, s) else None
+    if yangi and tolov_id is None:
+        # Qo'lda kiritilgan to'lov (salon kartasi, panel) rahbarning tarif so'roviga jimgina yozilmasin: tasdiq oynasida
+        # eski tarif summasi va muddati ko'rsatilgan edi — natija boshqacha chiqardi
+        raise ObunaXatosi(f"Rahbar «{yangi.nomi}» tarifiga o'tish uchun chek yuborgan. Avval shu so'rovni "
+                          "«Tekshirish kerak» dan qabul qiling yoki rad eting.")
+    if tarif_id is not None and (t.tarif_id or 0) != tarif_id:
+        raise ObunaXatosi("So'rov o'zgargan: rahbar boshqa tarif uchun yangi chek yubordi. Oxirgi xabardagi tugmani bosing.")
     if yangi and not yangi.faol:
         raise ObunaXatosi(f"So'ralgan «{yangi.nomi}» tarifi yopilgan — so'rovni rad eting yoki tarifni qayta oching.")
     summa = standart_summa(s, oylar, yangi) if summa is None else summa
