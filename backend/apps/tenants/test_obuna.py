@@ -39,6 +39,36 @@ class ObunaBase(TestCase):
         return self.c.get(f'/api/platforma/salonlar/{self.salon.id}/tolovlar/').data
 
 
+class YangiTarifTolovTests(ObunaBase):
+    def test_yangi_tarif_tolovi_muddatni_bugundan_boshlaydi_va_bekor_qilinsa_qaytadi(self):
+        premium = Tarif.objects.create(nomi='Premium-o', oylik_narx=900_000, brending=True)
+        self.assertEqual(obuna.kuyadigan_kun(self.salon), 5)
+        sorov = obuna.tolov_sorovi(self.salon, self.rahbar, 'CHEK', 'photo', tarif=premium)
+        t = obuna.tolov_qabul(self.salon.id, 1, 'egasi', tolov_id=sorov.id)
+        s = Salon.objects.get(id=self.salon.id)
+        self.assertEqual(s.tarif_id, premium.id)
+        self.assertEqual(t.summa, 900_000)                                      # yangi tarif narxi
+        self.assertEqual(t.yangi_obuna, obuna.keyingi_muddat(s, 1, yangidan=True))  # bugundan, eski 5 kun kuyadi
+        self.assertLess(t.yangi_obuna, obuna.keyingi_muddat(self.salon, 1))
+        self.assertEqual((t.tarif_almashdi, t.eski_tarif_id), (True, self.tarif.id))
+        self.assertEqual(self.tarix()[0]['tarif'], 'Premium-o')
+        obuna.tolov_bekor(t.id, 'egasi')
+        s.refresh_from_db()
+        self.assertEqual((s.tarif_id, s.obuna_tugaydi), (self.tarif.id, self.bugun + timedelta(days=5)))
+
+    def test_shu_tarif_uchun_chek_oddiy_uzaytirish(self):
+        sorov = obuna.tolov_sorovi(self.salon, self.rahbar, 'CHEK', 'photo', tarif=self.tarif)
+        t = obuna.tolov_qabul(self.salon.id, 1, 'egasi', tolov_id=sorov.id)
+        self.assertFalse(t.tarif_almashdi)
+        self.assertEqual(t.yangi_obuna, obuna.keyingi_muddat(self.salon, 1))   # eski muddat ustiga
+
+    def test_yopilgan_tarif_sorovi_qabul_qilinmaydi(self):
+        yopiq = Tarif.objects.create(nomi='Yopiq-o', oylik_narx=1, faol=False)
+        sorov = obuna.tolov_sorovi(self.salon, self.rahbar, 'CHEK', 'photo', tarif=yopiq)
+        with self.assertRaisesMessage(obuna.ObunaXatosi, 'yopilgan'):
+            obuna.tolov_qabul(self.salon.id, 1, 'egasi', tolov_id=sorov.id)
+
+
 class XizmatTests(ObunaBase):
     def test_muddat_tugamagan_bolsa_undan_tugagan_bolsa_bugundan(self):
         self.assertEqual(obuna.keyingi_muddat(self.salon, 1, date(2026, 1, 10)), obuna.keyingi_muddat(self.salon, 1))

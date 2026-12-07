@@ -207,6 +207,26 @@ class MiniIlovaTests(TestCase):
         self.assertIn('eskirgan', r.data['javob'])
         self.assertEqual(ObunaTolovi.objects.filter(salon=self.salon, holat=ObunaTolovi.Holat.QABUL).count(), 1)
 
+    def test_ega_tarifni_almashtiradi(self):
+        from apps.tenants.models import Tarif
+        premium = Tarif.objects.create(nomi='Premium-mini', oylik_narx=900_000, brending=True)
+        self.ega_qil()
+        p = self.c.get('/api/tg/').data['platforma']
+        self.assertIn({'id': premium.id, 'nomi': 'Premium-mini', 'narx': 900_000, 'premium': True,
+                       'xodim_limit': 10, 'filial_limit': 1}, p['tariflar'])
+        self.assertIn('filiallar', next(v for v in p['salonlar'] if v['id'] == self.salon.id))
+        r = self.c.post('/api/tg/ega/', {'amal': 'tarif', 'salon': self.salon.id, 'tarif': premium.id}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('«Premium-mini»', r.data['javob'])
+        s = next(v for v in r.data['platforma']['salonlar'] if v['id'] == self.salon.id)
+        self.assertEqual((s['tarif_id'], s['premium']), (premium.id, True))
+        r = self.c.post('/api/tg/ega/', {'amal': 'tarif', 'salon': self.salon.id, 'tarif': premium.id}, format='json')
+        self.assertIn('allaqachon', r.data['javob'])
+        self.assertEqual(self.c.post('/api/tg/ega/', {'amal': 'tarif', 'salon': 'x'}, format='json').status_code, 403)
+        self.kim(RAHBAR)   # rahbar o'z tarifini o'zgartira olmaydi
+        self.assertEqual(self.c.post('/api/tg/ega/', {'amal': 'tarif', 'salon': self.salon.id, 'tarif': premium.id},
+                                     format='json').status_code, 403)
+
     def test_ega_amallari_faqat_egaga(self):
         for uid in (RAHBAR, SOTUVCHI, BEGONA):
             self.kim(uid)

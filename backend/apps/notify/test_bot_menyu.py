@@ -530,6 +530,42 @@ class TolovTests(Base):
         self.assertIn('Faqat rasm yoki PDF', self.chek(RAHBAR_CHAT, sorov, document={'file_id': 'X', 'mime_type': 'application/zip'}))
         self.api.assert_not_called()
 
+    def test_rahbar_yangi_tarif_uchun_chek_yuboradi(self):
+        premium = Tarif.objects.create(nomi='Premium-r', oylik_narx=900_000, brending=True)
+        self.bos(RAHBAR_CHAT, f'tc:{self.rahbar.id}:t')
+        _, matn, tugmalar, _ = self.yuborilgan[-1]
+        self.assertIn("Yangi tarif to'lov bilan ochiladi", matn)
+        self.assertIn(f'tc:{self.rahbar.id}:t:{premium.id}', [t['callback_data'] for q in tugmalar for t in q])
+        self.bos(RAHBAR_CHAT, f'tc:{self.rahbar.id}:t:{premium.id}')
+        _, matn, tugmalar, _ = self.yuborilgan[-1]
+        self.assertIn('kun qoldi', matn)          # qolgan kunlar kuyishi haqida ogohlantirish
+        self.assertIn('kuyadi', matn)
+        self.assertIn('Premium', matn)
+        self.bos(RAHBAR_CHAT, tugmalar[0][0]['callback_data'])
+        _, sorov, _, kw = self.yuborilgan[-1]
+        self.assertIn('Yangi tarif: Premium-r', sorov)
+        self.assertTrue(kw['klaviatura']['force_reply'])
+        self.assertIn('faqat salon rahbariga', self.bos(SOTUVCHI_CHAT, f'tc:{self.rahbar.id}:c:{premium.id}'))
+        javob = self.chek(RAHBAR_CHAT, sorov, photo=[{'file_id': 'CHEKP'}])
+        self.assertIn('«Premium-r» tarifiga o\'tkaziladi', javob)
+        tolov = ObunaTolovi.objects.get()
+        self.assertEqual(tolov.tarif_id, premium.id)
+        kw = self.api.call_args[1]
+        self.assertIn("Yangi tarif uchun to'lov: «Premium-r»", kw['caption'])
+        self.assertIn('kun kuyadi', kw['caption'])
+        self.assertEqual(kw['reply_markup']['inline_keyboard'][0][0]['text'], "✅ 1 oy — 900 000 so'm")  # yangi tarif narxi
+        with self.captureOnCommitCallbacks(execute=True):
+            javob = self.bos(EGA_CHAT, f'ob:{tolov.id}:1')
+        self.assertIn('Tarif endi «Premium-r»', javob)
+        self.salon.refresh_from_db()
+        self.assertEqual(self.salon.tarif_id, premium.id)
+        xabar = Xabar.objects.filter(tur='obuna_tolovi', xodim=self.rahbar).latest('id').matn
+        self.assertIn('tarif — «Premium-r»', xabar)
+        self.assertIn("Dastur ko'rinishi", xabar)
+        # yopilgan tarif nomi bilan chek — qabul qilinmaydi
+        Tarif.objects.filter(id=premium.id).update(faol=False)
+        self.assertIn('topilmadi', self.chek(RAHBAR_CHAT, sorov, photo=[{'file_id': 'X'}]))
+
     def test_chek_faqat_rahbardan_va_faqat_sorovga_javob_bolsa(self):
         sorov = f'{bot_menyu.CHEK_SORAV}.\nSalon: EZAZ'
         rasm = [{'file_id': 'R'}]
@@ -634,7 +670,7 @@ class TolovTests(Base):
         self.assertIn('Rahbar: Rahbar', matn)
         self.assertIn('Tel: +998900000001', matn)
         self.assertEqual([t['callback_data'] for q in tugmalar for t in q],
-                         [f'e:to:{self.salon.id}:{oy}' for oy in (1, 3, 6, 12)] + ['e:sl'])
+                         [f'e:to:{self.salon.id}:{oy}' for oy in (1, 3, 6, 12)] + [f'e:tf:{self.salon.id}', 'e:sl'])
         self.bos(EGA_CHAT, f'e:to:{self.salon.id}:3')
         _, matn, tugmalar, _ = self.yuborilgan[-1]
         self.assertIn("900 000 so'm", matn)
@@ -653,6 +689,52 @@ class TolovTests(Base):
         self.assertEqual(ObunaTolovi.objects.count(), 1)
         self.assertIn('Salon topilmadi', self.bos(EGA_CHAT, 'e:s:999999') or self.matnlar())
         self.assertIn('Salon topilmadi', self.bos(EGA_CHAT, f'e:to:{self.salon.id}:5') or self.matnlar())
+
+    def test_ega_tarifni_almashtiradi_premium(self):
+        oddiy = Tarif.objects.create(nomi='Oddiy-bot', oylik_narx=300_000)
+        premium = Tarif.objects.create(nomi='Premium-bot', oylik_narx=900_000, brending=True)
+        Tarif.objects.create(nomi='Yopiq-bot', oylik_narx=1, faol=False)
+        Salon.objects.filter(id=self.salon.id).update(tarif=oddiy)
+        sid = self.salon.id
+        self.assertIn('faqat platforma egasiga', self.bos(RAHBAR_CHAT, f'e:tf:{sid}'))
+        self.bos(EGA_CHAT, f'e:tf:{sid}')
+        _, matn, tugmalar, _ = self.yuborilgan[-1]
+        self.assertIn("hozirgi tarif — «Oddiy-bot»", matn)
+        yozuvlar = [t['text'] for q in tugmalar for t in q]
+        self.assertIn("✓ Oddiy-bot · 300 000 so'm · 10 xodim", yozuvlar)
+        self.assertIn("Premium-bot · 900 000 so'm · 10 xodim · 👑", yozuvlar)
+        self.assertFalse(any('Yopiq-bot' in y for y in yozuvlar))   # yopilgan tarif taklif qilinmaydi
+        self.bos(EGA_CHAT, f'e:tfq:{sid}:{premium.id}')
+        _, matn, tugmalar, _ = self.yuborilgan[-1]
+        self.assertIn("«Oddiy-bot» → «Premium-bot» o'tkazilsinmi?", matn)
+        self.assertIn('Premium', matn)
+        self.salon.refresh_from_db()
+        self.assertEqual(self.salon.tarif_id, oddiy.id)   # tasdiqsiz o'zgarmaydi
+        with self.captureOnCommitCallbacks(execute=True):
+            self.bos(EGA_CHAT, tugmalar[0][0]['callback_data'])
+        self.assertIn("tarif endi «Premium-bot»", self.matnlar())
+        self.salon.refresh_from_db()
+        self.assertEqual(self.salon.tarif_id, premium.id)
+        xabar = Xabar.objects.get(tur='obuna_tolovi', xodim=self.rahbar).matn
+        self.assertIn("tarif o'zgardi — «Premium-bot»", xabar)
+        self.assertIn("Dastur ko'rinishi", xabar)
+        self.assertIn("qayta o'rnating", xabar)   # telefondagi eski ikonka haqida
+        from apps.tenants.models import Jurnal
+        j = Jurnal.objects.get(salon=self.salon, harakat='platforma_tarif_ozgardi')
+        self.assertEqual((j.eski, j.yangi), ('Oddiy-bot', 'Premium-bot (bot)'))
+        self.bos(EGA_CHAT, f'e:tfk:{sid}:{premium.id}')   # qayta bosish — o'zgarish yo'q
+        self.assertIn('allaqachon «Premium-bot» tarifida', self.matnlar())
+        self.assertIn('topilmadi', self.bos(EGA_CHAT, f'e:tfq:{sid}:999999') or self.matnlar())
+        # premiumdan tushirish — rahbarga Libosa logosi haqida
+        with self.captureOnCommitCallbacks(execute=True):
+            self.bos(EGA_CHAT, f'e:tfk:{sid}:{oddiy.id}')
+        self.assertIn('Libosa logosi', Xabar.objects.filter(tur='obuna_tolovi', xodim=self.rahbar).latest('id').matn)
+        # limit kam tarif — tasdiqda ogohlantirish (mavjud xodimlar qoladi)
+        Xodim.objects.create(salon=self.salon, ism='Ikkinchi')
+        tor = Tarif.objects.create(nomi='Tor-bot', oylik_narx=100_000, xodim_limit=1)
+        self.bos(EGA_CHAT, f'e:tfq:{sid}:{tor.id}')
+        self.assertIn("limiti — 1", self.yuborilgan[-1][1])
+        self.assertIn("yangi xodim qo'shib bo'lmaydi", self.yuborilgan[-1][1])
 
     def test_ega_tolov_kiritsa_rahbarning_ochiq_sorovi_yopiladi(self):
         # serverda: ega to'lovni salon kartasidan kiritdi, rahbarning so'rovi esa «Tekshirilishi kerak» da qolib ketdi

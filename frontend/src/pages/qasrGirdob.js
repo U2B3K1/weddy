@@ -28,7 +28,7 @@ uniform float uOtish;       // 0 — faqat eski kadr, 1 — faqat yangi
 uniform float uKatY, uKatE; // yangi va eski kadrning kattalashtirishi (kamera chekinishini to'ldirish)
 uniform float uKeng;        // tik ekranda kadr qanchaga kamroq cho'ziladi (1 — oddiy cover)
 const vec2 MARKAZ = vec2(.5, .49);   // kamera chekinish markazi (videodan o'lchangan)
-const vec3 FON = vec3(.02, .027, .047);   // #05070c — .rk-qasr foni
+const vec3 FON = vec3(.063, .047, .020);   // #100c05 — sahifaning iliq to'q foni (sovuq ko'k pastda yot tasma bo'lib qolardi)
 
 // Ekran nuqtasi -> video koordinatasi (object-fit: cover, markazda)
 vec2 qopla(vec2 s){
@@ -45,7 +45,7 @@ void main(){
   vec3 col = texture2D(uYangi, tY).rgb;
   if (uOtish < 1.) col = mix(texture2D(uEski, MARKAZ + (uv - MARKAZ) / uKatE).rgb, col, uOtish);
   // tik ekranda kadr ekrandan qisqaroq — pastki cheti fonga yumshoq eriydi (u yerda LIBOSA so'z-belgisi turadi)
-  if (uKeng > 1.) col = mix(FON, col, smoothstep(1., .86, tY.y));
+  if (uKeng > 1.) col = mix(FON, col, smoothstep(1., .72, tY.y));   // uzunroq erish — chegara chizig'i ko'rinmaydi
   gl_FragColor = vec4(col, 1.);
 }`
 

@@ -466,6 +466,11 @@ class ObunaTolovi(models.Model):
     qaror_kim = models.CharField(max_length=64, blank=True)
     bekor_vaqt = models.DateTimeField(null=True, blank=True)
     bekor_kim = models.CharField(max_length=64, blank=True)
+    # Rahbar yangi tarif uchun to'lagan bo'lsa — so'ralgan tarif. Qabul qilinganda salon shu tarifga o'tadi va muddat
+    # bugundan yangidan boshlanadi (eski tarifning qolgan kunlari kuyadi). Bekor qilinsa — `eski_tarif` ga qaytadi.
+    tarif = models.ForeignKey(Tarif, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    tarif_almashdi = models.BooleanField(default=False)
+    eski_tarif = models.ForeignKey(Tarif, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
 
     class Meta:
         indexes = [models.Index(fields=['salon', 'holat'])]

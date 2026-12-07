@@ -136,6 +136,25 @@ class BloklashVaObunaTests(PlatformaBase):
     def patch(self, **kw):
         return self.c.patch(f'/api/platforma/salonlar/{self.salon.id}/', kw, format='json')
 
+    def test_tarif_panelda_almashsa_jurnal_va_rahbarga_xabar(self):
+        from apps.notify.models import Xabar
+        from apps.tenants.models import Jurnal
+        self.xodim.telegram_id = 5551; self.xodim.save()
+        premium = Tarif.objects.create(nomi='Premium-panel', oylik_narx=900_000, brending=True)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.patch(tarif=premium.id).status_code, 200)
+        j = Jurnal.objects.get(salon=self.salon, harakat='platforma_tarif_ozgardi')
+        self.assertEqual(j.yangi, 'Premium-panel (egasi)')
+        self.assertIn("Dastur ko'rinishi", Xabar.objects.get(tur='obuna_tolovi', xodim=self.xodim).matn)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.patch(bloklangan=False)   # tarif o'zgarmadi — yangi yozuv yo'q
+        self.assertEqual(Jurnal.objects.filter(harakat='platforma_tarif_ozgardi').count(), 1)
+        # tarifdan «O'z brendi» olib tashlansa — shu tarifdagi salon rahbari biladi
+        with self.captureOnCommitCallbacks(execute=True):
+            r = self.c.patch(f'/api/platforma/tariflar/{premium.id}/', {'brending': False}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("«O'z brendi» olib tashlandi", Xabar.objects.filter(tur='obuna_tolovi', xodim=self.xodim).latest('id').matn)
+
     def test_bloklangan_salon_xodimi_kira_olmaydi(self):
         self.assertEqual(self.sc.get('/api/auth/me/').status_code, 200)
         self.assertEqual(self.patch(bloklangan=True).json()['holat'], 'bloklangan')

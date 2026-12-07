@@ -15,7 +15,7 @@ from django.utils import timezone
 from rest_framework.exceptions import AuthenticationFailed, NotFound, PermissionDenied
 from rest_framework.response import Response
 
-from apps.tenants.models import Xodim, platforma_sozlama
+from apps.tenants.models import Filial, Xodim, platforma_sozlama
 from apps.tenants.views import OchiqView
 
 from . import agent, bot_menyu, telegram, til
@@ -90,8 +90,9 @@ def _tilda(d, t):
         d['m'] = [[k, til.matn(nom, t), *qolgan] for k, nom, *qolgan in d['m']]
     if 'u' in d:  # bugun: naqdsiz to'lov usullari nomlari
         d['u'] = [[til.matn(nom, t), summa] for nom, summa in d['u']]
-    if 'o' in d and 'k' in d:  # to'lov: obuna holati, tarif va oxirgi to'lov qatorlari
-        d.update({k: til.matn(d[k], t) for k in ('o', 'n', 'l')})
+    if 'o' in d and 'k' in d:  # to'lov: obuna holati, tarif va oxirgi to'lov qatorlari, tarif tanlovi ogohlantirishlari
+        d.update({k: til.matn(d[k], t) for k in ('o', 'n', 'l', 'ku')})
+        d['tf'] = [{**v, 'og': til.matn(v['og'], t)} for v in d.get('tf', [])]
     return d
 
 
@@ -150,7 +151,12 @@ class TgTolovView(OchiqView):
             raise PermissionDenied("Bu amal faqat salon rahbariga ruxsat etilgan.")
         if request.data.get('amal') != 'chek':  # «To'ladim (cheksiz)» olib tashlangan — to'lov faqat chek bilan
             raise PermissionDenied("Noma'lum amal.")
-        ((matn, belgi),) = bot_menyu.chek_tugma(uid, f'tc:{x.id}')
+        tarif = request.data.get('tarif')  # yangi tarif uchun chek (botdagi «Tarifni o'zgartirish» bilan bir xil)
+        if tarif is not None and not str(tarif).isdigit():
+            raise PermissionDenied("Noma'lum amal.")
+        ((matn, belgi),) = bot_menyu.chek_tugma(uid, f'tc:{x.id}:c:{tarif}' if tarif is not None else f'tc:{x.id}')
+        if not belgi:  # tarif topilmadi va h.k. — chatga yuborilmaydi
+            return _javob({'detail': matn, '_status': 400}, til.chat_tili(uid))
         t = til.chat_tili(uid)
         if not _chatga(uid, matn, belgi):
             return _javob({'detail': "Bot xabar yubora olmadi. Birozdan keyin qayta urinib ko'ring.", '_status': 503}, t)
@@ -203,9 +209,11 @@ def salon_holati(s, bugun):
         'id': s.id, 'nomi': s.nomi, 'holat': s.holat, 'holat_nomi': s.get_holat_display(),
         'obuna': bot_menyu.obuna_holati_matni(s, bugun), 'qolgan': (muddat - bugun).days if muddat else None,
         'tarif': s.tarif.nomi if s.tarif_id else '', 'narx': s.tarif.oylik_narx if s.tarif_id else 0,
+        'tarif_id': s.tarif_id, 'premium': bool(s.tarif_id and s.tarif.brending),
         'rahbarlar': [{'ism': x.ism, 'tg': bool(x.telegram_id)}
                       for x in Xodim.objects.filter(salon=s, rol=R, faol=True).order_by('id')[:3]],
         'telefon': s.rahbar_telefon, 'xodimlar': Xodim.objects.filter(salon=s, faol=True).count(),
+        'filiallar': Filial.objects.filter(salon=s, faol=True).count(),
         'oxirgi': (f"{timezone.localtime(oxirgi.qaror_vaqt):%d.%m.%Y} — {oxirgi.oylar} oy"
                    + (f', {som(oxirgi.summa)}' if oxirgi.summa else '')) if oxirgi else '',
         'kutilmoqda': ObunaTolovi.objects.filter(salon=s, holat=ObunaTolovi.Holat.KUTILMOQDA).exists(),
@@ -237,7 +245,7 @@ def platforma_holati():
 
     from django.db.models import Sum
 
-    from apps.tenants.models import Ariza, ObunaTolovi
+    from apps.tenants.models import Ariza, ObunaTolovi, Tarif
 
     from . import yurak
     from .yordam import javobsizlar
@@ -262,6 +270,9 @@ def platforma_holati():
         'arizalar_soni': Ariza.objects.filter(korilgan=False).count(),
         'javobsiz': javobsizlar(),
         'tolov_malumoti': platforma_sozlama().tolov_malumoti,
+        'tariflar': [{'id': t.id, 'nomi': t.nomi, 'narx': t.oylik_narx, 'premium': t.brending,
+                      'xodim_limit': t.xodim_limit, 'filial_limit': t.filial_limit}
+                     for t in Tarif.objects.filter(faol=True).order_by('oylik_narx', 'nomi')],
         'bilim': [{'id': m.id, 'savol': m.savol, 'javob': m.javob, 'faol': m.faol, 'manba': m.manba}
                   for m in BilimMaqola.objects.order_by('faol', 'savol')],
         'agent': {'yoqilgan': platforma_sozlama().agent_yoqilgan, 'kalit': agent.sozlangan(),
@@ -283,6 +294,17 @@ class TgEgaView(OchiqView):
             except (TypeError, ValueError):
                 raise PermissionDenied("Noma'lum amal.")
             ((javob, _),) = bot_menyu._tolov_kirit(salon, oylar, kod)
+        elif amal == 'tarif':  # botdagi «📦 Tarifni almashtirish» bilan bir xil; rahbarga xabar boradi
+            from apps.tenants import obuna
+            try:
+                salon, tarif = int(d.get('salon')), int(d.get('tarif'))
+            except (TypeError, ValueError):
+                raise PermissionDenied("Noma'lum amal.")
+            try:
+                s = obuna.tarif_almashtir(salon, tarif, kim='Mini App')
+                javob = f"{s.nomi}: tarif endi «{s.tarif.nomi}». Rahbarga xabar boradi."
+            except obuna.ObunaXatosi as e:
+                javob = str(e)
         elif amal == 'ariza_ok':
             from apps.tenants.models import Ariza
             gacha = str(d.get('gacha', ''))

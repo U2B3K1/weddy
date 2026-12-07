@@ -28,7 +28,7 @@ const HARAKAT = {
   dona_holati: t("Dona holati o'zgardi"), sozlama_ozgardi: t("Sozlama o'zgardi"), oy_yopildi: t('Oy yopildi'), oy_qayta_ochildi: t('Oy qayta ochildi'),
   sanoq_bekor_qilindi: t('Sanoq bekor qilindi'), yetkazib_beruvchiga_tolov: t("Yetkazib beruvchiga to'lov"),
   yetkazib_beruvchi_tolovi_ochirildi: t("Yetkazib beruvchiga to'lov o'chirildi"), qurilma_pin_xato: t('Qurilmada PIN xato terildi'),
-  platforma_yordam_kirishi: t('Texnik yordam kirdi'), qurilma_filiali: t("Qurilma filiali o'zgardi"),
+  platforma_yordam_kirishi: t('Texnik yordam kirdi'), platforma_tarif_ozgardi: t("Tarif o'zgardi (platforma)"), qurilma_filiali: t("Qurilma filiali o'zgardi"),
   xodim_filial_ozgardi: t("Xodim filiali o'zgardi"),
 }
 const SOZ = [[/\bqoshildi\b/g, "qo'shildi"], [/\bozgardi\b/g, "o'zgardi"], [/\bochirildi\b/g, "o'chirildi"], [/\btolov/g, "to'lov"],

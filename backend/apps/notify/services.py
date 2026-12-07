@@ -619,13 +619,22 @@ def _qurilma_tavsifi(q):
     return f"«{q.nomi}»" + (f"\n📱 {q.modeli}" if q.modeli else '')
 
 
-def _tolov_xabari(x, nima):
-    """Egaga: qaysi salon, kim, obuna holati, tarif, telefon — «to'ladim» va chek uchun bir xil."""
+def _tolov_xabari(x, nima, tarif=None):
+    """Egaga: qaysi salon, kim, obuna holati, tarif, telefon — «to'ladim» va chek uchun bir xil. `tarif` — rahbar
+    yangi tarif uchun to'lagan bo'lsa (qabul qilinsa salon shu tarifga o'tadi, muddat bugundan yangidan)."""
+    from apps.tenants.obuna import kuyadigan_kun
+
     from .bot_menyu import obuna_holati_matni
     s = x.salon
     qatorlar = [f"💳 {s.nomi}: rahbar {x.ism} {nima}.", obuna_holati_matni(s)]
     if s.tarif_id:
         qatorlar.append(f'Tarif: {s.tarif.nomi}' + (f' — oyiga {som(s.tarif.oylik_narx)}' if s.tarif.oylik_narx else ''))
+    if tarif and tarif.id != s.tarif_id:
+        qatorlar.append(f"📦 Yangi tarif uchun to'lov: «{tarif.nomi}»" + (f' — oyiga {som(tarif.oylik_narx)}' if tarif.oylik_narx else '')
+                        + (' 👑' if tarif.brending else ''))
+        qatorlar.append("Qabul qilinsa salon shu tarifga o'tadi, muddat bugundan yangidan boshlanadi.")
+        if kun := kuyadigan_kun(s):
+            qatorlar.append(f"Hozirgi obunadan {kun} kun kuyadi (rahbar ogohlantirilgan).")
     if s.rahbar_telefon:
         qatorlar.append(f'Tel: {s.rahbar_telefon}')
     qatorlar.append("Pul kelganini tekshirib, pastdagi tugma bilan qaror qiling.")
@@ -634,7 +643,9 @@ def _tolov_xabari(x, nima):
 
 def obuna_tugmalari(tolov):
     """Egaga: so'rov ostidagi qaror tugmalari — bir bosishda tarixga yoziladi va obuna uzayadi."""
-    narx = tolov.salon.tarif.oylik_narx if tolov.salon.tarif_id else 0
+    from apps.tenants.obuna import yangi_tarifmi
+    tarif = tolov.tarif if yangi_tarifmi(tolov, tolov.salon) else tolov.salon.tarif
+    narx = tarif.oylik_narx if tarif else 0
     return [[{'text': f'✅ {oy} oy' + (f' — {som(narx * oy)}' if narx else ''), 'callback_data': f'ob:{tolov.id}:{oy}'}]
             for oy in (1, 3)] + [[{'text': '❌ Rad etish', 'callback_data': f'ob:{tolov.id}:r'}]]
 
@@ -655,11 +666,12 @@ def obuna_tugma_ishla(chat_id, tolov_id, qaror):
         t = obuna.tolov_qabul(t.salon_id, int(qaror), 'bot', tolov_id=t.id, manba=ObunaTolovi.Manba.BOT)
     except obuna.ObunaXatosi as e:
         return str(e)
-    return (f"Qabul qilindi: {t.oylar} oy" + (f', {som(t.summa)}' if t.summa else '') + f". Obuna {t.yangi_obuna:%d.%m.%Y} gacha. "
+    return (f"Qabul qilindi: {t.oylar} oy" + (f', {som(t.summa)}' if t.summa else '')
+            + (f". Tarif endi «{t.tarif.nomi}»" if t.tarif_almashdi else '') + f". Obuna {t.yangi_obuna:%d.%m.%Y} gacha. "
             + ("Rahbarga xabar berildi." if t.summa else "Tarifda narx yo'q — summani panelda kiriting."))
 
 
-def chek_egaga(x, tur, fayl_id, izoh=''):
+def chek_egaga(x, tur, fayl_id, izoh='', tarif=None):
     """Rahbar yuborgan chekni (Telegramdagi fayl — `file_id`) egaga qaror tugmalari bilan uzatadi.
 
     Fayl serverga yuklab olinmaydi; so'rov tarixga «kutilmoqda» bo'lib yoziladi (apps/tenants/obuna.py).
@@ -670,8 +682,8 @@ def chek_egaga(x, tur, fayl_id, izoh=''):
     manzil = ega_manzili()
     if not manzil or not fayl_id:
         return False
-    t = obuna.tolov_sorovi(x.salon, x, fayl_id, tur, izoh)
-    matn = _tolov_xabari(x, "obuna to'lovi chekini yubordi") + (f'\nIzoh: {izoh[:200]}' if izoh else '')
+    t = obuna.tolov_sorovi(x.salon, x, fayl_id, tur, izoh, tarif=tarif)
+    matn = _tolov_xabari(x, "obuna to'lovi chekini yubordi", tarif) + (f'\nIzoh: {izoh[:200]}' if izoh else '')
     try:
         telegram.api('sendPhoto' if tur == 'photo' else 'sendDocument', _token=manzil[1], chat_id=manzil[0],
                      caption=matn[:1000], reply_markup={'inline_keyboard': obuna_tugmalari(t)}, **{tur: fayl_id})

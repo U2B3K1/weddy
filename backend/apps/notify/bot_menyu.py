@@ -84,6 +84,8 @@ TOLOV_MAKS = 1000
 CHEK_SORAV = "🧾 To'lov chekini shu xabarga javob qilib yuboring"
 # So'rovdagi salon qatori boshi (javobdan salon shu qator bo'yicha topiladi): o'zbekcha va ruscha so'rovda
 CHEK_SALON = ('Salon: ', 'Салон: ')
+# Yangi tarif uchun chek: so'rovdagi tarif qatori (qabul qilinsa salon shu tarifga o'tadi)
+CHEK_TARIF = ('Yangi tarif: ', 'Новый тариф: ')
 CHEK_KUNLIK_MAKS = 5
 ROYXAT_MAKS = 15
 
@@ -522,14 +524,78 @@ def _tolov(x):
     # «To'ladim (cheksiz)» olib tashlandi (egasi, 2026-11-27): to'lov faqat chek bilan bildiriladi. Eski xabarlardagi
     # `tl:` tugmasi ishlashda davom etadi (services.toladim_tugma_ishla).
     amallar = [[{'text': '🧾 Chek yuborish', 'callback_data': f'tc:{x.id}'}]]
+    if _boshqa_tariflar(s):
+        amallar.append([{'text': "📦 Tarifni o'zgartirish", 'callback_data': f'tc:{x.id}:t'}])
     return [('\n'.join(qatorlar), nusxa + amallar)]
 
 
+def _boshqa_tariflar(s):
+    from apps.tenants.models import Tarif
+    return list(Tarif.objects.filter(faol=True).exclude(id=s.tarif_id or 0).order_by('oylik_narx', 'nomi'))
+
+
+def kuyish_ogohlantirishi(s):
+    """Rahbarga: yangi tarifga hozir o'tsa joriy obunaning qolgan kunlari kuyadi (yangi muddat to'lov kunidan)."""
+    from apps.tenants.obuna import kuyadigan_kun
+    kun = kuyadigan_kun(s)
+    if not kun:
+        return ''
+    return (f"⚠️ Hozirgi obunangizdan {kun} kun qoldi ({s.obuna_muddati():%d.%m.%Y} gacha). Yangi tarifga o'tsangiz, "
+            "bu kunlar kuyadi — qaytarilmaydi: yangi tarif muddati to'lov tasdiqlangan kundan boshlanadi.")
+
+
+def _rahbar_tarif_royxati(x):
+    s = x.salon
+    tariflar = _boshqa_tariflar(s)
+    hozir = f'«{s.tarif.nomi}»' if s.tarif_id else 'belgilanmagan'
+    qatorlar = [f"📦 {s.nomi}: hozirgi tarif — {hozir}.", "Qaysi tarifga o'tmoqchisiz? Yangi tarif to'lov bilan ochiladi."]
+    if not tariflar:
+        qatorlar.append("Boshqa tarif yo'q.")
+    tugmalar = [[{'text': _tarif_yorligi(t), 'callback_data': f'tc:{x.id}:t:{t.id}'}] for t in tariflar]
+    return [('\n'.join(qatorlar), tugmalar or None)]
+
+
+def _rahbar_tarif_tanlov(x, tarif_id):
+    from apps.tenants.models import Tarif
+    from apps.tenants.obuna import limit_ogohlantirishi
+    s = x.salon
+    t = Tarif.objects.filter(id=tarif_id, faol=True).exclude(id=s.tarif_id or 0).first()
+    if not t:
+        return [("Tarif topilmadi. «To'lov» → «Tarifni o'zgartirish» ni qaytadan bosing.", None)]
+    qatorlar = [f"📦 «{t.nomi}» tarifi", f"Oylik to'lov: {som(t.oylik_narx)}" if t.oylik_narx else "Tarifda narx yo'q.",
+                f"Limit: {t.xodim_limit} xodim, {t.filial_limit} filial."]
+    if t.brending:
+        qatorlar.append("👑 Premium: o'z logongiz va dastur ikonkangiz.")
+    elif s.tarif_id and s.tarif.brending:
+        qatorlar.append("Premium yopiladi: ilova yana Libosa logosi bilan ishlaydi.")
+    if ogoh := limit_ogohlantirishi(s, t):
+        qatorlar.append(ogoh)
+    if kuyish := kuyish_ogohlantirishi(s):
+        qatorlar.append(kuyish)
+    qatorlar.append("To'lovni qiling va chekni yuboring — platforma egasi tasdiqlagach salon shu tarifga o'tadi.")
+    return [('\n'.join(qatorlar), [[{'text': f"🧾 «{t.nomi}» uchun chek yuborish", 'callback_data': f'tc:{x.id}:c:{t.id}'}],
+                                   [{'text': '‹ Ortga', 'callback_data': f'tc:{x.id}:t'}]])]
+
+
 def chek_tugma(chat_id, data):
-    """`tc:<xodim_id>` — rahbar chek yubormoqchi: javob (reply) so'raladi, salon nomi so'rovning o'zida."""
+    """`tc:<xodim_id>` — rahbar chek yubormoqchi: javob (reply) so'raladi, salon nomi so'rovning o'zida.
+    `tc:<x>:t` — tariflar ro'yxati, `tc:<x>:t:<tarif>` — tarif va ogohlantirish, `tc:<x>:c:<tarif>` — yangi tarif cheki."""
+    from apps.tenants.models import Tarif
     q = (data or '').split(':')
-    x = next((x for x in xodimlar(chat_id) if len(q) == 2 and q[1].isdigit() and x.id == int(q[1]) and x.rol == R), None)
+    x = next((x for x in xodimlar(chat_id) if len(q) >= 2 and q[1].isdigit() and x.id == int(q[1]) and x.rol == R), None)
     if not x:
+        return [("Bu amal faqat salon rahbariga ruxsat etilgan.", None)]
+    if len(q) == 3 and q[2] == 't':
+        return _rahbar_tarif_royxati(x)
+    if len(q) == 4 and q[2] == 't' and q[3].isdigit():
+        return _rahbar_tarif_tanlov(x, int(q[3]))
+    if len(q) == 4 and q[2] == 'c' and q[3].isdigit():
+        t = Tarif.objects.filter(id=int(q[3]), faol=True).exclude(id=x.salon.tarif_id or 0).first()
+        if not t:
+            return [("Tarif topilmadi. «To'lov» → «Tarifni o'zgartirish» ni qaytadan bosing.", None)]
+        return [(f"{CHEK_SORAV}.\nSalon: {x.salon.nomi}\nYangi tarif: {t.nomi}\nRasm (skrinshot) yoki PDF fayl.",
+                 {'force_reply': True, 'input_field_placeholder': 'Chek rasmi'})]
+    if len(q) != 2:
         return [("Bu amal faqat salon rahbariga ruxsat etilgan.", None)]
     return [(f"{CHEK_SORAV}.\nSalon: {x.salon.nomi}\nRasm (skrinshot) yoki PDF fayl.",
              {'force_reply': True, 'input_field_placeholder': 'Chek rasmi'})]
@@ -568,13 +634,22 @@ def chek_ishla(chat_id, xabar, javobga=''):
         if not (mime.startswith('image/') or mime == 'application/pdf'):
             return [("Faqat rasm yoki PDF fayl qabul qilinadi.", None)]
         tur, fayl = 'document', hujjat.get('file_id')
+    tarif = None
+    tarif_nomi = next((q.split(':', 1)[1].strip() for q in javobga.split('\n') if q.startswith(CHEK_TARIF)), '')
+    if tarif_nomi:  # yangi tarif uchun chek (so'rovda tarif ruscha bo'lsa ham nomi o'zgarmaydi — salon nomidek)
+        from apps.tenants.models import Tarif
+        tarif = Tarif.objects.filter(nomi=tarif_nomi, faol=True).first()
+        if not tarif:
+            return [(f"«{tarif_nomi}» tarifi topilmadi. «To'lov» → «Tarifni o'zgartirish» ni qaytadan bosing.", None)]
     kalit = f'chek:{x.salon_id}:{timezone.localdate()}'
     if (cache.get(kalit) or 0) >= CHEK_KUNLIK_MAKS:
         return [(f"Bugun {CHEK_KUNLIK_MAKS} ta chek yuborilgan. Platforma egasi ularni ko'rib chiqadi.", None)]
-    if not chek_egaga(x, tur, fayl, (xabar.get('caption') or '').strip()):
+    if not chek_egaga(x, tur, fayl, (xabar.get('caption') or '').strip(), tarif=tarif):
         return [("Chek platforma egasiga yetmadi. Birozdan keyin qayta yuboring.", None)]
     cache.set(kalit, (cache.get(kalit) or 0) + 1, 24 * 3600)
     cache.set(f'toladim:{x.salon_id}:{timezone.localdate()}', 1, 24 * 3600)  # chek — «to'ladim» degani
+    if tarif:
+        return [(f"✅ Chek platforma egasiga yuborildi. To'lov tekshirilgach salon «{tarif.nomi}» tarifiga o'tkaziladi.", None)]
     return [("✅ Chek platforma egasiga yuborildi. To'lov tekshirilgach obuna uzaytiriladi.", None)]
 
 
@@ -609,6 +684,10 @@ def ega_tugma(chat_id, data):
         return _tolov_tasdiq(int(q[2]), int(q[3]))
     if len(q) == 5 and q[1] == 'tq' and q[2].isdigit() and q[3].isdigit() and q[4].isdigit():
         return _tolov_kirit(int(q[2]), int(q[3]), int(q[4]))
+    if len(q) == 3 and q[1] == 'tf' and q[2].isdigit():  # tarifni almashtirish: ro'yxat → tasdiq → kiritish
+        return _tarif_tanlov(int(q[2]))
+    if len(q) == 4 and q[1] in ('tfq', 'tfk') and q[2].isdigit() and q[3].isdigit():
+        return (_tarif_tasdiq if q[1] == 'tfq' else _tarif_kirit)(int(q[2]), int(q[3]))
     if data == 'e:tolov_yoz':
         return [(f"{TOLOV_SORAV}.\nMasalan: karta raqami, kimning nomida, aloqa telefoni. {TOLOV_MAKS} belgigacha.",
                  {'force_reply': True, 'input_field_placeholder': 'Karta, telefon, izoh'})]
@@ -664,9 +743,11 @@ def _kutayotgan_tolovlar(bugun):
     from .services import obuna_tugmalari
     return [(f"⏳ {t.salon.nomi} — {timezone.localtime(t.yaratilgan):%d.%m %H:%M}, "
              + ('chek yuborilgan' if t.chek_fayl else 'cheksiz')
-             + (f' · {t.xodim.ism}' if t.xodim_id else '') + f'\n{obuna_holati_matni(t.salon, bugun)}', obuna_tugmalari(t))
+             + (f' · {t.xodim.ism}' if t.xodim_id else '') + f'\n{obuna_holati_matni(t.salon, bugun)}'
+             + (f"\n📦 Yangi tarif uchun: «{t.tarif.nomi}» — qabul qilinsa muddat bugundan yangidan"
+                if t.tarif_id and t.tarif_id != t.salon.tarif_id else ''), obuna_tugmalari(t))
             for t in ObunaTolovi.objects.filter(holat=ObunaTolovi.Holat.KUTILMOQDA)
-            .select_related('salon__tarif', 'xodim').order_by('id')[:10]]
+            .select_related('salon__tarif', 'xodim', 'tarif').order_by('id')[:10]]
 
 
 def _ega_obunalar(bugun, bolim=''):
@@ -765,8 +846,63 @@ def _salon_kartasi(salon_id):
                  for oy in TOLOV_OYLARI[i:i + 2]] for i in (0, 2)]
     if kutmoqda:
         tugmalar.append([{'text': '🧾 Tekshirish kerak', 'callback_data': 'e:ob_tekshir'}])
+    tugmalar.append([{'text': '📦 Tarifni almashtirish', 'callback_data': f'e:tf:{s.id}'}])
     tugmalar.append([{'text': '🏪 Salonlar', 'callback_data': 'e:sl'}])
     return [('\n'.join(qatorlar), tugmalar)]
+
+
+def _tarif_yorligi(t):
+    return (f'{t.nomi}' + (f' · {som(t.oylik_narx)}' if t.oylik_narx else '') + f' · {t.xodim_limit} xodim'
+            + (f' · {t.filial_limit} filial' if t.filial_limit > 1 else '') + (' · 👑' if t.brending else ''))
+
+
+def _tarif_tanlov(salon_id):
+    """Ega: salonga yangi tarif — faol tariflar ro'yxati (hozirgisi belgilangan). Bosilsa tasdiq so'raladi."""
+    from apps.tenants.models import Tarif
+    s = Salon.objects.select_related('tarif').filter(id=salon_id).first()
+    if not s:
+        return [("Salon topilmadi.", None)]
+    tariflar = list(Tarif.objects.filter(faol=True).order_by('oylik_narx', 'nomi'))
+    hozir = f'«{s.tarif.nomi}»' if s.tarif_id else 'belgilanmagan'
+    tugmalar = [[{'text': ('✓ ' if t.id == s.tarif_id else '') + _tarif_yorligi(t), 'callback_data': f'e:tfq:{s.id}:{t.id}'}]
+                for t in tariflar]
+    tugmalar.append([{'text': '‹ Ortga', 'callback_data': f'e:s:{s.id}'}])
+    return [(f"📦 {s.nomi}: hozirgi tarif — {hozir}.\nQaysi tarifga o'tkazamiz?"
+             + ('' if tariflar else "\n\nFaol tarif yo'q — avval panelda tarif yarating."), tugmalar)]
+
+
+def _tarif_tasdiq(salon_id, tarif_id):
+    from apps.tenants.models import Tarif
+    s = Salon.objects.select_related('tarif').filter(id=salon_id).first()
+    t = Tarif.objects.filter(id=tarif_id, faol=True).first()
+    if not s or not t:
+        return [("Salon yoki tarif topilmadi.", None)]
+    if s.tarif_id == t.id:
+        return [(f"{s.nomi} allaqachon «{t.nomi}» tarifida.", [[{'text': '‹ Ortga', 'callback_data': f'e:tf:{s.id}'}]])]
+    from apps.tenants.obuna import limit_ogohlantirishi
+    qatorlar = [f"📦 {s.nomi}: «{s.tarif.nomi if s.tarif_id else 'belgilanmagan'}» → «{t.nomi}» o'tkazilsinmi?",
+                f"Oylik narx: {som(t.oylik_narx)}" if t.oylik_narx else "Tarifda narx yo'q.",
+                f"Limit: {t.xodim_limit} xodim, {t.filial_limit} filial.",
+                "To'lovsiz o'tkazish: obuna muddati o'zgarmaydi. Odatda tarif rahbarning cheki orqali, to'lov bilan o'zgaradi."]
+    if ogoh := limit_ogohlantirishi(s, t):
+        qatorlar.append(ogoh)
+    if t.brending:
+        qatorlar.append("👑 Premium: salon o'z logosi va dastur ikonkasini qo'ya oladi.")
+    elif s.tarif_id and s.tarif.brending:
+        qatorlar.append("Premium yopiladi: ilova yana Libosa logosi bilan ishlaydi (salon logosi saqlanib qoladi).")
+    return [('\n'.join(qatorlar),
+             [[{'text': f'✅ Ha, «{t.nomi}» ga o\'tkazish', 'callback_data': f'e:tfk:{s.id}:{t.id}'}],
+              [{'text': '‹ Ortga', 'callback_data': f'e:tf:{s.id}'}]])]
+
+
+def _tarif_kirit(salon_id, tarif_id):
+    from apps.tenants import obuna
+    try:
+        s = obuna.tarif_almashtir(salon_id, tarif_id, kim='bot')
+    except obuna.ObunaXatosi as e:
+        return [(str(e), [[{'text': '🏪 Salon kartasi', 'callback_data': f'e:s:{salon_id}'}]])]
+    return [(f"✅ {s.nomi}: tarif endi «{s.tarif.nomi}». Rahbarga xabar boradi.",
+             [[{'text': '🏪 Salon kartasi', 'callback_data': f'e:s:{s.id}'}]])]
 
 
 def _muddat_kodi(s):

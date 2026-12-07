@@ -391,6 +391,11 @@ function ObunaTolovlari({ s, bajar }) {
                 <span className={`holat ${TOLOV_SINF[q.holat]}`}>{TOLOV_HOLAT[q.holat]}</span>
                 <small>{q.manba === 'bot' ? 'bot' : 'panel'}{q.chek ? ' · chek bor' : ''}{q.xodim ? ` · ${q.xodim}` : ''}{q.izoh ? ` · ${q.izoh}` : ''}</small>
               </div>
+              {q.tarif && (
+                <p className="malumot">{q.tarif_almashdi ? `Tarif almashdi: «${q.tarif}», muddat to'lov kunidan yangidan`
+                  : q.holat === 'kutilmoqda' ? `Yangi tarif uchun: «${q.tarif}» — qabul qilinsa salon shu tarifga o'tadi, muddat bugundan yangidan`
+                    : `So'ralgan tarif: «${q.tarif}»`}</p>
+              )}
               {q.oylar > 0 && (
                 <div className="ot-malumot">
                   <span>{q.oylar} oy{q.yangi_obuna ? ` → ${sanaMatni(q.yangi_obuna)} gacha` : ''}</span>

@@ -173,9 +173,42 @@ function Tolov({ d, amal, band }) {
               : t("To'lagach chek rasmini (skrinshot) yoki PDF faylini yuboring — tekshirilgach obuna uzaytiriladi.")}
           </p>
           {d.k && d.z && <section className="tg-karta"><p className="tg-izoh tg-matn">{d.z}</p></section>}
+          {d.tf?.length > 0 && <TarifOtish d={d} amal={amal} band={band} />}
         </>
       )}
     </>
+  )
+}
+
+// Rahbar yangi tarifga o'tadi: tarif tanlanadi, ogohlantirishlar (limit, qolgan kunlar kuyishi), so'ng shu tarif uchun chek —
+// platforma egasi tasdiqlagach salon o'tadi va muddat to'lov kunidan yangidan boshlanadi
+function TarifOtish({ d, amal, band }) {
+  const [tanlov, setTanlov] = useState(null)
+  return (
+    <section className="tg-karta">
+      <h2>{t("Tarifni o'zgartirish")}</h2>
+      <p className="tg-izoh">{t("Yangi tarif to'lov bilan ochiladi: tanlang, to'lang va chekni yuboring.")}</p>
+      <div className="tg-chiplar">
+        {d.tf.map((v) => (
+          <button type="button" key={v.id} className={`tg-oy${tanlov?.id === v.id ? ' on' : ''}`} aria-pressed={tanlov?.id === v.id}
+            disabled={band} onClick={() => setTanlov(v)}>
+            {v.premium ? `👑 ${v.nomi}` : v.nomi}<small>{v.narx ? t("{summa} so'm/oy", { summa: som(v.narx) }) : t("Narx yo'q")}</small>
+          </button>
+        ))}
+      </div>
+      {tanlov && (
+        <div className="tg-tasdiq">
+          <p className="tg-holat">{t('Limit')}: {tanlov.xl} {t('xodim')}, {tanlov.fl} {t('filial')}</p>
+          {tanlov.premium && <p className="tg-holat ok">{t("Premium: o'z logongiz va dastur ikonkangiz.")}</p>}
+          {!tanlov.premium && d.pr && <p className="tg-holat kut">{t('Premium yopiladi: ilova yana Libosa logosi bilan ishlaydi.')}</p>}
+          {tanlov.og && <p className="tg-holat xato">{tanlov.og}</p>}
+          {d.ku && <p className="tg-holat xato">{d.ku}</p>}
+          <button type="button" className="tg-asosiy tg-chek" disabled={band} onClick={() => amal('chek', tanlov.id)}>
+            {t('«{nomi}» uchun chek yuborish', { nomi: tanlov.nomi })}
+          </button>
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -280,9 +313,9 @@ export default function TgIlova() {
       .catch((e) => setXabar(['xato', xatoMatni(e, t('Saqlanmadi. Qayta bosing.'))]))
       .finally(() => setBand(false))
   }
-  const amal = (a) => {
+  const amal = (a, tarif) => {
     setBand(true)
-    tgTolov(kirish, x.id, a)
+    tgTolov(kirish, x.id, a, tarif)
       .then((r) => {
         if (r.tolov) yangi({ tolov: r.tolov })
         setXabar(['ok', r.javob])

@@ -145,6 +145,44 @@ RU = {
         '{CHEK_SORAV}.\nСалон: {x.salon.nomi}\nФото (скриншот) или PDF-файл.',
     'Chek rasmi':
         'Фото чека',
+    '{CHEK_SORAV}.\nSalon: {x.salon.nomi}\nYangi tarif: {t.nomi}\nRasm (skrinshot) yoki PDF fayl.':
+        '{CHEK_SORAV}.\nСалон: {x.salon.nomi}\nНовый тариф: {t.nomi}\nФото (скриншот) или PDF-файл.',
+    "📦 Tarifni o'zgartirish":
+        '📦 Сменить тариф',
+    "⚠️ Hozirgi obunangizdan {kun} kun qoldi ({s.obuna_muddati():%d.%m.%Y} gacha). Yangi tarifga o'tsangiz, bu kunlar kuyadi — qaytarilmaydi: yangi tarif muddati to'lov tasdiqlangan kundan boshlanadi.":
+        '⚠️ До конца текущей подписки осталось {kun} дн. (до {s.obuna_muddati():%d.%m.%Y}). При переходе на новый тариф эти дни сгорят — они не возвращаются: срок нового тарифа начинается со дня подтверждения оплаты.',
+    '📦 {s.nomi}: hozirgi tarif — {hozir}.':
+        '📦 {s.nomi}: текущий тариф — {hozir}.',
+    "Qaysi tarifga o'tmoqchisiz? Yangi tarif to'lov bilan ochiladi.":
+        'На какой тариф хотите перейти? Новый тариф открывается после оплаты.',
+    "Boshqa tarif yo'q.":
+        'Других тарифов нет.',
+    "Tarif topilmadi. «To'lov» → «Tarifni o'zgartirish» ni qaytadan bosing.":
+        'Тариф не найден. Нажмите «Оплата» → «Сменить тариф» ещё раз.',
+    '📦 «{t.nomi}» tarifi':
+        '📦 Тариф «{t.nomi}»',
+    "Oylik to'lov: {som(t.oylik_narx)}":
+        'Ежемесячная оплата: {som(t.oylik_narx)}',
+    "Tarifda narx yo'q.":
+        'У тарифа нет цены.',
+    'Limit: {t.xodim_limit} xodim, {t.filial_limit} filial.':
+        'Лимит: {t.xodim_limit} сотр., {t.filial_limit} филиал(ов).',
+    "👑 Premium: o'z logongiz va dastur ikonkangiz.":
+        '👑 Премиум: ваш логотип и значок приложения.',
+    'Premium yopiladi: ilova yana Libosa logosi bilan ishlaydi.':
+        'Премиум закроется: приложение снова будет с логотипом Libosa.',
+    "To'lovni qiling va chekni yuboring — platforma egasi tasdiqlagach salon shu tarifga o'tadi.":
+        'Оплатите и отправьте чек — после подтверждения владельцем платформы салон перейдёт на этот тариф.',
+    '🧾 «{t.nomi}» uchun chek yuborish':
+        '🧾 Отправить чек за «{t.nomi}»',
+    "«{tarif_nomi}» tarifi topilmadi. «To'lov» → «Tarifni o'zgartirish» ni qaytadan bosing.":
+        'Тариф «{tarif_nomi}» не найден. Нажмите «Оплата» → «Сменить тариф» ещё раз.',
+    "✅ Chek platforma egasiga yuborildi. To'lov tekshirilgach salon «{tarif.nomi}» tarifiga o'tkaziladi.":
+        '✅ Чек отправлен владельцу платформы. После проверки оплаты салон перейдёт на тариф «{tarif.nomi}».',
+    ' · {t.xodim_limit} xodim':
+        ' · {t.xodim_limit} сотр.',
+    ' · {t.filial_limit} filial':
+        ' · {t.filial_limit} филиал(ов)',
     'Bot rasm va fayllarni qabul qilmaydi.':
         'Бот не принимает фото и файлы.',
     "To'lov chekini yuborish uchun: «Libosa» tugmasi → «To'lov» → «Chek yuborish».":

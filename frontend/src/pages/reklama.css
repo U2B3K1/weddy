@@ -22,7 +22,8 @@
 .rk-statik .rk-sahna { display: none; }
 .rk-statik { background: radial-gradient(80vmax 80vmax at 80% 10%, #8a6a45, transparent 60%), radial-gradient(70vmax 70vmax at 10% 90%, #3f5f8c, transparent 60%), #1c3150; background-attachment: fixed; }
 /* Matn tomoni biroz qoraytiriladi — yorug' fonda oq harflar o'qilishi uchun */
-.rk-soya { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(90deg, rgba(14, 26, 43, .5), rgba(14, 26, 43, .1) 50%, transparent 70%), linear-gradient(0deg, rgba(14, 26, 43, .55), transparent 38%); }
+/* Yozuvlar o'qilishi uchun soya — sahifaning iliq to'q rangida (#100c05); ilgari sovuq ko'k edi va telefonda bosh kadr pastida yot ko'k tasma bo'lib ko'rinardi */
+.rk-soya { position: fixed; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(90deg, rgba(16, 12, 5, .5), rgba(16, 12, 5, .1) 50%, transparent 70%), linear-gradient(0deg, rgba(16, 12, 5, .55), transparent 38%); }
 /* «+» to'r belgilari: ekran o'rtasidan ko'ndalang (Lusion'dagi kabi) */
 .rk-tor { position: fixed; left: var(--chet); right: var(--chet); top: 50%; z-index: 1; height: 0; display: flex; justify-content: space-between; pointer-events: none; }
 .rk-tor i { position: relative; width: 13px; height: 13px; margin-top: -6px; opacity: .55; }
@@ -399,7 +400,7 @@
 @media (max-width: 759px) { .rk-tor { display: none; } }
 /* Tor ekran: shakl yuqorida, matn pastda */
 @media (max-width: 899px), (max-aspect-ratio: 11/10) {
-  .rk-soya { background: linear-gradient(0deg, rgba(14, 26, 43, .78), rgba(14, 26, 43, .25) 55%, transparent 78%); }
+  .rk-soya { background: linear-gradient(0deg, rgba(16, 12, 5, .78), rgba(16, 12, 5, .25) 55%, transparent 78%); }
   .rk-video { object-position: 50% 30%; }
   .rk-tor i:nth-child(2), .rk-tor i:nth-child(4) { display: none; }
   .rk-ustki { letter-spacing: 3px; gap: 10px; }

@@ -229,7 +229,52 @@ function Bilim({ p, amal, band }) {
   )
 }
 
-function SalonKartasi({ s, orqaga, amal, band }) {
+// Ega salon tarifini almashtiradi (premium — o'z logosi va dastur ikonkasi). Bosilsa avval tasdiq; obuna muddati o'zgarmaydi.
+function TarifTanlov({ s, tariflar, amal, band }) {
+  const [yangi, setYangi] = useState(null)
+  return (
+    <section className="tg-karta">
+      <h2>Tarif</h2>
+      {!yangi ? (
+        <>
+          <p className="tg-izoh">To'lovsiz o'tkazish: obuna muddati o'zgarmaydi, rahbarga xabar boradi. Odatda tarif rahbarning cheki orqali, to'lov bilan o'zgaradi.</p>
+          <div className="tg-chiplar">
+            {tariflar.map((t) => (
+              <button type="button" key={t.id} className={`tg-oy${t.id === s.tarif_id ? ' on' : ''}`} disabled={band || t.id === s.tarif_id}
+                aria-pressed={t.id === s.tarif_id} onClick={() => setYangi(t)}>
+                {t.premium ? `👑 ${t.nomi}` : t.nomi}<small>{t.narx ? `${som(t.narx)}/oy · ` : ''}{t.xodim_limit} xodim</small>
+              </button>
+            ))}
+          </div>
+          {tariflar.length === 0 && <p className="tg-izoh">Faol tarif yo'q — avval panelda tarif yarating.</p>}
+        </>
+      ) : (
+        <div className="tg-tasdiq">
+          <p><b>«{s.tarif || 'belgilanmagan'}» → «{yangi.nomi}» o'tkazilsinmi?</b></p>
+          <p className="tg-holat">{yangi.narx ? `Oylik narx: ${som(yangi.narx)}` : "Tarifda narx yo'q"}</p>
+          <p className="tg-holat">Limit: {yangi.xodim_limit} xodim, {yangi.filial_limit} filial</p>
+          {s.xodimlar > yangi.xodim_limit && (
+            <p className="tg-holat xato">Salonda {s.xodimlar} ta faol xodim bor — mavjudlari ishlayveradi, yangi xodim qo'shib bo'lmaydi.</p>
+          )}
+          {s.filiallar > yangi.filial_limit && (
+            <p className="tg-holat xato">Salonda {s.filiallar} ta faol filial bor — mavjudlari ishlayveradi, yangi filial ochib bo'lmaydi.</p>
+          )}
+          {yangi.premium && <p className="tg-holat ok">Premium: salon o'z logosi va dastur ikonkasini qo'ya oladi.</p>}
+          {!yangi.premium && s.premium && <p className="tg-holat kut">Premium yopiladi: ilova yana Libosa logosida (salon logosi saqlanadi).</p>}
+          <div className="tg-amallar">
+            <button type="button" className="tg-asosiy" disabled={band}
+              onClick={() => amal({ amal: 'tarif', salon: s.id, tarif: yangi.id }, () => setYangi(null))}>
+              Ha, o'tkazish
+            </button>
+            <button type="button" className="tg-tugma" disabled={band} onClick={() => setYangi(null)}>Bekor qilish</button>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function SalonKartasi({ s, tariflar, orqaga, amal, band }) {
   const [tanlov, setTanlov] = useState(null)
   return (
     <>
@@ -238,7 +283,7 @@ function SalonKartasi({ s, orqaga, amal, band }) {
         <h2>{s.nomi}</h2>
         <p className={`tg-holat ${s.qolgan != null && s.qolgan < 0 ? 'xato' : s.qolgan != null && s.qolgan <= 7 ? 'kut' : 'ok'}`}>{s.obuna}</p>
         <p className="tg-holat">Holat: {s.holat_nomi}</p>
-        <p className="tg-holat">{s.tarif ? `Tarif: ${s.tarif}${s.narx ? ` — oyiga ${som(s.narx)}` : ''}` : 'Tarif belgilanmagan'}</p>
+        <p className="tg-holat">{s.tarif ? `Tarif: ${s.premium ? '👑 ' : ''}${s.tarif}${s.narx ? ` — oyiga ${som(s.narx)}` : ''}` : 'Tarif belgilanmagan'}</p>
         {s.rahbarlar.map((r, i) => (
           <p key={i} className="tg-holat">Rahbar: {r.ism}{!r.tg && ' (Telegram ulanmagan)'}</p>
         ))}
@@ -276,13 +321,14 @@ function SalonKartasi({ s, orqaga, amal, band }) {
           </div>
         )}
       </section>
+      <TarifTanlov key={s.tarif_id} s={s} tariflar={tariflar} amal={amal} band={band} />
     </>
   )
 }
 
 function Salonlar({ p, filtr, setFiltr, salonId, setSalonId, amal, band }) {
   const s = p.salonlar.find((v) => v.id === salonId)
-  if (s) return <SalonKartasi key={s.id} s={s} orqaga={() => setSalonId(null)} amal={amal} band={band} />
+  if (s) return <SalonKartasi key={s.id} s={s} tariflar={p.tariflar || []} orqaga={() => setSalonId(null)} amal={amal} band={band} />
   const royxat = p.salonlar.filter((v) => mos(v, filtr))
   return (
     <>

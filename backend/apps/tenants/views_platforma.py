@@ -155,6 +155,7 @@ class PlatformaSalonView(PlatformaView):
         ser.is_valid(raise_exception=True)
         d = ser.validated_data
         s = self._salon(pk)
+        eski_tarif = s.tarif
         if 'tarif' in d:
             tarif = Tarif.objects.filter(id=d['tarif'], faol=True).first() if d['tarif'] else None
             if d['tarif'] and not tarif:
@@ -177,6 +178,8 @@ class PlatformaSalonView(PlatformaView):
             s.holat = Salon.Holat.FAOL  # quyida sanalarga ko'ra aniqlashtiriladi
         s.save()
         s.obunani_yangila()
+        if s.tarif_id != (eski_tarif.id if eski_tarif else None):  # jurnal va rahbarga xabar — botdagidek
+            obuna.tarif_ozgardi(s, eski_tarif, request.user.login)
         return Response(salon_json(s))
 
 
@@ -326,9 +329,12 @@ class PlatformaTarifView(PlatformaView):
         if d.get('faol') is False and t.salonlar.exists():
             return Response({'detail': f"Tarifda {t.salonlar.count()} ta salon bor — avval ularni boshqa tarifga o'tkazing."},
                             status=409)
+        brending_ozgardi = 'brending' in d and d['brending'] != t.brending
         for nom, qiymat in d.items():
             setattr(t, nom, qiymat)
         t.save()
+        if brending_ozgardi:  # shu tarifdagi salonlar premiumni oladi/yo'qotadi — rahbarlar bilsin
+            obuna.brending_ozgardi(t)
         return Response({'id': t.id, 'nomi': t.nomi, 'oylik_narx': t.oylik_narx, 'xodim_limit': t.xodim_limit,
                          'filial_limit': t.filial_limit, 'brending': t.brending, 'faol': t.faol})
 

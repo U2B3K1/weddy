@@ -92,4 +92,15 @@ def tolov_malumot(x, malumot, oxirgi='', kutilmoqda=False):
     raqam, ism, qolgan = karta_ajrat(malumot)
     tarif = tarif_qatori(s.tarif) if s.tarif_id else ''
     return {'x': x.id, 's': s.nomi[:40], 'o': obuna_holati_matni(s), 'r': s.holat == Salon.Holat.FAQAT_KORISH,
-            'n': tarif[:80], 'k': raqam, 'i': ism[:40], 'z': qolgan[:300], 'w': kutilmoqda, 'l': oxirgi[:80]}
+            'n': tarif[:80], 'k': raqam, 'i': ism[:40], 'z': qolgan[:300], 'w': kutilmoqda, 'l': oxirgi[:80],
+            **tarif_tanlovi(s)}
+
+
+def tarif_tanlovi(s):
+    """«Tarifni o'zgartirish»: boshqa faol tariflar (narx, premium, limit ogohlantirishi) va kuyadigan kunlar haqida."""
+    from apps.tenants.obuna import limit_ogohlantirishi
+
+    from .bot_menyu import _boshqa_tariflar, kuyish_ogohlantirishi
+    return {'tf': [{'id': t.id, 'nomi': t.nomi, 'narx': t.oylik_narx, 'premium': t.brending, 'xl': t.xodim_limit,
+                    'fl': t.filial_limit, 'og': limit_ogohlantirishi(s, t)} for t in _boshqa_tariflar(s)],
+            'pr': bool(s.tarif_id and s.tarif.brending), 'ku': kuyish_ogohlantirishi(s)}
