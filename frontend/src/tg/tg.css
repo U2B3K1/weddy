@@ -227,3 +227,6 @@
   .tg button, .tg-sw, .tg-sw i, .tg-pastki-belgi { transition: none; }
   .tg-ichi { animation: none; }
 }
+.tg .tg-belgi-qator { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 4px; font-size: 14px; line-height: 1.4; }
+.tg .tg-belgi-qator input { width: 20px; height: 20px; margin-top: 1px; flex: none; accent-color: var(--tg-oltin); }
+.tg .tg-chiplar .tg-yorliq { margin: 0; }

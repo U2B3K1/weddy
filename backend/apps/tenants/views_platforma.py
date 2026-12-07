@@ -283,6 +283,28 @@ class PlatformaObunaTolovView(PlatformaView):
         return Response(obuna.tolov_json(ObunaTolovi.objects.select_related('xodim').get(id=t.id)))
 
 
+class TarifYaratS(serializers.Serializer):
+    nomi = serializers.CharField(max_length=100)
+    oylik_narx = serializers.IntegerField(min_value=0)
+    xodim_limit = serializers.IntegerField(min_value=1, max_value=50)
+    filial_limit = serializers.IntegerField(min_value=1, max_value=10, default=1)
+    brending = serializers.BooleanField(default=False)
+
+
+class TarifTahrirS(serializers.Serializer):
+    nomi = serializers.CharField(max_length=100, required=False)
+    oylik_narx = serializers.IntegerField(min_value=0, required=False)
+    xodim_limit = serializers.IntegerField(min_value=1, max_value=50, required=False)
+    filial_limit = serializers.IntegerField(min_value=1, max_value=10, required=False)
+    brending = serializers.BooleanField(required=False)
+    faol = serializers.BooleanField(required=False)
+
+
+def tarif_json(t):
+    return {'id': t.id, 'nomi': t.nomi, 'oylik_narx': t.oylik_narx, 'xodim_limit': t.xodim_limit,
+            'filial_limit': t.filial_limit, 'brending': t.brending, 'faol': t.faol}
+
+
 class PlatformaTariflarView(PlatformaView):
     def get(self, request):
         return Response([{'id': t.id, 'nomi': t.nomi, 'oylik_narx': t.oylik_narx, 'xodim_limit': t.xodim_limit,
@@ -290,53 +312,26 @@ class PlatformaTariflarView(PlatformaView):
                          for t in Tarif.objects.filter(faol=True).annotate(n=Count('salonlar')).order_by('oylik_narx')])
 
     def post(self, request):
-        class S(serializers.Serializer):
-            nomi = serializers.CharField(max_length=100)
-            oylik_narx = serializers.IntegerField(min_value=0)
-            xodim_limit = serializers.IntegerField(min_value=1, max_value=50)
-            filial_limit = serializers.IntegerField(min_value=1, max_value=10, default=1)
-            brending = serializers.BooleanField(default=False)
-
-        ser = S(data=request.data)
+        ser = TarifYaratS(data=request.data)
         ser.is_valid(raise_exception=True)
-        if Tarif.objects.filter(nomi=ser.validated_data['nomi']).exists():
-            return Response({'detail': 'Bunday tarif bor.'}, status=409)
-        t = Tarif.objects.create(**ser.validated_data)
+        try:
+            t = obuna.tarif_yarat(ser.validated_data)
+        except obuna.ObunaXatosi as e:
+            return Response({'detail': str(e)}, status=409)
         return Response({'id': t.id, 'nomi': t.nomi}, status=201)
 
 
 class PlatformaTarifView(PlatformaView):
-    """Tarifni o'zgartirish yoki yopish. Salon ulangan tarif yopilmaydi; limit kamaysa mavjud xodim/filiallar
-    qoladi, faqat yangisini qo'shish cheklanadi."""
+    """Tarifni o'zgartirish yoki yopish (obuna.tarif_tahrir)."""
 
     def patch(self, request, pk):
-        class S(serializers.Serializer):
-            nomi = serializers.CharField(max_length=100, required=False)
-            oylik_narx = serializers.IntegerField(min_value=0, required=False)
-            xodim_limit = serializers.IntegerField(min_value=1, max_value=50, required=False)
-            filial_limit = serializers.IntegerField(min_value=1, max_value=10, required=False)
-            brending = serializers.BooleanField(required=False)
-            faol = serializers.BooleanField(required=False)
-
-        t = Tarif.objects.filter(id=pk).first()
-        if not t:
-            raise NotFound('Tarif topilmadi.')
-        ser = S(data=request.data)
+        ser = TarifTahrirS(data=request.data)
         ser.is_valid(raise_exception=True)
-        d = ser.validated_data
-        if 'nomi' in d and Tarif.objects.filter(nomi=d['nomi']).exclude(id=t.id).exists():
-            return Response({'detail': 'Bunday tarif bor.'}, status=409)
-        if d.get('faol') is False and t.salonlar.exists():
-            return Response({'detail': f"Tarifda {t.salonlar.count()} ta salon bor — avval ularni boshqa tarifga o'tkazing."},
-                            status=409)
-        brending_ozgardi = 'brending' in d and d['brending'] != t.brending
-        for nom, qiymat in d.items():
-            setattr(t, nom, qiymat)
-        t.save()
-        if brending_ozgardi:  # shu tarifdagi salonlar premiumni oladi/yo'qotadi — rahbarlar bilsin
-            obuna.brending_ozgardi(t)
-        return Response({'id': t.id, 'nomi': t.nomi, 'oylik_narx': t.oylik_narx, 'xodim_limit': t.xodim_limit,
-                         'filial_limit': t.filial_limit, 'brending': t.brending, 'faol': t.faol})
+        try:
+            t = obuna.tarif_tahrir(pk, ser.validated_data)
+        except obuna.ObunaXatosi as e:
+            return Response({'detail': str(e)}, status=404 if str(e) == 'Tarif topilmadi.' else 409)
+        return Response(tarif_json(t))
 
 
 def ariza_json(a):

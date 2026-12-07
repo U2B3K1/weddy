@@ -101,6 +101,32 @@ def brending_ozgardi(tarif):
         _rahbarlarga(salon, matn, f'brending:{salon.id}:{int(tarif.brending)}:{timezone.now():%Y%m%d%H%M%S}')
 
 
+def tarif_yarat(d):
+    """Yangi tarif (veb panel va Mini App). `d` — tekshirilgan maydonlar (views_platforma.TarifYaratS)."""
+    if Tarif.objects.filter(nomi=d['nomi']).exists():
+        raise ObunaXatosi('Bunday tarif bor.')
+    return Tarif.objects.create(**d)
+
+
+def tarif_tahrir(tarif_id, d):
+    """Tarifni o'zgartirish yoki yopish. Salon ulangan tarif yopilmaydi; limit kamaysa mavjud xodim/filiallar
+    qoladi, faqat yangisini qo'shish cheklanadi. «O'z brendi» o'zgarsa — shu tarifdagi rahbarlarga xabar."""
+    t = Tarif.objects.filter(id=tarif_id).first()
+    if not t:
+        raise ObunaXatosi('Tarif topilmadi.')
+    if 'nomi' in d and Tarif.objects.filter(nomi=d['nomi']).exclude(id=t.id).exists():
+        raise ObunaXatosi('Bunday tarif bor.')
+    if d.get('faol') is False and t.salonlar.exists():
+        raise ObunaXatosi(f"Tarifda {t.salonlar.count()} ta salon bor — avval ularni boshqa tarifga o'tkazing.")
+    brending_almashdi = 'brending' in d and d['brending'] != t.brending
+    for nom, qiymat in d.items():
+        setattr(t, nom, qiymat)
+    t.save()
+    if brending_almashdi:  # shu tarifdagi salonlar premiumni oladi/yo'qotadi — rahbarlar bilsin
+        brending_ozgardi(t)
+    return t
+
+
 @transaction.atomic
 def tarif_almashtir(salon_id, tarif_id, kim=''):
     """Platforma egasi salon tarifini almashtiradi (botdagi salon kartasi va Mini App)."""

@@ -242,11 +242,15 @@ function TarifTanlov({ s, tariflar, amal, band }) {
             {tariflar.map((t) => (
               <button type="button" key={t.id} className={`tg-oy${t.id === s.tarif_id ? ' on' : ''}`} disabled={band || t.id === s.tarif_id}
                 aria-pressed={t.id === s.tarif_id} onClick={() => setYangi(t)}>
-                {t.premium ? `👑 ${t.nomi}` : t.nomi}<small>{t.narx ? `${som(t.narx)}/oy · ` : ''}{t.xodim_limit} xodim</small>
+                {t.id === s.tarif_id ? '✓ ' : ''}{t.premium ? `👑 ${t.nomi}` : t.nomi}
+                <small>{t.id === s.tarif_id ? 'hozirgi · ' : ''}{t.narx ? `${som(t.narx)}/oy · ` : ''}{t.xodim_limit} xodim</small>
               </button>
             ))}
           </div>
-          {tariflar.length === 0 && <p className="tg-izoh">Faol tarif yo'q — avval panelda tarif yarating.</p>}
+          {tariflar.length === 0 && <p className="tg-izoh">Faol tarif yo'q — «To'lov» bo'limida tarif yarating.</p>}
+          {tariflar.length > 0 && !tariflar.some((t) => t.premium) && (
+            <p className="tg-izoh">Premium tarif yo'q. Uni pastdagi «To'lov» bo'limi → «Tariflar» da «O'z brendi» belgisi bilan yarating.</p>
+          )}
         </>
       ) : (
         <div className="tg-tasdiq">
@@ -350,6 +354,78 @@ function Salonlar({ p, filtr, setFiltr, salonId, setSalonId, amal, band }) {
   )
 }
 
+// Tariflar: ro'yxat, tahrirlash va yangi tarif (veb paneldagi «Tariflar» bilan bir xil). «O'z brendi» — premium.
+const BOSH_TARIF = { nomi: '', oylik_narx: '', xodim_limit: '10', filial_limit: '1', brending: false }
+
+function TarifForma({ boshlangich, saqla, bekor, band, yangi }) {
+  const [f, setF] = useState(boshlangich)
+  const ozgar = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
+  const tayyor = f.nomi.trim() && f.oylik_narx !== '' && f.xodim_limit !== '' && f.filial_limit !== ''
+  return (
+    <div className="tg-tasdiq">
+      {yangi && (
+        <>
+          <label className="tg-yorliq" htmlFor="tg-tarif-nomi">Nomi</label>
+          <input id="tg-tarif-nomi" className="tg-matn-maydon" maxLength={100} value={f.nomi} onChange={ozgar('nomi')} placeholder="Premium" />
+        </>
+      )}
+      <label className="tg-yorliq" htmlFor="tg-tarif-narx">Oylik narx, so'm</label>
+      <input id="tg-tarif-narx" className="tg-matn-maydon" inputMode="numeric" value={f.oylik_narx}
+        onChange={(e) => setF({ ...f, oylik_narx: e.target.value.replace(/\D/g, '') })} />
+      <div className="tg-chiplar">
+        <label className="tg-yorliq">Xodim limiti
+          <input className="tg-matn-maydon" inputMode="numeric" value={f.xodim_limit}
+            onChange={(e) => setF({ ...f, xodim_limit: e.target.value.replace(/\D/g, '') })} /></label>
+        <label className="tg-yorliq">Filial limiti
+          <input className="tg-matn-maydon" inputMode="numeric" value={f.filial_limit}
+            onChange={(e) => setF({ ...f, filial_limit: e.target.value.replace(/\D/g, '') })} /></label>
+      </div>
+      <label className="tg-belgi-qator"><input type="checkbox" checked={f.brending} onChange={ozgar('brending')} />
+        👑 O'z brendi (premium) — salon logosi va dastur ikonkasi</label>
+      <div className="tg-amallar">
+        <button type="button" className="tg-asosiy" disabled={band || !tayyor}
+          onClick={() => saqla({ ...(yangi ? { nomi: f.nomi.trim() } : {}), oylik_narx: Number(f.oylik_narx),
+            xodim_limit: Number(f.xodim_limit), filial_limit: Number(f.filial_limit), brending: f.brending })}>
+          {yangi ? "Qo'shish" : 'Saqlash'}</button>
+        <button type="button" className="tg-tugma" disabled={band} onClick={bekor}>Bekor qilish</button>
+      </div>
+    </div>
+  )
+}
+
+function Tariflar({ p, amal, band }) {
+  const [ochiq, setOchiq] = useState(null)   // tarif id yoki 'yangi'
+  const tariflar = p.tariflar || []
+  return (
+    <section className="tg-karta">
+      <h2>Tariflar</h2>
+      <p className="tg-izoh">Narx va limitlar. 👑 «O'z brendi» belgili tarif — premium: salon o'z logosi va dastur ikonkasini qo'yadi.</p>
+      <div className="tg-royxat">
+        {tariflar.map((t) => (
+          <div key={t.id}>
+            <button type="button" className="tg-qator-tugma" aria-expanded={ochiq === t.id} onClick={() => setOchiq(ochiq === t.id ? null : t.id)}>
+              <span>{t.premium ? `👑 ${t.nomi}` : t.nomi}<small>{t.xodim_limit} xodim · {t.filial_limit} filial · {t.salonlar} salon</small></span>
+              <span className="tg-kun">{t.narx ? som(t.narx) : '0'}</span>
+            </button>
+            {ochiq === t.id && (
+              <TarifForma key={t.id} band={band} bekor={() => setOchiq(null)}
+                boshlangich={{ nomi: t.nomi, oylik_narx: String(t.narx), xodim_limit: String(t.xodim_limit),
+                  filial_limit: String(t.filial_limit), brending: t.premium }}
+                saqla={(b) => amal({ amal: 'tarif_saqla', id: t.id, ...b }, () => setOchiq(null))} />
+            )}
+          </div>
+        ))}
+      </div>
+      {ochiq === 'yangi' ? (
+        <TarifForma yangi band={band} boshlangich={BOSH_TARIF} bekor={() => setOchiq(null)}
+          saqla={(b) => amal({ amal: 'tarif_yarat', ...b }, () => setOchiq(null))} />
+      ) : (
+        <button type="button" className="tg-tugma" disabled={band} onClick={() => setOchiq('yangi')}>+ Yangi tarif</button>
+      )}
+    </section>
+  )
+}
+
 function TolovMalumoti({ p, amal, band }) {
   const [matn, setMatn] = useState(p.tolov_malumoti)
   return (
@@ -382,6 +458,6 @@ export default function Platforma({ p, bolim, setBolim, amal, band }) {
     return <Salonlar p={p} filtr={filtr} setFiltr={setFiltr} salonId={salonId} setSalonId={setSalonId} amal={amal} band={band} />
   }
   if (bolim === 'bilim') return <Bilim p={p} amal={amal} band={band} />
-  if (bolim === 'tolov') return <TolovMalumoti p={p} amal={amal} band={band} />
+  if (bolim === 'tolov') return <><TolovMalumoti p={p} amal={amal} band={band} /><Tariflar p={p} amal={amal} band={band} /></>
   return <Umumiy p={p} ochSalon={ochSalon} ochRoyxat={ochRoyxat} amal={amal} band={band} />
 }

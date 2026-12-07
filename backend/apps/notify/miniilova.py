@@ -243,7 +243,7 @@ def platforma_holati():
     """Ega ko'radigan hamma narsa: botdagi «🏢 Platforma» xabari va uning tugmalari ortidagi ma'lumot."""
     from datetime import timedelta
 
-    from django.db.models import Sum
+    from django.db.models import Count, Sum
 
     from apps.tenants.models import Ariza, ObunaTolovi, Tarif
 
@@ -271,8 +271,8 @@ def platforma_holati():
         'javobsiz': javobsizlar(),
         'tolov_malumoti': platforma_sozlama().tolov_malumoti,
         'tariflar': [{'id': t.id, 'nomi': t.nomi, 'narx': t.oylik_narx, 'premium': t.brending,
-                      'xodim_limit': t.xodim_limit, 'filial_limit': t.filial_limit}
-                     for t in Tarif.objects.filter(faol=True).order_by('oylik_narx', 'nomi')],
+                      'xodim_limit': t.xodim_limit, 'filial_limit': t.filial_limit, 'salonlar': t.n}
+                     for t in Tarif.objects.filter(faol=True).annotate(n=Count('salonlar')).order_by('oylik_narx', 'nomi')],
         'bilim': [{'id': m.id, 'savol': m.savol, 'javob': m.javob, 'faol': m.faol, 'manba': m.manba}
                   for m in BilimMaqola.objects.order_by('faol', 'savol')],
         'agent': {'yoqilgan': platforma_sozlama().agent_yoqilgan, 'kalit': agent.sozlangan(),
@@ -305,6 +305,25 @@ class TgEgaView(OchiqView):
                 javob = f"{s.nomi}: tarif endi «{s.tarif.nomi}». Rahbarga xabar boradi."
             except obuna.ObunaXatosi as e:
                 javob = str(e)
+        elif amal in ('tarif_yarat', 'tarif_saqla'):  # veb paneldagi «Tariflar» bilan bir xil (obuna.tarif_yarat/tahrir)
+            from apps.tenants import obuna
+            from apps.tenants.views_platforma import TarifTahrirS, TarifYaratS
+            maydonlar = {k: d[k] for k in ('nomi', 'oylik_narx', 'xodim_limit', 'filial_limit', 'brending') if k in d}
+            ser = (TarifYaratS if amal == 'tarif_yarat' else TarifTahrirS)(data=maydonlar)
+            if not ser.is_valid():
+                javob = "Maydonlarni tekshiring: nomi, oylik narx (0 dan), xodim limiti (1–50), filial limiti (1–10)."
+            else:
+                try:
+                    if amal == 'tarif_yarat':
+                        t = obuna.tarif_yarat(ser.validated_data)
+                        javob = f"«{t.nomi}» tarifi qo'shildi."
+                    else:
+                        if not str(d.get('id', '')).isdigit():
+                            raise PermissionDenied("Noma'lum amal.")
+                        t = obuna.tarif_tahrir(int(d['id']), ser.validated_data)
+                        javob = f"«{t.nomi}» tarifi saqlandi."
+                except obuna.ObunaXatosi as e:
+                    javob = str(e)
         elif amal == 'ariza_ok':
             from apps.tenants.models import Ariza
             gacha = str(d.get('gacha', ''))
