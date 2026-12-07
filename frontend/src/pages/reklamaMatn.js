@@ -10,7 +10,7 @@ const uz = {
   },
   menyu: {
     akademiya: 'Akademiya', imkoniyatlar: 'Imkoniyatlar', azo: "A'zo bo'lish", kirish: 'Kirish',
-    yuklab: "Ilovani o'rnatish",
+    yuklab: 'Ilovamiz',
     // «Yuklab olish» iPhone'da — Safari orqali qo'shish ko'rsatmasi
     ios: ["Safari pastidagi «Ulashish» tugmasini bosing", "«Uy ekraniga qo'shish» ni tanlang", "«Qo'shish» ni bosing — Libosa ekranda paydo bo'ladi"],
     oyoq: 'Libosa — nafislik tartibdan boshlanadi',
@@ -98,7 +98,7 @@ const ru = {
   },
   menyu: {
     akademiya: 'Академия', imkoniyatlar: 'Возможности', azo: 'Подключиться', kirish: 'Войти',
-    yuklab: 'Установить',
+    yuklab: 'Приложение',
     ios: ['Нажмите кнопку «Поделиться» внизу Safari', 'Выберите «На экран «Домой»»', 'Нажмите «Добавить» — Libosa появится на экране'],
     oyoq: 'Libosa — изящество начинается с порядка',
   },

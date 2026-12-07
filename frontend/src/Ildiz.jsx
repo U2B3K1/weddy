@@ -36,7 +36,7 @@ const QAYTA = 'weddy.ilova_qayta'   // bo'lak yuklanmay qolganda sahifa bir mart
 if (!AKADEMIYA && !mehmon()) ilovaYukla().catch(() => {})
 
 // Dastur manifesti va fon ishchisi bosh sahifada ham kerak: mehmonga App.jsx yuklanmaydi, ularsiz esa Chrome o'rnatish
-// taklifini bermaydi va menyudagi «Ilovani o'rnatish» ko'rinmay qolardi (egasi, 2026-12-07)
+// taklifini bermaydi va menyudagi «Ilovamiz» ko'rinmay qolardi (egasi, 2026-12-07)
 if (!AKADEMIYA) { manifestQoy(); ishchiniUla() }
 
 // O'rnatilgan dastur ochilganda — avval «Xush kelibsiz» ekrani (DasturEkrani), har ochilishda bir marta
