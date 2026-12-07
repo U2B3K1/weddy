@@ -34,6 +34,7 @@ export default {
   'Kim *kirmoqda?*': 'Кто *входит?*',
   'Boshqa filial xodimi ({n})': 'Сотрудник другого филиала ({n})',
   'Chiqish': 'Выйти',
+  'Hisobdan chiqish': 'Выйти из аккаунта',
   // O'rnatiladigan dastur (PWA) va o'z brendi — OrnatishKarta, DasturKorinishi
   "Dasturni o'rnating": 'Установите приложение',
   "Chrome yoki Safari'da oching — dastur telefon ekraniga ikonka bo'lib tushadi.": 'Откройте в Chrome или Safari — приложение появится значком на экране телефона.',

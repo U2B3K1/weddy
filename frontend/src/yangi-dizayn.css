@@ -2246,8 +2246,49 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .kirish button[type="submit"]:disabled { opacity: .45; box-shadow: none; }
 .kirish .pin-tugma { border: 1px solid rgba(243, 191, 112, .4); background: rgba(18, 11, 8, .3); color: var(--oq); font: 600 24px/1 var(--sans); }
 .kirish .pin-tugma:hover:not(:disabled) { border-color: var(--tilla); background: rgba(243, 191, 112, .1); }
-.kirish .xodim-karta { border-color: rgba(255, 255, 255, .14); background: rgba(18, 11, 8, .3); font-weight: 700; }
-.kirish .xodim-karta:hover { border-color: var(--tilla); }
+
+/* «Kim kirmoqda?» — Netflix'dagidek profillar: kartasiz katta doira rasm, ostida ism va lavozim (egasi, 2026-12-07).
+   Ustunlar profillar soniga qarab (Kirish.jsx → data-guruh): a 1–2 · b 3–4 · c 5–6 · d 7–12 · e 13+
+     telefon:   2 · 2 · 3 · 3 · 3      planshet: 2 · 4 · 3 · 4 · 5      kompyuter: 2 · 4 · 6 · 6 · 6
+   13+ da ro'yxat o'z ichida aylanadi. Oxirgi to'lmagan qator markazda (flex). Panel ustunlar soniga qarab kengayadi. */
+.xodim-kartalar { --ust: 2; --oraliq: 12px; --doira: 112px;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 20px var(--oraliq); padding: 4px 2px; }
+.xodim-kartalar[data-guruh="c"], .xodim-kartalar[data-guruh="d"], .xodim-kartalar[data-guruh="e"] { --ust: 3; --doira: 84px; }
+.xodim-kartalar[data-guruh="e"] { max-height: min(56vh, 520px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.xodim-kartalar > .xodim-karta { flex: 0 0 calc((100% - (var(--ust) - 1) * var(--oraliq)) / var(--ust)); max-width: 168px; }
+.xodim-kartalar[data-yakka] > .xodim-karta { flex-basis: 50%; }
+.xodim-karta, .kirish .xodim-karta {
+  min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0; padding: 6px 2px;
+  background: none; border: 0; border-radius: 16px; box-shadow: none; color: var(--oq); cursor: pointer;
+}
+.xodim-karta:active:not(:disabled) { transform: none; }
+.xodim-karta .xodim-harf { width: min(100%, var(--doira)); height: auto; aspect-ratio: 1; font-size: calc(var(--doira) * .4);
+  border: 2px solid rgba(243, 191, 112, .35); box-shadow: 0 14px 30px -14px rgba(0, 0, 0, .8);
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease; }
+.xodim-karta .xodim-foto { object-fit: cover; padding: 0; background: var(--yuza-1); }
+.xodim-karta:hover .xodim-harf, .xodim-karta:focus-visible .xodim-harf { transform: scale(1.05); border-color: var(--tilla);
+  box-shadow: 0 0 0 4px rgba(243, 191, 112, .18), 0 16px 34px -14px rgba(0, 0, 0, .85); }
+.xodim-karta:focus-visible { outline: none; }
+.xodim-karta-ism { margin-top: 12px; max-width: 100%; font: 700 16px/1.25 var(--sans); color: var(--oq); text-align: center; overflow-wrap: anywhere; }
+.xodim-karta-rol { margin-top: 3px; font: 500 13px/1.3 var(--sans); color: var(--matn-2); text-align: center; }
+.xodim-karta:hover .xodim-karta-ism { color: var(--tilla); }
+.xodimlar > :not(.xodim-kartalar, .kirish-sarlavha) { width: 100%; max-width: 392px; align-self: center; }
+.xodimlar > .kirish-chiqish { width: auto; }
+@media (prefers-reduced-motion: reduce) { .xodim-karta .xodim-harf { transition: none; } .xodim-karta:hover .xodim-harf { transform: none; } }
+@media (min-width: 700px) {
+  .xodim-kartalar { --oraliq: 16px; --doira: 120px; }
+  .xodim-kartalar[data-guruh="b"], .xodim-kartalar[data-guruh="d"] { --ust: 4; --doira: 112px; }
+  .xodim-kartalar[data-guruh="c"] { --ust: 3; --doira: 120px; }
+  .xodim-kartalar[data-guruh="e"] { --ust: 5; --doira: 104px; }
+  .kirish:has(.xodim-kartalar:is([data-guruh="b"], [data-guruh="c"], [data-guruh="d"], [data-guruh="e"])) { max-width: none; }
+  .kirish-panel:has(.xodim-kartalar[data-guruh="c"]) { max-width: 560px; }
+  .kirish-panel:has(.xodim-kartalar:is([data-guruh="b"], [data-guruh="d"])) { max-width: 680px; }
+  .kirish-panel:has(.xodim-kartalar[data-guruh="e"]) { max-width: 760px; }
+}
+@media (min-width: 1100px) {
+  .xodim-kartalar:is([data-guruh="c"], [data-guruh="d"], [data-guruh="e"]) { --ust: 6; --doira: 120px; }
+  .kirish-panel:has(.xodim-kartalar:is([data-guruh="c"], [data-guruh="d"], [data-guruh="e"])) { max-width: 980px; }
+}
 .kirish-orqaga { border-radius: 999px; font-size: 14px; font-weight: 600; }
 
 /* ---------- Kesilgan matnlar (avtomatik tekshiruv: «…» bilan yashiringan summa, ism va izohlar) ----------

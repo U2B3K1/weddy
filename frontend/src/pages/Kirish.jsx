@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Logo from '../components/Logo'
 import OrnatishKarta from '../components/OrnatishKarta'
+import NavIkona from '../components/NavIkona'
 import { pinLogin, qurilmaBrend, qurilmaPinTasdiq, qurilmaTasdiqHolati, salonLogin, saqlangan, tarmoqXatosi, xodimlar } from '../api'
 import { brendQoy } from '../brend'
 import { belgili, t, TIL, tn } from '../lugat'
@@ -97,7 +98,7 @@ function QurilmaKutish({ setXato, onTasdiqlandi, onBekor }) {
       {holat?.rahbarlar?.length > 0 && (
         <>
           <p className="malumot">{t('Siz rahbarmisiz? Shu yerda PIN kodingiz bilan ruxsat bering:')}</p>
-          <div className="xodim-kartalar">
+          <div className="xodim-kartalar" data-guruh={profilGuruhi(holat.rahbarlar.length)} data-yakka={holat.rahbarlar.length === 1 || undefined}>
             {holat.rahbarlar.map((x) => (
               <XodimKarta key={x.id} x={x} onClick={() => setRahbar(x)} />
             ))}
@@ -271,7 +272,7 @@ function XodimTanlash({ setXato, onKirdi, onQurilmaOchirildi }) {
     return (
       <div className="xodimlar">
         <p className="kirish-sarlavha">{belgili(t('Kim *kirmoqda?*'), 'em')}</p>
-        <div className="xodim-kartalar">
+        <div className="xodim-kartalar" data-guruh={profilGuruhi(korinadi.length)} data-yakka={korinadi.length === 1 || undefined}>
           {korinadi.map((x) => (
             <XodimKarta key={x.id} x={x} onClick={() => setTanlangan(x)} />
           ))}
@@ -280,7 +281,9 @@ function XodimTanlash({ setXato, onKirdi, onQurilmaOchirildi }) {
           <button type="button" className="havola-tugma kirish-boshqa" onClick={() => setHammasi(true)}>{t('Boshqa filial xodimi ({n})', { n: boshqa })}</button>
         )}
         {!AKADEMIYA && <OrnatishKarta />}
-        <button type="button" className="havola-tugma kirish-chiqish" onClick={onQurilmaOchirildi}>{t('Chiqish')}</button>
+        <button type="button" className="havola-tugma kirish-chiqish" onClick={onQurilmaOchirildi}>
+          <NavIkona nom="chiqish" className="kirish-chiqish-ikon" />{t('Hisobdan chiqish')}
+        </button>
       </div>
     )
   }
@@ -326,7 +329,12 @@ function XodimTanlash({ setXato, onKirdi, onQurilmaOchirildi }) {
   )
 }
 
-// Xodim kartochkasi: doira ramkada profil rasmi (bo'lmasa — ismning bosh harfi), ostida ism
+// «Kim kirmoqda?» — profillar soniga qarab ustunlar (egasi yuborgan jadval, 2026-12-07; ichki.css dagi .xodim-kartalar):
+// a: 1–2, b: 3–4, c: 5–6, d: 7–12, e: 13 va undan ko'p (ro'yxat o'z ichida aylanadi)
+const profilGuruhi = (n) => (n <= 2 ? 'a' : n <= 4 ? 'b' : n <= 6 ? 'c' : n <= 12 ? 'd' : 'e')
+const rolNomi = (rol) => (rol === 'rahbar' ? t('Rahbar') : rol === 'kassir' ? t('Kassir') : t('Sotuvchi'))
+
+// Profil: katta doira rasm (bo'lmasa — ismning bosh harfi), ostida ism va lavozim — kartasiz, Netflix'dagidek
 function XodimKarta({ x, onClick }) {
   return (
     <button type="button" className={`xodim-karta${x.rasm ? ' rasmli' : ''}`} onClick={onClick}>
@@ -334,6 +342,7 @@ function XodimKarta({ x, onClick }) {
         ? <img className="xodim-harf xodim-foto" src={x.rasm} alt="" />
         : <span className="xodim-harf" aria-hidden="true">{(x.ism || '?').trim().charAt(0).toUpperCase()}</span>}
       <span className="xodim-karta-ism">{x.ism}</span>
+      {x.rol && <small className="xodim-karta-rol">{rolNomi(x.rol)}</small>}
     </button>
   )
 }
