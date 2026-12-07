@@ -21,6 +21,7 @@ export const SOZLAMA_BOLIMLAR = [
   { id: 'kassa', izoh: t("Kim pul qabul qiladi, terminal va o'tkazma"), ikon: 'kassa', nomi: t('Kassa'), guruh: 'Salon va xodimlar', sozlar: "kassir o'tkazma terminal sverka naqdsiz" },
   { id: 'filiallar', izoh: t("Filial va alohida kassa"), ikon: 'joy', nomi: t('Filiallar'), guruh: 'Salon va xodimlar', sozlar: 'filial manzil alohida kassa' },
   { id: 'rekvizitlar', izoh: t("Yuridik nom, manzil, telefon"), ikon: 'bino', nomi: t('Rekvizitlar'), guruh: 'Salon va xodimlar', sozlar: 'stir yuridik nom manzil telefon' },
+  { id: 'dastur', izoh: t("Salon logosi, dastur nomi va ikonkasi"), ikon: 'galereya', nomi: t("Dastur ko'rinishi"), guruh: "Ko'rinish va xabarlar", sozlar: "logo ikonka brend premium o'rnatish telefon ekrani pwa dastur nomi" },
   { id: 'dashbord', izoh: t("Dashboard ko'rsatkichlari va kunlik hisobot"), ikon: 'bosh', nomi: t('Dashboard va hisobot'), guruh: "Ko'rinish va xabarlar", sozlar: "kunlik hisobot telegram oylik reja plan qoplamagan oqlamagan bo'sh liboslar" },
   { id: 'sms', izoh: t("Mijozga SMS eslatma va kvitansiya"), ikon: 'xabar', nomi: t('SMS eslatma'), guruh: "Ko'rinish va xabarlar", sozlar: 'sms kvitansiya eskiz' },
   { id: 'integratsiyalar', izoh: t("Telegram bot, Eskiz, Click va Payme"), ikon: 'vilka', nomi: t('Integratsiyalar'), guruh: "Ko'rinish va xabarlar", sozlar: 'telegram bot token eskiz click payme' },

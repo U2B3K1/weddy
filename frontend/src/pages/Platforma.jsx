@@ -37,7 +37,7 @@ export default function Platforma({ onOrqaga }) {
   if (!kirgan) return <Kirish onKirdi={() => setKirgan(true)} onOrqaga={onOrqaga} />
   return (
     <div className="ilova">
-      <Shapka ochiq={menyu} onMenyu={() => setMenyu(!menyu)}>
+      <Shapka ochiq={menyu} onMenyu={() => setMenyu(!menyu)} libosa>
         <button className="ikkinchi kichik" onClick={chiqish}>Chiqish</button>
       </Shapka>
       <main>
@@ -87,7 +87,7 @@ function Kirish({ onKirdi, onOrqaga }) {
       <button type="button" className="kirish-orqaga ikkinchi kichik" onClick={onOrqaga}>← Bosh sahifa</button>
       <main className="kirish">
         <div className="kirish-panel">
-          <Logo className="kirish-logo" />
+          <Logo className="kirish-logo" libosa />
           {xato && <p className="xato" role="alert">{xato}</p>}
           <form onSubmit={yubor}>
             <p className="kirish-sarlavha">Platformaga <em>kirish</em></p>
@@ -319,7 +319,7 @@ function TariflarBolimi({ tariflar, bajar }) {
                       <td>
                         <button type="button" className="zakaz-katak" aria-expanded={ochiq === t.id}>
                           <span className="kod-belgi">{(t.nomi || '?').trim().charAt(0).toUpperCase()}</span>
-                          <span className="zakaz-nom"><b>{t.nomi}</b></span>
+                          <span className="zakaz-nom"><b>{t.nomi}</b>{t.brending && <span className="malumot"> · o'z brendi</span>}</span>
                         </button>
                       </td>
                       <td className="ong"><b>{som(t.oylik_narx)}</b></td>
@@ -328,7 +328,7 @@ function TariflarBolimi({ tariflar, bajar }) {
                     </tr>
                     {ochiq === t.id && (
                       <tr className="tafsilot-qator"><td colSpan={4}>
-                        <TarifTahrir key={`${t.id}-${t.nomi}-${t.oylik_narx}-${t.xodim_limit}-${t.filial_limit}`} t={t}
+                        <TarifTahrir key={`${t.id}-${t.nomi}-${t.oylik_narx}-${t.xodim_limit}-${t.filial_limit}-${t.brending}`} t={t}
                           onSaqla={(b, ok) => bajar(() => papi.patch(`/tariflar/${t.id}/`, b), ok)} />
                       </td></tr>
                     )}
@@ -611,8 +611,10 @@ function TarifForma({ onYuborish }) {
         <label>Nomi<input value={f.nomi || ''} onChange={set('nomi')} /></label>
         <label>Oylik narx<SummaInput value={f.oylik_narx || ''} onChange={set('oylik_narx')} /></label>
         <label>Xodimlar limiti<input type="number" min="1" max="50" value={f.xodim_limit || ''} onChange={set('xodim_limit')} /></label>
+        <label className="belgi-qator"><input type="checkbox" checked={!!f.brending} onChange={(e) => setF({ ...f, brending: e.target.checked })} />
+          O'z brendi — salon logosi va dastur ikonkasi (premium)</label>
         <button disabled={!f.nomi || !f.xodim_limit}
-          onClick={() => onYuborish({ nomi: f.nomi, oylik_narx: Number(f.oylik_narx || 0), xodim_limit: Number(f.xodim_limit) }).then((ok) => ok && setF({}))}>
+          onClick={() => onYuborish({ nomi: f.nomi, oylik_narx: Number(f.oylik_narx || 0), xodim_limit: Number(f.xodim_limit), brending: !!f.brending }).then((ok) => ok && setF({}))}>
           Qo'shish
         </button>
       </div>
@@ -651,7 +653,7 @@ function Arizalar({ arizalar, bajar }) {
 
 // Tarifni tuzatish yoki yopish. Salon ulangan tarifni server yopishga qo'ymaydi.
 function TarifTahrir({ t, onSaqla }) {
-  const [f, setF] = useState({ nomi: t.nomi, oylik_narx: t.oylik_narx, xodim_limit: t.xodim_limit, filial_limit: t.filial_limit })
+  const [f, setF] = useState({ nomi: t.nomi, oylik_narx: t.oylik_narx, xodim_limit: t.xodim_limit, filial_limit: t.filial_limit, brending: !!t.brending })
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   return (
     <div className="tasdiq">
@@ -661,10 +663,12 @@ function TarifTahrir({ t, onSaqla }) {
         <label>Xodimlar limiti<input type="number" min="1" max="50" value={f.xodim_limit} onChange={set('xodim_limit')} /></label>
         <label>Filiallar limiti<input type="number" min="1" max="10" value={f.filial_limit} onChange={set('filial_limit')} /></label>
       </div>
+      <label className="belgi-qator"><input type="checkbox" checked={f.brending} onChange={(e) => setF({ ...f, brending: e.target.checked })} />
+        O'z brendi — salon logosi va dastur ikonkasi (premium)</label>
       <div className="qator">
         <button className="ikkinchi kichik" disabled={!f.nomi.trim() || !(Number(f.xodim_limit) > 0) || !(Number(f.filial_limit) > 0)}
           onClick={() => onSaqla({ nomi: f.nomi.trim(), oylik_narx: Number(f.oylik_narx || 0), xodim_limit: Number(f.xodim_limit),
-            filial_limit: Number(f.filial_limit) }, 'Tarif saqlandi.')}>Saqlash</button>
+            filial_limit: Number(f.filial_limit), brending: f.brending }, 'Tarif saqlandi.')}>Saqlash</button>
         <button className="xavfli kichik" onClick={() => onSaqla({ faol: false }, 'Tarif yopildi.')}>Tarifni yopish</button>
       </div>
     </div>

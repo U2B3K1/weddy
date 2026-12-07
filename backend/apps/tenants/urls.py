@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, views_admin, views_filial, views_integratsiya, views_platforma
+from . import views, views_admin, views_brend, views_filial, views_integratsiya, views_platforma
 
 urlpatterns = [
     path('salon-login/', views.SalonLoginView.as_view()),
@@ -11,6 +11,7 @@ urlpatterns = [
     path('me/', views.MeView.as_view()),
     path('me/rasm/', views.ProfilRasmView.as_view()),
     path('ariza/', views.ArizaView.as_view()),
+    path('brend/', views_brend.QurilmaBrendView.as_view()),
 ]
 
 # /api/ ostida ulanadigan admin panel yo'llari
@@ -29,6 +30,14 @@ admin_urlpatterns = [
     path('xodimlar-boshqaruv/', views_admin.XodimlarBoshqaruvView.as_view()),
     path('xodimlar-boshqaruv/<int:pk>/telegram-ulash/', views_admin.XodimTelegramUlashView.as_view()),
     path('xodimlar-boshqaruv/<int:pk>/', views_admin.XodimBoshqaruvView.as_view()),
+    path('dastur-korinishi/', views_brend.DasturKorinishiView.as_view()),
+    path('dastur-korinishi/logo/', views_brend.LogoView.as_view()),
+]
+
+# O'rnatiladigan dastur (PWA) manifesti — ochiq, /api/pwa/ ostida
+pwa_urlpatterns = [
+    path('manifest/', views_brend.ManifestView.as_view()),
+    path('manifest/<uuid:kalit>/', views_brend.ManifestView.as_view()),
 ]
 
 platforma_urlpatterns = [

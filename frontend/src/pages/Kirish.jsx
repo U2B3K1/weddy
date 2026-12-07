@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import Logo from '../components/Logo'
-import { pinLogin, qurilmaPinTasdiq, qurilmaTasdiqHolati, salonLogin, saqlangan, tarmoqXatosi, xodimlar } from '../api'
+import OrnatishKarta from '../components/OrnatishKarta'
+import { pinLogin, qurilmaBrend, qurilmaPinTasdiq, qurilmaTasdiqHolati, salonLogin, saqlangan, tarmoqXatosi, xodimlar } from '../api'
+import { brendQoy } from '../brend'
 import { belgili, t, TIL, tn } from '../lugat'
 import { AKADEMIYA } from '../akademiya/host'
 
@@ -120,7 +122,7 @@ export default function Kirish({ onKirdi }) {
         {xato && <p className="xato" role="alert">{xato}</p>}
         {qurilma ? (
           <XodimTanlash setXato={setXato} onKirdi={onKirdi}
-            onQurilmaOchirildi={() => { saqlangan.qurilmaOchir(); setQurilma(null) }} />
+            onQurilmaOchirildi={() => { saqlangan.qurilmaOchir(); if (!AKADEMIYA) brendQoy(null); setQurilma(null) }} />
         ) : (
           <SalonKirish setXato={setXato} onTayyor={(token) => { saqlangan.qurilmaSaqla(token); setQurilma(token) }} />
         )}
@@ -168,7 +170,11 @@ function XodimTanlash({ setXato, onKirdi, onQurilmaOchirildi }) {
   kutishRef.current = kutilmoqda
 
   // Faqat server «qurilma ishonchli emas» desa qurilma unutiladi; internet uzilganda emas.
-  const yukla = () => xodimlar().then((r) => { setRoyxat(r); setKutilmoqda(false); setXato('') })
+  const yukla = () => xodimlar().then((r) => {
+    setRoyxat(r); setKutilmoqda(false); setXato('')
+    // salon brendi (premium: logo va dastur nomi) — kirish oynasi va o'rnatiladigan dastur shunga moslanadi
+    if (!AKADEMIYA) qurilmaBrend().then(brendQoy).catch(() => {})
+  })
     .catch((e) => {
       if (tarmoqXatosi(e)) return setXato(INTERNET_YOQ())
       // FT-22.2: yangi qurilma rahbar ruxsatini kutadi; token saqlanadi va holat tekshirib turiladi
@@ -273,6 +279,7 @@ function XodimTanlash({ setXato, onKirdi, onQurilmaOchirildi }) {
         {!hammasi && boshqa > 0 && (
           <button type="button" className="havola-tugma kirish-boshqa" onClick={() => setHammasi(true)}>{t('Boshqa filial xodimi ({n})', { n: boshqa })}</button>
         )}
+        {!AKADEMIYA && <OrnatishKarta />}
         <button type="button" className="havola-tugma kirish-chiqish" onClick={onQurilmaOchirildi}>{t('Chiqish')}</button>
       </div>
     )

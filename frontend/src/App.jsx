@@ -23,13 +23,20 @@ import Reklama from './pages/Reklama'
 import Sozlamalar from './pages/Sozlamalar'
 import YangiZakaz from './pages/YangiZakaz'
 import Zakazlar from './pages/Zakazlar'
-import { BELGI_D } from './pages/ezazBelgi'
+import BrendBelgi, { useBrendNomi } from './components/BrendBelgi'
+import { brendQoy, dasturdami, ishchiniUla, manifestQoy } from './brend'
+import { AKADEMIYA } from './akademiya/host'
 import { OYLAR } from './components/kalendar/sana'
 import { bogin, xodimIsmi } from './nomlar'
 import { belgili, qurilmaTiliniSaqla, t, TIL, tn } from './lugat'
 import { TIL as BOSH_TIL } from './pages/til'
 
 // Akademiya kirish sahifasidan kelgan odam: manzildagi `?akademiya=1` shu tab uchun eslab qolinadi va manzildan olib tashlanadi
+// O'rnatiladigan dastur (PWA): fon ishchisi faqat asosiy saytda (akademiya ichidagi ilova o'rnatilmaydi)
+if (!AKADEMIYA) ishchiniUla()
+// me() javobidagi brend (premium: salon logosi) — ilova ichidagi hamma logolar shunga qaraydi (brend.js)
+const meBrend = () => me().then((x) => { if (x?.brend && !AKADEMIYA) brendQoy(x.brend); return x })
+
 const AKADEMIYAGA = 'weddy.akademiyaga'
 if (new URLSearchParams(window.location.search).has('akademiya')) {
   sessionStorage.setItem(AKADEMIYAGA, '1')
@@ -73,7 +80,11 @@ export default function App() {
   const [platforma, setPlatforma] = useState(() => window.location.hash === '#platforma')
   // Bosh sahifa — reklama taqdimoti; kirish ekrani «Kirish» tugmasi yoki #kirish manzili bilan ochiladi.
   // Xodim chiqqanda (yoki harakatsizlikdan keyin) reklamaga emas, to'g'ridan-to'g'ri kirish ekraniga qaytadi.
-  const [kirish, setKirish] = useState(() => window.location.hash === '#kirish')
+  // O'rnatilgan dasturda reklama sahifasi yo'q — doim kirish ekrani.
+  const [kirish, setKirish] = useState(() => window.location.hash === '#kirish' || dasturdami())
+  const brendNomi = useBrendNomi()
+  // Dastur manifesti (o'rnatish) faqat ilova ochilganda qo'yiladi — bosh sahifa (reklama) o'rnatiladigan dastur emas
+  useEffect(() => { if (!AKADEMIYA && (kirish || xodim)) manifestQoy() }, [kirish, xodim])
   // Sozlama ichidagi tanlangan bo'lim (bo'limlar ro'yxati Sozlamalar sahifasining o'zida).
   const [sozlamaBolim, setSozlamaBolim] = useState('bosh')  // 'bosh' — «Barcha sozlamalar» (guruhlar kartalar to'rida)
   // Chap panel rejimi: Kassa, Hisobotlar yoki Sozlama bosilganda panel o'sha bo'lim menyusiga aylanadi; «Asosiy» — asosiy menyuga qaytish
@@ -173,7 +184,7 @@ export default function App() {
   // Sahifa yangilanganda mavjud sessiyani tiklash.
   useEffect(() => {
     if (!saqlangan.token()) return
-    me().then((x) => { setXodim(x); saqlangan.xodimSaqla(x) })
+    meBrend().then((x) => { setXodim(x); saqlangan.xodimSaqla(x) })
       .catch((e) => {
         // Internet yo'q bo'lsa sessiya o'chirilmaydi: oflayn ko'rish rejimi uchun xodim keshdan tiklanadi.
         if (tarmoqXatosi(e) && saqlangan.xodim()) setXodim(saqlangan.xodim())
@@ -254,8 +265,9 @@ export default function App() {
       <>
         <SahifaNomi nom={t('Kirish')} />
         <PlatformaFon nurli />
-        <button className="kirish-orqaga ikkinchi kichik" onClick={() => kirishga(false)}>← {t('Bosh sahifa')}</button>
-        <Kirish onKirdi={(x) => { setXodim(x); setSahifaXom('bosh'); me().then(setXodim).catch(() => {}) }} />
+        {/* o'rnatilgan dasturda bosh sahifa (reklama) yo'q — dastur kirishdan boshlanadi */}
+        {!dasturdami() && <button className="kirish-orqaga ikkinchi kichik" onClick={() => kirishga(false)}>← {t('Bosh sahifa')}</button>}
+        <Kirish onKirdi={(x) => { setXodim(x); setSahifaXom('bosh'); meBrend().then(setXodim).catch(() => {}) }} />
       </>
     )
   }
@@ -588,9 +600,9 @@ export default function App() {
           <path className="ip" d="M-10 190C40 185 80 150 115 118C150 86 175 62 210 52" />
           <path className="ip ikkinchi" d="M-10 205C50 196 95 160 130 135C165 110 185 88 210 80" />
         </svg>
-        <div className="nav-brend">
-          <svg viewBox="-60 -40 640 640" aria-hidden="true"><path d={BELGI_D} fill="currentColor" /></svg>
-          <span className="nav-brend-matn"><b>LIBOSA</b></span>{/* salon nomi bu yerda ortiqcha (foydalanuvchi) — xodim menyusida bor */}
+        <div className={`nav-brend${brendNomi ? ' nav-brend-salon' : ''}`}>
+          <BrendBelgi />
+          <span className="nav-brend-matn"><b>{brendNomi || 'LIBOSA'}</b></span>{/* salon nomi bu yerda ortiqcha (foydalanuvchi) — xodim menyusida bor */}
         </div>
         {navTekis ? (
           <div className="nav-asosiy nav-sozlama">

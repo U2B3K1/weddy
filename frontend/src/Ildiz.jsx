@@ -4,6 +4,8 @@ import { saqlangan } from './api'
 import { AKADEMIYA } from './akademiya/host'
 import { TIL as BOSH_TIL } from './pages/til'
 import { ilovaTili, qurilmaTiliniSaqla, tilniYukla } from './lugat'
+import { dasturdami } from './brend'
+import DasturEkrani from './DasturEkrani'
 
 // Ildiz: bosh sahifa mehmoniga faqat reklama taqdimoti ko'rsatiladi, ilovaning o'zi (App.jsx — kirish ekrani va
 // barcha ichki sahifalar, ≈0,7 MB kod) esa kerak bo'lgandagina yuklanadi. Avval mehmon ham butun ilovani yuklab olardi —
@@ -16,7 +18,8 @@ let Ilova = null   // yuklangach — App komponenti
 let yuklanmoqda = null
 
 // Mehmon — kirmagan va manzilda kirish/platforma belgisi yo'q odam. Qolgan hollarda ilova darhol kerak.
-const mehmon = () => !saqlangan.token() && window.location.hash !== '#kirish' && window.location.hash !== '#platforma'
+// O'rnatilgan dastur ichida mehmon bo'lmaydi — dastur doim kirishdan boshlanadi.
+const mehmon = () => !saqlangan.token() && window.location.hash !== '#kirish' && window.location.hash !== '#platforma' && !dasturdami()
 
 // Ilova tili (docs/TIL_TZ.md) App.jsx yuklanishidan OLDIN aniqlanadi — ba'zi yozuvlar fayl yuklanganda yasaladi. Bosh sahifadan
 // kirayotgan mehmon — bosh sahifa tilida (ruscha sahifadan «Войти» — ruscha kirish ekrani); qolganlar — xodim yoki qurilma tanlovi
@@ -32,8 +35,20 @@ const QAYTA = 'weddy.ilova_qayta'   // bo'lak yuklanmay qolganda sahifa bir mart
 // Ilova kerakligi oldindan ma'lum bo'lsa — kutmasdan yuklana boshlaydi (akademiya manzilida bu fayl ishlatilmaydi)
 if (!AKADEMIYA && !mehmon()) ilovaYukla().catch(() => {})
 
+// O'rnatilgan dastur ochilganda — avval «Xush kelibsiz» ekrani (DasturEkrani), har ochilishda bir marta
+const EKRAN = 'weddy.dastur_ekrani'
+const ekranKerak = () => {
+  if (AKADEMIYA || !dasturdami()) return false
+  try { return !sessionStorage.getItem(EKRAN) } catch { return true }
+}
+
 export default function Ildiz() {
-  const [holat, setHolat] = useState(() => (mehmon() ? 'reklama' : Ilova ? 'ilova' : 'kutish'))
+  const [holat, setHolat] = useState(() => (ekranKerak() ? 'ekran' : mehmon() ? 'reklama' : Ilova ? 'ilova' : 'kutish'))
+  const [ilovaTayyor, setIlovaTayyor] = useState(!!Ilova)
+  useEffect(() => {
+    if (holat !== 'ekran') return
+    ilovaYukla().then(() => setIlovaTayyor(true)).catch(() => setIlovaTayyor(true))
+  }, [holat])
 
   // Ilovani ochish: bo'lak yuklangach ko'rsatiladi. Yuklanmasa — odatda yangi versiya chiqqan va eski bo'lak serverda
   // qolmagan: sahifa bir marta yangilanadi (yangi index.html yangi bo'lakni oladi). Yana bo'lmasa — xabar.
@@ -64,6 +79,15 @@ export default function Ildiz() {
     return tozala
   }, [holat])
 
+  if (holat === 'ekran') {
+    return (
+      <DasturEkrani tayyor={ilovaTayyor} onOch={() => {
+        try { sessionStorage.setItem(EKRAN, '1') } catch { /* — */ }
+        // kod yuklanmagan bo'lsa (xato) — odatdagi yo'l: yuklab ko'radi, bo'lmasa xabar
+        if (Ilova) setHolat('ilova'); else och(false)
+      }} />
+    )
+  }
   if (holat === 'ilova' && Ilova) return <Ilova />
   if (holat === 'xato') {
     return (

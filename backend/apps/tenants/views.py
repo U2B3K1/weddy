@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 from . import cheklov
 from .auth import make_device_token, make_staff_token, qurilma_holati
 from .models import Ariza, IshonchliQurilma, Salon, Xodim, jurnalga_yoz, sozlama
+from .brend import brend_json
 from .permissions import salon_yoza_oladimi
 
 
@@ -275,7 +276,9 @@ class MeView(APIView):
                          # muddat o'tgan: shuncha kundan keyin «faqat ko'rish» (FT-22.8)
                          'obuna_ogohlantirish_kun': qolgan if holat != Salon.Holat.FAQAT_KORISH else None,
                          # muddat yaqin (3 kun va kam): rahbarga oldindan banner; muddat o'tgach yuqoridagi maydon ishlaydi
-                         'obuna_qolgan_kun': _obuna_qolgan_kun(request.salon)})
+                         'obuna_qolgan_kun': _obuna_qolgan_kun(request.salon),
+                         # o'z brendi (premium): ilova ichidagi logolar va dastur nomi (apps/tenants/brend.py)
+                         'brend': brend_json(request.salon, request)})
 
     def patch(self, request):
         """Xodim o'z ilova tilini tanlaydi (docs/TIL_TZ.md): 'uz', 'ru' yoki '' (qurilma tanlovi)."""

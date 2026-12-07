@@ -283,7 +283,7 @@ class PlatformaObunaTolovView(PlatformaView):
 class PlatformaTariflarView(PlatformaView):
     def get(self, request):
         return Response([{'id': t.id, 'nomi': t.nomi, 'oylik_narx': t.oylik_narx, 'xodim_limit': t.xodim_limit,
-                          'filial_limit': t.filial_limit}
+                          'filial_limit': t.filial_limit, 'brending': t.brending}
                          for t in Tarif.objects.filter(faol=True).annotate(n=Count('salonlar')).order_by('oylik_narx')])
 
     def post(self, request):
@@ -292,6 +292,7 @@ class PlatformaTariflarView(PlatformaView):
             oylik_narx = serializers.IntegerField(min_value=0)
             xodim_limit = serializers.IntegerField(min_value=1, max_value=50)
             filial_limit = serializers.IntegerField(min_value=1, max_value=10, default=1)
+            brending = serializers.BooleanField(default=False)
 
         ser = S(data=request.data)
         ser.is_valid(raise_exception=True)
@@ -311,6 +312,7 @@ class PlatformaTarifView(PlatformaView):
             oylik_narx = serializers.IntegerField(min_value=0, required=False)
             xodim_limit = serializers.IntegerField(min_value=1, max_value=50, required=False)
             filial_limit = serializers.IntegerField(min_value=1, max_value=10, required=False)
+            brending = serializers.BooleanField(required=False)
             faol = serializers.BooleanField(required=False)
 
         t = Tarif.objects.filter(id=pk).first()
@@ -328,7 +330,7 @@ class PlatformaTarifView(PlatformaView):
             setattr(t, nom, qiymat)
         t.save()
         return Response({'id': t.id, 'nomi': t.nomi, 'oylik_narx': t.oylik_narx, 'xodim_limit': t.xodim_limit,
-                         'filial_limit': t.filial_limit, 'faol': t.faol})
+                         'filial_limit': t.filial_limit, 'brending': t.brending, 'faol': t.faol})
 
 
 def ariza_json(a):

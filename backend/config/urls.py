@@ -15,7 +15,7 @@ Including another URLconf
 from django.conf.urls.static import static
 from django.urls import include, path
 
-from apps.tenants.urls import admin_urlpatterns, platforma_urlpatterns
+from apps.tenants.urls import admin_urlpatterns, platforma_urlpatterns, pwa_urlpatterns
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
@@ -24,7 +24,7 @@ from django.conf.urls.static import static
 from django.urls import include, path
 
 from apps.tenants.cheklov import admin_kirish
-from apps.tenants.urls import admin_urlpatterns, platforma_urlpatterns
+from apps.tenants.urls import admin_urlpatterns, platforma_urlpatterns, pwa_urlpatterns
 
 from .sogliq import sogliq
 
@@ -37,6 +37,7 @@ urlpatterns = [
     path('api/auth/', include('apps.tenants.urls')),
     path('api/', include((admin_urlpatterns, 'tenants_admin'))),
     path('api/platforma/', include((platforma_urlpatterns, 'platforma'))),
+    path('api/pwa/', include((pwa_urlpatterns, 'pwa'))),
     path('api/bronlar/', include('apps.bookings.urls')),
     path('api/', include('apps.catalog.urls')),
     path('api/', include('apps.orders.urls')),

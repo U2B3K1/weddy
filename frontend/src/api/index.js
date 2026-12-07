@@ -143,6 +143,16 @@ export const profilRasmYukla = (fayl) => {
   return api.post('/auth/me/rasm/', fd).then((r) => r.data)
 }
 export const profilRasmOchir = () => api.delete('/auth/me/rasm/').then((r) => r.data)
+// O'z brendi (premium): kirish ekrani uchun (qurilma tokeni bilan) va sozlamadagi «Dastur ko'rinishi» — apps/tenants/brend.py
+export const qurilmaBrend = () => api.get('/auth/brend/').then((r) => r.data)
+export const dasturKorinishi = () => api.get('/dastur-korinishi/').then((r) => r.data)
+export const dasturKorinishiSaqla = (body) => api.patch('/dastur-korinishi/', body).then((r) => r.data)
+export const salonLogoYukla = (fayl) => {
+  const fd = new FormData()
+  fd.append('rasm', fayl)
+  return api.post('/dastur-korinishi/logo/', fd).then((r) => r.data)
+}
+export const salonLogoOchir = () => api.delete('/dastur-korinishi/logo/').then((r) => r.data)
 export const boshLiboslar = (dan, gacha, bandlarniKorsat = false, q = '') =>
   api
     .get('/bronlar/bosh/', {

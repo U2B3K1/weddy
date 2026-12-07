@@ -12,6 +12,9 @@ class Tarif(models.Model):
     oylik_narx = models.PositiveIntegerField(default=0)
     xodim_limit = models.PositiveSmallIntegerField(default=10)
     filial_limit = models.PositiveSmallIntegerField(default=1)
+    # O'z brendi (premium): salon o'z logosini qo'yadi va o'rnatiladigan dastur (PWA) ikonkasini tanlaydi — apps/tenants/brend.py.
+    # Belgisiz tarifdagi salonlar dasturni Libosa logosi va ikonkasi bilan ishlatadi.
+    brending = models.BooleanField(default=False)
     faol = models.BooleanField(default=True)
 
     def __str__(self):
@@ -127,6 +130,14 @@ class Salon(models.Model):
     # Platformadan chiqish (FT-22.10): shu kundan 90 kun o'tgach ma'lumotlar o'chiriladi
     chiqish_sanasi = models.DateField(null=True, blank=True)
     chiqish_izohi = models.CharField(max_length=300, blank=True)
+    # O'z brendi (tarif.brending, apps/tenants/brend.py). ilova_kalit — dastur manifestining ochiq manzili
+    # (/api/pwa/manifest/<kalit>/): raqamli id o'rniga, salonlar ro'yxatini tartib bilan terib bo'lmasin.
+    ilova_kalit = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    logo = models.FileField(upload_to='brend/logo/', blank=True)   # PNG, shaffoflik saqlanadi, 512 px gacha
+    ilova_nomi = models.CharField(max_length=24, blank=True)        # telefon ekranida ikonka ostidagi nom; bo'sh — salon nomi
+    IKONKA_FONLARI = ('toq', 'tilla', 'oq', 'libosa')               # 'libosa' — logo bo'lsa ham standart Libosa ikonkasi
+    ikonka_fon = models.CharField(max_length=8, default='toq')
+    brend_versiya = models.PositiveIntegerField(default=0)          # ikonkalar qayta yasalganda oshadi (fayl nomida)
 
     OGOHLANTIRISH_KUN = 7  # muddat o'tgach shuncha kun ogohlantirish, keyin «faqat ko'rish»
 

@@ -1,5 +1,7 @@
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import Integratsiyalar from '../components/Integratsiyalar'
+import DasturKorinishi from '../components/DasturKorinishi'
+import { brend } from '../brend'
 import MavsumiyNarx from '../components/MavsumiyNarx'
 import TayyorChegirmalar from '../components/TayyorChegirmalar'
 import Promokodlar from './Promokodlar'
@@ -39,7 +41,7 @@ const PANEL_TARTIBI = {
   'Narx va chegirma': ['promokod', 'chegirmalar', 'mavsumiy'],
   Liboslar: ['katalog', 'artikul'],
   'Salon va xodimlar': ['xodimlar', 'kassa', 'bonus', ['rekvizitlar', 'filiallar']],
-  "Ko'rinish va xabarlar": ['integratsiyalar', 'sms', 'dashbord'],
+  "Ko'rinish va xabarlar": ['dastur', 'integratsiyalar', 'sms', 'dashbord'],
   Xavfsizlik: ['qurilmalar', 'yordam', 'jurnal'],
 }
 const ZALOG = [
@@ -366,6 +368,7 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
         <p className="soz-izoh">{t('Filiallar soni tarif bilan cheklangan.')}</p>
       </SPanel>
     ),
+    dastur: () => <DasturKorinishi />,
     integratsiyalar: () => <Integratsiyalar />,
     sms: () => (
       <SPanel id="sms" ikon="xabar" nomi={t('Mijozga SMS')} izoh={t('Eskiz orqali — har SMS balansdan (Eskiz tarifi)')}>
@@ -488,6 +491,7 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
     sms: sa.sms_eslatma || sa.sms_kvitansiya ? t('yoqilgan') : t("o'chiq"),
     qurilmalar: kutQur ? t('{n} ruxsat kutmoqda', { n: kutQur }) : tn(qur.length, '{n} qurilma'),
     yordam: yordam ? (yordam.amalda ? t('ochiq') : t('yopiq')) : '',
+    dastur: brend()?.premium ? brend().nomi : t('Libosa logosi'),
   }
   const diqqat = new Set([kutQur && 'qurilmalar', faolXodim.some((x) => !x.telegram_ulangan) && 'xodimlar'].filter(Boolean))
 
