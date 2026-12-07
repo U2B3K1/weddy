@@ -169,9 +169,9 @@
 /* 1-sahna: bosh kadr (baland, ichida yopishqoq ekran). --p: 0 — faqat so'z-belgi; ~.45 — harflar qayrilib ketgan; keyin bayonot. */
 .rk-bosh { height: 260vh; }
 .rk-bosh-sahna { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
-/* shior: «Imkoniyatlar» yorlig'idagidek chapda tilla chiziq; yozuv krem rangda va yumshoq to'q soyada — ortidagi yorug' nur va
+/* shior: logo ostida, unga yaqin — brend shiori bo'lib o'qiladi (egasi, 2026-12-07); «Imkoniyatlar» yorlig'idagidek chapda tilla chiziq; yozuv krem rangda va yumshoq to'q soyada — ortidagi yorug' nur va
    gulbarglar ustida ham o'qiladi (avval tilla yozuv yorug' fonda ko'rinmay qolardi, egasi: «yarashmayabdi», 2026-12-06) */
-.rk-bosh-ustki { position: absolute; left: var(--chet); top: clamp(96px, 16vh, 150px); padding-left: 14px; border-left: 3px solid var(--tilla);
+.rk-bosh-ustki { position: absolute; left: var(--chet); top: 96px; padding-left: 14px; border-left: 3px solid var(--tilla);
   font-size: 12px; font-weight: 700; letter-spacing: 3px; line-height: 1.75 !important; text-transform: uppercase; color: var(--oq);
   text-shadow: 0 1px 2px rgba(14, 26, 43, .75), 0 0 14px rgba(14, 26, 43, .7), 0 0 34px rgba(14, 26, 43, .5);
   opacity: 0; transform: translateY(calc(var(--p, 0) * -60px)); }
@@ -343,7 +343,7 @@
   .rk-til { padding: 3px; }
   .rk-til a { min-width: 30px; padding: 0 7px; font-size: 10.5px; letter-spacing: 1px; }
   /* shior logodan qalin ko'rinmasin */
-  .rk-bosh-ustki { font-size: 11px; font-weight: 600; letter-spacing: 2.4px; border-left-width: 2px; padding-left: 12px; }
+  .rk-bosh-ustki { top: 72px; font-size: 11px; font-weight: 600; letter-spacing: 2.4px; border-left-width: 2px; padding-left: 12px; }
   /* «Libosa haqida» telefonda bitta ekranga sig'adigan qilib zich: shapka ostidan boshlanadi, oyoqning kichikroq yumaloq tepasi
      (22 px) ostida tugaydi; past telefonda (balandligi 800 px dan kam) tavsif xatboshisi chiqmaydi — sarlavha va 8 band qoladi */
   .rk-haqida { gap: clamp(14px, 2.4vh, 24px); padding-top: 72px; padding-bottom: calc(clamp(14px, 2.5vh, 28px) + 22px); }
@@ -353,11 +353,14 @@
   .rk-haqida-royxat { gap: 7px; }
   .rk-haqida-royxat > li { gap: 7px; padding: 9px 11px 10px; border-radius: 16px; }
   .rk-haqida-royxat h3 { font-size: 15.5px; line-height: 1.2; }
-  .rk-pill { gap: 8px; padding: 0 14px; font-size: 10.5px; letter-spacing: 1.2px; }
+  /* telefonda «Menyu» — faqat belgili dumaloq tugma (yozuvi ekran o'quvchisi uchun qoladi): o'ngdagi tugmalar logodan
+     og'ir ko'rinmasin (egasi skrinshoti, 2026-12-07) */
+  .rk-pill { width: var(--nav-h); padding: 0; justify-content: center; }
+  .rk-pill-matn { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .rk-pill-belgi { width: 14px; }
   .rk-ovozli i { animation-name: rk-ovoz-kichik; }
-  .rk-menyu { clip-path: circle(0 at calc(100% - var(--chet) - 38px) 36px); }
-  .rk-menyuli .rk-menyu { clip-path: circle(150vmax at calc(100% - var(--chet) - 38px) 36px); }
+  .rk-menyu { clip-path: circle(0 at calc(100% - var(--chet) - 20px) 34px); }
+  .rk-menyuli .rk-menyu { clip-path: circle(150vmax at calc(100% - var(--chet) - 20px) 34px); }
   /* a'zo bo'lish: matn va ariza formasi ixcham — bo'lim taxminan bitta ekranga sig'adi */
   .rk-azo { gap: 20px; padding: 72px var(--chet) 44px; }
   .rk-azo .rk-ustki { margin-bottom: 10px !important; font-size: 11px; letter-spacing: 4px; }
