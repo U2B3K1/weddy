@@ -26,7 +26,9 @@ uniform vec2 uEkran;        // tuval o'lchami (piksel)
 uniform float uNisbat;      // video eni / bo'yi
 uniform float uOtish;       // 0 — faqat eski kadr, 1 — faqat yangi
 uniform float uKatY, uKatE; // yangi va eski kadrning kattalashtirishi (kamera chekinishini to'ldirish)
+uniform float uKeng;        // tik ekranda kadr qanchaga kamroq cho'ziladi (1 — oddiy cover)
 const vec2 MARKAZ = vec2(.5, .49);   // kamera chekinish markazi (videodan o'lchangan)
+const vec3 FON = vec3(.02, .027, .047);   // #05070c — .rk-qasr foni
 
 // Ekran nuqtasi -> video koordinatasi (object-fit: cover, markazda)
 vec2 qopla(vec2 s){
@@ -38,10 +40,17 @@ vec2 qopla(vec2 s){
 void main(){
   vec2 s = gl_FragCoord.xy / uEkran; s.y = 1. - s.y;
   vec2 uv = qopla(s);
-  vec3 col = texture2D(uYangi, MARKAZ + (uv - MARKAZ) / uKatY).rgb;
+  uv = vec2(.5 + (uv.x - .5) * uKeng, uv.y * uKeng);   // tik ekranda kadr tepaga taqaladi
+  vec2 tY = MARKAZ + (uv - MARKAZ) / uKatY;
+  vec3 col = texture2D(uYangi, tY).rgb;
   if (uOtish < 1.) col = mix(texture2D(uEski, MARKAZ + (uv - MARKAZ) / uKatE).rgb, col, uOtish);
+  // tik ekranda kadr ekrandan qisqaroq — pastki cheti fonga yumshoq eriydi (u yerda LIBOSA so'z-belgisi turadi)
+  if (uKeng > 1.) col = mix(FON, col, smoothstep(1., .86, tY.y));
   gl_FragColor = vec4(col, 1.);
 }`
+
+// Tik ekranda kadr qancha kamroq kattalashtiriladi (gulbargSahna.js girdob markazini ham shunga moslaydi)
+export const kengKoef = (eni, boyi) => (eni / boyi < 0.8 ? 1.28 : 1)
 
 const OTISH = 0.5   // ikki nusxa bir-biriga eriydigan vaqt (s)
 
@@ -79,14 +88,18 @@ export function girdobYarat(canvas, videolar, { takror, kattalik, chek, tayyor }
   let y = 0
 
   const u = (n) => gl.getUniformLocation(p, n)
-  const uEkran = u('uEkran'), uNisbat = u('uNisbat'), uOtish = u('uOtish'), uKatY = u('uKatY'), uKatE = u('uKatE')
+  const uEkran = u('uEkran'), uNisbat = u('uNisbat'), uOtish = u('uOtish'), uKatY = u('uKatY'), uKatE = u('uKatE'), uKeng = u('uKeng')
   gl.uniform1i(u('uYangi'), 0); gl.uniform1i(u('uEski'), 1)
 
-  // Video past aniqlikda (856 px) — tuvalni ekranning haqiqiy pikselida chizishning foydasi yo'q
+  // Video past aniqlikda (856×478) — tuvalni ekranning haqiqiy pikselida chizishning foydasi yo'q.
+  // Tik ekranda (telefon) cover kadrning faqat o'rtadagi ~chorak enini ko'rsatib, uni ~2 baravar cho'zardi — bulut loyqa
+  // oq dog'larga aylanardi (egasi, 2026-12-07). Shuning uchun telefonda kadr 22% kamroq kattalashtiriladi: zal kengroq
+  // ko'rinadi, tasvir tiniqroq; kadr tepaga taqaladi, pastdagi bo'sh joy fonga eriydi.
   const olcham = () => {
     canvas.width = window.innerWidth; canvas.height = window.innerHeight
     gl.viewport(0, 0, canvas.width, canvas.height)
     gl.uniform2f(uEkran, canvas.width, canvas.height)
+    gl.uniform1f(uKeng, kengKoef(canvas.width, canvas.height))
   }
   olcham()
 

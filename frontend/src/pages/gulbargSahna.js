@@ -8,6 +8,8 @@
 //   g.sur(p)                         // p: 0..1 — bosh kadrdagi aylantirish ulushi (video bilan bir xil qiymat)
 //   g.yop()                          // komponent o'chganda
 
+import { kengKoef } from './qasrGirdob'
+
 const TAU = Math.PI * 2
 const r = Math.random
 
@@ -42,7 +44,9 @@ export function gulbargYarat(canvas) {
   const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false })
   if (!gl) return null
   const kichik = Math.min(window.innerWidth, window.innerHeight) < 700
-  const N = kichik ? 600 : 1400
+  // Telefonda video kadri loyqaroq — tiniq mayda gulbarglar uning ustida «yopishtirilgandek» ko'rinmasin: kamroq va xiraroq
+  const N = kichik ? 420 : 1400
+  const XIRA = kichik ? 0.72 : 1
 
   const yig = (tur, manba) => { const s = gl.createShader(tur); gl.shaderSource(s, manba); gl.compileShader(s); return s }
   const p = gl.createProgram()
@@ -97,7 +101,8 @@ export function gulbargYarat(canvas) {
     sich.px = sich.x; sich.py = sich.y
 
     // Girdob markazi va kattaligi videodagi bulutga mos: boshida butun ekran, oxirida zal tepasida kichkina
-    const cx = eni * 0.5, cy = boyi * (0.5 - 0.08 * e)
+    // tik ekranda video kadri tepaga taqalgan (qasrGirdob.js) — bulut markazi ham shuncha yuqorida
+    const cx = eni * 0.5, cy = boyi * ((kengKoef(eni, boyi) > 1 ? 0.49 / kengKoef(eni, boyi) : 0.5) - 0.08 * e)
     const R = Math.max(eni, boyi) * (0.75 - 0.62 * e)
     const ta = 140 * dpr                               // kursor ta'sir radiusi
 
@@ -127,7 +132,7 @@ export function gulbargYarat(canvas) {
       q.bur += q.burT * dt; q.burT *= 0.995
 
       const ol = (q.yaqin ? 46 : 14) * q.ol * s * (1 - 0.7 * e) * dpr
-      const shaf = (q.yaqin ? 0.55 * (1 - e) : 0.9) * Math.min(1, 0.35 + q.rad)
+      const shaf = (q.yaqin ? 0.55 * (1 - e) : 0.9) * Math.min(1, 0.35 + q.rad) * XIRA
       const j = i * 8
       data[j] = (x + q.ox) * dpr; data[j + 1] = (y + q.oy) * dpr
       data[j + 2] = Math.max(1, ol); data[j + 3] = q.bur; data[j + 4] = shaf

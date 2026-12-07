@@ -69,37 +69,48 @@
    (eng kichik bosish maydoni). */
 .rk-nav { --nav-h: 48px; position: fixed; top: 0; left: 0; right: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px var(--chet); pointer-events: none; }
 .rk-nav > * { pointer-events: auto; }
-.rk-logo { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--oq); font-family: var(--serif); font-size: 22px; letter-spacing: 7px; }
-.rk-belgi { width: 36px; height: 36px; color: var(--tilla); overflow: visible; }
+.rk-logo { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--oq); font-family: var(--serif); font-size: 24px; letter-spacing: 7px; }
+.rk-belgi { width: 40px; height: 40px; color: var(--tilla); overflow: visible; }
 .rk-belgi-halqa { transform-origin: 260px 280px; animation: rk-aylan 14s linear infinite; }
 @keyframes rk-aylan { to { transform: rotate(360deg); } }
 .rk-nav-ong { display: flex; align-items: center; gap: 10px; }
-.rk-pill { display: inline-flex; align-items: center; gap: 12px; height: var(--nav-h); padding: 0 22px; border-radius: 999px; border: 0; background: var(--oq); color: var(--siyoh);
-  font: 700 13px/1 'Manrope', sans-serif; letter-spacing: 1.6px; text-transform: uppercase; text-decoration: none; cursor: pointer; box-shadow: 0 10px 30px -14px rgba(14, 26, 43, .8); }
-.rk-pill b { font-size: 16px; letter-spacing: 2px; transition: transform .4s var(--yumshoq); }
-.rk-pill:hover b { transform: scale(1.5) rotate(90deg); }
-.rk-dumaloq { position: relative; width: var(--nav-h); height: var(--nav-h); padding: 0; display: flex; align-items: center; justify-content: center; gap: 3px; border-radius: 50%; border: 0; background: var(--oq); cursor: pointer; }
-.rk-dumaloq i { width: 3px; height: 3px; border-radius: 2px; background: var(--siyoh); transition: height .3s ease; }
+.rk-pill { display: inline-flex; align-items: center; gap: 12px; height: var(--nav-h); padding: 0 22px; border-radius: 999px; border: 0; color: var(--oq);
+  font: 700 13px/1 'Manrope', sans-serif; letter-spacing: 1.6px; text-transform: uppercase; text-decoration: none; cursor: pointer; }
+/* Shapka tugmalari (til, ovoz, menyu) bir uslubda: iliq to'q shisha, ingichka tilla chegara — logo shapkaning asosiy belgisi
+   bo'lib qoladi (egasi, 2026-12-07: krem «Menyu» va kulrang til tugmasi logodan ko'ra ko'proq ko'zga tashlanardi).
+   3-sahnaning yaxlit tilla fonida ham to'q shisha ko'rinadi. */
+.rk-pill, .rk-dumaloq, .rk-til { background: rgba(36, 28, 23, .55); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  box-shadow: inset 0 0 0 1px rgba(228, 193, 150, .45), 0 10px 30px -16px rgba(0, 0, 0, .7); transition: background .25s ease, box-shadow .25s ease; }
+@media (hover: hover) {
+  .rk-pill:hover, .rk-dumaloq:hover { background: rgba(36, 28, 23, .72); box-shadow: inset 0 0 0 1px var(--tilla), 0 10px 30px -16px rgba(0, 0, 0, .7); }
+}
+.rk-pill:focus-visible, .rk-dumaloq:focus-visible { outline: 2px solid var(--tilla); outline-offset: 2px; }
+/* Menyu belgisi: ikki chiziq; menyu ochiq bo'lsa «×» ga aylanadi (avvalgi «••» telefonda bosilgach burilib «:» bo'lib qolardi) */
+.rk-pill-belgi { position: relative; width: 16px; height: 10px; }
+.rk-pill-belgi i { position: absolute; left: 0; right: 0; height: 1.5px; border-radius: 1px; background: currentColor; transition: transform .35s var(--yumshoq), top .35s var(--yumshoq); }
+.rk-pill-belgi i:first-child { top: 0; }
+.rk-pill-belgi i:last-child { top: 8.5px; }
+.rk-pill[aria-expanded='true'] .rk-pill-belgi i:first-child { top: 4.25px; transform: rotate(45deg); }
+.rk-pill[aria-expanded='true'] .rk-pill-belgi i:last-child { top: 4.25px; transform: rotate(-45deg); }
+.rk-dumaloq { position: relative; width: var(--nav-h); height: var(--nav-h); padding: 0; display: flex; align-items: center; justify-content: center; gap: 3px; border-radius: 50%; border: 0; cursor: pointer; }
+.rk-dumaloq i { width: 3px; height: 3px; border-radius: 2px; background: var(--oq); transition: height .3s ease; }
 .rk-ovozli i { animation: rk-ovoz .9s ease-in-out infinite; }
 .rk-ovozli i:nth-child(2) { animation-delay: .2s; }
 .rk-ovozli i:nth-child(3) { animation-delay: .4s; }
 @keyframes rk-ovoz { 0%, 100% { height: 4px; } 50% { height: 18px; } }
 @keyframes rk-ovoz-kichik { 0%, 100% { height: 3px; } 50% { height: 14px; } }
-/* Til almashtirgich: ikki bo'lakli tabletka (UZ | RU), to'q shisha — tanlangan til krem fonda. Oddiy havola: sahifa shu tilda
-   qayta ochiladi (til.js). */
-.rk-til { display: flex; align-items: center; gap: 2px; height: var(--nav-h); padding: 4px; border-radius: 999px; background: rgba(14, 26, 43, .72);
-  backdrop-filter: blur(12px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); user-select: none; }
+/* Til almashtirgich: ikki bo'lakli tabletka (UZ | RU), iliq to'q shisha (fon va chegara — yuqorida, boshqa tugmalar bilan bir xil),
+   tanlangan til tilla fonda. Oddiy havola: sahifa shu tilda qayta ochiladi (til.js). */
+.rk-til { display: flex; align-items: center; gap: 2px; height: var(--nav-h); padding: 4px; border-radius: 999px; user-select: none; }
 .rk-til a { display: flex; align-items: center; justify-content: center; min-width: 40px; height: 100%; padding: 0 10px; border-radius: 999px;
   font: 700 12px/1 'Manrope', sans-serif; letter-spacing: 1.2px; color: rgba(251, 246, 238, .78); text-decoration: none; transition: background .25s ease, color .25s ease; }
 .rk-til a:hover { color: var(--oq); background: rgba(255, 255, 255, .1); }
-.rk-til a[aria-current='page'] { background: var(--oq); color: var(--siyoh); }
+.rk-til a[aria-current='page'] { background: linear-gradient(110deg, var(--tilla), var(--tilla-och)); color: var(--jigar); }
 .rk-til a:focus-visible { outline: 2px solid var(--tilla); outline-offset: 1px; }
-.rk-menyuli .rk-til { background: rgba(36, 28, 23, .72); box-shadow: inset 0 0 0 1px rgba(228, 193, 150, .4); }
-.rk-menyuli .rk-til a[aria-current='page'] { background: linear-gradient(110deg, var(--tilla), var(--tilla-och)); color: var(--jigar); }
 /* shapka tugmalari tasodifan belgilanib (ko'k bo'lib) qolmasin */
 .rk-nav { -webkit-user-select: none; user-select: none; }
-/* Menyu ochiq: shapka tugmalari ham menyuning iliq rangida — tilla-krem, yozuv jigarrang (egasi, 2026-12-05). Boshqa sahnalarda
-   krem qoladi: 3-sahnaning yaxlit tilla fonida tilla tugma ko'rinmay qolardi. */
+/* Menyu ochiq: «Yopish» va ovoz tugmasi menyuning iliq rangida — tilla-krem, yozuv jigarrang (egasi, 2026-12-05). Boshqa paytda
+   to'q shisha: 3-sahnaning yaxlit tilla fonida tilla tugma ko'rinmay qolardi. */
 .rk-menyuli .rk-pill, .rk-menyuli .rk-dumaloq { background: linear-gradient(110deg, var(--tilla), var(--tilla-och)); color: var(--jigar); box-shadow: 0 10px 30px -14px rgba(0, 0, 0, .75); }
 .rk-menyuli .rk-dumaloq i { background: var(--jigar); }
 
@@ -162,7 +173,7 @@
    gulbarglar ustida ham o'qiladi (avval tilla yozuv yorug' fonda ko'rinmay qolardi, egasi: «yarashmayabdi», 2026-12-06) */
 .rk-bosh-ustki { position: absolute; left: var(--chet); top: clamp(96px, 16vh, 150px); padding-left: 14px; border-left: 3px solid var(--tilla);
   font-size: 12px; font-weight: 700; letter-spacing: 3px; line-height: 1.75 !important; text-transform: uppercase; color: var(--oq);
-  text-shadow: 0 1px 2px rgba(14, 26, 43, .6), 0 0 18px rgba(14, 26, 43, .55);
+  text-shadow: 0 1px 2px rgba(14, 26, 43, .75), 0 0 14px rgba(14, 26, 43, .7), 0 0 34px rgba(14, 26, 43, .5);
   opacity: 0; transform: translateY(calc(var(--p, 0) * -60px)); }
 .rk-ochiq .rk-bosh-ustki { animation: rk-paydo 1s ease 1s forwards; }
 @keyframes rk-paydo { to { opacity: calc(1 - var(--p, 0) * 5); } }
@@ -323,12 +334,16 @@
 /* Telefonda oyoq yanada ixcham: logo va «Tizimga kirish» bitta qatorda, ostida ingichka tasma */
 @media (max-width: 759px) {
   /* shapka ham ixcham: logo, ovoz tugmasi va «Menyu» kichikroq */
-  .rk-nav { --nav-h: 44px; gap: 10px; padding: 14px var(--chet); }
-  .rk-logo { gap: 8px; font-size: 17px; letter-spacing: 5px; }
-  .rk-logo .rk-belgi { width: 32px; height: 32px; }
-  .rk-nav-ong { gap: 8px; }
+  /* Nisbat (egasi, 2026-12-07): logo shapkaning eng og'ir belgisi — tugmalar pastroq va yengilroq, logo kattaroq.
+     40 px tugma — telefonda bosish uchun yetarli (WCAG 2.5.8: kamida 24 px). */
+  .rk-nav { --nav-h: 40px; gap: 10px; padding: 14px var(--chet); }
+  .rk-logo { gap: 9px; font-size: 20px; letter-spacing: 5px; }
+  .rk-logo .rk-belgi { width: 38px; height: 38px; }
+  .rk-nav-ong { gap: 6px; }
   .rk-til { padding: 3px; }
-  .rk-til a { min-width: 34px; padding: 0 8px; font-size: 11px; letter-spacing: 1px; }
+  .rk-til a { min-width: 30px; padding: 0 7px; font-size: 10.5px; letter-spacing: 1px; }
+  /* shior logodan qalin ko'rinmasin */
+  .rk-bosh-ustki { font-size: 11px; font-weight: 600; letter-spacing: 2.4px; border-left-width: 2px; padding-left: 12px; }
   /* «Libosa haqida» telefonda bitta ekranga sig'adigan qilib zich: shapka ostidan boshlanadi, oyoqning kichikroq yumaloq tepasi
      (22 px) ostida tugaydi; past telefonda (balandligi 800 px dan kam) tavsif xatboshisi chiqmaydi — sarlavha va 8 band qoladi */
   .rk-haqida { gap: clamp(14px, 2.4vh, 24px); padding-top: 72px; padding-bottom: calc(clamp(14px, 2.5vh, 28px) + 22px); }
@@ -338,8 +353,8 @@
   .rk-haqida-royxat { gap: 7px; }
   .rk-haqida-royxat > li { gap: 7px; padding: 9px 11px 10px; border-radius: 16px; }
   .rk-haqida-royxat h3 { font-size: 15.5px; line-height: 1.2; }
-  .rk-pill { gap: 8px; padding: 0 16px; font-size: 11px; letter-spacing: 1.2px; }
-  .rk-pill b { font-size: 13px; letter-spacing: 1px; }
+  .rk-pill { gap: 8px; padding: 0 14px; font-size: 10.5px; letter-spacing: 1.2px; }
+  .rk-pill-belgi { width: 14px; }
   .rk-ovozli i { animation-name: rk-ovoz-kichik; }
   .rk-menyu { clip-path: circle(0 at calc(100% - var(--chet) - 38px) 36px); }
   .rk-menyuli .rk-menyu { clip-path: circle(150vmax at calc(100% - var(--chet) - 38px) 36px); }
@@ -369,6 +384,8 @@
 @media (max-width: 759px) and (max-height: 799px), (max-height: 640px) { .rk-haqida-lid { display: none; } }
 /* Eng tor telefonlarda shapkaga til almashtirgich sig'ishi uchun ovoz tugmasi chiqmaydi (ovoz boshidan o'chiq — faqat shu tugma yoqadi) */
 @media (max-width: 419px) { .rk-dumaloq { display: none; } }
+/* Telefonda ekran o'rtasidagi «+» belgilari ko'rsatilmaydi — tor ekranda ular bosh kadr bulutining ustida ma'nosiz turardi */
+@media (max-width: 759px) { .rk-tor { display: none; } }
 /* Tor ekran: shakl yuqorida, matn pastda */
 @media (max-width: 899px), (max-aspect-ratio: 11/10) {
   .rk-soya { background: linear-gradient(0deg, rgba(14, 26, 43, .78), rgba(14, 26, 43, .25) 55%, transparent 78%); }
