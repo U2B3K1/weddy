@@ -43,7 +43,8 @@ class ElonTests(PlatformaBase):
         self.assertEqual([x['matn'] for x in self.qongiroq(self.rahbar)], ["Yangi: logo qo'yish mumkin"])
         self.assertEqual(len(self.qongiroq(self.boshqa_rahbar)), 1)
         self.assertEqual(self.qongiroq(self.sotuvchi), [])  # faqat rahbarlarga
-        self.assertEqual(self.qongiroq(self.blok_rahbar), [])
+        # bloklangan salon xodimi ilovaga kira olmaydi — unga Telegram ham yozilmaydi
+        self.assertFalse(Xabar.objects.filter(xodim=self.blok_rahbar).exists())
 
     def test_hamma_xodimga_bitta_salonga_ruscha(self):
         r = self.c.post('/api/platforma/elonlar/', {'matn': 'Salom', 'matn_ru': 'Привет', 'kimga': 'hamma',
