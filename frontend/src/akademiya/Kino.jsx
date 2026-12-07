@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { TIL, t } from '../lugat'
+import { ovozManzil, sahnaga } from './kinoOvoz'
 
 // Kirish filmi (ega talabi, 2026-11-14: akademiya hikoya bilan boshlansin). Besh sahna: har birida ovozsiz aylanadigan
 // video, hikoyachi ovozi (Narakeet: o'zbekcha «Shavkat» — `kino-N.mp3`, ruscha «Sergey» — `kino-N-ru.mp3`;
@@ -16,16 +17,17 @@ const SAHNALAR = [
 const NOM = t('Nafislik tartibdan boshlanadi')   // film nomi — Libosa shiori
 // Hikoyachi ovozi ilova tilida (docs/TIL_TZ.md 7-bosqich): ruscha filmda — ruscha fayllar, o'zbekcha ovoz yangramaydi
 const OVOZ_BOR = true
-const OVOZ_QOSHIMCHA = TIL === 'ru' ? '-ru' : ''
 const FILM_SONIYA = TIL === 'ru' ? 39 : 36  // ovoz fayllarining jami uzunligi
 const OVOZSIZ_VAQT = 7000  // ovoz o'chiq bo'lsa sahna shuncha turadi (subtitrni o'qish uchun)
 const HARAKATSIZ = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-// onTugadi — oxirgi sahnadagi «Boshlash» (berilmasa — onYop): ochiq bosh sahifada film tugagach to'g'ri darslarga olib kiradi
-export default function Kino({ onYop, onTugadi }) {
+// onTugadi — oxirgi sahnadagi «Boshlash» (berilmasa — onYop): ochiq bosh sahifada film tugagach to'g'ri darslarga olib kiradi.
+// ovozEl — `ovozniOch()` (kinoOvoz.js) bergan element (bo'lmasa Kino o'z <audio> sini ishlatadi; brauzer ruxsat bermasa — subtitr bilan)
+export default function Kino({ onYop, onTugadi, ovozEl }) {
   const [i, setI] = useState(-1)        // -1 — boshlash ekrani
   const [ovoz, setOvoz] = useState(OVOZ_BOR)
-  const audio = useRef(null)
+  const ichki = useRef(null)
+  const tashqi = useRef(ovozEl)   // film ochilganda berilgan element (keyin o'zgarmaydi)
   const oxirgi = i === SAHNALAR.length - 1
   const sahna = SAHNALAR[Math.max(i, 0)]
 
@@ -35,10 +37,11 @@ export default function Kino({ onYop, onTugadi }) {
   // Oxirgi sahna o'zi yopilmaydi — o'quvchi «Boshlash» ni bosadi.
   useEffect(() => {
     if (i < 0) return undefined
-    const a = audio.current
+    const a = tashqi.current || ichki.current
     let taymer
     const otish = () => { if (i < SAHNALAR.length - 1) taymer = setTimeout(keyingi, 700) }
     if (ovoz && a) {
+      if (tashqi.current) sahnaga(a, i)
       a.currentTime = 0
       a.addEventListener('ended', otish)
       // brauzer ovozga ruxsat bermadi (sahifa hali bosilmagan): ovoz «o'chiq» holatga o'tadi — film subtitr vaqti bilan ketadi,
@@ -80,7 +83,7 @@ export default function Kino({ onYop, onTugadi }) {
             ref={(v) => { if (v) { v.muted = true; v.play?.().catch(() => {}) } }} />
         )}
       </div>
-      {i >= 0 && <audio ref={audio} src={`/akademiya/kino-${i + 1}${OVOZ_QOSHIMCHA}.mp3`} preload="auto" />}
+      {i >= 0 && !ovozEl && <audio ref={ichki} src={ovozManzil(i)} preload="auto" />}
 
       {i < 0 ? (
         // Afisha: kino kabi — tepada-pastda qora tasmalar, o'rtada film nomi va katta «ijro» tugmasi (ega: «filmga o'xshamayapti»)

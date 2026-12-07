@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { t } from '../lugat'
-import Kino from './Kino.jsx'
 import TilTugma from './TilTugma.jsx'
 import { ASOSIY_MANZIL } from './host'
 
@@ -16,18 +15,24 @@ const SAHNALAR = [
   { tasvir: 'muqova-4', joy: '50%', matn: '' },   // oxirgi sahnada yozuv o'rnida sarlavha va «Boshlash»
 ]
 const N = SAHNALAR.length
-const KINO = 'weddy.akademiya_kino'   // kirish filmi shu qurilmada ko'rilgan (DarsPaneli.jsx dagi bilan bir xil kalit)
 const HARAKATSIZ = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const chekla = (v) => Math.min(1, Math.max(0, v))
 // VAQTINCHA: ega yozuv uslubini tanlayapti — `?yozuv=b|c|d|k` boshqa variantni ko'rsatadi (standart — qalin tekis; k — eski kursiv); tanlangach olib tashlanadi
 const YOZUV = new URLSearchParams(window.location.search).get('yozuv') || ''
 
-export default function Muqova({ xato, band, onBoshla }) {
+// ustki — kirish ekrani va kirish filmi (Akademiya.jsx): shu sahifa ichida chiziladi, uning ranglari va tugma uslublari bilan
+export default function Muqova({ xato, band, onBoshla, qulf, ustki }) {
   const ildiz = useRef(null)
-  // Kirish filmi akademiya ochilishi bilan chiqadi (ega talabi, 2026-11-15) — shu qurilmada birinchi marta. Oxiridagi
-  // «Boshlash» to'g'ri darslarga olib kiradi; «O'tkazib yuborish» — shu bosh sahifaga.
-  const [kino, setKino] = useState(() => { try { return !localStorage.getItem(KINO) } catch { return false } })
-  const kinoYop = () => { try { localStorage.setItem(KINO, '1') } catch { /* saqlanmasa — keyingi safar yana chiqadi */ } setKino(false) }
+  // Kirish ekrani yoki kirish filmi (Akademiya.jsx, `ustki`) ochiq turganda ostidagi sahifa aylanmasin: barmoq surilsa
+  // sahnalar ostida almashib, telefonda manzil qatori yashirinardi. Yopilgach sahifa boshidan (birinchi sahnadan) boshlanadi.
+  useEffect(() => {
+    if (!qulf) return undefined
+    const h = document.documentElement
+    const avval = h.style.overflow
+    h.style.overflow = 'hidden'
+    window.scrollTo(0, 0)
+    return () => { h.style.overflow = avval }
+  }, [qulf])
 
   useEffect(() => {
     if (HARAKATSIZ) return undefined
@@ -83,6 +88,8 @@ export default function Muqova({ xato, band, onBoshla }) {
       </header>
 
       <div className="ak-mq-ekran">
+        {/* kadr qatlami — o'lchami telefonda manzil qatori bilan o'zgarmaydi (akademiya.css, .ak-mq-kadr) */}
+        <div className="ak-mq-kadr">
         {SAHNALAR.map((s, i) => (
           <div key={s.tasvir} className="ak-mq-sahna" style={{ backgroundImage: `url(/akademiya/${s.tasvir}.jpg)`, clipPath: i && !HARAKATSIZ ? 'inset(100% 0 0 0)' : undefined, opacity: HARAKATSIZ && i ? 0 : 1, '--joy': s.joy }}>
             {!HARAKATSIZ && (
@@ -93,6 +100,7 @@ export default function Muqova({ xato, band, onBoshla }) {
         ))}
         <i className="ak-mq-chok" aria-hidden="true" />
         <div className="ak-mq-parda" aria-hidden="true" />
+        </div>
         {SAHNALAR.map((s, i) => s.matn && (
           <p key={s.tasvir} className="ak-mq-yozuv" style={{ opacity: i ? 0 : 1 }}>
             <small className="ak-mono">{`0${i + 1} / 0${N}`}</small>{s.matn}
@@ -105,7 +113,7 @@ export default function Muqova({ xato, band, onBoshla }) {
         </div>
         <button type="button" className="ak-mq-pastga" aria-label={t('Pastga')} onClick={pastga}><i aria-hidden="true" />↓</button>
       </div>
-      {kino && <Kino onYop={kinoYop} onTugadi={() => { kinoYop(); onBoshla() }} />}
+      {ustki}
       {/* xato sahifaning qayerida bo'lsa ham ko'rinadi («Boshlash» tepada ham, oxirida ham bor) */}
       {xato && <p className="ak-mq-xato" role="alert">{xato}</p>}
     </div>

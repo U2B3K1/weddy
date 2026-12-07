@@ -194,8 +194,15 @@
 .ak-karta .ak-xato { color: var(--xavf); }
 /* Ochiq bosh sahifa (Muqova.jsx): to'liq ekranli kino. Sahifa baland (har sahnaga bir ekran aylantirish), ekranning o'zi
    yopishib turadi; sahnalarning ochilishi (parda) va yozuvlari aylantirishga qarab JS dan boshqariladi. */
-.ak-kirish.ak-mq { display: block; place-items: stretch; min-height: 0; height: 400dvh; padding: 0; background: #06080C; }
+/* Fon ekranga qotirilgan va o'lchami o'zgarmaydi (ega, 2026-12-06: «academyda fon static bo'lishi kerak» — ilovadagi (224)–(226)
+   tuzatishi bilan bir xil): balandliklar dvh emas, lvh — telefonda manzil qatori yashirinib-chiqqanda ekran cho'zilib-qisqarib,
+   kadr (cover) kattalashib-kichrayib, yozuvlar sakramaydi. Ekranning o'zi (yozuvlar, tugmalar) ko'rinadigan oynada qoladi —
+   o'lchami o'zgarmaydigan faqat kadr qatlami (.ak-mq-kadr: sahnalar, parda chegarasi, qoraytma). Kadr pastga bog'langan
+   (manzil qatori tepada — yashirinsa ko'rinish tepaga kengayadi, past joyida qoladi); iPhone'da qator pastda — tepaga. */
+.ak-kirish.ak-mq { display: block; place-items: stretch; min-height: 0; height: 400vh; height: 400lvh; padding: 0; background: #06080C; }
 .ak-mq-ekran { position: sticky; top: 0; height: 100dvh; overflow: hidden; isolation: isolate; user-select: none; -webkit-user-select: none; }  /* afisha: matn belgilanib, kulrang dog' bo'lib qolmasin */
+.ak-mq-kadr { position: absolute; inset: auto 0 0; z-index: -3; height: 100vh; height: 100lvh; }
+@supports (-webkit-touch-callout: none) { .ak-mq-kadr { inset: 0 0 auto; } }
 .ak-mq-sahna { position: absolute; inset: 0; z-index: -3; background: #06080C center / cover; will-change: clip-path; }
 /* ochilayotgan sahnaning chegarasi — ingichka tilla chiziq */
 .ak-mq-chok { position: absolute; left: 0; right: 0; z-index: -2; height: 2px; opacity: 0; pointer-events: none; background: linear-gradient(90deg, transparent, var(--tilla) 18%, #fff 50%, var(--tilla) 82%, transparent); box-shadow: 0 0 26px 3px rgba(243, 191, 112, .55); }
@@ -214,14 +221,14 @@
 .ak-kirish.ak-mq .ak-tugma.katta { padding: 18px 34px; font-size: 15px; box-shadow: 0 0 0 0 rgba(243, 191, 112, .55); animation: ak-mq-nafas 2.4s ease-out infinite; }
 @keyframes ak-mq-nafas { 70%, 100% { box-shadow: 0 0 0 22px rgba(243, 191, 112, 0); } }
 /* sahna yozuvi: tartib raqami (bir enli) va qalin tekis satr — oxirgi sahnadagi sarlavha bilan bir xil shrift */
-.ak-mq-yozuv { position: absolute; left: clamp(20px, 13vw, 200px); right: 20px; bottom: clamp(90px, 20dvh, 190px); display: grid; gap: 14px; max-width: 18ch; margin: 0; pointer-events: none;
+.ak-mq-yozuv { position: absolute; left: clamp(20px, 13vw, 200px); right: 20px; bottom: clamp(90px, 20lvh, 190px); display: grid; gap: 14px; max-width: 18ch; margin: 0; pointer-events: none;
   font: 700 clamp(30px, 4.4vw, 62px)/1.06 var(--sans); letter-spacing: -.02em; color: var(--oq); text-align: left; text-wrap: balance; text-shadow: 0 2px 30px rgba(0, 0, 0, .65); will-change: opacity, transform; }
 .ak-mq-yozuv small { color: var(--tilla); letter-spacing: .3em; }
 /* VAQTINCHA — yozuv uslubi variantlari (`?yozuv=a|b|c|d`), ega tanlagach bittasi qoladi */
 .yozuv-k .ak-mq-yozuv { max-width: 21ch; font: italic 500 clamp(34px, 5.2vw, 76px)/1.04 'Cormorant Garamond', Georgia, serif; letter-spacing: 0; }
 .yozuv-b .ak-mq-yozuv { max-width: 30ch; font: 500 clamp(17px, 2vw, 28px)/1.5 var(--sans); letter-spacing: .2em; text-transform: uppercase; }
 .yozuv-c .ak-mq-yozuv { max-width: 20ch; padding-left: 22px; border-left: 2px solid var(--tilla); font: 600 clamp(32px, 4.6vw, 66px)/1.06 'Cormorant Garamond', Georgia, serif; }
-.yozuv-d .ak-mq-yozuv { left: 50%; right: auto; bottom: clamp(70px, 13dvh, 120px); width: min(760px, calc(100% - 40px)); max-width: none; translate: -50% 0; justify-items: center; text-align: center;
+.yozuv-d .ak-mq-yozuv { left: 50%; right: auto; bottom: clamp(70px, 13lvh, 120px); width: min(760px, calc(100% - 40px)); max-width: none; translate: -50% 0; justify-items: center; text-align: center;
   font: 500 clamp(18px, 1.9vw, 26px)/1.4 var(--sans); }
 .yozuv-d .ak-mq-yozuv small { display: none; }
 /* oxirgi sahnada sarlavha ortidagi qoraytma: yozuv odamlar ustiga tushganda ham o'qiladi (sarlavha bilan birga paydo bo'ladi) */
@@ -229,7 +236,7 @@
   background: linear-gradient(90deg, rgba(6, 8, 12, .86), rgba(6, 8, 12, .55) 38%, transparent 68%), linear-gradient(0deg, rgba(6, 8, 12, .7), transparent 45%); }
 .ak-mq.tinch .ak-mq-ekran::after { opacity: 1; }
 /* yakun: oxirgi sahnada pastdan ko'tariladi */
-.ak-mq-yakun { --k: clamp(0, calc((var(--p, 0) - .86) * 9), 1); position: absolute; left: clamp(20px, 13vw, 200px); right: 20px; bottom: clamp(56px, 12dvh, 120px);
+.ak-mq-yakun { --k: clamp(0, calc((var(--p, 0) - .86) * 9), 1); position: absolute; left: clamp(20px, 13vw, 200px); right: 20px; bottom: clamp(56px, 12lvh, 120px);
   display: grid; justify-items: start; gap: 16px; max-width: 760px; text-align: left; opacity: var(--k); transform: translateY(calc((1 - var(--k)) * 28px)); }
 .ak-mq-yakun h1 { margin: 0; text-align: left; font: 700 clamp(28px, 4.6vw, 60px)/1.06 var(--sans); letter-spacing: -.02em; color: var(--oq); text-wrap: balance; }
 .ak-mq-yakun p { margin: 0; max-width: 46ch; font-size: clamp(15px, 1.4vw, 18px); color: var(--matn-2); }
@@ -239,8 +246,42 @@
 @keyframes ak-mq-ishora { 0% { transform: scaleY(0); } 55% { transform: scaleY(1); } 100% { transform: scaleY(1) translateY(22px); opacity: 0; } }
 .ak-mq-xato { position: fixed; left: 50%; bottom: 20px; z-index: 6; width: min(520px, calc(100% - 32px)); margin: 0; padding: 12px 16px; transform: translateX(-50%);
   border: 1px solid var(--xavf); border-radius: 12px; background: rgba(6, 8, 12, .92); color: var(--xavf); }
+/* ---------- Kirish ekrani (Yuklanish.jsx): bosh sahifadagi yuklanish ekrani uslubida, kirish filmidan (z 100) ustida ---------- */
+.ak-yk { --yk-tilla: #e4c196; --yk-tilla-toq: #cc9866; --yk-siyoh: #0e1a2b;
+  position: fixed; inset: 0; z-index: 110; display: grid; place-items: center; overflow: hidden; color: var(--oq);
+  background: radial-gradient(90vmax 90vmax at 50% 40%, #2f496e, var(--yk-siyoh) 70%); font-family: var(--sans);
+  transition: opacity 1s ease .1s, transform 1.1s cubic-bezier(.6, 0, .2, 1), filter 1.1s ease; }
+.ak-yk.ketmoqda { opacity: 0; transform: scale(1.25); filter: blur(26px); pointer-events: none; }
+.ak-yk-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0;
+  filter: sepia(.78) saturate(1.5) hue-rotate(-10deg) brightness(.9) contrast(1.06); }
+.ak-yk::after { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: radial-gradient(90vmax 90vmax at 50% 40%, rgba(228, 193, 150, .18), rgba(14, 26, 43, .74) 74%); }
+.ak-yk-ichki { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 24px; text-align: center; }
+.ak-yk-ichki p { margin: 0; }
+.ak-yk-belgi { width: 64px; height: 64px; margin-bottom: 12px; color: var(--yk-tilla); overflow: visible; }
+.ak-yk-nom { margin-bottom: 14px !important; font: 600 13px/1.2 var(--sans); letter-spacing: .32em; text-transform: uppercase; color: var(--yk-tilla); }
+.ak-yk-foiz { font: 300 36px/1 var(--sans); letter-spacing: 4px; color: var(--yk-tilla); font-variant-numeric: tabular-nums; }
+.ak-yk-chiziq { width: min(280px, 62vw); height: 2px; background: rgba(228, 193, 150, .2); overflow: hidden; }
+.ak-yk-chiziq i { display: block; height: 100%; background: linear-gradient(90deg, var(--yk-tilla-toq), var(--yk-tilla)); transform-origin: left;
+  box-shadow: 0 0 12px var(--yk-tilla); }
+.ak-yk-holat { font: 500 12px/1.2 var(--sans); letter-spacing: 5px; text-transform: uppercase; color: rgba(251, 246, 238, .82); }
+.ak-yk-tugma { min-height: 0; box-shadow: none; margin-top: 48px; padding: 16px 56px; display: flex; flex-direction: column; gap: 6px; align-items: center; border-radius: 999px;
+  background: transparent; border: 1px solid rgba(228, 193, 150, .7); color: var(--yk-tilla); font-family: var(--sans); cursor: pointer;
+  transition: opacity .6s ease, transform .6s ease, background-color .3s ease, color .3s ease, box-shadow .3s ease; }
+.ak-yk-tugma b { font-size: 22px; font-weight: 500; letter-spacing: 2px; }
+.ak-yk-tugma span { font-size: 11px; font-weight: 600; letter-spacing: 5px; text-transform: uppercase; }
+.ak-yk-tugma:disabled { opacity: 0; transform: translateY(14px); cursor: default; }
+.ak-yk-tugma:not(:disabled):hover { background: var(--yk-tilla); color: var(--yk-siyoh); box-shadow: 0 0 40px rgba(228, 193, 150, .55); }
+.ak-yk-tugma:focus-visible { outline: 2px solid var(--oq); outline-offset: 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .ak-yk-halqa { transform-origin: 260px 280px; animation: ak-yk-aylan 14s linear infinite; }
+  @keyframes ak-yk-aylan { to { transform: rotate(360deg); } }
+}
+@media (prefers-reduced-motion: reduce) { .ak-yk, .ak-yk-tugma { transition: opacity .3s ease; } .ak-yk.ketmoqda { transform: none; filter: none; } }
+@media (max-width: 480px) { .ak-yk-tugma { padding: 14px 40px; } .ak-yk-tugma span { letter-spacing: 3px; } }
+
 /* harakatni kamaytirish so'ralgan: aylantirish yo'q — bitta kadr, yozuv va yakun birdan ko'rinadi */
-.ak-kirish.ak-mq.tinch { height: 100dvh; }
+.ak-kirish.ak-mq.tinch { height: 100lvh; }
 .ak-mq.tinch .ak-mq-yakun { opacity: 1; transform: none; }
 .ak-mq.tinch .ak-mq-pastga { display: none; }
 .ak-mq.tinch .ak-mq-yozuv { display: none; }

@@ -88,7 +88,7 @@ class MiniIlovaTests(TestCase):
         self.assertEqual((x['bugun'], x['tolov']), (None, None))
         self.assertTrue(x['sozlama']['g'])
         self.kim(BEGONA)
-        self.assertEqual(self.c.get('/api/tg/').data, {'xodimlar': [], 'ega': False, 'platforma': None})
+        self.assertEqual(self.c.get('/api/tg/').data, {'til': 'uz', 'xodimlar': [], 'ega': False, 'platforma': None})
         s = platforma_sozlama()
         s.telegram_chat_id = BEGONA
         s.save()

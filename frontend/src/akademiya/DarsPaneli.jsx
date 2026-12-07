@@ -58,7 +58,8 @@ const saqlanganQadam = (kod) => {
 // Dars paneli: bosqichlar xaritasi va tanlangan dars. Mashq yo'naltirilgan: bir vaqtda bitta qadam ko'rsatiladi va
 // ilova ekranida faqat shu qadamga kerakli joy ochiq turadi (yoritgich.js) — o'quvchi boshqa joyni bosib adashmaydi.
 // Keng ekranda panel doim chapda; tor ekranda «Dars / Mashq» tugmasi bilan almashadi (`rejim`).
-export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onMashq }) {
+// avtoKino — yangi o'quvchiga film o'zi ochilsinmi (yo'q — film shu oynada kirish ekranidan keyin allaqachon ko'rsatildi, Akademiya.jsx)
+export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onMashq, avtoKino = true }) {
   const [xarita, setXarita] = useState(null)
   const [tanlangan, setTanlanganXom] = useState(() => sessionStorage.getItem(TANLANGAN) || '')
   const [natija, setNatija] = useState(null)   // { kod, bajarildi, mezonlar, keyingi, xp }
@@ -182,7 +183,7 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
   const [kinoKorilgan, setKinoKorilgan] = useState(() => !!localStorage.getItem(KINO))
   const [kinoQolda, setKino] = useState(false)   // tugma bilan ochilgan
   const yangiOquvchi = !!xarita && xarita.bajarilgan === 0 && !darslar.some((x) => x.joriy)
-  const kino = kinoQolda || (!kinoKorilgan && yangiOquvchi)
+  const kino = kinoQolda || (avtoKino && !kinoKorilgan && yangiOquvchi)
   // Eslatma-varaq: tugatilgan bobning mukofoti — shu bob darslarining xulosalari bir varaqda (chop etsa bo'ladi)
   const [varaqBob, setVaraqBob] = useState('')
   // Qulflangan dars bosilganda: mehmonga yopiq dars — kirish so'rovi oynasi; navbati kelmagan dars — qaysi darsni tugatish kerakligi

@@ -2713,6 +2713,10 @@ export default {
   "Bu qadam boshqa sahifada. Avval ekranda yoritilgan joyni bosing — kerakli sahifaga qaytamiz.": 'Этот шаг на другой странице. Сначала нажмите подсвеченное место — вернёмся на нужную страницу.',
   'Libosa Academy darslari': 'Уроки Libosa Academy',
   'Libosa Academy': 'Libosa Academy',
+  // kirish ekrani (akademiya/Yuklanish.jsx) — bosh sahifadagi yuklanish ekrani matnlari bilan bir xil
+  'Tayyorlanmoqda': 'Загрузка',
+  'Xush kelibsiz': 'Добро пожаловать',
+  'Akademiyani ochish': 'Открыть академию',
   'Daraja: {nom}, {xp} ball': 'Уровень: {nom}, {xp} баллов',
   "Akademiya bo'limlari": 'Разделы академии',
   'Kirish filmi': 'Вступительный фильм',
