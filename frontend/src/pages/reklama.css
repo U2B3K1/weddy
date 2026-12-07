@@ -406,7 +406,8 @@
 @media (max-width: 759px) { .rk-tor { display: none; } }
 /* Tor ekran: shakl yuqorida, matn pastda */
 @media (max-width: 899px), (max-aspect-ratio: 11/10) {
-  .rk-soya { background: linear-gradient(0deg, rgba(16, 12, 5, .78), rgba(16, 12, 5, .25) 55%, transparent 78%); }
+  /* pastki soya yengilroq — video LIBOSA va «Pastga aylantiring» ostida ham ko'rinsin (egasi, 2026-12-07) */
+  .rk-soya { background: linear-gradient(0deg, rgba(16, 12, 5, .5), rgba(16, 12, 5, .15) 40%, transparent 65%); }
   .rk-video { object-position: 50% 30%; }
   .rk-tor i:nth-child(2), .rk-tor i:nth-child(4) { display: none; }
   .rk-ustki { letter-spacing: 3px; gap: 10px; }

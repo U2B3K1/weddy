@@ -8,7 +8,6 @@
 //   g.sur(p)                         // p: 0..1 — bosh kadrdagi aylantirish ulushi (video bilan bir xil qiymat)
 //   g.yop()                          // komponent o'chganda
 
-import { kengKoef } from './qasrGirdob'
 
 const TAU = Math.PI * 2
 const r = Math.random
@@ -102,7 +101,7 @@ export function gulbargYarat(canvas) {
 
     // Girdob markazi va kattaligi videodagi bulutga mos: boshida butun ekran, oxirida zal tepasida kichkina
     // tik ekranda video kadri tepaga taqalgan (qasrGirdob.js) — bulut markazi ham shuncha yuqorida
-    const cx = eni * 0.5, cy = boyi * ((kengKoef(eni, boyi) > 1 ? 0.49 / kengKoef(eni, boyi) : 0.5) - 0.08 * e)
+    const cx = eni * 0.5, cy = boyi * (0.5 - 0.08 * e)
     const R = Math.max(eni, boyi) * (0.75 - 0.62 * e)
     const ta = 140 * dpr                               // kursor ta'sir radiusi
 

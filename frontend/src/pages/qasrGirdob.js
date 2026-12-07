@@ -28,7 +28,6 @@ uniform float uOtish;       // 0 — faqat eski kadr, 1 — faqat yangi
 uniform float uKatY, uKatE; // yangi va eski kadrning kattalashtirishi (kamera chekinishini to'ldirish)
 uniform float uKeng;        // tik ekranda kadr qanchaga kamroq cho'ziladi (1 — oddiy cover)
 const vec2 MARKAZ = vec2(.5, .49);   // kamera chekinish markazi (videodan o'lchangan)
-const vec3 FON = vec3(.063, .047, .020);   // #100c05 — sahifaning iliq to'q foni (sovuq ko'k pastda yot tasma bo'lib qolardi)
 
 // Ekran nuqtasi -> video koordinatasi (object-fit: cover, markazda)
 vec2 qopla(vec2 s){
@@ -40,19 +39,18 @@ vec2 qopla(vec2 s){
 void main(){
   vec2 s = gl_FragCoord.xy / uEkran; s.y = 1. - s.y;
   vec2 uv = qopla(s);
-  uv = vec2(.5 + (uv.x - .5) * uKeng, uv.y * uKeng);   // tik ekranda kadr tepaga taqaladi
+  // tik ekranda kadr faqat eniga kamroq kattalashtiriladi — bo'yiga butun ekranni to'ldiradi (pastda fonsiz joy qolmaydi)
+  uv.x = .5 + (uv.x - .5) * uKeng;
   vec2 tY = MARKAZ + (uv - MARKAZ) / uKatY;
   vec3 col = texture2D(uYangi, tY).rgb;
   if (uOtish < 1.) col = mix(texture2D(uEski, MARKAZ + (uv - MARKAZ) / uKatE).rgb, col, uOtish);
   // tik ekranda kadr ekrandan qisqaroq — pastki cheti fonga yumshoq eriydi (u yerda LIBOSA so'z-belgisi turadi)
-  // erish faqat eng pastki chetda: kadr ekranning ~9/10 qismini to'ldiradi (egasi, 2026-12-07: «yarmi ko'rinmay qolgan»)
-  if (uKeng > 1.) col = mix(FON, col, smoothstep(1., .86, tY.y));
   gl_FragColor = vec4(col, 1.);
 }`
 
 // Tik ekranda kadr qancha kamroq kattalashtiriladi (gulbargSahna.js girdob markazini ham shunga moslaydi)
-// 1.28 da kadr ekranning faqat ~3/4 qismiga yetib, pastki yarmi qorong'i fonga erib ketardi (egasi, 2026-12-07:
-// «yarmi ko'rinmay qolgan»); 1.1 — kadr deyarli butun ekranni to'ldiradi, tasvir 1 ga qaraganda tiniqroq qoladi
+// Faqat eniga qo'llanadi: avval kadr bo'yiga ham kichrayib, ekranning pastki qismi fonsiz qorong'i qolardi (egasi, 2026-12-07:
+// «yarmi ko'rinmay qolgan», «nega hali ham fon ko'rinmaydi»); endi bo'yiga to'liq, eniga 10% kengroq (gulbarg dog'larida sezilmaydi)
 export const kengKoef = (eni, boyi) => (eni / boyi < 0.8 ? 1.1 : 1)
 
 const OTISH = 0.5   // ikki nusxa bir-biriga eriydigan vaqt (s)

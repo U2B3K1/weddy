@@ -4,7 +4,7 @@ import { saqlangan } from './api'
 import { AKADEMIYA } from './akademiya/host'
 import { TIL as BOSH_TIL } from './pages/til'
 import { ilovaTili, qurilmaTiliniSaqla, tilniYukla } from './lugat'
-import { dasturdami } from './brend'
+import { dasturdami, ishchiniUla, manifestQoy } from './brend'
 import DasturEkrani from './DasturEkrani'
 
 // Ildiz: bosh sahifa mehmoniga faqat reklama taqdimoti ko'rsatiladi, ilovaning o'zi (App.jsx — kirish ekrani va
@@ -34,6 +34,10 @@ const QAYTA = 'weddy.ilova_qayta'   // bo'lak yuklanmay qolganda sahifa bir mart
 
 // Ilova kerakligi oldindan ma'lum bo'lsa — kutmasdan yuklana boshlaydi (akademiya manzilida bu fayl ishlatilmaydi)
 if (!AKADEMIYA && !mehmon()) ilovaYukla().catch(() => {})
+
+// Dastur manifesti va fon ishchisi bosh sahifada ham kerak: mehmonga App.jsx yuklanmaydi, ularsiz esa Chrome o'rnatish
+// taklifini bermaydi va menyudagi «Ilovani o'rnatish» ko'rinmay qolardi (egasi, 2026-12-07)
+if (!AKADEMIYA) { manifestQoy(); ishchiniUla() }
 
 // O'rnatilgan dastur ochilganda — avval «Xush kelibsiz» ekrani (DasturEkrani), har ochilishda bir marta
 const EKRAN = 'weddy.dastur_ekrani'

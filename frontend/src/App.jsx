@@ -25,7 +25,7 @@ import Sozlamalar from './pages/Sozlamalar'
 import YangiZakaz from './pages/YangiZakaz'
 import Zakazlar from './pages/Zakazlar'
 import BrendBelgi, { useBrendNomi } from './components/BrendBelgi'
-import { brendQoy, dasturdami, ishchiniUla, manifestQoy } from './brend'
+import { brendQoy, dasturdami, ishchiniUla } from './brend'
 import { AKADEMIYA } from './akademiya/host'
 import { OYLAR } from './components/kalendar/sana'
 import { bogin, xodimIsmi } from './nomlar'
@@ -84,9 +84,6 @@ export default function App() {
   // O'rnatilgan dasturda reklama sahifasi yo'q — doim kirish ekrani.
   const [kirish, setKirish] = useState(() => window.location.hash === '#kirish' || dasturdami())
   const brendNomi = useBrendNomi()
-  // Dastur manifesti (o'rnatish): bosh sahifada ham — menyudagi «Yuklab olish» Chrome'ning o'rnatish oynasini ochadi
-  // (egasi, 2026-12-07). O'rnatilgan dastur baribir kirish ekranidan ochiladi (yuqoridagi `kirish`, dasturdami)
-  useEffect(() => { if (!AKADEMIYA) manifestQoy() }, [])
   // Sozlama ichidagi tanlangan bo'lim (bo'limlar ro'yxati Sozlamalar sahifasining o'zida).
   const [sozlamaBolim, setSozlamaBolim] = useState('bosh')  // 'bosh' — «Barcha sozlamalar» (guruhlar kartalar to'rida)
   // Chap panel rejimi: Kassa, Hisobotlar yoki Sozlama bosilganda panel o'sha bo'lim menyusiga aylanadi; «Asosiy» — asosiy menyuga qaytish
