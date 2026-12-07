@@ -69,6 +69,14 @@
    (eng kichik bosish maydoni). */
 .rk-nav { --nav-h: 48px; position: fixed; top: 0; left: 0; right: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px var(--chet); pointer-events: none; }
 .rk-nav > * { pointer-events: auto; }
+/* Sahifa aylantirilganda shapka ostida iliq to'q shisha tasma: bo'lim matnlari va formalar logo bilan aralashib ketmaydi
+   (egasi skrinshotlari, 2026-12-07: «KELIN LIBOSLARI» va «FILIALLAR» logo ostidan o'tib o'qilmay qolardi). Bosh kadr tepasida
+   (`rk-aylandi` yo'q) va menyu ochiq paytda tasma ko'rinmaydi. */
+.rk-nav::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0;
+  background: linear-gradient(rgba(22, 17, 13, .82), rgba(22, 17, 13, .66)); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  box-shadow: 0 1px 0 rgba(228, 193, 150, .14), 0 12px 30px -18px rgba(0, 0, 0, .8); transition: opacity .35s ease; }
+.rk-aylandi .rk-nav::before { opacity: 1; }
+.rk-menyuli .rk-nav::before { opacity: 0; }
 .rk-logo { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--oq); font-family: var(--serif); font-size: 24px; letter-spacing: 7px; }
 .rk-belgi { width: 40px; height: 40px; color: var(--tilla); overflow: visible; }
 .rk-belgi-halqa { transform-origin: 260px 280px; animation: rk-aylan 14s linear infinite; }
@@ -402,6 +410,8 @@
   .rk-bayonot-ong { order: -1; text-align: left; }
   .rk-bayonot .rk-amallar { margin-top: 20px; }
   .rk-pastga { left: var(--chet); right: auto; }
+  /* telefonda yozuv yonidagi xira ingichka chiziq ishora emas, adashib qolgan chiziqdek ko'rinardi — yozuvning o'zi yetarli */
+  .rk-pastga i { display: none; }
   .rk-yol-chizigi { right: 8px; height: 80px; margin-top: -40px; }
 }
 

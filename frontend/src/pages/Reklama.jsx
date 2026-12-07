@@ -78,7 +78,13 @@ export default function Reklama({ onKirish }) {
         // baland sahna — ichidagi yo'l; qolgani — ekrandan o'tishi
         return chekla(yol > 0 ? -r.top / yol : (vh - r.top) / (vh + r.height), 0, 1)
       })
-      const kirQ = kirlar.map((k) => chekla(1 - k.getBoundingClientRect().top / (vh * .3), 0, 1))
+      // Telefonda (tik ekran) bo'lim pastdan kirishi bilan yorisha boshlaydi: aks holda ekranning katta qismi
+      // bo'sh qorong'i turib qolardi. Kompyuterda — avvalgidek, ekranni deyarli to'ldirganda ochiladi.
+      const tik = window.innerWidth / vh < 0.8
+      const kirQ = kirlar.map((k) => {
+        const t = k.getBoundingClientRect().top
+        return tik ? chekla((vh * .92 - t) / (vh * .5), 0, 1) : chekla(1 - t / (vh * .3), 0, 1)
+      })
       // Fondagi shakl: ekran markaziga eng yaqin ikki langar orasida silliq o'tadi
       const m = langarlar.map((l) => { const r = l.x.getBoundingClientRect(); return { t: l.t, c: r.top + r.height / 2 - vh / 2 } })
 

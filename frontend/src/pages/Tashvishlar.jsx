@@ -78,7 +78,9 @@ export function Tashvishlar() {
       setOchildi(true); setKir(0)
       keyin(OTISH * .45, () => setJim(false))
       keyin(OTISH, () => { setKir(null); band.current = false; moslaRef.current() })
-    }, { threshold: 0.98 })   // birinchi kadr sahna ekranni to'liq egallaganda ochiladi (shu paytgacha qorong'ilik)
+    // birinchi kadr sahna ekranni to'liq egallaganda ochiladi (shu paytgacha qorong'ilik). Telefonda (tik ekran) —
+    // yarmiga kirganda: aks holda bo'lim kirib kelayotganda ekranning katta qismi bo'sh qorong'i turardi.
+    }, { threshold: window.innerWidth / window.innerHeight < 0.8 ? 0.3 : 0.98 })
     kuzat.observe(bolim.current)
     return () => { kuzat.disconnect(); v.forEach(clearTimeout) }
   }, [])
