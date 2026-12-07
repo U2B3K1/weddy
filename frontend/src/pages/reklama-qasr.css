@@ -9,6 +9,12 @@
 }
 .rk-qasr video { width: 100%; height: 100%; object-fit: cover; display: block; }
 
+/* Girdob qatlami (qasrGirdob.js): videoning o'zi chizilgan tuval, o'rtadagi gulbarg buluti aylanib turadi.
+   Birinchi kadr chizilguncha ko'rinmaydi; chizilgach video yashiriladi (u kadr manbai bo'lib qoladi). */
+.rk-qasr-girdob { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; }
+.rk-qasr-girdobli .rk-qasr-girdob { opacity: 1; }
+.rk-qasr-girdobli video { opacity: 0; }
+
 /* Chetlari qorayadi — Lusion'dagidek nigoh markazga, nur ustuniga tortiladi */
 .rk-qasr-vinyetka {
   position: absolute; inset: 0;

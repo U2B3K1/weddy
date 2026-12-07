@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { TIL, t } from '../lugat'
-import { ovozManzil, sahnaga } from './kinoOvoz'
+import { ovozManzil } from './kinoOvoz'
 
 // Kirish filmi (ega talabi, 2026-11-14: akademiya hikoya bilan boshlansin). Besh sahna: har birida ovozsiz aylanadigan
 // video, hikoyachi ovozi (Narakeet: o'zbekcha «Shavkat» — `kino-N.mp3`, ruscha «Sergey» — `kino-N-ru.mp3`;
@@ -22,12 +22,13 @@ const OVOZSIZ_VAQT = 7000  // ovoz o'chiq bo'lsa sahna shuncha turadi (subtitrni
 const HARAKATSIZ = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 // onTugadi — oxirgi sahnadagi «Boshlash» (berilmasa — onYop): ochiq bosh sahifada film tugagach to'g'ri darslarga olib kiradi.
-// ovozEl — `ovozniOch()` (kinoOvoz.js) bergan element (bo'lmasa Kino o'z <audio> sini ishlatadi; brauzer ruxsat bermasa — subtitr bilan)
-export default function Kino({ onYop, onTugadi, ovozEl }) {
+export default function Kino({ onYop, onTugadi }) {
   const [i, setI] = useState(-1)        // -1 — boshlash ekrani
   const [ovoz, setOvoz] = useState(OVOZ_BOR)
   const ichki = useRef(null)
-  const tashqi = useRef(ovozEl)   // film ochilganda berilgan element (keyin o'zgarmaydi)
+  const bloklandi = useRef(false)   // brauzer ovozga ruxsat bermagani uchun ovoz o'chgan (foydalanuvchi o'chirmagan)
+  const iRef = useRef(i)
+  useEffect(() => { iRef.current = i }, [i])
   const oxirgi = i === SAHNALAR.length - 1
   const sahna = SAHNALAR[Math.max(i, 0)]
 
@@ -37,16 +38,15 @@ export default function Kino({ onYop, onTugadi, ovozEl }) {
   // Oxirgi sahna o'zi yopilmaydi — o'quvchi «Boshlash» ni bosadi.
   useEffect(() => {
     if (i < 0) return undefined
-    const a = tashqi.current || ichki.current
+    const a = ichki.current
     let taymer
     const otish = () => { if (i < SAHNALAR.length - 1) taymer = setTimeout(keyingi, 700) }
     if (ovoz && a) {
-      if (tashqi.current) sahnaga(a, i)
       a.currentTime = 0
       a.addEventListener('ended', otish)
       // brauzer ovozga ruxsat bermadi (sahifa hali bosilmagan): ovoz «o'chiq» holatga o'tadi — film subtitr vaqti bilan ketadi,
       // «Ovozni yoqish» bir bosishda yoqadi
-      a.play().catch(() => setOvoz(false))
+      a.play().catch(() => { bloklandi.current = true; setOvoz(false) })
     } else if (i < SAHNALAR.length - 1) {
       taymer = setTimeout(keyingi, OVOZSIZ_VAQT)
     }
@@ -67,6 +67,28 @@ export default function Kino({ onYop, onTugadi, ovozEl }) {
     return () => clearTimeout(taymer)
   }, [i])
 
+  // Film tugmasiz, o'zi ochiladi — brauzer esa sahifaga tegilmaguncha ovozga ruxsat bermaydi. Ekranga (tugmadan boshqa
+  // joyga) birinchi tegishda ovoz o'zi yoqiladi: afishada — ovoz elementi shu tegishning o'zida «ochib» qo'yiladi
+  // (iPhone shuni talab qiladi), sahnada — ruxsat yo'qligi sababli o'chgan ovoz qayta yoqiladi.
+  // «Ovozni o'chirish» ni foydalanuvchi o'zi bosgan bo'lsa, tegish ovozni qaytarmaydi.
+  useEffect(() => {
+    let ochildi = false
+    const teg = (e) => {
+      const a = ichki.current
+      if (!a || e.target.closest?.('button')) return
+      if (bloklandi.current) {
+        bloklandi.current = false
+        a.muted = false; a.play().catch(() => {}); setOvoz(true)
+      } else if (iRef.current < 0 && !ochildi) {
+        ochildi = true
+        a.muted = true
+        a.play()?.then(() => { if (iRef.current < 0) { a.pause(); a.currentTime = 0 } a.muted = false }).catch(() => { a.muted = false })
+      }
+    }
+    window.addEventListener('pointerdown', teg, true)
+    return () => window.removeEventListener('pointerdown', teg, true)
+  }, [])
+
   useEffect(() => {
     const bos = (e) => { if (e.key === 'Escape') onYop() }
     window.addEventListener('keydown', bos)
@@ -83,7 +105,8 @@ export default function Kino({ onYop, onTugadi, ovozEl }) {
             ref={(v) => { if (v) { v.muted = true; v.play?.().catch(() => {}) } }} />
         )}
       </div>
-      {i >= 0 && !ovozEl && <audio ref={ichki} src={ovozManzil(i)} preload="auto" />}
+      {/* afishada ham turadi — birinchi tegishda ovozni «ochib» qo'yish uchun (yuqoridagi effekt) */}
+      <audio ref={ichki} src={ovozManzil(Math.max(i, 0))} preload="auto" />
 
       {i < 0 ? (
         // Afisha: kino kabi — tepada-pastda qora tasmalar, o'rtada film nomi va katta «ijro» tugmasi (ega: «filmga o'xshamayapti»)
