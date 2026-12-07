@@ -286,6 +286,10 @@ def otkazma_tasdiqlash(*, salon, rahbar, tolov, keldi):
             # C-03: yopilgan zakaz qoldig'i paydo bo'ldi — u yana «Qaytarildi» (qoldiq olinguncha yopilmaydi)
             if z.holat == Zakaz.Holat.YOPILDI and tolangan_summa(z) < z.jami:
                 Zakaz.objects.filter(id=z.id).update(holat=Zakaz.Holat.QAYTARILDI)
+            if z.holat == Zakaz.Holat.BEKOR and z.ushlab_qolingan_avans:
+                # bekor qilishda kelmagan pul ham «ushlab qolingan» deb yozilgan edi — salonda qolgan pul shunchaga kam
+                z.ushlab_qolingan_avans = max(0, z.ushlab_qolingan_avans - t.summa)
+                Zakaz.objects.filter(id=z.id).update(ushlab_qolingan_avans=z.ushlab_qolingan_avans)
             from apps.orders.changes import _log
             _log(z, rahbar, 'otkazma_kelmadi', f"{t.get_tur_display()} {t.get_usul_display()} {t.summa}",
                  f"qoldiq {z.jami - tolangan_summa(z)}", f"qabul qilgan: {t.xodim.ism}")
@@ -330,6 +334,9 @@ def tolov_tuzatish(*, salon, rahbar, tolov, usul=None, summa=None, sabab=''):
     if (usul, summa) == (t.usul, t.summa):
         raise KassaXatosi("Hech narsa o'zgarmadi.")
     zakaz = Zakaz.objects.select_for_update().get(id=t.zakaz_id, salon=salon)
+    if zakaz.holat == Zakaz.Holat.BEKOR:
+        # qaytarilgan va ushlab qolingan pul bekor qilish paytidagi summadan hisoblangan — keyin tuzatilsa mos kelmay qolardi
+        raise KassaXatosi("Zakaz bekor qilingan: uning to'lovi endi tuzatilmaydi.")
     from apps.notify.services import som, xabar_yoz
     eski = f'{t.get_usul_display()} {som(t.summa)}'
     t.usul, t.summa = usul, summa
@@ -337,7 +344,15 @@ def tolov_tuzatish(*, salon, rahbar, tolov, usul=None, summa=None, sabab=''):
     t.tasdiq = Tolov.Tasdiq.KUTILMOQDA if otkazma else ''
     t.save(update_fields=['usul', 'summa', 'tasdiq'])
     tolov_holatini_mosla(zakaz, KassaXatosi)  # to'langan jamidan oshmasin; to'liq to'langan sana mos kelsin
-    zakaz.save(update_fields=['tolangan_sana'])
+    # C-03 dagi kabi: libos qaytgan zakaz qoldig'i ochilsa — «Qaytarildi» (qoldiq olinadi), qoldiq yopilsa — «Yopildi».
+    # Aks holda summa kamaytirilgan zakaz «Yopildi» bo'lib qolar va unga to'lov qabul qilinmasdi
+    akt = getattr(zakaz, 'qaytarish_akti', None)
+    toliq = tolangan_summa(zakaz) >= zakaz.jami
+    if zakaz.holat == Zakaz.Holat.YOPILDI and not toliq:
+        zakaz.holat = Zakaz.Holat.QAYTARILDI
+    elif zakaz.holat == Zakaz.Holat.QAYTARILDI and toliq and (akt is None or akt.qarz == 0):
+        zakaz.holat = Zakaz.Holat.YOPILDI
+    zakaz.save(update_fields=['tolangan_sana', 'holat'])
     yangi = f'{t.get_usul_display()} {som(t.summa)}'
     _log(zakaz, rahbar, 'tolov_tuzatildi', eski, yangi, sabab.strip())
     if t.tasdiq == Tolov.Tasdiq.KUTILMOQDA:

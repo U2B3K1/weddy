@@ -677,6 +677,7 @@ def _zalog_qatorlari(z, akt):
 def _tuzatsa_boladimi(t):
     """`cash.services.tolov_tuzatish` shartlari: avans/qoldiq, smena ochiq, xodim pulini topshirmagan, o'tkazma tasdiqlanmagan."""
     return (t.tur in (Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ) and t.summa > 0 and t.smena is not None and not t.smena.yopilgan
+            and t.zakaz.holat != Zakaz.Holat.BEKOR
             and t.tasdiq not in (Tolov.Tasdiq.KELDI, Tolov.Tasdiq.KELMADI)
             and not t.smena.ishtirokchilar.filter(xodim_id=t.xodim_id, chiqqan__isnull=False).exists())
 

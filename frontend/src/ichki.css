@@ -121,6 +121,8 @@ label > input, label > select { color: var(--oq); }
 .holat.qarz { color: var(--h-qarz); }
 
 .karta-bosh { display: flex; align-items: center; gap: 12px; }
+/* Amal serverga ketayotganda zakaz kartasidagi tugmalar bosilmaydi (ikki marta yozilmasin) */
+.karta[aria-busy="true"] button { pointer-events: none; opacity: .6; }
 .karta-bosh h2 { flex: 1; margin: 0; font-size: 24px; }
 .karta-orqaga { flex: none; width: 44px; min-height: 44px; padding: 0; font-size: 24px; line-height: 1; }
 .asosiy-tugma { min-height: 56px; font-size: 17px; width: 100%; }

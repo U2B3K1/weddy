@@ -61,7 +61,7 @@ MUHIM_TOIFALAR = {
         'chegirma_sorovi', 'xarajat_tasdiq', 'xarajat_rad', 'otkazma_tasdiq', 'otkazma_keldi', 'otkazma_kelmadi',
         'kassa_topshirish', 'kassa_topshirish_kutilmoqda', 'kassa_topshirish_qabul'}, (_R, _S, _K)),
     'nazorat': ('Qaytmagan libos, zalog va kassa ogohlantirishlari', {
-        'libos_qaytmadi', 'manfiy_hisob', 'zalog_tekshirilmadi', 'zalog_yoq'}, (_R, _S, _K)),
+        'libos_qaytmadi', 'manfiy_hisob', 'zalog_tekshirilmadi', 'zalog_yoq', 'aksessuar_yoqoldi'}, (_R, _S, _K)),
     'obuna': ("Obuna muddati va to'lovi", {'obuna_muddati', 'obuna_tolovi'}, (_R,)),
 }
 _TUR_TOIFASI = {tur: kalit for kalit, (_, turlar, _) in MUHIM_TOIFALAR.items() for tur in turlar}

@@ -29,6 +29,18 @@ RU = {
         'выдача была {eski_olib_ketish:%d.%m.%Y} — выдано раньше',
     'garov: ':
         'залог: ',
+    'hali oldingi mijozdan qaytmagan (zakaz #{oldingi.zakaz.raqam})':
+        'ещё не вернулся от прошлого клиента (заказ #{oldingi.zakaz.raqam})',
+    "«{eski.aksessuar.nomi}» ({eski.yorliq}) {sabab}, o'rniga bo'sh dona yo'q. Aksessuarni zakazdan olib tashlang yoki dona qaytgach bering.":
+        '«{eski.aksessuar.nomi}» ({eski.yorliq}) {sabab}, свободной единицы на замену нет. Уберите аксессуар из заказа или выдайте, когда единица вернётся.',
+    'zakaz #{b.zakaz.raqam} ({b.zakaz.olib_ketish:%d.%m.%Y}) — {eski.aksessuar.nomi} {eski.yorliq}':
+        'заказ #{b.zakaz.raqam} ({b.zakaz.olib_ketish:%d.%m.%Y}) — {eski.aksessuar.nomi} {eski.yorliq}',
+    "yo'qolgan (zakaz #{zakaz.raqam} qaytarishida)":
+        'потерян (при возврате заказа #{zakaz.raqam})',
+    "Aksessuar yo'qoldi, uning bronlari uchun bo'sh dona yo'q:":
+        'Аксессуар потерян, для его броней нет свободной единицы:',
+    "Boshqa dona qo'shing yoki zakazdan aksessuarni olib tashlang.":
+        'Добавьте другую единицу или уберите аксессуар из заказа.',
     "pul {z.get('summa', 0)}":
         "деньги {z.get('summa', 0)}",
     "hujjat {z.get('hujjat_turi', '')} {z.get('hujjat_raqami', '')}":

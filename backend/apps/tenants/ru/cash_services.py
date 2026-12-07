@@ -79,6 +79,8 @@ RU = {
         'Неверный способ оплаты.',
     "Hech narsa o'zgarmadi.":
         'Ничего не изменилось.',
+    "Zakaz bekor qilingan: uning to'lovi endi tuzatilmaydi.":
+        'Заказ отменён: его оплату больше нельзя исправить.',
     "✏️ Zakaz #{zakaz.raqam} to'lovingizni rahbar tuzatdi: {eski} → {yangi}. Sabab: {sabab.strip()}":
         '✏️ Руководитель исправил вашу оплату по заказу #{zakaz.raqam}: {eski} → {yangi}. Причина: {sabab.strip()}',
     'Xarajat · {nomlar.get(x.modda, x.modda)}':

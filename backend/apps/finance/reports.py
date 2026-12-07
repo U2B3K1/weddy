@@ -178,11 +178,13 @@ def foyda(salon, boshi, oxiri, filial=None):
 
 def kelgusi_avanslar(salon, filial=None):
     """Libosi hali berilmagan zakazlar uchun olingan pul: tushumga kirgan, lekin zakaz bekor bo'lsa
-    qoidaga ko'ra qaytarilishi mumkin."""
-    return Tolov.objects.filter(
-        Tolov.HAQIQIY, salon=salon, tur__in=[Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ],
+    qoidaga ko'ra qaytarilishi mumkin. `tolangan_summa` ta'rifi: narx tushganda mijozga qaytarilgani (VOZVRAT) ayiriladi."""
+    r = Tolov.objects.filter(
+        Tolov.HAQIQIY, salon=salon, tur__in=[Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ, Tolov.Tur.VOZVRAT],
         zakaz__holat__in=[Zakaz.Holat.BRON, Zakaz.Holat.CHEGIRMA_KUTILMOQDA, Zakaz.Holat.VAQTINCHALIK],
-        **({'zakaz__filial_id': filial} if filial else {})).aggregate(s=Sum('summa'))['s'] or 0
+        **({'zakaz__filial_id': filial} if filial else {})).aggregate(
+        kirim=Sum('summa', filter=~Q(tur=Tolov.Tur.VOZVRAT)), qaytim=Sum('summa', filter=Q(tur=Tolov.Tur.VOZVRAT)))
+    return (r['kirim'] or 0) - (r['qaytim'] or 0)
 
 
 def foyda_zarar(salon, yil, oy, filial=None):
@@ -318,8 +320,11 @@ def kutilayotgan_daromad(salon, sana, filial=None):
                 # to'liq to'langanlar chiqadi; daromadi yopilgan oyda tan olinib, narx farqi hali to'lanmagani qoladi
                 .exclude(Q(tolangan_sana__lte=sana) & ~Exists(TushumFarqi.objects.filter(
                     Q(sana__isnull=True) | Q(sana__gt=sana), zakaz=OuterRef('pk'), yaratilgan__date__lte=sana)))
-                .annotate(avans=Sum('tolovlar__summa', filter=~Q(tolovlar__tasdiq='kelmadi') & Q(tolovlar__tur__in=[Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ],
-                                                                tolovlar__vaqt__date__lte=sana)))
+                # `tolangan_summa` ta'rifi: narx tushganda mijozga qaytarilgan pul (VOZVRAT) ayiriladi
+                .annotate(avans=Coalesce(Sum('tolovlar__summa', filter=~Q(tolovlar__tasdiq='kelmadi') & Q(
+                    tolovlar__tur__in=[Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ], tolovlar__vaqt__date__lte=sana)), 0)
+                    - Coalesce(Sum('tolovlar__summa', filter=Q(tolovlar__tur=Tolov.Tur.VOZVRAT,
+                                                               tolovlar__vaqt__date__lte=sana)), 0))
                 .filter(avans__gt=0).select_related('mijoz').order_by('olib_ketish', 'raqam'))
     natija = [{'zakaz': z.raqam, 'mijoz': z.mijoz.telefon, 'olib_ketish': z.olib_ketish,
                'avans': z.avans, 'qolgan': z.jami - z.avans, 'jami': z.jami} for z in zakazlar]

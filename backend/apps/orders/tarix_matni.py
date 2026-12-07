@@ -16,6 +16,7 @@ NOMLAR = {
     'chegirma_soraldi': "Chegirma so'raldi", 'chegirma_qarori': 'Chegirma', 'promokod': 'Promokod',
     'berildi': 'Libos berildi', 'qaytarildi': 'Libos qaytarildi', 'qarz_tolandi': "Qarz to'landi",
     'otkazma_kelmadi': "O'tkazma kelmadi", 'salonchi': 'Salonchi', 'chegirma_olib_tashlandi': 'Chegirma olib tashlandi',
+    'dona_almashtirildi': 'Aksessuar donasi almashtirildi',
 }
 ESLATMA_TURLARI = {
     'olib_ketish_ertaga': 'ertaga olib ketish', 'qaytarish_bugun': 'bugun qaytarish', 'kechikdi': 'kechikkan qaytarish',
@@ -97,6 +98,8 @@ def tarix_matni(harakat, eski, yangi):
         return nomi, f'{eski} → {yangi}' if eski else yangi
     if harakat == 'otkazma_kelmadi':
         return nomi, f'{_summalar(eski)} hisobdan chiqdi; {_summalar(yangi)}'
+    if harakat == 'dona_almashtirildi':  # eski: «Fata F-3», yangi: «F-5», sabab — alohida maydonda
+        return nomi, f'{eski} → {yangi}'
     if harakat == 'moslash_narxi':
         try:
             return nomi, f'{_som(eski or 0)} → {_som(yangi or 0)}'

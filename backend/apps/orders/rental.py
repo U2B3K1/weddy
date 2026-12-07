@@ -6,11 +6,11 @@ from django.utils import timezone
 
 from apps.cash.models import Tolov
 from apps.cash.services import KassaXatosi, tolangan_summa, tolov_qabul
-from apps.catalog.models import Libos
+from apps.catalog.models import AksessuarDona, Libos
 from apps.tenants.models import sozlama
 
 from .changes import _log
-from .models import QaytarishAkti, Zalog, Zakaz, ZakazPozitsiya
+from .models import QaytarishAkti, Zalog, Zakaz, ZakazAksessuar, ZakazPozitsiya
 
 OGIRLIK_TOLERANSIYA = Decimal('0.1')  # gramm
 
@@ -51,6 +51,7 @@ def libos_berish(*, salon, xodim, zakaz, zaloglar, usul=Tolov.Usul.NAQD, erta=Tr
         if (ZakazPozitsiya.objects.filter(libos=p.libos, zakaz__holat=Zakaz.Holat.BERILDI)
                 .exclude(zakaz=zakaz).exists()):
             raise BerishXatosi(f"«{p.libos.nomi}» hali oldingi mijozdan qaytmagan.")
+    _salonda_yoq_donalarni_almashtir(zakaz, xodim)
     bugun = timezone.localdate()
     eski_olib_ketish = zakaz.olib_ketish
     if zakaz.olib_ketish > bugun:  # C-08: erta berilsa libos bugundan band — bron boshlanishi bugunga ko'chadi
@@ -91,6 +92,56 @@ def libos_berish(*, salon, xodim, zakaz, zaloglar, usul=Tolov.Usul.NAQD, erta=Tr
          f'olib ketish {eski_olib_ketish:%d.%m.%Y} edi — erta berildi' if eski_olib_ketish != zakaz.olib_ketish else '',
          'garov: ' + '; '.join(_zalog_matni(z) for z in zaloglar))
     return zakaz
+
+
+def _dona_sababi(dona, zakaz):
+    """Dona salonda bo'lmasa — sababi (matn), bo'lsa None."""
+    if dona.holat != AksessuarDona.Holat.BOSH:
+        return dona.get_holat_display().lower()
+    oldingi = (ZakazAksessuar.objects.filter(dona=dona, zakaz__holat=Zakaz.Holat.BERILDI).exclude(zakaz=zakaz)
+               .select_related('zakaz').first())
+    return f"hali oldingi mijozdan qaytmagan (zakaz #{oldingi.zakaz.raqam})" if oldingi else None
+
+
+def _salonda_yoq_donalarni_almashtir(zakaz, xodim):
+    """Libos kabi aksessuar ham salonda bo'lishi kerak: band qilingan dona hali oldingi mijozda (kechikkan), yo'qolgan yoki
+    ta'mirda bo'lsa — shu aksessuarning bo'sh donasi bilan almashtiriladi (narx o'zgarmaydi, tarixga yoziladi).
+    Bo'sh dona bo'lmasa berish to'xtaydi: aks holda tizim mijozga qo'lda yo'q donani «berib» qo'yardi."""
+    from apps.bookings.services import donani_almashtir
+    for q in zakaz.aksessuarlar.select_related('dona__aksessuar__kategoriya'):
+        sabab = _dona_sababi(q.dona, zakaz)
+        if sabab is None:
+            continue
+        eski = q.dona
+        if donani_almashtir(q, faqat_salonda=True) is None:
+            raise BerishXatosi(f"«{eski.aksessuar.nomi}» ({eski.yorliq}) {sabab}, o'rniga bo'sh dona yo'q. "
+                               "Aksessuarni zakazdan olib tashlang yoki dona qaytgach bering.")
+        _log(zakaz, xodim, 'dona_almashtirildi', f'{eski.aksessuar.nomi} {eski.yorliq}', q.dona.yorliq, sabab)
+
+
+def _yoqolgan_donalar_bronlari(salon, zakaz, xodim, donalar):
+    """Yo'qolgan donaning kelgusi bronlari (boshqa zakazlar) bo'sh donaga o'tkaziladi; bo'sh dona bo'lmasa rahbarga xabar —
+    aks holda o'sha zakaz berilayotganda dona yo'qligi kutilmaganda chiqardi."""
+    from apps.bookings.models import AksessuarBron
+    from apps.bookings.services import donani_almashtir
+    ulgurmadi = []
+    for b in (AksessuarBron.kelgusi().filter(dona__in=donalar, zakaz__isnull=False).exclude(zakaz=zakaz)
+              .select_related('zakaz', 'dona__aksessuar__kategoriya').order_by('oraliq')):
+        q = ZakazAksessuar.objects.filter(zakaz=b.zakaz, dona=b.dona).select_related('zakaz', 'dona__aksessuar').first()
+        if q is None:
+            continue
+        eski = b.dona
+        if donani_almashtir(q) is None:
+            ulgurmadi.append(f"zakaz #{b.zakaz.raqam} ({b.zakaz.olib_ketish:%d.%m.%Y}) — {eski.aksessuar.nomi} {eski.yorliq}")
+            continue
+        _log(b.zakaz, xodim, 'dona_almashtirildi', f'{eski.aksessuar.nomi} {eski.yorliq}', q.dona.yorliq,
+             f"yo'qolgan (zakaz #{zakaz.raqam} qaytarishida)")
+    if ulgurmadi:
+        from apps.notify.services import rahbarlarga
+        # qatorlar alohida — ruscha rahbarga navbatda qatorma-qator o'giriladi (notify/til.py)
+        qatorlar = ["Aksessuar yo'qoldi, uning bronlari uchun bo'sh dona yo'q:", *ulgurmadi,
+                    "Boshqa dona qo'shing yoki zakazdan aksessuarni olib tashlang."]
+        rahbarlarga(salon, 'aksessuar_yoqoldi', '\n'.join(qatorlar))
 
 
 def _zalog_matni(z):
@@ -254,8 +305,8 @@ def libos_qaytarish(*, salon, xodim, zakaz, tekshiruv=QaytarishAkti.Tekshiruv.BU
             p.libos.holat = Libos.Holat.TOZALASHDA
             p.libos.save(update_fields=['holat'])
     if yoqolgan:  # C-10: yo'qolgan dona ijaraga chiqmaydi
-        from apps.catalog.models import AksessuarDona
         AksessuarDona.objects.filter(id__in=[d.id for d in yoqolgan]).update(holat=AksessuarDona.Holat.YOQOLGAN)
+        _yoqolgan_donalar_bronlari(salon, zakaz, xodim, yoqolgan)
 
     qismlar = [QaytarishAkti.Tekshiruv(tekshiruv).label.lower()]
     if jarima:

@@ -209,22 +209,47 @@ def qulfni_olish(libos, xodim):
 
 # --- Aksessuarlar (4.4): har bir dona alohida band qilinadi ---
 
-def aksessuar_oraliq(aksessuar, olib_ketish, qaytarish, standart_bufer=None):
+def aksessuar_bufer(aksessuar, standart_bufer=None):
+    """Aksessuar bufer kunlari: kategoriya > salon sozlamasi."""
     if aksessuar.kategoriya.bufer_kun is not None:
-        bufer = aksessuar.kategoriya.bufer_kun
-    else:
-        bufer = sozlama(aksessuar.salon_id).bufer_kun if standart_bufer is None else standart_bufer
-    return Range(olib_ketish, qaytarish + timedelta(days=bufer), '[]')
+        return aksessuar.kategoriya.bufer_kun
+    return sozlama(aksessuar.salon_id).bufer_kun if standart_bufer is None else standart_bufer
+
+
+def aksessuar_oraliq(aksessuar, olib_ketish, qaytarish, standart_bufer=None):
+    return Range(olib_ketish, qaytarish + timedelta(days=aksessuar_bufer(aksessuar, standart_bufer)), '[]')
 
 
 # Libosdagi QAYTA_BRONLANADI kabi: mavjud zakazni ko'chirishda donaning bugungi ta'miri to'siq emas
 QAYTA_BRONLANADI_DONA = (AksessuarDona.Holat.BOSH, AksessuarDona.Holat.TAMIRDA)
 
 
-def bosh_donalar(aksessuar, oraliq, holatlar=(AksessuarDona.Holat.BOSH,)):
-    """Oraliqda band bo'lmagan, ishlatishga yaroqli donalar (yorliq tartibida)."""
+def qaytmagan_donalar(aksessuar):
+    """C-08 aksessuarda: qaytarish kuni o'tgan, lekin hali mijozdan qaytmagan («Berildi») zakazdagi donalar id lari.
+    Ularning broni tugagan, ammo dona salonda yo'q (`qaytmagan_liboslar` kabi)."""
+    from apps.orders.models import Zakaz, ZakazAksessuar
+    return set(ZakazAksessuar.objects.filter(dona__aksessuar=aksessuar, zakaz__holat=Zakaz.Holat.BERILDI,
+                                             zakaz__qaytarish__lt=timezone.localdate()).values_list('dona_id', flat=True))
+
+
+def bosh_donalar(aksessuar, oraliq, holatlar=(AksessuarDona.Holat.BOSH,), standart_bufer=None):
+    """Oraliqda band bo'lmagan, ishlatishga yaroqli donalar (yorliq tartibida).
+
+    Kech qolgan (hali qaytmagan) dona bugun qaytsa ham bufer kunlari kerak — shu kungacha boshlanadigan oraliqqa berilmaydi.
+    """
     band = AksessuarBron.faol().filter(oraliq__overlap=oraliq).values('dona_id')
-    return list(aksessuar.donalar.filter(holat__in=holatlar).exclude(id__in=band))
+    donalar = list(aksessuar.donalar.filter(holat__in=holatlar).exclude(id__in=band))
+    if donalar and _chegaralar(oraliq)[0] <= timezone.localdate() + timedelta(days=aksessuar_bufer(aksessuar, standart_bufer)):
+        kech = qaytmagan_donalar(aksessuar)
+        donalar = [d for d in donalar if d.id not in kech]
+    return donalar
+
+
+def _filial_tartibi(donalar, zakaz):
+    """Avval zakaz filialidagi, keyin biriktirilmagan, oxirida boshqa filialdagi dona (barqaror saralash)."""
+    if zakaz is not None and zakaz.filial_id:
+        donalar.sort(key=lambda d: 0 if d.filial_id == zakaz.filial_id else 1 if d.filial_id is None else 2)
+    return donalar
 
 
 def bosh_aksessuarlar(salon, olib_ketish, qaytarish):
@@ -233,7 +258,7 @@ def bosh_aksessuarlar(salon, olib_ketish, qaytarish):
     bufer = sozlama(salon).bufer_kun
     for a in (Aksessuar.objects.filter(salon=salon, holat=Aksessuar.Holat.FAOL)
               .select_related('kategoriya').order_by('kategoriya__tartib', 'nomi')):
-        soni = len(bosh_donalar(a, aksessuar_oraliq(a, olib_ketish, qaytarish, bufer)))
+        soni = len(bosh_donalar(a, aksessuar_oraliq(a, olib_ketish, qaytarish, bufer), standart_bufer=bufer))
         if soni:
             natija.append((a, soni))
     return natija
@@ -259,9 +284,8 @@ def aksessuar_bron_qilish(*, salon, aksessuar, soni, olib_ketish, qaytarish, ava
         dona__aksessuar=aksessuar, oraliq__overlap=oraliq, turi=Bron.Turi.VAQTINCHALIK,
         muddati__lt=timezone.now()), zakaz)
     olingan = []
-    donalar = bosh_donalar(aksessuar, oraliq, QAYTA_BRONLANADI_DONA if qayta else (AksessuarDona.Holat.BOSH,))
-    if zakaz is not None and zakaz.filial_id:  # avval shu filialdagi, keyin biriktirilmagan, oxirida boshqa filialdagi dona
-        donalar.sort(key=lambda d: 0 if d.filial_id == zakaz.filial_id else 1 if d.filial_id is None else 2)
+    donalar = _filial_tartibi(bosh_donalar(aksessuar, oraliq, QAYTA_BRONLANADI_DONA if qayta else (AksessuarDona.Holat.BOSH,)),
+                              zakaz)
     avvalgi = {d.id for d in avvalgi}
     donalar.sort(key=lambda d: d.id not in avvalgi)  # barqaror saralash: filial tartibi saqlanadi
     for dona in donalar:
@@ -277,3 +301,34 @@ def aksessuar_bron_qilish(*, salon, aksessuar, soni, olib_ketish, qaytarish, ava
         if len(olingan) == soni:
             return olingan
     raise BandlikXatosi(f"«{aksessuar.nomi}» aksessuaridan {soni} dona bo'sh emas.")
+
+
+@transaction.atomic
+def donani_almashtir(qator, faqat_salonda=False):
+    """Zakazdagi aksessuar donasini (`ZakazAksessuar`) shu aksessuarning boshqa bo'sh donasiga almashtiradi: bron yangi
+    donaga o'tadi (oraliq, turi, muddati o'zgarmaydi), narx o'zgarmaydi. Bo'sh dona bo'lmasa — None.
+
+    Dona salonda bo'lmaganda ishlatiladi: hali oldingi mijozdan qaytmagan, yo'qolgan yoki ta'mirda. `faqat_salonda` —
+    hozir beriladi: boshqa mijozda turgan («Berildi») dona o'rniga olinmaydi (bron oraliqlari kesishmasa ham).
+    """
+    from apps.orders.models import Zakaz, ZakazAksessuar
+    eski = qator.dona
+    bron = AksessuarBron.objects.select_for_update().filter(zakaz=qator.zakaz, dona=eski).first()
+    if bron is None:
+        return None
+    mijozda = (set(ZakazAksessuar.objects.filter(dona__aksessuar_id=eski.aksessuar_id, zakaz__holat=Zakaz.Holat.BERILDI)
+                   .values_list('dona_id', flat=True)) if faqat_salonda else set())
+    for dona in _filial_tartibi(bosh_donalar(eski.aksessuar, bron.oraliq), qator.zakaz):
+        if dona.id == eski.id or dona.id in mijozda:
+            continue
+        try:
+            with transaction.atomic():
+                AksessuarBron.objects.create(salon_id=bron.salon_id, dona=dona, oraliq=bron.oraliq, zakaz=qator.zakaz,
+                                             turi=bron.turi, muddati=bron.muddati)
+        except IntegrityError:
+            continue  # poyga: shu orada boshqa zakaz olgan — keyingisi
+        bron.delete()
+        qator.dona = dona
+        qator.save(update_fields=['dona'])
+        return dona
+    return None

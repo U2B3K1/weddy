@@ -444,22 +444,32 @@ function Karta({ id, amal, onOrqaga, onKassa }) {
 
   // Har bir amal: muvaffaqiyatda kartani yangilaydi, xatoni ko'rsatadi. `ok` — matn yoki server javobidan matn (A-16).
   // `ok` — matn yoki (javob, yangiKarta, eskiKarta) => matn
+  // Amal bajarilayotganda ikkinchi bosish e'tiborsiz qoladi: aks holda tez ikki bosilgan «Qabul qilish» qisman to'lovni
+  // (yoki qarz to'lovini, aksessuar qo'shishni) ikki marta yozardi — server ikkinchisini ham qonuniy deb qabul qiladi
+  const bandRef = useRef(false)
+  const [band, setBand] = useState(false)
   const bajar = async (fn, ok = t('Bajarildi.')) => {
-    setXabar({ turi: '', matn: '' })
-    const oldingi = z
-    let javob
+    if (bandRef.current) return false
+    bandRef.current = true; setBand(true)
     try {
-      javob = await fn()
-    } catch (e) {
-      setXabar({ turi: 'xato', matn: xatoMatni(e), kod: e.response?.data?.kod, n: Date.now() })
-      return false
+      setXabar({ turi: '', matn: '' })
+      const oldingi = z
+      let javob
+      try {
+        javob = await fn()
+      } catch (e) {
+        setXabar({ turi: 'xato', matn: xatoMatni(e), kod: e.response?.data?.kod, n: Date.now() })
+        return false
+      }
+      setTarix(null); setTarixOchiq(false)
+      let yangi = null
+      try { yangi = await yukla() } catch { /* amal bajarildi, karta keyingi ochilishda yangilanadi */ }
+      setXabar({ turi: 'ok', matn: typeof ok === 'function' ? ok(javob, yangi, oldingi) : ok, n: Date.now() })
+      if (!MUHRLI.includes(oldingi?.holat) && MUHRLI.includes(yangi?.holat)) setMuhrBosildi(true)
+      return true
+    } finally {
+      bandRef.current = false; setBand(false)
     }
-    setTarix(null); setTarixOchiq(false)
-    let yangi = null
-    try { yangi = await yukla() } catch { /* amal bajarildi, karta keyingi ochilishda yangilanadi */ }
-    setXabar({ turi: 'ok', matn: typeof ok === 'function' ? ok(javob, yangi, oldingi) : ok, n: Date.now() })
-    if (!MUHRLI.includes(oldingi?.holat) && MUHRLI.includes(yangi?.holat)) setMuhrBosildi(true)
-    return true
   }
   // C-07, C-17, C-31: narxga ta'sir qiladigan amal natijasi — eski → yangi jami, qoldiq, mijozga qaytariladigan pul
   const narxXabari = (boshi) => (javob, yangi, oldingi) => {
@@ -519,7 +529,7 @@ function Karta({ id, amal, onOrqaga, onKassa }) {
   ].filter(Boolean)
 
   return (
-    <div className="stack karta">
+    <div className="stack karta" aria-busy={band || undefined}>
       <div className="karta-bosh">
         <button className="ikkinchi karta-orqaga" aria-label={t("Zakazlar ro'yxatiga qaytish")} onClick={onOrqaga}><NavIkona nom="chap" className="tugma-ikon" /></button>
         <h2>{t('Zakaz #{r}', { r: z.raqam })}</h2>

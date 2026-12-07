@@ -13,6 +13,8 @@ RU = {
         'Долг оплачен',
     "O'tkazma kelmadi":
         'Перевод не пришёл',
+    'Aksessuar donasi almashtirildi':
+        'Заменена единица аксессуара',
     'ertaga olib ketish':
         'выдача завтра',
     'bugun qaytarish':

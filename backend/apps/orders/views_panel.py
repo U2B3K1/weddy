@@ -21,7 +21,7 @@ from apps.finance.models import Xarajat
 from apps.tenants.permissions import IsRahbar
 
 from .models import Mijoz, Zakaz, ZakazPozitsiya
-from .views_royxat import _libos_rasmi
+from .views_royxat import TOLANGAN, _libos_rasmi
 
 KUNLAR = (7, 30, 90, 365)  # Hafta, Oy, Chorak, Yil
 # Ijara hisoblanadigan zakazlar: bron qilingan va undan keyingi holatlar (vaqtinchalik va bekor qilingan — yo'q)
@@ -221,8 +221,7 @@ class DashbordPanelView(APIView):
         # Yaqin bronlar: olib ketish bugundan boshlab, eng yaqini birinchi
         yaqin = (Zakaz.objects.filter(salon=salon, holat__in=YAQIN_HOLATLAR, olib_ketish__gte=bugun, **zf)
                  .select_related('mijoz').prefetch_related('pozitsiyalar__libos__rasmlar')
-                 .annotate(tolangan_s=Sum('tolovlar__summa', filter=~Q(tolovlar__tasdiq=Tolov.Tasdiq.KELMADI) & Q(
-                     tolovlar__tur__in=[Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ]))).order_by('olib_ketish', 'raqam'))
+                 .annotate(tolangan_s=TOLANGAN).order_by('olib_ketish', 'raqam'))  # mijozga qaytarilgani ayirilgan
         jami_yaqin = yaqin.count()
         bronlar = []
         for z in yaqin[:6]:
