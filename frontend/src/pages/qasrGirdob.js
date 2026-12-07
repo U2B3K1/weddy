@@ -1,17 +1,19 @@
-// Bosh kadr videosining "tirik" qatlami: video kadri WebGL tuvalga chiziladi va o'rtadagi gulbarg buluti
-// girdobdek aylanib turadi. Video o'zi ijro etilmaydi — kadrni aylantirish tanlaydi (QasrVideo.jsx);
-// sahifa qimirlamay turganda ham bulut tinmay aylanadi, chetdagi ustunlar va arkalar joyida qoladi.
+// Bosh kadr videosining takror (pavtor) qatlami. Sahifa tepasida qimirlamay turganda videoning gulbargli qismi
+// (QasrVideo.jsx: AYLANISH) qayta-qayta o'ynaydi; aylantirilganda video aylantirishga bog'lanadi.
 //
-// Usul: kadrning o'rtasi ikki qatlamda (ichki halqa tezroq, tashqisi sekinroq) butunligicha buriladi,
-// chetga qarab yumshoq niqob bilan qotgan kadrga o'tadi. Butun qatlam burilgani uchun vaqt o'tgan sari
-// rasm cho'zilib-buzilmaydi (cheksiz "burama" bo'lmaydi). Qo'shimcha: ichki qatlam sekin "nafas oladi"
-// (yaqinlashib-uzoqlashadi) — girdob chuqurligi seziladi.
+// Uzilishsiz takror (ega, 2026-12-07: «videodagi uzilib qolganday joyini to'g'irlasa bo'ladimi — takrorlanish
+// effektini»): bitta video bilan oxiridan boshiga sakraganda brauzer kadrni qayta o'qiguncha tasvir bir lahza qotadi.
+// Shuning uchun IKKITA video ishlaydi: ikkinchisi oldindan qism boshida tayyor turadi; birinchisi oxiriga
+// yaqinlashganda ikkinchisi o'ynay boshlaydi va ikkalasi HARAKATDA turib bir-biriga eriydi (OTISH), keyin rollar
+// almashadi. Kadrlar WebGL tuvalda aralashtiriladi.
+// Takror paytida kamera sekin chekinadi (bulut kichrayadi) — `kattalik(vaqt)` har kadrni shu marta kattalashtiradi.
 //
 // Ishlatish (QasrVideo.jsx):
-//   const q = girdobYarat(tuval, video, () => qobiq.classList.add('rk-qasr-girdobli'))
-//   q.sur(p)   // p: 0..1 — bosh kadr ulushi; aylanish kamera chekingan sari so'nadi
+//   const q = girdobYarat(tuval, [asosiy, ikkinchi], { takror: [A, B], kattalik, chek, tayyor })
+//   q.rejim('takror')   // sahifa tepasida — takrorni o'zi boshqaradi
+//   q.rejim('sur')      // aylantirilmoqda — `asosiy` videoni QasrVideo suradi (currentTime), bu yer faqat chizadi
 //   q.yop()
-// WebGL yo'q yoki video kadri tuvalga olinmasa null / hech narsa qilmaydi — sahifada oddiy video qoladi.
+// WebGL yo'q yoki kadr tuvalga olinmasa null / hech narsa qilmaydi — QasrVideo oddiy video bilan ishlaydi.
 
 const VS = `
 attribute vec2 aP;
@@ -19,11 +21,12 @@ void main(){ gl_Position = vec4(aP, 0., 1.); }`
 
 const FS = `
 precision mediump float;
-uniform sampler2D uV;
-uniform vec2 uEkran;      // tuval o'lchami (piksel)
-uniform float uNisbat;    // video eni / bo'yi
-uniform float uT, uKuch;  // vaqt (s), aylanish kuchi 0..1
-const vec2 MARKAZ = vec2(.5, .49);
+uniform sampler2D uYangi, uEski;
+uniform vec2 uEkran;        // tuval o'lchami (piksel)
+uniform float uNisbat;      // video eni / bo'yi
+uniform float uOtish;       // 0 — faqat eski kadr, 1 — faqat yangi
+uniform float uKatY, uKatE; // yangi va eski kadrning kattalashtirishi (kamera chekinishini to'ldirish)
+const vec2 MARKAZ = vec2(.5, .49);   // kamera chekinish markazi (videodan o'lchangan)
 
 // Ekran nuqtasi -> video koordinatasi (object-fit: cover, markazda)
 vec2 qopla(vec2 s){
@@ -32,32 +35,17 @@ vec2 qopla(vec2 s){
   else s.x = .5 + (s.x - .5) * e / uNisbat;
   return s;
 }
-// Video koordinatasini markaz atrofida burish va kattalashtirish (bo'yi = 1 birlik, eni — nisbat bo'yicha)
-vec2 bur(vec2 uv, float a, float k){
-  vec2 d = (uv - MARKAZ) * vec2(uNisbat, 1.);
-  float c = cos(a), s = sin(a);
-  d = vec2(c * d.x - s * d.y, s * d.x + c * d.y) / k;
-  return MARKAZ + d / vec2(uNisbat, 1.);
-}
 void main(){
   vec2 s = gl_FragCoord.xy / uEkran; s.y = 1. - s.y;
   vec2 uv = qopla(s);
-  float r = length((uv - MARKAZ) * vec2(uNisbat, 1.));
-  vec3 col = texture2D(uV, uv).rgb;
-  if (uKuch > .001) {
-    float t = uT;
-    // tashqi halqa — sekin, ichki — tezroq va sekin nafas oladi: girdob markazga tortilayotgandek
-    vec3 tash = texture2D(uV, bur(uv, -t * .16, 1.)).rgb;
-    vec3 ich = texture2D(uV, bur(uv, -t * .34, 1. + .035 * sin(t * .9))).rgb;
-    float mT = (1. - smoothstep(.30, .60, r)) * uKuch;
-    float mI = (1. - smoothstep(.08, .27, r)) * uKuch;
-    col = mix(col, tash, mT);
-    col = mix(col, ich, mI);
-  }
+  vec3 col = texture2D(uYangi, MARKAZ + (uv - MARKAZ) / uKatY).rgb;
+  if (uOtish < 1.) col = mix(texture2D(uEski, MARKAZ + (uv - MARKAZ) / uKatE).rgb, col, uOtish);
   gl_FragColor = vec4(col, 1.);
 }`
 
-export function girdobYarat(canvas, video, tayyor) {
+const OTISH = 0.5   // ikki nusxa bir-biriga eriydigan vaqt (s)
+
+export function girdobYarat(canvas, videolar, { takror, kattalik, chek, tayyor }) {
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false, preserveDrawingBuffer: false })
   if (!gl) return null
 
@@ -74,19 +62,27 @@ export function girdobYarat(canvas, video, tayyor) {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
 
-  // Video kadri teksturasi: o'lchami 2 ning darajasi emas — shuning uchun CLAMP va LINEAR (mipmap'siz)
-  const tex = gl.createTexture()
-  gl.bindTexture(gl.TEXTURE_2D, tex)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+  // Ikki tekstura: tex[y] — ko'rinadigan (yangi) kadr, tex[1 - y] — eriyotgan (eski) kadr.
+  // O'lchami 2 ning darajasi emas — CLAMP va LINEAR (mipmap'siz).
+  const tekstura = () => {
+    const t = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, t)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    return t
+  }
+  const tex = [tekstura(), tekstura()]
+  const kat = [1, 1]          // har teksturadagi kadrning kattalashtirishi
+  const oxirgi = [-1, -1]     // har teksturaga oxirgi yozilgan video vaqti
+  let y = 0
 
   const u = (n) => gl.getUniformLocation(p, n)
-  const uEkran = u('uEkran'), uNisbat = u('uNisbat'), uT = u('uT'), uKuch = u('uKuch')
+  const uEkran = u('uEkran'), uNisbat = u('uNisbat'), uOtish = u('uOtish'), uKatY = u('uKatY'), uKatE = u('uKatE')
+  gl.uniform1i(u('uYangi'), 0); gl.uniform1i(u('uEski'), 1)
 
-  // Video past aniqlikda (856 px) — tuvalni ekranning haqiqiy pikselida chizishning foydasi yo'q,
-  // 1 ga teng zichlik telefonni ham, kompyuterni ham band qilmaydi.
+  // Video past aniqlikda (856 px) — tuvalni ekranning haqiqiy pikselida chizishning foydasi yo'q
   const olcham = () => {
     canvas.width = window.innerWidth; canvas.height = window.innerHeight
     gl.viewport(0, 0, canvas.width, canvas.height)
@@ -94,29 +90,72 @@ export function girdobYarat(canvas, video, tayyor) {
   }
   olcham()
 
-  // Kadr faqat o'zgarganda (sakrash tugaganda) teksturaga qayta yuklanadi
-  let yangi = true, bor = false, kuch = 1, kadr = 0, toxta = false
-  const belgila = () => { yangi = true }
-  video.addEventListener('seeked', belgila)
-  video.addEventListener('loadeddata', belgila)
+  const [A, B] = takror
+  const [asosiy, ikkinchi] = videolar
+  let rejim = 'takror'
+  let manba = asosiy          // tex[y] ga kadr beradigan video
+  let eskiManba = null        // erish paytida tex[1 - y] ga kadr berib turadigan video (harakatda eriydi)
+  let otish = 1, kutilmoqda = false, bor = false, toxta = false, ijroYoq = false, kadr = 0
 
-  const bosh = performance.now()
+  // Video kadri o'zgargan bo'lsa — teksturaga yoziladi. false: kadr olinmadi (brauzer cheklovi).
+  const yoz = (v, i) => {
+    if (v.readyState < 2 || v.seeking || v.currentTime === oxirgi[i]) return true
+    gl.activeTexture(i === y ? gl.TEXTURE0 : gl.TEXTURE1)
+    gl.bindTexture(gl.TEXTURE_2D, tex[i])
+    try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v) } catch { return false }
+    oxirgi[i] = v.currentTime
+    kat[i] = rejim === 'takror' ? kattalik(v.currentTime) : 1
+    if (i === y) kutilmoqda = false
+    if (!bor) {
+      bor = true
+      gl.uniform1f(uNisbat, (v.videoWidth || 16) / (v.videoHeight || 9))
+      tayyor?.()
+    }
+    return true
+  }
+
+  // Ko'rinadigan manbani almashtirish: hozirgi kadr eski teksturaga o'tadi va yangisi ustiga eriydi.
+  // harakatda — eski video ham o'ynab turadi (takror ulanishi); aks holda eski kadr qotgan holda eriydi.
+  const almash = (yangiV, harakatda) => {
+    y = 1 - y
+    eskiManba = harakatda ? manba : null
+    manba = yangiV
+    oxirgi[y] = -1
+    otish = 0; kutilmoqda = true
+  }
+
+  const ijro = (v) => { v.play()?.catch(() => { ijroYoq = true }) }
+
+  const boshqar = () => {
+    if (rejim !== 'takror' || ijroYoq || eskiManba) return
+    const f = manba, b = f === asosiy ? ikkinchi : asosiy
+    if (f.paused) {
+      // takror boshlanishi: video qismdan tashqarida bo'lsa (sahifa endi ochildi) — avval qism boshiga
+      if (f.currentTime < A - 0.05 || f.currentTime > chek) { f.currentTime = A; if (bor) almash(f, false) }
+      ijro(f)
+    }
+    // navbatdagi nusxa qism boshida tayyor tursin
+    if (b.paused && !b.seeking && Math.abs(b.currentTime - A) > 0.03) b.currentTime = A
+    const bTayyor = b.paused && b.readyState >= 2 && !b.seeking && Math.abs(b.currentTime - A) <= 0.03
+    if (f.currentTime >= B - OTISH && bTayyor) { ijro(b); almash(b, true) }
+    else if (f.currentTime >= chek) { f.currentTime = A }   // ikkinchi nusxa umuman tayyor bo'lmasa — oddiy sakrash
+  }
+
+  let oldingi = performance.now()
   const chiz = (hozir) => {
     if (toxta) return
-    if (yangi && video.readyState >= 2 && !video.seeking) {
-      try {
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video)
-      } catch {
-        // kadrni olib bo'lmadi (brauzer cheklovi) — tuval yashirin qoladi, oddiy video ko'rinadi
-        toxta = true; return
-      }
-      yangi = false
-      gl.uniform1f(uNisbat, (video.videoWidth || 16) / (video.videoHeight || 9))
-      if (!bor) { bor = true; tayyor?.() }
+    const dt = Math.min(0.05, (hozir - oldingi) / 1000); oldingi = hozir
+    boshqar()
+    if (!yoz(manba, y) || (eskiManba && !yoz(eskiManba, 1 - y))) { toxta = true; return }
+    if (!kutilmoqda && otish < 1) {
+      otish = Math.min(1, otish + dt / OTISH)
+      if (otish >= 1 && eskiManba) { eskiManba.pause(); eskiManba = null }
     }
     if (bor) {
-      gl.uniform1f(uT, (hozir - bosh) / 1000)
-      gl.uniform1f(uKuch, kuch)
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex[1 - y])
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex[y])
+      gl.uniform1f(uKatY, kat[y]); gl.uniform1f(uKatE, kat[1 - y])
+      gl.uniform1f(uOtish, otish * otish * (3 - 2 * otish))
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     }
     kadr = requestAnimationFrame(chiz)
@@ -125,17 +164,25 @@ export function girdobYarat(canvas, video, tayyor) {
   kadr = requestAnimationFrame(chiz)
 
   return {
-    // Kamera chekina boshlagach (p ≈ 0.35 gacha) aylanish yumshoq so'nadi: girdob uzoqlashib, zal ko'rinadi
-    sur: (q) => {
-      const x = Math.min(1, Math.max(0, q / 0.35))
-      kuch = 1 - x * x * (3 - 2 * x)
+    rejim: (r) => {
+      if (r === rejim) return
+      rejim = r
+      if (r === 'sur') {
+        // takror to'xtaydi; ko'rinib turgan kadr qotib, aylantirish tanlagan kadrga eriydi (uni `asosiy` ko'rsatadi)
+        asosiy.pause(); ikkinchi.pause()
+        if (eskiManba) { eskiManba.pause(); eskiManba = null }
+        if (bor) almash(asosiy, false)
+        else manba = asosiy
+      }
+      // 'takror' ga qaytishda: `asosiy` qism boshida turibdi — o'sha joydan o'ynaydi (boshqar())
     },
+    // brauzer videoni o'zi o'ynatishga ruxsat bermadi — QasrVideo qotgan kadr bilan ishlaydi
+    ijroYoq: () => ijroYoq,
     yop: () => {
       toxta = true
       cancelAnimationFrame(kadr)
       window.removeEventListener('resize', olcham)
-      video.removeEventListener('seeked', belgila)
-      video.removeEventListener('loadeddata', belgila)
+      ikkinchi.pause()
     },
   }
 }

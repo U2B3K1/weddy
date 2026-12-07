@@ -103,12 +103,6 @@ export function gulbargYarat(canvas) {
 
     for (let i = 0; i < N; i++) {
       const q = g[i]
-      // Girdob: uzoq gulbarglar aylanib, sekin markazga tortiladi (chuqurlikka "so'riladi"), markazga yetganda
-      // tashqi chetdan qayta chiqadi — sahifa qimirlamay turganda ham bulut tornado kabi tinmay aylanadi.
-      if (!q.yaqin) {
-        q.rad -= dt * (0.035 + 0.05 * (1 - q.rad)) * (1 - 0.6 * e)
-        if (q.rad < 0.03) { q.rad = 0.97 + r() * 0.03; q.th = r() * TAU }
-      }
       const om = (0.25 + (1 - q.rad) * 1.1) * (1 - 0.5 * e)   // markazga yaqinlari tezroq aylanadi
       const a = q.th + t * om
       const s = 1 / q.z
@@ -132,11 +126,8 @@ export function gulbargYarat(canvas) {
       q.ox += q.vx; q.oy += q.vy
       q.bur += q.burT * dt; q.burT *= 0.995
 
-      // markazga yaqinlashgan sari kichrayadi (uzoqlashadi); chetda paydo bo'lishi va markazda yo'qolishi silliq
-      const chuq = q.yaqin ? 1 : 0.45 + 0.55 * q.rad
-      const ol = (q.yaqin ? 46 : 14) * q.ol * s * chuq * (1 - 0.7 * e) * dpr
-      const sil = q.yaqin ? 1 : Math.min(1, (1 - q.rad) / 0.08, (q.rad - 0.03) / 0.12)
-      const shaf = (q.yaqin ? 0.55 * (1 - e) : 0.9) * Math.min(1, 0.35 + q.rad) * Math.max(0, sil)
+      const ol = (q.yaqin ? 46 : 14) * q.ol * s * (1 - 0.7 * e) * dpr
+      const shaf = (q.yaqin ? 0.55 * (1 - e) : 0.9) * Math.min(1, 0.35 + q.rad)
       const j = i * 8
       data[j] = (x + q.ox) * dpr; data[j + 1] = (y + q.oy) * dpr
       data[j + 2] = Math.max(1, ol); data[j + 3] = q.bur; data[j + 4] = shaf
