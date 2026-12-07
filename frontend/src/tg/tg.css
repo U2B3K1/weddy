@@ -230,3 +230,7 @@
 .tg .tg-belgi-qator { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 4px; font-size: 14px; line-height: 1.4; }
 .tg .tg-belgi-qator input { width: 20px; height: 20px; margin-top: 1px; flex: none; accent-color: var(--tg-oltin); }
 .tg .tg-chiplar .tg-yorliq { margin: 0; }
+/* Ega → E'lon: yuborilgan e'lonlar ro'yxati (to'liq matn, qatorlari saqlanadi) */
+.tg-elon { padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+.tg-elon-matn { margin: 4px 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.45; }
+.tg select.tg-matn-maydon { width: 100%; }

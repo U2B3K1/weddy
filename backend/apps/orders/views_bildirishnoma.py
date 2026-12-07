@@ -95,7 +95,9 @@ def bildirishnomalar(salon, xodim, hozir=None):
         if qarzdor:
             xabarlar.append({'kalit': f'qarzdor-{bugun}', 'tur': 'qarzdor', 'soni': qarzdor,
                              'matn': f"{qarzdor} ta mijoz jarima yoki zarar summasini to'lamagan"})
-    return xabarlar
+    # Platforma egasining e'lonlari (yangiliklar) — ro'yxat boshida (apps/tenants/elon.py)
+    from apps.tenants.elon import xodim_elonlari
+    return xodim_elonlari(xodim, hozir) + xabarlar
 
 
 class BildirishnomalarView(APIView):

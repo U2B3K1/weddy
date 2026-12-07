@@ -4,6 +4,7 @@ import { BoshJoyi } from './components/boshJoyi'
 import { akademiyaHavola, bildirishnomalar, boshlash, boshlashYop, dashbord, me, oflaynKesh, oflaynToplam, profilRasmOchir, profilRasmYukla, saqlangan, som, tarmoqXatosi, xatoMatni } from './api'
 import BoshEkran from './pages/BoshEkran'
 import Tasdiq from './components/Tasdiq'
+import Oyna from './components/Oyna'
 import NavIkona from './components/NavIkona'
 import Shapka from './components/Shapka'
 import UstkiPanel from './components/UstkiPanel'
@@ -83,8 +84,9 @@ export default function App() {
   // O'rnatilgan dasturda reklama sahifasi yo'q — doim kirish ekrani.
   const [kirish, setKirish] = useState(() => window.location.hash === '#kirish' || dasturdami())
   const brendNomi = useBrendNomi()
-  // Dastur manifesti (o'rnatish) faqat ilova ochilganda qo'yiladi — bosh sahifa (reklama) o'rnatiladigan dastur emas
-  useEffect(() => { if (!AKADEMIYA && (kirish || xodim)) manifestQoy() }, [kirish, xodim])
+  // Dastur manifesti (o'rnatish): bosh sahifada ham — menyudagi «Yuklab olish» Chrome'ning o'rnatish oynasini ochadi
+  // (egasi, 2026-12-07). O'rnatilgan dastur baribir kirish ekranidan ochiladi (yuqoridagi `kirish`, dasturdami)
+  useEffect(() => { if (!AKADEMIYA) manifestQoy() }, [])
   // Sozlama ichidagi tanlangan bo'lim (bo'limlar ro'yxati Sozlamalar sahifasining o'zida).
   const [sozlamaBolim, setSozlamaBolim] = useState('bosh')  // 'bosh' — «Barcha sozlamalar» (guruhlar kartalar to'rida)
   // Chap panel rejimi: Kassa, Hisobotlar yoki Sozlama bosilganda panel o'sha bo'lim menyusiga aylanadi; «Asosiy» — asosiy menyuga qaytish
@@ -142,6 +144,7 @@ export default function App() {
   // Xodim (sotuvchi) qo'ng'iroqchasi: chegirma natijasi, topshirilgan pul, bugungi qo'ng'iroqlar — har 2 daqiqada
   const [xodimXabar, setXodimXabar] = useState(null)
   const [korilgan, setKorilgan] = useState(korilganOqi)
+  const [elon, setElon] = useState(null)  // qo'ng'iroqchadan ochilgan Libosa e'loni (to'liq matn oynada)
   // Rahbar bildirishnomalari (qo'ng'iroqcha): qaror kutayotganlar va ogohlantirishlar — har 2 daqiqada
   const [xabarD, setXabarD] = useState(null)
   useEffect(() => {
@@ -323,12 +326,13 @@ export default function App() {
   // Qo'ng'iroqcha bandi: «zakaz:12» — zakaz kartasi, aks holda bo'lim; ochilgan chegirma natijasi qayta chiqmaydi
   const xabargaOt = (manzil, x) => {
     // bir martalik xabarlar (chegirma natijasi, o'tkazma kelmadi, rad etilgan xarajat) ochilgach qayta chiqmaydi
-    if (/^(chegirma|kelmadi|xarajat-rad)-/.test(x?.kalit || '')) {
+    if (/^(chegirma|kelmadi|xarajat-rad|elon)-/.test(x?.kalit || '')) {
       const yangi = [...korilgan.filter((k) => k !== x.kalit), x.kalit].slice(-50)
       setKorilgan(yangi)
       try { localStorage.setItem(KORILGAN, JSON.stringify(yangi)) } catch { /* saqlanmasa — keyingi safar yana ko'rinadi */ }
     }
-    if (manzil.startsWith('zakaz:')) zakaz(Number(manzil.slice(6)))
+    if (manzil === 'elon') setElon(x)  // platforma e'loni: bo'limga o'tmaydi — to'liq matni oynada
+    else if (manzil.startsWith('zakaz:')) zakaz(Number(manzil.slice(6)))
     else setSahifa(manzil)
   }
   // Hisobotlar bo'limlari: [id, nomi, ikonka] — chap paneldagi Hisobotlar menyusi va telefondagi segment.
@@ -388,8 +392,8 @@ export default function App() {
   // Rahbarga — dashbord ma'lumotidan; sotuvchi/kassirga — /bildirishnomalar/ (R2)
   const xodimXabarlari = (xodimXabar?.xabarlar || []).filter((x) => !korilgan.includes(x.kalit)).map((x) => ({
     kalit: x.kalit, matn: x.matn, soni: x.soni,
-    tur: { chegirma_tasdiq: 'ok', chegirma_rad: 'qarz', otkazma_kelmadi: 'qarz', xarajat_rad: 'qarz', kechikkan: 'qarz', qarzdor: 'qarz' }[x.tur] || 'vaqt',
-    bolim: x.zakaz_id ? `zakaz:${x.zakaz_id}` : {
+    tur: { elon: 'elon', chegirma_tasdiq: 'ok', chegirma_rad: 'qarz', otkazma_kelmadi: 'qarz', xarajat_rad: 'qarz', kechikkan: 'qarz', qarzdor: 'qarz' }[x.tur] || 'vaqt',
+    bolim: x.tur === 'elon' ? 'elon' : x.zakaz_id ? `zakaz:${x.zakaz_id}` : {
       topshiriq: 'kassa', xarajat_rad: 'kassa:xarajat', olib: 'bosh:olib', qaytar: 'bosh:qaytar', kechikkan: 'zakazlar:kechikkan',
       qarzdor: 'bosh:qarz' }[x.tur] || 'bosh:eslatma',
   }))
@@ -655,6 +659,12 @@ export default function App() {
             filialBolimi={sahifa === 'bosh' && rahbar} onFilialOzgardi={() => setFilialKalit((k) => k + 1)} />
         </div>
       </nav>
+      {elon && (
+        <Oyna sarlavha={t('Libosa yangiligi')} onYop={() => setElon(null)}>
+          <p className="elon-matn">{elon.matn}</p>
+          <button type="button" onClick={() => setElon(null)}>{t('Tushunarli')}</button>
+        </Oyna>
+      )}
       </BoshJoyi.Provider>
     </div>
   )

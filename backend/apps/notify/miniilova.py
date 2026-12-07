@@ -245,7 +245,7 @@ def platforma_holati():
 
     from django.db.models import Count, Sum
 
-    from apps.tenants.models import Ariza, ObunaTolovi, Tarif
+    from apps.tenants.models import Ariza, ObunaTolovi, PlatformaElon, Tarif
 
     from . import yurak
     from .yordam import javobsizlar
@@ -273,6 +273,9 @@ def platforma_holati():
         'tariflar': [{'id': t.id, 'nomi': t.nomi, 'narx': t.oylik_narx, 'premium': t.brending,
                       'xodim_limit': t.xodim_limit, 'filial_limit': t.filial_limit, 'salonlar': t.n}
                      for t in Tarif.objects.filter(faol=True).annotate(n=Count('salonlar')).order_by('oylik_narx', 'nomi')],
+        'elonlar': [{'id': e.id, 'matn': e.matn, 'matn_ru': e.matn_ru, 'kimga': e.kimga,
+                     'salon': e.salon.nomi if e.salon_id else '', 'telegram_soni': e.telegram_soni, 'vaqt': _sana(e.yaratilgan)}
+                    for e in PlatformaElon.objects.select_related('salon')[:10]],
         'bilim': [{'id': m.id, 'savol': m.savol, 'javob': m.javob, 'faol': m.faol, 'manba': m.manba}
                   for m in BilimMaqola.objects.order_by('faol', 'savol')],
         'agent': {'yoqilgan': platforma_sozlama().agent_yoqilgan, 'kalit': agent.sozlangan(),
@@ -324,6 +327,28 @@ class TgEgaView(OchiqView):
                         javob = f"«{t.nomi}» tarifi saqlandi."
                 except obuna.ObunaXatosi as e:
                     javob = str(e)
+        elif amal == 'elon_yubor':  # veb paneldagi «E'lonlar» bilan bir xil (apps/tenants/elon.py)
+            from apps.tenants import elon
+            from apps.tenants.views_platforma import ElonS
+            ser = ElonS(data={k: d[k] for k in ('matn', 'matn_ru', 'kimga', 'salon_id', 'telegram') if k in d})
+            if not ser.is_valid():
+                javob = "Matnni tekshiring: bo'sh bo'lmasin va 1500 belgidan oshmasin."
+            else:
+                try:
+                    e, soni = elon.elon_yubor(ser.validated_data, kim='Mini App')
+                    javob = (f"E'lon yuborildi: {soni} xodimning qo'ng'iroqchasida ko'rinadi, "
+                             f"{e.telegram_soni} tasiga Telegram orqali boradi.")
+                except elon.ElonXatosi as x:
+                    javob = str(x)
+        elif amal == 'elon_ochir':
+            from apps.tenants import elon
+            if not str(d.get('id', '')).isdigit():
+                raise PermissionDenied("Noma'lum amal.")
+            try:
+                elon.elon_ochir(int(d['id']))
+                javob = "E'lon olib tashlandi."
+            except elon.ElonXatosi as x:
+                javob = str(x)
         elif amal == 'ariza_ok':
             from apps.tenants.models import Ariza
             gacha = str(d.get('gacha', ''))

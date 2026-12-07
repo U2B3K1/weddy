@@ -127,8 +127,9 @@ export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, 
             <b>{t('Bildirishnomalar')}</b>
             {xabarlar.length === 0 && <p className="malumot">{t('Hozircha hammasi joyida.')}</p>}
             {xabarlar.map((x) => (
-              <button key={x.kalit || x.matn} type="button" role="menuitem" onClick={bor(x)}>
-                <i className={`nuqta ${x.tur}`} aria-hidden="true" />{x.matn}
+              <button key={x.kalit || x.matn} type="button" role="menuitem" onClick={bor(x)} className={x.tur === 'elon' ? 'xabar-elon' : undefined}>
+                <i className={`nuqta ${x.tur}`} aria-hidden="true" />
+                {x.tur === 'elon' ? <span><b>{t('Libosa yangiligi')}</b><span className="xabar-elon-matn">{x.matn}</span></span> : x.matn}
               </button>
             ))}
           </div>

@@ -474,3 +474,24 @@ class ObunaTolovi(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=['salon', 'holat'])]
+
+
+class PlatformaElon(models.Model):
+    """Platforma egasining salonlarga e'loni (yangilik): xodimlar qo'ng'iroqchasida ko'rinadi va (tanlansa) Telegram botga
+    ketadi (apps/tenants/elon.py). `salon` bo'sh — barcha ishlayotgan salonlarga."""
+
+    class Kimga(models.TextChoices):
+        RAHBAR = 'rahbar', 'Rahbarlarga'
+        HAMMA = 'hamma', 'Hamma xodimlarga'
+
+    matn = models.TextField()
+    matn_ru = models.TextField(blank=True)  # ruscha tanlagan xodimlarga; bo'sh — o'zbekchasi
+    kimga = models.CharField(max_length=8, choices=Kimga.choices, default=Kimga.RAHBAR)
+    salon = models.ForeignKey(Salon, null=True, blank=True, on_delete=models.CASCADE, related_name='+')
+    telegram = models.BooleanField(default=True)
+    telegram_soni = models.PositiveIntegerField(default=0)  # navbatga qo'yilgan Telegram xabarlari (bot ulangan xodimlar)
+    yaratilgan = models.DateTimeField(auto_now_add=True)
+    kim = models.CharField(max_length=64, blank=True)
+
+    class Meta:
+        ordering = ['-id']

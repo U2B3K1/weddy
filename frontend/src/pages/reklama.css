@@ -147,6 +147,12 @@
 .rk-menyuli .rk-menyu-havolalar span { transform: none; transition-delay: calc(var(--i) * 80ms + 250ms), 0s; }
 .rk-menyu-havolalar small { min-width: 34px; font: 700 13px/1 'Manrope', sans-serif; letter-spacing: 2px; color: var(--tilla); }
 .rk-menyu-havolalar a:hover span, .rk-menyu-havolalar button:hover span { color: var(--tilla); transform: translateX(18px); transition-delay: 0s; }
+/* «Yuklab olish» — iPhone'da Safari orqali qo'shish ko'rsatmasi, havolalar ostida shisha blok */
+.rk-yuklab { max-width: 460px; margin-top: 18px; padding: 14px 16px; border: 1px solid rgba(228, 193, 150, .3); border-radius: 16px;
+  background: rgba(228, 193, 150, .08); font: 500 14px/1.45 'Manrope', sans-serif; color: var(--oq); }
+.rk-yuklab { list-style: none; display: grid; gap: 8px; }
+.rk-yuklab li { display: flex; align-items: center; gap: 10px; }
+.rk-yuklab b { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 8px; background: rgba(228, 193, 150, .16); color: var(--tilla); }
 .rk-menyu-oyoq { margin-top: auto !important; padding-top: 30px; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: rgba(228, 193, 150, .8); opacity: 0; transition: opacity .6s ease .7s; }
 .rk-menyuli .rk-menyu-oyoq { opacity: 1; }
 /* O'ng chetdagi yo'l chizig'i: sahifaning qayerida ekanini ko'rsatadi */

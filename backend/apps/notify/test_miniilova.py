@@ -249,6 +249,23 @@ class MiniIlovaTests(TestCase):
         self.kim(RAHBAR)
         self.assertEqual(self.c.post('/api/tg/ega/', tana, format='json').status_code, 403)
 
+    def test_ega_elon_yuboradi_va_olib_tashlaydi(self):
+        from apps.tenants.models import PlatformaElon
+        self.ega_qil()
+        r = self.c.post('/api/tg/ega/', {'amal': 'elon_yubor', 'matn': 'Yangilik bor', 'kimga': 'hamma', 'telegram': False},
+                        format='json')
+        self.assertIn("E'lon yuborildi", r.data['javob'])
+        e = PlatformaElon.objects.get()
+        self.assertEqual((e.kimga, e.telegram, e.kim), ('hamma', False, 'Mini App'))
+        self.assertEqual(r.data['platforma']['elonlar'][0]['matn'], 'Yangilik bor')
+        self.assertIn('Matnni tekshiring', self.c.post('/api/tg/ega/', {'amal': 'elon_yubor', 'matn': ''},
+                                                     format='json').data['javob'])
+        r = self.c.post('/api/tg/ega/', {'amal': 'elon_ochir', 'id': e.id}, format='json')
+        self.assertIn('olib tashlandi', r.data['javob'])
+        self.assertFalse(PlatformaElon.objects.exists())
+        self.kim(RAHBAR)
+        self.assertEqual(self.c.post('/api/tg/ega/', {'amal': 'elon_yubor', 'matn': 'x'}, format='json').status_code, 403)
+
     def test_ega_amallari_faqat_egaga(self):
         for uid in (RAHBAR, SOTUVCHI, BEGONA):
             self.kim(uid)

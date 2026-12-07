@@ -45,12 +45,15 @@ void main(){
   vec3 col = texture2D(uYangi, tY).rgb;
   if (uOtish < 1.) col = mix(texture2D(uEski, MARKAZ + (uv - MARKAZ) / uKatE).rgb, col, uOtish);
   // tik ekranda kadr ekrandan qisqaroq — pastki cheti fonga yumshoq eriydi (u yerda LIBOSA so'z-belgisi turadi)
-  if (uKeng > 1.) col = mix(FON, col, smoothstep(1., .72, tY.y));   // uzunroq erish — chegara chizig'i ko'rinmaydi
+  // erish faqat eng pastki chetda: kadr ekranning ~9/10 qismini to'ldiradi (egasi, 2026-12-07: «yarmi ko'rinmay qolgan»)
+  if (uKeng > 1.) col = mix(FON, col, smoothstep(1., .86, tY.y));
   gl_FragColor = vec4(col, 1.);
 }`
 
 // Tik ekranda kadr qancha kamroq kattalashtiriladi (gulbargSahna.js girdob markazini ham shunga moslaydi)
-export const kengKoef = (eni, boyi) => (eni / boyi < 0.8 ? 1.28 : 1)
+// 1.28 da kadr ekranning faqat ~3/4 qismiga yetib, pastki yarmi qorong'i fonga erib ketardi (egasi, 2026-12-07:
+// «yarmi ko'rinmay qolgan»); 1.1 — kadr deyarli butun ekranni to'ldiradi, tasvir 1 ga qaraganda tiniqroq qoladi
+export const kengKoef = (eni, boyi) => (eni / boyi < 0.8 ? 1.1 : 1)
 
 const OTISH = 0.5   // ikki nusxa bir-biriga eriydigan vaqt (s)
 

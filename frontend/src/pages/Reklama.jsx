@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { arizaYubor, xatoMatni } from '../api'
+import { ornat, useOrnatish } from '../brend'
 import { sahnaYarat } from './reklamaSahna'
 import { tutqichga } from './gildirakTutqich'
 import { BELGI_D } from './ezazBelgi'
@@ -41,6 +42,11 @@ export default function Reklama({ onKirish }) {
   // yuklanish ekrani ortida ular ko'rinmaydi, lekin telefonni har kadrda band qilib, sahifani «qotirib» turardi.
   const [uygon, setUygon] = useState(ochiq)
   const [menyu, setMenyu] = useState(false)
+  // «Yuklab olish» (egasi, 2026-12-07): faqat o'rnatish mumkin bo'lganda — Chrome'ning o'z oynasi, iPhone'da Safari ko'rsatmasi.
+  // Boshqa holatda (brauzer taklif bermagan yoki dastur o'rnatilgan) band ko'rinmaydi — izoh bloki kerak emas (egasi)
+  const ornatish = useOrnatish()
+  const [iosIzoh, setIosIzoh] = useState(false)
+  const yuklab = () => { if (ornatish === 'ios') setIosIzoh(!iosIzoh); else ornat() }
   const [ovoz, setOvoz] = useState(false)
   const [jonli, setJonli] = useState(() => !tinch())
 
@@ -233,8 +239,15 @@ export default function Reklama({ onKirish }) {
           {MENYU.map(([id, nom], i) => (
             <a key={id} href={`#${id}`} onClick={ot(id)} style={{ '--i': i + 1 }}><span><small>{`0${i + 2}`}</small>{nom}</span></a>
           ))}
-          <button onClick={() => { setMenyu(false); onKirish() }} style={{ '--i': MENYU.length + 1 }}><span><small>→</small>{M.menyu.kirish}</span></button>
+          {(ornatish === 'mumkin' || ornatish === 'ios') && (
+            <button onClick={yuklab} aria-expanded={ornatish === 'ios' ? iosIzoh : undefined} style={{ '--i': MENYU.length + 1 }}>
+              <span><small>{`0${MENYU.length + 2}`}</small>{M.menyu.yuklab}</span></button>
+          )}
+          <button onClick={() => { setMenyu(false); onKirish() }} style={{ '--i': MENYU.length + 2 }}><span><small>→</small>{M.menyu.kirish}</span></button>
         </div>
+        {iosIzoh && ornatish === 'ios' && (
+          <ol className="rk-yuklab">{M.menyu.ios.map((q, i) => <li key={q}><b>{i + 1}</b>{q}</li>)}</ol>
+        )}
         <p className="rk-menyu-oyoq">{M.menyu.oyoq}</p>
       </div>
       <span className="rk-yol-chizigi" aria-hidden="true"><i /></span>

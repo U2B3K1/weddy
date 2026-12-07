@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BELGI_D } from '../pages/ezazBelgi'
 import { dasturKorinishi, dasturKorinishiSaqla, salonLogoOchir, salonLogoYukla, xatoMatni } from '../api'
 import { brendQoy } from '../brend'
-import { t } from '../lugat'
+import { belgili, t } from '../lugat'
 import OrnatishKarta from './OrnatishKarta'
 import { SPanel, SQator, Yorliq } from './SozlamaUI'
 
@@ -97,9 +97,31 @@ export default function DasturKorinishi() {
           </div>
         </fieldset>
 
-        <OrnatishKarta doim />
         {xabar.matn && <p role="status" className={`soz-xabar ${xabar.turi === 'xato' ? 'xato' : ''}`}>{xabar.matn}</p>}
+        {premium && <YangilashKorsatma />}
+        <OrnatishKarta doim />
       </div>
     </SPanel>
+  )
+}
+
+// Logo, nom yoki ikonka o'zgargach o'rnatilgan dastur qanday yangilanadi: kompyuter va Android'da brauzer o'zi
+// «Ilova yangilanishi mavjud» deb so'raydi (yangi logo va nomni ko'rsatadi) — «Yangilash» bosiladi; iPhone'da qayta o'rnatiladi
+function YangilashKorsatma() {
+  return (
+    <div className="ornatish brend-yangilash" role="note">
+      <span className="ornatish-matn">
+        <b>{t("O'rnatilgan dastur qanday yangilanadi")}</b>
+        <small>{t("Logo, nom yoki ikonkani o'zgartirsangiz, o'rnatilgan dasturda ular darhol emas — bir kun ichida almashadi.")}</small>
+      </span>
+      <ol className="ornatish-qadamlar">
+        <li><span className="ornatish-belgi" aria-hidden="true">1</span>
+          {belgili(t("Kompyuter va Android: dastur oynasining tepasida *«Ilova yangilanishi mavjud»* tugmasi chiqadi — bosing"), 'b')}</li>
+        <li><span className="ornatish-belgi" aria-hidden="true">2</span>
+          {belgili(t("Eski va yangi logo ko'rsatiladi — *«Yangilash»* ni bosing. «O'tkazib yuborish» — eski ikonka qoladi, «O'chirish» — dastur o'chadi"), 'b')}</li>
+        <li><span className="ornatish-belgi" aria-hidden="true">3</span>
+          {belgili(t("iPhone: ikonka o'zi almashmaydi — dasturni o'chirib, Safari orqali *qayta o'rnating*"), 'b')}</li>
+      </ol>
+    </div>
   )
 }

@@ -16,9 +16,10 @@ from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import arxiv, cheklov, obuna
+from . import arxiv, cheklov, elon, obuna
 from .auth import PlatformTokenAuthentication, make_platform_token
-from .models import (Ariza, IshonchliQurilma, ObunaTolovi, PlatformaAdmini, Salon, Tarif, Xodim, YordamRuxsati, jurnalga_yoz,
+from .models import (Ariza, IshonchliQurilma, ObunaTolovi, PlatformaAdmini, PlatformaElon,
+                     Salon, Tarif, Xodim, YordamRuxsati, jurnalga_yoz,
                      platforma_sozlama, sozlama)
 
 SINOV_KUN = 14  # FT-22.8
@@ -472,3 +473,36 @@ class PlatformaTelegramUlashView(PlatformaView):
         s.telegram_ulash_tugaydi = None
         s.save(update_fields=['telegram_chat_id', 'telegram_ulash_kod', 'telegram_ulash_tugaydi'])
         return Response(platforma_sozlama_json())
+
+
+class ElonS(serializers.Serializer):
+    matn = serializers.CharField(max_length=1500)
+    matn_ru = serializers.CharField(max_length=1500, required=False, allow_blank=True, default='')
+    kimga = serializers.ChoiceField(choices=PlatformaElon.Kimga.choices, default=PlatformaElon.Kimga.RAHBAR)
+    salon_id = serializers.IntegerField(required=False, allow_null=True, default=None)
+    telegram = serializers.BooleanField(default=True)
+
+
+class PlatformaElonlarView(PlatformaView):
+    """E'lonlar: ro'yxat (oxirgi 30 ta) va yangi e'lon yuborish (apps/tenants/elon.py)."""
+
+    def get(self, request):
+        return Response([elon.elon_json(e) for e in PlatformaElon.objects.select_related('salon')[:30]])
+
+    def post(self, request):
+        ser = ElonS(data=request.data)
+        ser.is_valid(raise_exception=True)
+        try:
+            e, soni = elon.elon_yubor(ser.validated_data, kim=request.user.login)
+        except elon.ElonXatosi as x:
+            return Response({'detail': str(x)}, status=409)
+        return Response({**elon.elon_json(e), 'oluvchilar': soni}, status=201)
+
+
+class PlatformaElonView(PlatformaView):
+    def delete(self, request, pk):
+        try:
+            elon.elon_ochir(pk)
+        except elon.ElonXatosi as x:
+            raise NotFound(str(x)) from x
+        return Response(status=204)

@@ -52,6 +52,8 @@ platforma_urlpatterns = [
     path('salonlar/<int:pk>/yordam/', views_platforma.PlatformaYordamView.as_view()),
     path('tariflar/', views_platforma.PlatformaTariflarView.as_view()),
     path('tariflar/<int:pk>/', views_platforma.PlatformaTarifView.as_view()),
+    path('elonlar/', views_platforma.PlatformaElonlarView.as_view()),
+    path('elonlar/<int:pk>/', views_platforma.PlatformaElonView.as_view()),
     path('arizalar/', views_platforma.PlatformaArizalarView.as_view()),
     path('arizalar/<int:pk>/', views_platforma.PlatformaArizaView.as_view()),
     path('sozlamalar/', views_platforma.PlatformaSozlamaView.as_view()),

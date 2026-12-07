@@ -2922,4 +2922,11 @@ export default {
   'Libosa jamoasi bilan aloqa': 'Связь с командой Libosa',
   'Sozlamalar': 'Настройки',
   'Bot xabarlari qachon va qanday kelsin': 'Когда и как приходят сообщения бота',
+  'Libosa yangiligi': 'Новости Libosa',
+  'Tushunarli': 'Понятно',
+  "O'rnatilgan dastur qanday yangilanadi": 'Как обновляется установленное приложение',
+  "Logo, nom yoki ikonkani o'zgartirsangiz, o'rnatilgan dasturda ular darhol emas — bir kun ichida almashadi.": 'Логотип, название или значок в установленном приложении меняются не сразу — в течение дня.',
+  "Kompyuter va Android: dastur oynasining tepasida *«Ilova yangilanishi mavjud»* tugmasi chiqadi — bosing": 'Компьютер и Android: вверху окна приложения появится кнопка *«Доступно обновление приложения»* — нажмите её',
+  "Eski va yangi logo ko'rsatiladi — *«Yangilash»* ni bosing. «O'tkazib yuborish» — eski ikonka qoladi, «O'chirish» — dastur o'chadi": 'Будут показаны старый и новый логотип — нажмите *«Обновить»*. «Пропустить» — останется старый значок, «Удалить» — приложение удалится',
+  "iPhone: ikonka o'zi almashmaydi — dasturni o'chirib, Safari orqali *qayta o'rnating*": 'iPhone: значок сам не меняется — удалите приложение и *установите заново* через Safari',
 }

@@ -26,7 +26,7 @@ const BOLIMLAR = [
   ['salonlar', 'Salonlar', 'bino'],
   ['tariflar', 'Tariflar', 'yorliq'],
   ['so\'rovlar', "So'rovlar", 'mijozlar'],
-  ['telegram', 'Telegram bot', 'xabar'],
+  ['telegram', 'Telegram bot', 'telefon'],
 ]
 
 export default function Platforma({ onOrqaga }) {
@@ -133,6 +133,8 @@ function Panel({ bolim, onChiqish }) {
       {bolim === 'telegram' && sozlamalar && <TelegramSozlama s={sozlamalar} bajar={bajar} />}
 
       {bolim === 'so\'rovlar' && <Arizalar arizalar={arizalar} bajar={bajar} />}
+
+      {bolim === 'elonlar' && <ElonlarBolimi salonlar={salonlar} onChiqish={onChiqish} />}
 
       {bolim === 'tariflar' && <TariflarBolimi tariflar={tariflar} bajar={bajar} />}
 
@@ -623,6 +625,87 @@ function TarifForma({ onYuborish }) {
           Qo'shish
         </button>
       </div>
+    </>
+  )
+}
+
+// E'lonlar (yangiliklar): salon xodimlarining qo'ng'iroqchasida 14 kun ko'rinadi va (belgilansa) Telegram botiga boradi.
+// Egasi, 2026-12-07: «shunga o'xshagan yangiliklarni salon bildirishnomalariga va telegram botlarga yuborish» (apps/tenants/elon.py)
+const KIMGA = { rahbar: 'Rahbarlarga', hamma: 'Hamma xodimlarga' }
+function ElonlarBolimi({ salonlar, onChiqish }) {
+  const [elonlar, setElonlar] = useState([])
+  const [f, setF] = useState({ matn: '', matn_ru: '', kimga: 'rahbar', salon_id: '', telegram: true })
+  const [xabar, setXabar] = useState({ turi: '', matn: '' })
+  const [band, setBand] = useState(false)
+  const [ochirish, setOchirish] = useState(null)
+  const yukla = useCallback(() => papi.get('/elonlar/').then((r) => setElonlar(r.data)).catch((e) => {
+    if (e.response?.status === 401) onChiqish()
+  }), [onChiqish])
+  useEffect(() => { yukla() }, [yukla])
+  const ishlayotgan = salonlar.filter((s) => s.holat !== 'bloklangan' && !s.chiqish_sanasi)
+  const yubor = async (e) => {
+    e.preventDefault()
+    setBand(true); setXabar({ turi: '', matn: '' })
+    try {
+      const r = await papi.post('/elonlar/', { ...f, salon_id: f.salon_id ? Number(f.salon_id) : null })
+      setXabar({ turi: 'ok', matn: `E'lon yuborildi: ${r.data.oluvchilar} xodimning qo'ng'iroqchasida ko'rinadi` +
+        (r.data.telegram ? `, ${r.data.telegram_soni} tasiga Telegram orqali boradi.` : '.') })
+      setF({ ...f, matn: '', matn_ru: '' })
+      yukla()
+    } catch (err) { setXabar({ turi: 'xato', matn: xatoMatni(err) }) } finally { setBand(false) }
+  }
+  const ochir = async (id) => {
+    try { await papi.delete(`/elonlar/${id}/`); setOchirish(null); yukla() } catch (err) { setXabar({ turi: 'xato', matn: xatoMatni(err) }) }
+  }
+  return (
+    <>
+      <section className="blok">
+        <h3 className="panel-nom">Yangi e'lon</h3>
+        <p className="malumot">Salon xodimlarining qo'ng'iroqchasida (🔔) 14 kun ko'rinadi. Telegram belgilansa — botni ulagan xodimlarga xabar ham boradi.</p>
+        <form className="stack" onSubmit={yubor}>
+          <label>Matn (o'zbekcha)<textarea rows={5} maxLength={1500} value={f.matn} required
+            placeholder="Masalan: Endi salon logosini ilovaga qo'yish mumkin — Sozlama → Dastur ko'rinishi."
+            onChange={(e) => setF({ ...f, matn: e.target.value })} /></label>
+          <label>Matn (ruscha, ixtiyoriy)<textarea rows={3} maxLength={1500} value={f.matn_ru}
+            onChange={(e) => setF({ ...f, matn_ru: e.target.value })} />
+            <small className="malumot">Ilovani ruscha ishlatadigan xodimlarga shu boradi; bo'sh qolsa — o'zbekchasi.</small></label>
+          <div className="qator">
+            <label>Kimga<select value={f.kimga} onChange={(e) => setF({ ...f, kimga: e.target.value })}>
+              {Object.entries(KIMGA).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+            </select></label>
+            <label>Salon<select value={f.salon_id} onChange={(e) => setF({ ...f, salon_id: e.target.value })}>
+              <option value="">Barcha salonlar ({ishlayotgan.length})</option>
+              {ishlayotgan.map((s) => <option key={s.id} value={s.id}>{s.nomi}</option>)}
+            </select></label>
+          </div>
+          <label className="belgi-qator"><input type="checkbox" checked={f.telegram} onChange={(e) => setF({ ...f, telegram: e.target.checked })} />
+            Telegram botga ham yuborish</label>
+          {xabar.matn && <p role="status" className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`}>{xabar.matn}</p>}
+          <button type="submit" disabled={band || !f.matn.trim()}>{band ? 'Yuborilmoqda…' : 'Yuborish'}</button>
+        </form>
+      </section>
+      <section className="blok">
+        <h3 className="panel-nom">Yuborilgan e'lonlar</h3>
+        <div className="stack">
+          {elonlar.length === 0 && <p className="malumot">Hali e'lon yuborilmagan.</p>}
+          {elonlar.map((e) => (
+            <div key={e.id} className="tasdiq">
+              <span><b>{sanaMatni(e.yaratilgan.slice(0, 10))}</b> · {KIMGA[e.kimga]} · {e.salon_nomi || 'barcha salonlar'}
+                {e.telegram ? ` · Telegram: ${e.telegram_soni}` : ''}</span>
+              <p className="qator-matn elon-matn">{e.matn}</p>
+              <div className="qator">
+                {ochirish === e.id ? (
+                  <>
+                    <span className="malumot">Qo'ng'iroqchadan olib tashlansinmi? Telegramga ketgani qoladi.</span>
+                    <button type="button" className="xavfli kichik" onClick={() => ochir(e.id)}>Olib tashlash</button>
+                    <button type="button" className="ikkinchi kichik" onClick={() => setOchirish(null)}>Qoldirish</button>
+                  </>
+                ) : <button type="button" className="ikkinchi kichik" onClick={() => setOchirish(e.id)}>Olib tashlash…</button>}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
     </>
   )
 }

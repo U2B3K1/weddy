@@ -789,6 +789,14 @@ label > input, label > select { color: var(--oq); }
 .xabar-menyu > [role="menu"] > b { padding: 6px 8px; font-size: 14px; }
 .xabar-menyu > [role="menu"] > .malumot { padding: 4px 8px; }
 :where(.ilova) .xabar-menyu > [role="menu"] > button { display: flex; align-items: center; }
+:where(.ilova) .xabar-menyu > [role="menu"] > button.xabar-elon { align-items: flex-start; }
+.xabar-elon > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left; }
+.xabar-elon b { color: var(--tilla); font-size: 13px; }
+.xabar-elon-matn { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+.xabar-elon .nuqta { margin-top: 6px; }
+.nuqta.elon { background: var(--tilla); }
+/* Libosa e'loni — to'liq matn (oynada va egasi panelidagi ro'yxatda): qatorlar saqlanadi */
+.elon-matn { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; margin: 0 0 var(--o-3); }
 .xabar-telegram { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--chegara); }
 /* «Qaroringiz kerak» — rahbar qarorlari menyuning o'zida (Tasdiqlash / Rad etish) */
 .xabar-menyu.keng { width: 440px; }

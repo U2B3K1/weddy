@@ -447,7 +447,74 @@ function TolovMalumoti({ p, amal, band }) {
   )
 }
 
-export const PLATFORMA_BOLIMLARI = [['umumiy', 'Umumiy'], ['salonlar', 'Salonlar'], ['bilim', 'Bilim'], ['tolov', "To'lov"]]
+// E'lon (yangilik): salon xodimlarining qo'ng'iroqchasida 14 kun ko'rinadi va botni ulaganlarga Telegramda boradi.
+// Veb paneldagi «E'lonlar» bilan bir xil (apps/tenants/elon.py); egasi, 2026-12-07
+const BOSH_ELON = { matn: '', matn_ru: '', kimga: 'rahbar', salon_id: '', telegram: true }
+function Elonlar({ p, amal, band }) {
+  const [f, setF] = useState(BOSH_ELON)
+  const [ruscha, setRuscha] = useState(false)
+  const [ochirish, setOchirish] = useState(null)
+  const elonlar = p.elonlar || []
+  return (
+    <>
+      <section className="tg-karta">
+        <h2>Yangi e'lon</h2>
+        <p className="tg-izoh">Salon xodimlarining ilovasida qo'ng'iroqchada (🔔) 14 kun ko'rinadi. Telegram belgilansa — botni ulaganlarga xabar ham boradi.</p>
+        <label className="tg-yorliq" htmlFor="tg-elon-matn">Matn</label>
+        <textarea id="tg-elon-matn" className="tg-matn-maydon" rows={5} maxLength={1500} value={f.matn}
+          placeholder="Masalan: Endi salon logosini ilovaga qo'yish mumkin — Sozlama → Dastur ko'rinishi."
+          onChange={(e) => setF({ ...f, matn: e.target.value })} />
+        {ruscha ? (
+          <>
+            <label className="tg-yorliq" htmlFor="tg-elon-ru">Ruscha matn (ruscha ishlatadigan xodimlarga)</label>
+            <textarea id="tg-elon-ru" className="tg-matn-maydon" rows={4} maxLength={1500} value={f.matn_ru}
+              onChange={(e) => setF({ ...f, matn_ru: e.target.value })} />
+          </>
+        ) : <button type="button" className="tg-tugma" onClick={() => setRuscha(true)}>+ Ruscha matn</button>}
+        <div className="tg-chiplar" role="radiogroup" aria-label="Kimga">
+          {[['rahbar', 'Rahbarlarga'], ['hamma', 'Hamma xodimlarga']].map(([k, nom]) => (
+            <button key={k} type="button" role="radio" aria-checked={f.kimga === k} className={f.kimga === k ? 'on' : undefined}
+              onClick={() => setF({ ...f, kimga: k })}>{nom}</button>
+          ))}
+        </div>
+        <label className="tg-yorliq" htmlFor="tg-elon-salon">Salon</label>
+        <select id="tg-elon-salon" className="tg-matn-maydon" value={f.salon_id} onChange={(e) => setF({ ...f, salon_id: e.target.value })}>
+          <option value="">Barcha salonlar</option>
+          {(p.salonlar || []).map((s) => <option key={s.id} value={s.id}>{s.nomi}</option>)}
+        </select>
+        <label className="tg-belgi-qator"><input type="checkbox" checked={f.telegram} onChange={(e) => setF({ ...f, telegram: e.target.checked })} />
+          Telegram botga ham yuborish</label>
+        <div className="tg-amallar">
+          <button type="button" className="tg-asosiy" disabled={band || !f.matn.trim()}
+            onClick={() => amal({ amal: 'elon_yubor', ...f, salon_id: f.salon_id ? Number(f.salon_id) : null },
+              () => { setF(BOSH_ELON); setRuscha(false) })}>Yuborish</button>
+        </div>
+      </section>
+      {elonlar.length > 0 && (
+        <section className="tg-karta">
+          <h2>Yuborilganlar</h2>
+          <div className="tg-royxat">
+            {elonlar.map((e) => (
+              <div key={e.id} className="tg-elon">
+                <small className="tg-izoh">{e.vaqt} · {e.kimga === 'hamma' ? 'hamma xodimlarga' : 'rahbarlarga'} · {e.salon || 'barcha salonlar'} · Telegram: {e.telegram_soni}</small>
+                <p className="tg-elon-matn">{e.matn}</p>
+                {ochirish === e.id ? (
+                  <div className="tg-amallar">
+                    <button type="button" className="tg-tugma" disabled={band}
+                      onClick={() => amal({ amal: 'elon_ochir', id: e.id }, () => setOchirish(null))}>Ha, olib tashlash</button>
+                    <button type="button" className="tg-tugma" onClick={() => setOchirish(null)}>Qoldirish</button>
+                  </div>
+                ) : <button type="button" className="tg-tugma" onClick={() => setOchirish(e.id)}>Qo'ng'iroqchadan olib tashlash</button>}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  )
+}
+
+export const PLATFORMA_BOLIMLARI = [['umumiy', 'Umumiy'], ['salonlar', 'Salonlar'], ['elon', "E'lon"], ['bilim', 'Bilim'], ['tolov', "To'lov"]]
 
 export default function Platforma({ p, bolim, setBolim, amal, band }) {
   const [filtr, setFiltr] = useState('hammasi')
@@ -457,6 +524,7 @@ export default function Platforma({ p, bolim, setBolim, amal, band }) {
   if (bolim === 'salonlar') {
     return <Salonlar p={p} filtr={filtr} setFiltr={setFiltr} salonId={salonId} setSalonId={setSalonId} amal={amal} band={band} />
   }
+  if (bolim === 'elon') return <Elonlar p={p} amal={amal} band={band} />
   if (bolim === 'bilim') return <Bilim p={p} amal={amal} band={band} />
   if (bolim === 'tolov') return <><TolovMalumoti p={p} amal={amal} band={band} /><Tariflar p={p} amal={amal} band={band} /></>
   return <Umumiy p={p} ochSalon={ochSalon} ochRoyxat={ochRoyxat} amal={amal} band={band} />
