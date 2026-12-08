@@ -6,8 +6,8 @@ import { ilovaTili } from './lugat'
 
 // O'rnatilgan dastur ochilgandagi birinchi ekran: bosh sahifadagi «Xush kelibsiz» ekrani bilan bir xil — tilla bulutli
 // osmon, foiz. Premium salonda belgi o'rnida salon logosi va dastur nomi. Tugma yo'q (egasi, 2026-12-08: «bulutlar ochilib
-// birdan keyingisiga o'tib ketsa, 5 sekund animatsiya va kirish ochiladi»): bulutlar 5 soniya ajraladi, saroy ko'ringan
-// zahoti ekran tuman bo'lib eriydi va ostidan kirish oynasi chiqadi (Ildiz kirish oynasini tuman ostida oldindan quradi).
+// birdan keyingisiga o'tib ketsa, 5 sekund animatsiya va kirish ochiladi»): bulutlar 5 soniya ajraladi (saroy ko'rinmasdan
+// oldin qotadi), shu zahoti ekran tuman bo'lib eriydi va ostidan kirish oynasi chiqadi (Ildiz kirish oynasini tuman ostida oldindan quradi).
 // Vaqt va o'tish — bulutOchilish.js.
 // Ilova tili hali yuklanmagan bo'lishi mumkin — yozuvlar shu yerda (uz/ru).
 const MATN = {
