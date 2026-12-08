@@ -1123,3 +1123,107 @@ def obuna_ogohlantirishi(bugun=None, hozir=None):
         ps.obuna_xabar_sana = bugun
         ps.save(update_fields=['obuna_xabar_sana'])
     return soni
+
+
+# ---------- Libos va aksessuarni Telegramdan tasdiqlash (egasi, 2026-12-08) ----------
+# «✅ Tasdiqlash» (`lt:<tur>:<dan>:<gacha>:<xodim>`, catalog.services.tasdiq_tugmalari) bosilsa — tannarx so'raladi
+# (javob rejimi, force_reply); rahbar javob yozadi — to'plam tasdiqlanadi. Bot holat saqlamaydi: to'plam belgisi
+# so'rov matnining o'zida («Belgi: l12-110-7»), u tarjima qilinmaydi — ruscha so'rovga javob ham shu yo'l bilan topiladi.
+TASDIQ_SORAV = "✍️ Tasdiqlash uchun shu xabarga javob qilib yozing."
+TASDIQ_BELGI = re.compile(r'Belgi: ([la])(\d+)-(\d+)-(\d+)')
+TASDIQ_MAKS = 10 ** 11  # bitta narx: 100 mlrd so'mdan oshmasin (xato terishga qarshi)
+
+
+def tasdiq_sorovimi(javobga):
+    """Foydalanuvchi tasdiq so'roviga javob qildimi (o'zbekcha yoki ruscha)."""
+    return bool(TASDIQ_BELGI.search(javobga or ''))
+
+
+def _tasdiq_toplami(chat_id, tur, dan, gacha, x):
+    """(rahbar, to'plam) yoki (None, xato matni)."""
+    from apps.catalog.services import tasdiq_toplami
+    from apps.tenants.permissions import salon_yoza_oladimi
+
+    from .services import _salon_rahbari
+    toplam = tasdiq_toplami(tur, dan, gacha, x)
+    if not toplam:
+        return None, "Bu so'rov allaqachon ko'rib chiqilgan: tasdiq kutayotgani qolmagan."
+    rahbar = _salon_rahbari(toplam[0].salon_id, chat_id)
+    if not rahbar:
+        return None, "Bu amal faqat shu salon rahbariga ruxsat etilgan."
+    if not salon_yoza_oladimi(rahbar.salon):
+        return None, "Salon «faqat ko'rish» holatida."
+    return rahbar, toplam
+
+
+def _toplam_nomi(tur, toplam):
+    kod = (lambda o: o.artikul) if tur == 'l' else (lambda o: o.kod)
+    if len(toplam) == 1:
+        return f"{kod(toplam[0])} {toplam[0].nomi}"
+    if tur == 'l':
+        return f"{kod(toplam[0])}–{kod(toplam[-1])} ({len(toplam)} ta libos)"
+    return f"{kod(toplam[0])}–{kod(toplam[-1])} ({len(toplam)} ta aksessuar)"
+
+
+def tasdiq_tugma(chat_id, data):
+    """`lt:...` bosildi: tannarx (ijara narxi kiritilmagan bo'lsa — u ham) so'raladi."""
+    q = (data or '').split(':')
+    if len(q) != 5 or q[1] not in ('l', 'a') or not all(p.isdigit() for p in q[2:]):
+        return [("Noma'lum buyruq.", None)]
+    tur, dan, gacha, x = q[1], int(q[2]), int(q[3]), int(q[4])
+    rahbar, toplam = _tasdiq_toplami(chat_id, tur, dan, gacha, x)
+    if rahbar is None:
+        return [(toplam, None)]
+    narxlar = {o.ijara_narxi or 0 for o in toplam}
+    qatorlar = [TASDIQ_SORAV, _toplam_nomi(tur, toplam)]
+    if 0 in narxlar:
+        qatorlar += ["Ijara narxi kiritilmagan. Ikkita son yozing: ijara narxi va tannarx (vergul bilan).",
+                     "Masalan: 2500000, 1500000"]
+        ishora = 'Ijara narxi, tannarx'
+    else:
+        if len(narxlar) == 1:
+            qatorlar.append(f"Ijara narxi: {som(narxlar.pop())}.")
+        qatorlar += ["Tannarxni yozing (bittasiniki, hammasiga bir xil).", "Masalan: 1500000"]
+        ishora = 'Tannarx'
+    qatorlar.append(f"Belgi: {tur}{dan}-{gacha}-{x}")
+    return [('\n'.join(qatorlar), {'force_reply': True, 'input_field_placeholder': ishora})]
+
+
+def _sonlar(matn, nechta):
+    """Javobdagi sonlar: «1 500 000», «1.500.000» — bitta son; ikkitasi vergul (yoki yangi qator) bilan ajraladi,
+    «2500000 1500000» ham bo'ladi. Mos kelmasa — None."""
+    qismlar = [q for q in re.split(r'[,;/\n]+', matn or '') if q.strip()]
+    if nechta == 2 and len(qismlar) == 1:
+        qismlar = qismlar[0].split()
+    sonlar = [int(r) for r in (re.sub(r'\D', '', q) for q in qismlar) if r]
+    if len(sonlar) != nechta or len(qismlar) != nechta or any(not 0 < s <= TASDIQ_MAKS for s in sonlar):
+        return None
+    return sonlar
+
+
+def tasdiq_javobi(chat_id, matn, javobga):
+    """Rahbar tasdiq so'roviga javob yozdi: sonlar o'qiladi va to'plam tasdiqlanadi."""
+    from apps.catalog.services import KatalogXatosi, toplamni_tasdiqlash
+    b = TASDIQ_BELGI.search(javobga or '')
+    if not b:
+        return [("So'rov topilmadi. Xabar ostidagi «✅ Tasdiqlash» tugmasini qaytadan bosing.", None)]
+    tur, dan, gacha, x = b.group(1), int(b.group(2)), int(b.group(3)), int(b.group(4))
+    rahbar, toplam = _tasdiq_toplami(chat_id, tur, dan, gacha, x)
+    if rahbar is None:
+        return [(toplam, None)]
+    ikkita = any(not o.ijara_narxi for o in toplam)
+    sonlar = _sonlar(matn, 2 if ikkita else 1)
+    if sonlar is None:
+        misol = "2500000, 1500000" if ikkita else "1500000"
+        return [(f"Son tushunilmadi. So'rovga yana javob qilib yozing. Masalan: {misol}", None)]
+    narx, tannarx = (sonlar[0], sonlar[1]) if ikkita else (None, sonlar[0])
+    nomi = _toplam_nomi(tur, toplam)
+    try:
+        n = toplamni_tasdiqlash(salon=rahbar.salon, rahbar=rahbar, tur=tur, dan_id=dan, gacha_id=gacha, xodim_id=x,
+                                tannarx=tannarx, ijara_narxi=narx)
+    except KatalogXatosi as e:
+        return [(str(e), None)]
+    if not n:
+        return [("Bu so'rov allaqachon ko'rib chiqilgan: tasdiq kutayotgani qolmagan.", None)]
+    narx_qatori = f"Ijara narxi: {som(narx)}, tannarx: {som(tannarx)}." if narx else f"Tannarx: {som(tannarx)}."
+    return [('\n'.join([f"✅ Tasdiqlandi va katalogga chiqdi: {nomi}.", narx_qatori]), None)]

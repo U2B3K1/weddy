@@ -133,6 +133,13 @@ def _ishla(u, token=None):
         # rejimdagi foydalanuvchi xabari esa zakaz qidiruviga emas, egaga ketsin
         if m.get('reply_to_message') and bot_menyu.egami(chat_id) and yordam.ega_javobi(chat_id, m, token):
             return 'yordam:javob'
+        # Libos/aksessuar tasdig'i so'roviga javob (tannarx) — qo'llab-quvvatlash rejimi va erkin savoldan oldin:
+        # «1500000» kabi son savol bo'lib yordamchiga ketib qolmasin
+        if matn and not matn.startswith('/') and bot_menyu.tasdiq_sorovimi(javobga):
+            javob = None
+            for javob, tugmalar in bot_menyu.tasdiq_javobi(chat_id, matn, javobga):
+                _javob_yubor(chat_id, javob, tugmalar, tk)
+            return javob
         buyruq = matn.split()[0].split('@')[0].lower() if matn.startswith('/') else ''
         kod = matn[6:].strip() if buyruq == '/start' else ''
         if buyruq == '/yordam' or kod == 'yordam' or kod.startswith('y_'):
@@ -242,6 +249,12 @@ def _ishla(u, token=None):
             # Bosilgan menyu (tugmalari bilan) chatda qolib ketmaydi. Qo'llab-quvvatlash kirish matni ham «ekran»:
             # keyingi tugmada o'chadi; savol-javoblar ro'yxatga kirmaydi — ular chatda qoladi
             _ekranni_almashtir(c['from']['id'], yangilar, tk)
+            return javob
+        if data.startswith('lt:'):  # libos/aksessuar «✅ Tasdiqlash»: tannarx so'rovi yangi xabar, asl xabar joyida qoladi
+            _tinchgina('answerCallbackQuery', callback_query_id=c['id'], **kw)
+            javob = None
+            for javob, tugmalar in bot_menyu.tasdiq_tugma(c['from']['id'], data):
+                _javob_yubor(c['from']['id'], javob, tugmalar, tk)
             return javob
         if data.startswith('ag:'):  # agent taklifi: yuborish / kerak emas / bazaga qo'shish (faqat ega)
             from apps.notify import agent

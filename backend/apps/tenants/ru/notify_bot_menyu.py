@@ -219,4 +219,36 @@ RU = {
         '🔔 Типы уведомлений',
     'Yangi zakaz':
         'Новый заказ',
+    '✍️ Tasdiqlash uchun shu xabarga javob qilib yozing.':
+        '✍️ Чтобы подтвердить, напишите ответом на это сообщение.',
+    '{kod(toplam[0])}–{kod(toplam[-1])} ({len(toplam)} ta libos)':
+        '{kod(toplam[0])}–{kod(toplam[-1])} ({len(toplam)} платьев)',
+    '{kod(toplam[0])}–{kod(toplam[-1])} ({len(toplam)} ta aksessuar)':
+        '{kod(toplam[0])}–{kod(toplam[-1])} ({len(toplam)} аксессуаров)',
+    'Ijara narxi kiritilmagan. Ikkita son yozing: ijara narxi va tannarx (vergul bilan).':
+        'Цена проката не указана. Напишите два числа: цену проката и себестоимость (через запятую).',
+    'Masalan: 2500000, 1500000':
+        'Например: 2500000, 1500000',
+    'Ijara narxi, tannarx':
+        'Цена проката, себестоимость',
+    'Ijara narxi: {som(narxlar.pop())}.':
+        'Цена проката: {som(narxlar.pop())}.',
+    'Tannarxni yozing (bittasiniki, hammasiga bir xil).':
+        'Напишите себестоимость (одной штуки, для всех одинаковая).',
+    'Masalan: 1500000':
+        'Например: 1500000',
+    'Tannarx':
+        'Себестоимость',
+    "Bu so'rov allaqachon ko'rib chiqilgan: tasdiq kutayotgani qolmagan.":
+        'Этот запрос уже рассмотрен: ожидающих подтверждения не осталось.',
+    "So'rov topilmadi. Xabar ostidagi «✅ Tasdiqlash» tugmasini qaytadan bosing.":
+        'Запрос не найден. Нажмите кнопку «✅ Подтвердить» под сообщением ещё раз.',
+    "Son tushunilmadi. So'rovga yana javob qilib yozing. Masalan: {misol}":
+        'Число не распознано. Напишите ещё раз ответом на запрос. Например: {misol}',
+    'Ijara narxi: {som(narx)}, tannarx: {som(tannarx)}.':
+        'Цена проката: {som(narx)}, себестоимость: {som(tannarx)}.',
+    'Tannarx: {som(tannarx)}.':
+        'Себестоимость: {som(tannarx)}.',
+    '✅ Tasdiqlandi va katalogga chiqdi: {nomi}.':
+        '✅ Подтверждено и добавлено в каталог: {nomi}.',
 }

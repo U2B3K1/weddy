@@ -1,6 +1,7 @@
 import re
 
 from django.db import IntegrityError, transaction
+from django.db.models import Max, Min
 from django.utils import timezone
 
 from apps.tenants.models import Xodim, jurnalga_yoz, sozlama
@@ -77,8 +78,48 @@ def libos_qoshish(*, salon, xodim, artikul, nomi, kategoriya, olcham='', rang=''
     if not rahbar:  # FT-3.6: sotuvchi qo'shgan libos haqida rahbarga xabar
         from apps.notify.services import rahbarlarga
         rahbarlarga(salon, 'yangi_libos',
-                    f"{xodim.ism} yangi libos qo'shdi: {libos.artikul} {libos.nomi}.\nNarx va tannarxni kiritib tasdiqlang.")
+                    f"{xodim.ism} yangi libos qo'shdi: {libos.artikul} {libos.nomi}.\nNarx va tannarxni kiritib tasdiqlang.",
+                    tasdiq_tugmalari('l', libos.id, libos.id, xodim.id))
     return libos
+
+
+# --- Telegramdan tasdiqlash (egasi, 2026-12-08: «rahbar tasdig'i kerak bo'lgan qarorlar Telegramiga borsin, tasdiqlash
+# tugmasi bilan»). Sotuvchi qo'shgan libos/aksessuar xabari ostida «✅ Tasdiqlash»: bosilsa bot tannarxni so'raydi
+# (tannarxsiz katalogga chiqmaydi — sotuvchi uni kiritmaydi), rahbar javob yozadi — hammasi birdan tasdiqlanadi.
+# To'plam uchun alohida model yo'q: bir safarda qo'shilganlar — shu xodim qo'shgan, id oralig'idagi, hali tasdiq kutayotganlar.
+
+def tasdiq_tugmalari(tur, dan_id, gacha_id, xodim_id):
+    """`tur`: 'l' — libos, 'a' — aksessuar. callback_data: `lt:<tur>:<dan>:<gacha>:<xodim>` (64 baytga sig'adi)."""
+    return [[{'text': '✅ Tasdiqlash', 'callback_data': f'lt:{tur}:{dan_id}:{gacha_id}:{xodim_id}'}]]
+
+
+def tasdiq_toplami(tur, dan_id, gacha_id, xodim_id, salon_id=None):
+    """Hali tasdiq kutayotgan to'plam (libos yoki aksessuar) — id tartibida."""
+    model = Libos if tur == 'l' else Aksessuar
+    qs = model.objects.filter(id__gte=dan_id, id__lte=gacha_id, qoshgan_id=xodim_id, holat=model.Holat.TASDIQ_KUTILMOQDA)
+    if salon_id is not None:
+        qs = qs.filter(salon_id=salon_id)
+    return list(qs.order_by('id'))
+
+
+@transaction.atomic
+def toplamni_tasdiqlash(*, salon, rahbar, tur, dan_id, gacha_id, xodim_id, tannarx, ijara_narxi=None):
+    """To'plamni bitta tannarx bilan tasdiqlaydi; ijara narxi — sotuvchi kiritgani (0 bo'lsa `ijara_narxi` majburiy).
+    Tasdiqlanganlar sonini qaytaradi (boshqa yo'l bilan allaqachon hal bo'lganlar kirmaydi)."""
+    if not _rahbar(rahbar):
+        raise KatalogXatosi('Faqat rahbar tasdiqlaydi.')
+    if not tannarx or tannarx <= 0:
+        raise KatalogXatosi('Tannarxni kiriting.')
+    toplam = tasdiq_toplami(tur, dan_id, gacha_id, xodim_id, salon.id)
+    for obj in toplam:
+        narx = ijara_narxi or obj.ijara_narxi
+        if not narx or narx <= 0:
+            raise KatalogXatosi('Ijara narxi kiritilmagan.')
+        if tur == 'l':
+            libosni_tasdiqlash(salon=salon, rahbar=rahbar, libos=obj, ijara_narxi=narx, tannarx=tannarx)
+        else:
+            aksessuarni_tasdiqlash(salon=salon, rahbar=rahbar, aksessuar=obj, ijara_narxi=narx, tannarx=tannarx)
+    return len(toplam)
 
 
 OMMAVIY_MAKS = 500  # bir safarda qo'shiladigan liboslar: «100 dan 20000 gacha» kabi xato terishga qarshi
@@ -136,9 +177,11 @@ def liboslarni_ommaviy_qoshish(*, salon, xodim, kategoriya, prefiks, dan, gacha,
                  + (f', {len(otkazildi)} tasi avval bor edi' if otkazildi else ''))
     if not rahbar:  # FT-3.6: rahbarga bitta xabar (har libos uchun alohida emas)
         from apps.notify.services import rahbarlarga
+        ids = Libos.objects.filter(salon=salon, qoshgan=xodim, artikul__in=yangi).aggregate(dan=Min('id'), gacha=Max('id'))
         rahbarlarga(salon, 'yangi_libos',
                     f"{xodim.ism} {len(yangi)} ta libos qo'shdi: {yangi[0]}–{yangi[-1]} ({kategoriya.nomi}).\n"
-                    "Narx va tannarxni kiritib tasdiqlang.")
+                    "Narx va tannarxni kiritib tasdiqlang.",
+                    tasdiq_tugmalari('l', ids['dan'], ids['gacha'], xodim.id))
     return {'qoshildi': len(yangi), 'birinchi': yangi[0], 'oxirgi': yangi[-1], 'otkazildi': otkazildi,
             'holat': holat, 'kategoriya': kategoriya.nomi}
 
@@ -298,7 +341,8 @@ def aksessuar_qoshish(*, salon, xodim, nomi, kod, kategoriya, ijara_narxi=0, tan
     if not rahbar:  # libos kabi: tasdiq kutayotgan aksessuar haqida rahbar biladi (aks holda jimgina kutib qolardi)
         from apps.notify.services import rahbarlarga
         rahbarlarga(salon, 'yangi_libos',
-                    f"{xodim.ism} yangi aksessuar qo'shdi: {a.kod} {a.nomi} ({soni} dona).\nNarx va tannarxni kiritib tasdiqlang.")
+                    f"{xodim.ism} yangi aksessuar qo'shdi: {a.kod} {a.nomi} ({soni} dona).\nNarx va tannarxni kiritib tasdiqlang.",
+                    tasdiq_tugmalari('a', a.id, a.id, xodim.id))
     return a
 
 

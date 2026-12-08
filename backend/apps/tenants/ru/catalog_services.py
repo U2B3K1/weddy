@@ -89,4 +89,12 @@ RU = {
         'Сначала подтвердите аксессуар.',
     'Aksessuarning kelgusi bronlari bor: avval zakazlardan olib tashlang.':
         'У аксессуара есть будущие брони: сначала уберите его из заказов.',
+    '✅ Tasdiqlash':
+        '✅ Подтвердить',
+    'Faqat rahbar tasdiqlaydi.':
+        'Подтверждает только руководитель.',
+    'Tannarxni kiriting.':
+        'Введите себестоимость.',
+    'Ijara narxi kiritilmagan.':
+        'Цена проката не указана.',
 }

@@ -1464,3 +1464,61 @@ class EkranTozalashTests(Base):
         MenyuXabari.objects.update(yaratilgan=timezone.now() - timedelta(hours=50))
         self.kassa()
         self.assertEqual(self.ochirilgan(), [])
+
+
+class LibosTasdiqTests(Base):
+    """Egasi, 2026-12-08: sotuvchi qo'shgan libos/aksessuar xabari rahbarga «✅ Tasdiqlash» tugmasi bilan boradi;
+    bosilsa tannarx so'raladi, javob yozilsa to'plam tasdiqlanadi."""
+
+    def javob_yoz(self, chat, matn, javobga):
+        self.yuborilgan.clear()
+        return yangilanishni_ishla({'message': {'text': matn, 'chat': {'id': chat, 'type': 'private'},
+                                                'reply_to_message': {'text': javobga}}})
+
+    def tugma(self):
+        chat, matn, tugmalar, _ = self.yuborilgan[-1]
+        self.assertEqual(chat, RAHBAR_CHAT)
+        return tugmalar[0][0]['callback_data']
+
+    def test_ommaviy_liboslar_tannarx_bilan_tasdiqlanadi(self):
+        from apps.catalog.models import Libos
+        from apps.catalog.services import liboslarni_ommaviy_qoshish
+        with self.captureOnCommitCallbacks(execute=True):
+            liboslarni_ommaviy_qoshish(salon=self.salon, xodim=self.malika, kategoriya=self.kat, prefiks='LB',
+                                       dan=1, gacha=3, ijara_narxi=1_000_000)
+        data = self.tugma()
+        self.assertTrue(data.startswith('lt:l:'))
+        self.bos(SOTUVCHI_CHAT, data)
+        self.assertIn('faqat shu salon rahbariga', self.matnlar())
+        self.bos(RAHBAR_CHAT, data)
+        _, sorov, _, kw = self.yuborilgan[-1]
+        self.assertTrue(kw['klaviatura']['force_reply'])
+        for qism in (bot_menyu.TASDIQ_SORAV, 'LB1–LB3 (3 ta libos)', "Ijara narxi: 1 000 000 so'm", 'Belgi: l'):
+            self.assertIn(qism, sorov)
+        self.javob_yoz(RAHBAR_CHAT, 'ming', sorov)
+        self.assertIn('Son tushunilmadi', self.matnlar())
+        self.javob_yoz(RAHBAR_CHAT, '1 500 000', sorov)  # son — erkin savol bo'lib yordamchiga ketmaydi
+        self.assertIn('Tasdiqlandi va katalogga chiqdi: LB1–LB3', self.matnlar())
+        lar = Libos.objects.filter(salon=self.salon, artikul__in=['LB1', 'LB2', 'LB3'])
+        self.assertEqual({(l.holat, l.tannarx, l.ijara_narxi) for l in lar}, {(Libos.Holat.BOSH, 1_500_000, 1_000_000)})
+        self.javob_yoz(RAHBAR_CHAT, '1500000', sorov)
+        self.assertIn('allaqachon', self.matnlar())
+
+    def test_narxsiz_aksessuar_ikki_son_va_ruscha_sorov(self):
+        from apps.catalog.models import Aksessuar, Kategoriya
+        from apps.catalog.services import aksessuar_qoshish
+        akat = Kategoriya.objects.create(salon=self.salon, nomi='Fatalar', turi=Kategoriya.Turi.AKSESSUAR)
+        with self.captureOnCommitCallbacks(execute=True):
+            a = aksessuar_qoshish(salon=self.salon, xodim=self.malika, nomi='Fata', kod='FT', kategoriya=akat)
+        self.bos(RAHBAR_CHAT, self.tugma())
+        _, sorov, _, _ = self.yuborilgan[-1]
+        self.assertIn('Ikkita son yozing', sorov)
+        from . import til
+        ruscha = til.matn(sorov, 'ru')  # ruscha rahbar shu matnga javob qiladi: belgi o'zgarmaydi
+        self.assertIn('Цена проката не указана', ruscha)
+        self.assertTrue(bot_menyu.tasdiq_sorovimi(ruscha))
+        self.javob_yoz(RAHBAR_CHAT, '300 000', ruscha)
+        self.assertIn('Son tushunilmadi', self.matnlar())
+        self.javob_yoz(RAHBAR_CHAT, '300000, 100000', ruscha)
+        a.refresh_from_db()
+        self.assertEqual((a.holat, a.ijara_narxi, a.tannarx), (Aksessuar.Holat.FAOL, 300_000, 100_000))
