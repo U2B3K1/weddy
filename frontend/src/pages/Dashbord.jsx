@@ -2,6 +2,7 @@ import { Children, useCallback, useEffect, useRef, useState } from 'react'
 import { Belgi, Bosqichlar, Filiallar, Kpi as DmKpi, KartaSarlavha, LiboslarHolati, OylikUstunlar, Ozgarish, TopLiboslar, Tuzilma, qisqa } from '../components/DashMaket'
 import TushumChizigi from '../components/TushumChizigi'
 import { BoshAsbob, BoshNomAmal } from '../components/BoshJoy'
+import { BandlikVidjet } from '../components/XodimGrafiklar'
 import { dashbord, dashbordPanel, filiallar, som, xatoMatni, zakazlarSahifa } from '../api'
 import { isoOch, oyKunli, oyQisqa } from '../components/kalendar/sana'
 import { t, tn } from '../lugat'
@@ -506,6 +507,9 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
           {!planshet && filialKartasi}
         </Surish>
       </div>
+
+      {/* Bandlik (7 kun) — Bandlik kalendari tepasidagi 4 ko'rsatkich grafik bilan (egasi, 2026-12-09) */}
+      <BandlikVidjet onBolim={onBolim} />
 
       {/* «Bugungi nazorat»: egasining savollari (telefonda — yuqorida, KPI ostida); kechikkan va olib ketilmaganlar,
           zakazlar bosqichi (hozirgi holat), xodimlar kassasi (shu oy — boshqa bo'limda bunday jami yo'q). «Bugun kassada»

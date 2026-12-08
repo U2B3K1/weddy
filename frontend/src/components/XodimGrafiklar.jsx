@@ -1,7 +1,9 @@
 import { Belgi } from './ZakazQatorlari'
 import { HOLATLAR, KartaSarlavha } from './DashMaket'
-import { haftaKuni, oyQisqa } from './kalendar/sana'
-import { som } from '../api'
+import { useEffect, useState } from 'react'
+import { bugunIso, haftaKuni, kunQosh, oyQisqa } from './kalendar/sana'
+import { bandlikXulosa } from './kalendar/bandlik'
+import { kalendar, som } from '../api'
 import { t, tn } from '../lugat'
 
 // Xodim bosh sahifasining grafiklari (egasi, 2026-12-08: Liboslar sahifasidagi 4 karta xodim dashboardiga o'tsin,
@@ -161,6 +163,109 @@ export function MeningZakazlarim({ mening }) {
   )
 }
 
+// Bandlik (7 kun) — Bandlik kalendari tepasidagi 4 ko'rsatkich grafik bilan (egasi, 2026-12-09: «4 tani dashboardga qo'sh
+// grafiklar bilan»): chapda yarim halqa (band ulushi) va 3 son, o'ngda har kun liboslar qanday bandligi — 100% ustun
+// (avansli bron, vaqtinchalik, tozalash kuni, bo'sh). Ma'lumot — /bronlar/kalendar/ (bugundan 7 kun), 1 daqiqada yangilanadi
+const BANDLIK_QISM = [['band', t('Bron'), '#E9A94A'], ['vaqt', t('Vaqtinchalik'), '#F8E6C4'], ['bufer', t('Tozalash kuni'), '#8E8378']]
+// xodim: ustun — bo'sh liboslar (tilla), ustida band bo'lganlar (bron, vaqtinchalik, tozalash — kulrang)
+const XODIM_QISM = [['bosh', t("Bo'sh — berish mumkin"), '#E9A94A'], ['band_hammasi', t('Band'), '#6F665E']]
+// `xodim` — sotuvchiga faqat ishiga keraklisi (egasi, 2026-12-09: «hodimga faqat keraklisini ber»): har kuni nechta libos
+// bo'sh (berish mumkin) va avansi olinmagan vaqtinchalik bronlar; band foizi va libos-kunlar — rahbarniki,
+// tozalash/ta'mir — «Liboslar holati»da bor
+export function BandlikVidjet({ onBolim, xodim = false }) {
+  const [x, setX] = useState(null)
+  useEffect(() => {
+    let bekor = false
+    const yukla = () => {
+      const kunlar = Array.from({ length: 7 }, (_, i) => kunQosh(bugunIso(), i))
+      kalendar(kunlar[0], kunlar[6]).then((rows) => { if (!bekor) setX(bandlikXulosa(rows, kunlar)) }).catch(() => {})
+    }
+    yukla()
+    const taymer = setInterval(yukla, 60000)
+    return () => { bekor = true; clearInterval(taymer) }
+  }, [])
+  if (!x) return null
+  // yarim halqa: 180° yoy, band ulushi tilla
+  const R = 54, yoy = Math.PI * R, qism = (x.foiz / 100) * yoy
+  const kunQ = (s) => haftaKuni((new Date(`${s}T00:00:00`).getDay() + 6) % 7, true)
+  const ulush = (n) => (x.libos ? (n * 100) / x.libos : 0)
+  const sonlar = [
+    ['bajarildi', t("Bo'sh libos-kunlar"), x.bosh, t('7 kunda berish mumkin'), 'yashil'],
+    ['soat', t('Vaqtinchalik bron'), x.vaqt, t('avans hali olinmagan'), 'sariq'],
+    ['tamir', t("Tozalash va ta'mir"), x.tozalash + x.tamir, t("tozalash {a} · ta'mir {b}", { a: x.tozalash, b: x.tamir }), 'kok'],
+  ]
+  const ustunlar = (
+    <div className="xd-bandlik-ong">
+      <div className="xd-bandlik-ustunlar" role="img"
+        aria-label={x.kunbay.map((k) => t("{kun}: bron {a}, vaqtinchalik {b}, tozalash {c}, bo'sh {d}", { kun: kunOy(k.sana), a: k.band, b: k.vaqt, c: k.bufer, d: k.bosh })).join('; ')}>
+        {x.kunbay.map((k, i) => (
+          <div key={k.sana} className={`xd-bk${i === 0 ? ' bugun' : ''}`} title={`${kunOy(k.sana)}: ${t("bron {a}, vaqtinchalik {b}, tozalash {c}, bo'sh {d}", { a: k.band, b: k.vaqt, c: k.bufer, d: k.bosh })}`}>
+            <span className="xd-son">{xodim ? k.bosh : x.libos ? `${Math.round(ulush(k.band + k.vaqt))}%` : ''}</span>
+            <span className="xd-bk-ustun">
+              {(xodim ? XODIM_QISM : BANDLIK_QISM).map(([kl, , rang]) => {
+                const n = kl === 'band_hammasi' ? k.band + k.vaqt + k.bufer : k[kl]
+                return n > 0 && <span key={kl} className={`xd-bk-qism ${kl}`} style={{ height: `${ulush(n)}%`, background: rang }} />
+              })}
+            </span>
+            <span className="xd-kun-nom" aria-hidden="true">{kunQ(k.sana)}<b>{Number(k.sana.slice(8, 10))}</b></span>
+          </div>
+        ))}
+      </div>
+      <p className="xd-legenda">
+        {(xodim ? XODIM_QISM : BANDLIK_QISM).map(([kl, nom, rang]) => <span key={kl}><i style={{ background: rang }} aria-hidden="true" />{nom}</span>)}
+        {!xodim && <span><i className="bosh" aria-hidden="true" />{t("Bo'sh")}</span>}
+      </p>
+    </div>
+  )
+  const kalendarga = (
+    <button type="button" className="xd-libos-hammasi" onClick={() => onBolim?.('kalendar')}>
+      <span>{t('Bandlik kalendari')}</span>
+      <span className="xd-libos-ijara">{t("qaysi libos qachon band")}</span>
+      <span aria-hidden="true" className="xd-strelka">›</span>
+    </button>
+  )
+  if (xodim) {
+    return (
+      <section className="dm-k xd-bandlik xodim" aria-label={t("Bo'sh liboslar · 7 kun")}>
+        <KartaSarlavha nom={t("Bo'sh liboslar · 7 kun")} izoh={t("Bugundan 7 kun: har kuni nechta libos bo'sh — mijozga shu kunlarga berish mumkin. Ustun ustidagi son — bo'sh liboslar")} />
+        {x.vaqt > 0 && (
+          <button type="button" className="xd-vaqt-eslatma" onClick={() => onBolim?.('zakazlar:vaqtinchalik')}>
+            <span className="kpi-plitka sariq"><Belgi nom="soat" className="kpi-ikon" /></span>
+            <span><b>{tn(x.vaqt, '{n} ta vaqtinchalik bron')}</b><small>{t("avans hali olinmagan — mijozga eslating")}</small></span>
+            <span aria-hidden="true" className="xd-strelka">›</span>
+          </button>
+        )}
+        {ustunlar}
+        {kalendarga}
+      </section>
+    )
+  }
+  return (
+    <section className="dm-k xd-bandlik" aria-label={t('Bandlik')}>
+      <KartaSarlavha nom={t('Bandlik · 7 kun')} izoh={t("Bugundan 7 kun: liboslarning necha foizi bron qilingan, nechta libos-kun bo'sh (berish mumkin), avansi olinmagan vaqtinchalik bronlar va hozir tozalash yoki ta'mirdagi liboslar")} />
+      <div className="xd-bandlik-ichi">
+        <div className="xd-bandlik-chap">
+          <svg className="xd-yarim" viewBox="0 0 132 74" role="img" aria-label={t('Band: {p}%', { p: x.foiz })}>
+            <path d="M12 66 A54 54 0 0 1 120 66" className="dm-halqa-iz" fill="none" strokeWidth="14" strokeLinecap="round" />
+            {x.foiz > 0 && <path d="M12 66 A54 54 0 0 1 120 66" fill="none" strokeWidth="14" strokeLinecap="round" className="xd-yarim-qism"
+              strokeDasharray={`${Math.max(1, qism)} ${yoy}`} />}
+            <text x="66" y="56" textAnchor="middle" className="xd-yarim-son">{x.foiz}%</text>
+          </svg>
+          <p className="xd-yarim-nom"><b>{t('Band')}</b> {tn(x.libos, '{n} libosdan')}</p>
+          <ul className="xd-bandlik-sonlar">
+            {sonlar.map(([ikon, nom, son, izoh, rang]) => (
+              <li key={nom}><span className={`kpi-plitka ${rang}`}><Belgi nom={ikon} className="kpi-ikon" /></span>
+                <span><small>{nom}</small><b>{son}</b><em>{izoh}</em></span></li>
+            ))}
+          </ul>
+        </div>
+        {ustunlar}
+      </div>
+      {kalendarga}
+    </section>
+  )
+}
+
 export function XodimGrafiklar({ d, onBolim }) {
   if (!d?.liboslar) return null
   return (
@@ -168,6 +273,7 @@ export function XodimGrafiklar({ d, onBolim }) {
       <LiboslarVidjet l={d.liboslar} onBolim={onBolim} />
       <HaftalikIsh hafta={d.hafta} />
       <MeningZakazlarim mening={d.mening} />
+      <BandlikVidjet onBolim={onBolim} xodim />
     </div>
   )
 }

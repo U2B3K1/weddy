@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { kalendar, xatoMatni } from '../api'
 import NavIkona from '../components/NavIkona'
-import KpiFiltr from '../components/KpiFiltr'
 import StandartRasm from '../components/StandartRasm'
 import { bugunIso, haftaKuni, isoOch, kunQosh, kunlarSoni, oyKunli, oyKunliToliq, ustun } from '../components/kalendar/sana'
 import { t, tn } from '../lugat'
+import { kunHolati } from '../components/kalendar/bandlik'
 
 // Tayyor davrlar; «dan» va «gacha» sanalari bilan istalgan davr (3 oygacha — server chegarasi) tanlanadi
 const KORINISH = [['kun', t('Kun'), 1], ['hafta', t('Hafta'), 7], ['oy', t('Oy'), 31]]
@@ -23,14 +23,6 @@ function davrNomi(dan, gacha) {
   return (a.m === b.m ? `${a.d} – ${b.d} ${oy(b.m)}` : `${a.d} ${oy(a.m)} – ${b.d} ${oy(b.m)}`) + yil
 }
 
-// Libosning bir kundagi holati: bron kunlari (band — avans olingan, yoki vaqtinchalik) yoki bron ortidagi tozalash kuni
-function kunHolati(l, k) {
-  for (const b of l.bronlar) {
-    if (k >= b.dan && k <= b.gacha) return { turi: b.turi === 'mustahkam' ? 'band' : 'vaqtinchalik', b }
-    if (k > b.gacha && k <= b.band_gacha) return { turi: 'bufer', b }
-  }
-  return null
-}
 
 // Libos qatori bo'laklari: bitta bronning ketma-ket kunlari bitta tasma bo'lib birlashadi; bo'sh kun — alohida katak
 function bolaklar(l, kunlar) {
@@ -128,23 +120,6 @@ export default function Kalendar({ onZakaz, onYangi }) {
   }
   // «Kun» ko'rinishida varaq doim ochiq; boshqa davrga o'tilsa tanlangan kun yopiladi
   const varaqKuni = korinish === 'kun' ? dan : kunlar.includes(tanlangan) ? tanlangan : kunlar.includes(bugun) ? bugun : dan
-  // Kanvas (BandlikShisha) ko'rsatkichlari: davrdagi band ulushi, bo'sh libos-kunlar, vaqtinchalik bronlar, tozalashdagilar
-  const xulosa = useMemo(() => {
-    const rows = qatorlar || []
-    let band = 0, bufer = 0
-    const vaqt = new Set()
-    for (const l of rows) for (const k of kunlar) {
-      const h = kunHolati(l, k)
-      if (!h) continue
-      if (h.turi === 'bufer') bufer++
-      else { band++; if (h.turi === 'vaqtinchalik') vaqt.add(h.b.zakaz_id ?? `${l.id}-${h.b.dan}`) }
-    }
-    const jami = rows.length * kunlar.length
-    return { foiz: jami ? Math.round((band * 100) / jami) : 0, bosh: jami - band - bufer, vaqt: vaqt.size,
-      tozalash: rows.filter((l) => l.holat === 'tozalashda').length, tamir: rows.filter((l) => l.holat === 'tamirda').length }
-  }, [qatorlar, kunlar])
-  const davrSoz = { kun: t('shu kuni'), hafta: t('shu hafta'), oy: t('shu oyda') }[korinish] || t('shu davrda')
-
   const almashtirgich = telefon && (
     <div className="bt-korinish" role="tablist" aria-label={t("Bandlik ko'rinishi")}>
       <button type="button" role="tab" aria-selected={!jadval} className={jadval ? '' : 'faol'} onClick={() => setJadval(false)}>{t('Kun tartibi')}</button>
@@ -180,14 +155,7 @@ export default function Kalendar({ onZakaz, onYangi }) {
   return (
     <div className="bandlik-sahifa">
     {almashtirgich}
-    {qatorlar && (
-      <section className="dash-kpi bandlik-kpi" aria-label={t("Bandlik ko'rsatkichlari")}>
-        <KpiFiltr nom={t('Band ({d})', { d: davrSoz })} son={`${xulosa.foiz}%`} ikon="kun" rang="tilla" izoh={tn(hammasi.length, '{n} libosdan')} />
-        <KpiFiltr nom={t("Bo'sh libos-kunlar")} son={xulosa.bosh} ikon="bajarildi" rang="yashil" izoh={t('{d} berish mumkin', { d: davrSoz })} />
-        <KpiFiltr nom={t('Vaqtinchalik bron')} son={xulosa.vaqt} ikon="soat" rang="sariq" izoh={t('avans hali olinmagan')} />
-        <KpiFiltr nom={t("Tozalash va ta'mir")} son={xulosa.tozalash + xulosa.tamir} ikon="tamir" rang="kok" izoh={t("tozalash {a} · ta'mir {b}", { a: xulosa.tozalash, b: xulosa.tamir })} />
-      </section>
-    )}
+    {/* Bandlik ko'rsatkichlari (band %, bo'sh libos-kunlar, vaqtinchalik, tozalash/ta'mir) Dashboard'ga grafik bilan ko'chdi (egasi, 2026-12-09) */}
     <div className="bandlik-tor">
     <section className="blok jadval-panel kalendar-sahifa">
       <div className="jadval-asboblar">
