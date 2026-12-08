@@ -196,7 +196,7 @@ export function Tuzilma({ t: tz, kun }) {
 // halqa uchun: boshqa sahifalardagi holat belgilari (`--h-*` tokenlari) o'zgarmaydi. Maketdan o'lchangan va dataviz
 // tekshiruvidan o'tgan (qorong'i karta foni #1E1712): qo'shni qismlar oddiy ko'zda ΔE ≥ 17, rang ajratolmaslikda ≥ 12, fonga
 // kontrast ≥ 3:1; krem va kulrang ataylab xira (asosiy urg'u — tilla). Holat rang bilan yolg'iz emas — legendada nom va son bor.
-const HOLATLAR = [['bosh', t("Bo'sh"), '#E9A94A'], ['mijozda', t('Mijozda'), '#F8E6C4'],
+export const HOLATLAR = [['bosh', t("Bo'sh"), '#E9A94A'], ['mijozda', t('Mijozda'), '#F8E6C4'],
   ['tozalashda', t('Tozalashda'), '#B8AFA6'], ['tamirda', t("Ta'mirda"), '#E4604E']]
 export function LiboslarHolati({ l, children }) {
   const ol = 140, q = 20, r = (ol - q) / 2, C = 2 * Math.PI * r

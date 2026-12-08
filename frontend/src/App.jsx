@@ -133,6 +133,7 @@ export default function App() {
   // Qo'ng'iroqchadan aniq ro'yxatga (A-09): Zakazlar holat filtri («kechikkan») yoki bosh sahifa tabi («tasdiq»)
   const [zakazFiltr, setZakazFiltr] = useState(null)
   const [boshTab, setBoshTab] = useState(null)
+  const [libosFiltr, setLibosFiltr] = useState(null)  // { holat, n } — Liboslar ro'yxatini shu holat bilan ochish
   // R2: Yangi zakaz oldindan to'ldirilgan holda (kalendar bo'sh katagi, mijoz kartasi) — YangiZakaz `boshlangich`:
   // { n, dan?, gacha?, libos_id?, mijoz?: { telefon, fio } }; n — har safar yangi
   const [yangiBosh, setYangiBosh] = useState(null)
@@ -297,6 +298,9 @@ export default function App() {
       setZakazFiltr((eski) => (filtr ? { holat: filtr, n: (eski?.n || 0) + 1 } : null))
       if (filtr) ich = 'royxat'
     }
+    // «katalog:bosh» / «katalog:mijozda» / «katalog:xizmatda» — Liboslar ro'yxati shu holat filtri bilan (xodim bosh sahifasi kartalari)
+    if (k === 'katalog' && ['bosh', 'mijozda', 'xizmatda'].includes(ich)) { const holat = ich; setLibosFiltr((eski) => ({ holat, n: (eski?.n || 0) + 1 })); ich = 'liboslar' }
+    else if (k === 'katalog') setLibosFiltr(null)
     if (k === 'hisobotlar' && ich === 'grafik') ich = 'pnl'  // B-14: «Grafik» bo'limi yo'q — 12 oylik grafik P&L ostida
     if (k === 'bosh') { const tab = ich; setBoshTab((eski) => (tab ? { tab, n: (eski?.n || 0) + 1 } : null)); ich = undefined }
     if (ich) {
@@ -551,7 +555,7 @@ export default function App() {
           </div>
         )}
         {sahifa === 'mijozlar' && <Mijozlar rahbar={rahbar} onZakaz={zakaz} bolim={mijozlarBolim} onYangiZakaz={faqatKorish ? undefined : (mijoz) => yangiZakazga({ mijoz })} />}
-        {sahifa === 'katalog' && <Katalog rahbar={rahbar} bolim={katalogBolim} onZakaz={zakaz} yangiOch={libosQosh} onYangiYopildi={setLibosQosh} />}
+        {sahifa === 'katalog' && <Katalog key={libosFiltr?.n} rahbar={rahbar} bolim={katalogBolim} boshHolat={libosFiltr?.holat} onZakaz={zakaz} yangiOch={libosQosh} onYangiYopildi={setLibosQosh} />}
         {sahifa === 'kassa' && (
           <Kassa rahbar={rahbar} bolim={kassaBolim} onBolim={setKassaBolim} tolovZakaz={tolovZakaz} onZakaz={zakazOch} onSahifa={setSahifa}
             yangiZakaz={<YangiZakaz onTayyor={zakaz} boshlangich={yangiBosh}

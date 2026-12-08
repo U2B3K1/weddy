@@ -86,10 +86,10 @@ const HOLAT = {
 // `onZakaz` (ixtiyoriy) — pasportdagi «#98» zakaz kartasini ochadi; berilmasa raqam oddiy matn
 // `yangiOch` — Dashboard «Tezkor amallar»dan kelinganda «Libos qo'shish» oynasi ochiq boshlanadi; oyna yopilgach
 // `onYangiYopildi` App'dagi belgini tozalaydi (ichki bo'lim almashib Liboslar qayta yaratilganda qayta ochilmasin)
-export default function Katalog({ rahbar, bolim, onZakaz, yangiOch, onYangiYopildi }) {
+export default function Katalog({ rahbar, bolim, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
   return (
     <div className="stack">
-      {bolim === 'liboslar' ? <Liboslar rahbar={rahbar} onZakaz={onZakaz} yangiOch={yangiOch} onYangiYopildi={onYangiYopildi} /> : bolim === 'sanoq' ? <LibosSanogi />
+      {bolim === 'liboslar' ? <Liboslar rahbar={rahbar} boshHolat={boshHolat} onZakaz={onZakaz} yangiOch={yangiOch} onYangiYopildi={onYangiYopildi} /> : bolim === 'sanoq' ? <LibosSanogi />
         : bolim === 'yetkazib' && rahbar ? <YetkazibBeruvchilar /> : <AksessuarBolimi rahbar={rahbar} />}
     </div>
   )
@@ -112,7 +112,7 @@ function useEkrangaSigdir(ref, deps) {
   }, deps)  // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi }) {
+function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
   const torRef = useRef(null)
   const filtrRef = useRef(null)
   const [royxat, setRoyxat] = useState([])
@@ -122,7 +122,7 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi }) {
   const [fil, setFil] = useState([])
   const [filial, setFilial] = useState('')
   const [kat, setKat] = useState('')
-  const [holat, setHolat] = useState('')
+  const [holat, setHolat] = useState(boshHolat || '')  // xodim bosh sahifasidagi karta bosilsa — shu holat bilan ochiladi
   const [tartib, setTartib] = useState('artikul')  // kanvas: «Ko'p ijaraga berilgan» va boshqa saralashlar
   const [olcham, setOlcham] = useState('')
   const [oyna, setOyna] = useState(yangiOch ? 'yangi' : null) // 'yangi' | 'kategoriya' | null
@@ -189,8 +189,10 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi }) {
       {/* libos ochiq bo'lsa xabar uning ichida chiqadi — tugmalar pastda, tepadagi xabar ko'rinmay qolardi */}
       {xabar.matn && tanlangan === null && <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`}>{xabar.matn}</p>}
 
-      {/* Katalog holati bir qarashda (maket uslubi): kartalar — holat filtri, yana bosilsa «Faol liboslar» */}
-      <section className="dash-kpi libos-kpi kpi-filtrlar" aria-label={t("Liboslar ko'rsatkichlari")}>
+      {/* Katalog holati bir qarashda (maket uslubi): kartalar — holat filtri, yana bosilsa «Faol liboslar».
+          Xodimda bu 4 karta bosh sahifada (egasi, 2026-12-08: «4 ta vidjetni dashboardiga o'tkazib ber») — bu yerda faqat rahbarga;
+          filtr «Faol liboslar» tanlovida qoladi */}
+      {rahbar && <section className="dash-kpi libos-kpi kpi-filtrlar" aria-label={t("Liboslar ko'rsatkichlari")}>
         <KpiFiltr nom={t('Faol liboslar')} son={faol.length} ikon="libos" rang="tilla" izoh={t("o'rtacha ijara {s}", { s: mlnQisqa(ortacha) })}
           tanlangan={holat === ''} onBos={() => setHolat('')} />
         <KpiFiltr nom={t('Ijaraga tayyor')} son={tayyor} ikon="bajarildi" rang="yashil" tanlangan={holat === 'bosh'} onBos={() => kpiBos('bosh')}
@@ -199,7 +201,7 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi }) {
           izoh={yaqinQaytish ? t('eng yaqin qaytishi {sana}', { sana: kunOy(yaqinQaytish) }) : t('hammasi salonda')} />
         <KpiFiltr nom={t("Ta'mir va tozalashda")} son={tamirda + tozalashda} ikon="tamir" rang="pushti" tanlangan={holat === 'xizmatda'}
           onBos={() => kpiBos('xizmatda')} izoh={t("ta'mir {a} · tozalash {b}", { a: tamirda, b: tozalashda })} />
-      </section>
+      </section>}
       {/* Kamchiliklar kartochkalarda emas — statlar ostida bitta qator (B-13, B-17) */}
       {(tannarxsiz > 0 || rasmiMosEmas > 0) && (
         <p className="malumot r2-katalog-eslatma">

@@ -3,7 +3,7 @@ import Tasdiq from '../components/Tasdiq'
 import { boglandim, boshEkran, chegirmaMiqdori, chegirmaQaror, guruhla, qarzdorlar, sanaMatni, som, telefonMatni, xarajatQaror, xatoMatni, zakazlarRoyxat, zakazTafsilot } from '../api'
 import SummaInput from '../components/SummaInput'
 import { Belgi, Qatorlar } from '../components/ZakazQatorlari'
-import KpiFiltr from '../components/KpiFiltr'
+import { BugunPanel, XodimGrafiklar } from '../components/XodimGrafiklar'
 import NavIkona from '../components/NavIkona'
 import StandartRasm from '../components/StandartRasm'
 import { BoshAmal, BoshXulosa } from '../components/BoshJoy'
@@ -294,16 +294,18 @@ function XodimBosh({ d, xato, qoldiqlar, pulOladi, onZakaz, onKassa, onBolim, on
           <button className="ikkinchi kichik" onClick={onKassa}>{t("Kassaga o'tish")}</button>
         </div>
       )}
+      {/* Bugun paneli (bitta karta) va grafiklar — kunning ishi tepada, ostida liboslar va grafiklar */}
       {d && (
-        <section className="dash-kpi libos-kpi" aria-label={t("Bugungi ko'rsatkichlar")}>
-          <KpiFiltr nom={t('Bugun beriladi')} son={d.olib_ketiladi.length} ikon="chiqdi" rang="tilla" izoh={d.olib_ketiladi.length ? t('birinchisi: {ism}', { ism: birinchi(d.olib_ketiladi) }) : t("bugun yo'q")} />
-          <KpiFiltr nom={t('Bugun qaytadi')} son={d.qaytariladi.length} ikon="qaytdi" rang="kok" izoh={d.qaytariladi.length ? (d.qaytariladi[0].liboslar || [])[0] || birinchi(d.qaytariladi) : t("bugun yo'q")} />
-          <KpiFiltr nom={t('Kechikkan')} son={d.kechikkan.length} ikon="soat" rang="pushti" xavf={d.kechikkan.length > 0} izoh={d.kechikkan.length ? t("qo'ng'iroq qiling") : t("kechikkan yo'q")} />
-          {pulOladi
-            ? <KpiFiltr nom={t('Olinadigan qoldiq')} son={guruhla(qoldiqli.reduce((s, z) => s + z.qoldiq, 0))} ikon="kassa" rang="sariq" izoh={qoldiqli.length ? tn(qoldiqli.length, '{n} ta zakazda · bugun') : t("bugun qoldiq yo'q")} />
-            : <KpiFiltr nom={t("To'lov kutilmoqda")} son={qoldiqli.length} ikon="kassa" rang="sariq" izoh={t('mijoz kassaga boradi')} />}
-        </section>
+        <BugunPanel kataklar={[
+          { nom: t('Bugun beriladi'), son: d.olib_ketiladi.length, ikon: 'chiqdi', rang: 'tilla', izoh: d.olib_ketiladi.length ? t('birinchisi: {ism}', { ism: birinchi(d.olib_ketiladi) }) : t("bugun yo'q") },
+          { nom: t('Bugun qaytadi'), son: d.qaytariladi.length, ikon: 'qaytdi', rang: 'kok', izoh: d.qaytariladi.length ? (d.qaytariladi[0].liboslar || [])[0] || birinchi(d.qaytariladi) : t("bugun yo'q") },
+          { nom: t('Kechikkan'), son: d.kechikkan.length, ikon: 'soat', rang: 'pushti', xavf: d.kechikkan.length > 0, izoh: d.kechikkan.length ? t("qo'ng'iroq qiling") : t("kechikkan yo'q") },
+          pulOladi
+            ? { nom: t('Olinadigan qoldiq'), son: guruhla(qoldiqli.reduce((s, z) => s + z.qoldiq, 0)), ikon: 'kassa', rang: 'sariq', izoh: qoldiqli.length ? tn(qoldiqli.length, '{n} ta zakazda · bugun') : t("bugun qoldiq yo'q") }
+            : { nom: t("To'lov kutilmoqda"), son: qoldiqli.length, ikon: 'kassa', rang: 'sariq', izoh: t('mijoz kassaga boradi') },
+        ]} />
       )}
+      <XodimGrafiklar d={d} onBolim={onBolim} />
       <section className="bugungi-ishlar xodim-ishlar" aria-label={t('Bugungi ishlar')}>
         {xato && <p className="xato">{xato}</p>}
         {!d && !xato && <div className="blok dash-karta ish-yuklanmoqda"><p className="malumot">{t('Yuklanmoqda…')}</p></div>}

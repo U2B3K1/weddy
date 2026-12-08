@@ -4306,3 +4306,118 @@ html[lang='ru'] .ilova .xr-moddalar button { font-size: 12.5px; letter-spacing: 
 @media (min-width: 700px) and (max-width: 1023px) {
   .ilova .kassa-statik > .kassa-smena-tor:not(:has(.kun-yakuni)) { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 11fr) minmax(0, 9fr); }
 }
+/* ---------- (283) Xodim bosh sahifasi — grafiklar (egasi: «Hodimning chiroyli dashboard bo'lsin. Grafiklari bilan»):
+   Liboslar sahifasidagi 4 karta, «Liboslar holati» halqasi, «7 kunlik ish» (beriladi / qaytadi), «Mening zakazlarim» (6 oy) */
+.ilova .xd-grafiklar { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.ilova .xd-grafiklar > * { grid-area: auto; min-width: 0; }   /* rahbar Dashboard'idagi `grid-area` nomlari bu yerda yo'q */
+@media (min-width: 700px) {
+  .ilova .xd-grafiklar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ilova .xd-grafiklar > .xd-libos { grid-column: 1 / -1; }
+}
+@media (min-width: 1100px) {
+  .ilova .xd-grafiklar { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.05fr) minmax(0, .9fr); }
+  .ilova .xd-grafiklar > .xd-libos { grid-column: auto; }
+}
+.ilova .xd-grafiklar .dm-k { display: flex; flex-direction: column; }
+.ilova .xd-hafta, .ilova .xd-mening { min-height: 230px; }
+/* 7 kunlik ish: har kun — ikki ustun (beriladi — tilla, qaytadi — krem), ustida son, ostida kun; bugun ajratilgan */
+.ilova .xd-ustunlar { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; min-height: 130px; }
+.ilova .xd-kun { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 4px 0 2px; border-radius: 10px; }
+.ilova .xd-kun.bugun { background: rgba(243, 191, 112, .08); box-shadow: inset 0 0 0 1px rgba(243, 191, 112, .25); }
+.ilova .xd-juft { flex: 1; width: 100%; min-height: 0; display: flex; justify-content: center; gap: 3px; }
+.ilova .xd-ustun-joy { flex: 0 1 16px; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; }
+.ilova .xd-son { min-height: 15px; font-size: 12px; font-weight: 700; color: #ECEAE5; font-variant-numeric: tabular-nums; }
+.ilova .xd-ustun { width: 100%; min-height: 2px; border-radius: 5px 5px 2px 2px; }
+.ilova .xd-ustun.olib { background: linear-gradient(#FFE2A6, #B9833A); box-shadow: 0 0 12px rgba(243, 191, 112, .3); }
+.ilova .xd-ustun.qaytar { background: linear-gradient(#FBF0DC, #CDBB9C); opacity: .85; }
+.ilova .xd-kun-nom { font-size: 12px; font-weight: 700; color: var(--matn-2); white-space: nowrap; }
+.ilova .xd-kun.bugun .xd-kun-nom { color: var(--tilla); }
+.ilova .xd-legenda { display: flex; gap: 16px; margin: 10px 0 0; font-size: 12.5px; color: var(--matn-2); }
+.ilova .xd-legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.ilova .xd-legenda i { width: 10px; height: 10px; border-radius: 3px; }
+.ilova .xd-legenda i.olib { background: #E9A94A; }
+.ilova .xd-legenda i.qaytar { background: #E8DCC6; }
+@media (prefers-reduced-motion: no-preference) {
+  .ilova .xd-ustun { transform-origin: bottom; animation: dm-osib .9s cubic-bezier(.2, .7, .2, 1) both; }
+}
+.ilova .xd-kun-nom { display: flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.1; }
+.ilova .xd-kun-nom b { font-size: 14px; font-weight: 800; color: var(--oq); font-variant-numeric: tabular-nums; }
+.ilova .xd-kun.bugun .xd-kun-nom b { color: var(--tilla); }
+
+/* ---------- (284) Xodim bosh sahifasi — turli shakldagi vidjetlar (egasi: «boshqa vidjetlarni ham turlicha vidjet qilib
+   chiroyli dashboard qilish»; grafiklar «teparoqga chiqsin»): «Bugun» — bitta karta, 4 katak ajratgich bilan;
+   Liboslar — halqa + ulush chiziqli qatorlar; 7 kunlik ish — ustunlar; Mening zakazlarim — chiziqli grafik */
+.ilova .xd-bugun { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 6px; gap: 0; }
+.ilova .xd-bugun-katak { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 14px;
+  border-radius: 14px; cursor: pointer; position: relative; transition: background-color .15s; }
+.ilova .xd-bugun-katak + .xd-bugun-katak::before { content: ''; position: absolute; left: 0; top: 18%; bottom: 18%; width: 1px;
+  background: linear-gradient(transparent, rgba(243, 191, 112, .3), transparent); }
+.ilova .xd-bugun-katak:hover { background: rgba(243, 191, 112, .06); }
+.ilova .xd-bugun-katak:focus-visible { outline: 2px solid var(--tilla); outline-offset: -2px; }
+.ilova .xd-bugun-katak .kpi-plitka { width: 42px; height: 42px; }
+.ilova .xd-bugun-katak .kpi-plitka .kpi-ikon { width: 21px; height: 21px; }
+.ilova .xd-bugun-matn { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.ilova .xd-bugun-nom { font-size: 12.5px; font-weight: 600; color: var(--matn-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ilova .xd-bugun-matn b { font-size: 26px; font-weight: 800; color: var(--oq); font-variant-numeric: tabular-nums; margin: 2px 0; white-space: nowrap; }
+.ilova .xd-bugun-katak.xavf b { color: var(--xavf); }
+.ilova .xd-bugun-matn small { font-size: 11.5px; color: var(--matn-3, var(--matn-2)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1099px) {
+  .ilova .xd-bugun { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ilova .xd-bugun-katak:nth-child(3)::before { display: none; }
+  .ilova .xd-bugun-katak:nth-child(n+3)::after { content: ''; position: absolute; top: 0; left: 10%; right: 10%; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(243, 191, 112, .25), transparent); }
+}
+@media (max-width: 699px) {
+  .ilova .xd-bugun-katak { padding: 10px; gap: 9px; }
+  .ilova .xd-bugun-katak .kpi-plitka { width: 34px; height: 34px; }
+  .ilova .xd-bugun-katak .kpi-plitka .kpi-ikon { width: 18px; height: 18px; }
+  .ilova .xd-bugun-matn b { font-size: 21px; }
+}
+/* Liboslar: halqa + qatorlar */
+.ilova .xd-libos { display: flex; flex-direction: column; }
+.ilova .xd-libos-ichi { flex: 1; display: flex; align-items: center; gap: 16px; min-height: 0; }
+.ilova .xd-halqa { flex: none; width: 124px; height: 124px; overflow: visible; }
+.ilova .xd-halqa .dm-halqa-qism { filter: drop-shadow(0 0 7px color-mix(in srgb, currentColor 50%, transparent)); }
+.ilova .xd-halqa-son { font-size: 30px; font-weight: 800; fill: var(--oq); dominant-baseline: middle; }
+.ilova .xd-halqa-izoh { font-size: 10.5px; fill: var(--matn-2); }
+.ilova .xd-libos-qatorlar { flex: 1; min-width: 0; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ilova .xd-libos-qator { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 5px; width: 100%; padding: 7px 9px; border-radius: 12px; cursor: pointer; transition: background-color .15s; }
+.ilova .xd-libos-qator:hover { background: rgba(243, 191, 112, .07); }
+.ilova .xd-libos-qator:focus-visible, .ilova .xd-libos-hammasi:focus-visible { outline: 2px solid var(--tilla); outline-offset: -2px; }
+.ilova .xd-libos-bosh { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; font-weight: 600; color: var(--matn-1, var(--oq)); }
+.ilova .xd-libos-bosh i { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.ilova .xd-libos-bosh span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ilova .xd-libos-bosh b { font-size: 17px; font-weight: 800; color: var(--oq); font-variant-numeric: tabular-nums; }
+.ilova .xd-ulush { display: block; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .07); overflow: hidden; }
+.ilova .xd-ulush span { display: block; height: 100%; min-width: 3px; border-radius: 4px; }
+.ilova .xd-libos-qator small { font-size: 11.5px; color: var(--matn-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ilova .xd-libos-hammasi { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 9px 12px;
+  border-radius: 12px; background: rgba(243, 191, 112, .07); border: 1px solid rgba(243, 191, 112, .18); cursor: pointer; font-size: 13px; color: var(--matn-2); }
+.ilova .xd-libos-hammasi b { color: var(--tilla); font-size: 15px; }
+.ilova .xd-libos-hammasi:hover { background: rgba(243, 191, 112, .12); }
+.ilova .xd-libos-ijara { flex: 1; text-align: right; font-size: 12px; white-space: nowrap; }
+.ilova .xd-strelka { font-size: 20px; line-height: 1; color: var(--tilla); }
+/* Mening zakazlarim: katta son + chiziqli grafik */
+.ilova .xd-mening { display: flex; flex-direction: column; }
+.ilova .xd-mening-bosh { display: flex; align-items: center; gap: 12px; margin: 2px 0 6px; }
+.ilova .xd-mening-bosh > b { font-size: 34px; font-weight: 800; line-height: 1; color: var(--tilla); font-variant-numeric: tabular-nums; }
+.ilova .xd-mening-bosh span { display: flex; flex-direction: column; font-size: 13px; font-weight: 600; color: var(--oq); line-height: 1.25; }
+.ilova .xd-mening-bosh small { font-size: 12px; font-weight: 500; color: var(--matn-2); }
+.ilova .xd-chiziq { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; min-height: 0; }
+.ilova .xd-chiziq svg { display: block; width: 100%; height: auto; overflow: visible; }
+.ilova .xd-chiziq-tor { stroke: rgba(255, 255, 255, .06); stroke-width: 1; }
+.ilova .xd-chiziq-yol { fill: none; stroke: #F3BF70; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ilova .xd-chiziq-yol.joriy { stroke-dasharray: 4 5; opacity: .75; }
+.ilova .xd-nuqta { fill: #1A1410; stroke: #F3BF70; stroke-width: 2; }
+.ilova .joriy .xd-nuqta { fill: #F3BF70; stroke: #1A1410; }
+.ilova .xd-nuqta-son { font-size: 11px; font-weight: 700; fill: #ECEAE5; }
+.ilova .xd-oylar { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 4px 0 0; padding: 0 0; font-size: 11.5px; color: var(--matn-2); text-align: center; }
+.ilova .xd-oylar span.joriy { color: var(--tilla); font-weight: 700; }
+/* planshet (700–1099): Liboslar butun qatorda — qatorlar ikki ustunda emas, bitta, keng; halqa kattaroq */
+@media (min-width: 700px) and (max-width: 1099px) {
+  .ilova .xd-libos-ichi { gap: 24px; padding: 0 8px; }
+  .ilova .xd-halqa { width: 136px; height: 136px; }
+}
+@media (max-width: 699px) {
+  .ilova .xd-bugun-nom, .ilova .xd-bugun-matn small { white-space: normal; overflow: visible; }
+}

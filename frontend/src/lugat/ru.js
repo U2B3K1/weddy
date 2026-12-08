@@ -2961,4 +2961,11 @@ export default {
   "Kompyuter va Android: dastur oynasining tepasida *«Ilova yangilanishi mavjud»* tugmasi chiqadi — bosing": 'Компьютер и Android: вверху окна приложения появится кнопка *«Доступно обновление приложения»* — нажмите её',
   "Eski va yangi logo ko'rsatiladi — *«Yangilash»* ni bosing. «O'tkazib yuborish» — eski ikonka qoladi, «O'chirish» — dastur o'chadi": 'Будут показаны старый и новый логотип — нажмите *«Обновить»*. «Пропустить» — останется старый значок, «Удалить» — приложение удалится',
   "iPhone: ikonka o'zi almashmaydi — dasturni o'chirib, Safari orqali *qayta o'rnating*": 'iPhone: значок сам не меняется — удалите приложение и *установите заново* через Safari',
+  // xodim bosh sahifasi grafiklari (283)
+  '7 kunlik ish': 'Работа на 7 дней',
+  "Bugundan boshlab har kuni nechta libos beriladi va qaytariladi — tayyorgarlikni oldindan rejalang": 'Сколько платьев выдаётся и возвращается каждый день, начиная с сегодня, — планируйте подготовку заранее',
+  'beriladi {a}, qaytadi {b}': 'выдача {a}, возврат {b}',
+  'Mening zakazlarim': 'Мои заказы',
+  "Siz rasmiylashtirgan zakazlar: birinchi to'lovi (avans) olingan oy bo'yicha. Oxirgi ustun — joriy, hali tugamagan oy": 'Заказы, оформленные вами: по месяцу первой оплаты (аванса). Последний столбец — текущий, ещё не закончившийся месяц',
+  "o'tgan oy": 'прошлый месяц',
 }

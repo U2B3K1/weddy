@@ -73,6 +73,19 @@ class RoyxatTests(TestCase):
         self.assertEqual([z['raqam'] for z in d['olib_ketiladi']], [1])
         self.assertTrue(d['smena']['ochiq'])
 
+    def test_bosh_ekran_xodim_grafiklari(self):
+        """Xodim bosh sahifasi (283): liboslar holati, 7 kunlik ish, o'z zakazlari oyma-oy (birinchi to'lovi bo'yicha)."""
+        d = self.api(self.malika).get('/api/bosh-ekran/').json()
+        self.assertEqual({k: d['liboslar'][k] for k in ('jami', 'bosh', 'mijozda', 'tozalashda', 'tamirda', 'ortacha_ijara')},
+                         {'jami': 1, 'bosh': 1, 'mijozda': 0, 'tozalashda': 0, 'tamirda': 0, 'ortacha_ijara': 2_000_000})
+        self.assertEqual(len(d['hafta']), 7)
+        self.assertEqual((d['hafta'][0]['olib'], d['hafta'][0]['qaytar']), (1, 0))
+        self.assertEqual(len(d['mening']), 6)
+        self.assertEqual(d['mening'][-1], {'oy': timezone.localdate().strftime('%Y-%m'), 'zakazlar': 1})
+        self.assertNotIn('tushum', d)  # sotuvchiga salon puli ko'rsatilmaydi
+        # boshqa xodim — bu zakaz unga yozilmaydi
+        self.assertEqual(self.api(self.rahbar).get('/api/bosh-ekran/').json()['mening'][-1]['zakazlar'], 0)
+
     def test_tafsilot_kanvas_maydonlari(self):
         """Zakaz kartasi (kanvas): yaratilgan vaqti, mijozning to'y sanasi va manbasi."""
         d = self.api(self.malika).get(f'/api/zakazlar/{self.z.id}/').json()

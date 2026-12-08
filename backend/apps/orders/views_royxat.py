@@ -354,6 +354,53 @@ def _chegirma_sorovi(z):
             'izoh': s.izoh, 'yaratilgan': s.yaratilgan}
 
 
+def _xodim_korsatkichlari(request, bugun):
+    """Xodim bosh sahifasining grafiklari (egasi, 2026-12-08: «Hodimning chiroyli dashboard bo'lsin. Grafiklari bilan»).
+    `liboslar` — Liboslar sahifasidagi 4 karta bilan bir xil ta'rif (faol = bo'sh, tozalashda, ta'mirda; «mijozda» —
+    berilgan zakazdagi); `hafta` — bugundan 7 kun: olib ketadigan va qaytaradigan zakazlar (BUGUN_FILTRLARI ta'rifi);
+    `mening` — shu xodim olgan zakazlar oyma-oy (6 oy): `reports.foyda` dagi «zakazlar soni» ta'rifi — birinchi to'lovi
+    shu oyda olingan zakaz. Pul summalari yo'q — sotuvchiga salon tushumi ko'rsatilmaydi."""
+    from apps.catalog.views import mijozdagi_liboslar
+    faol = Libos.objects.filter(salon=request.salon, holat__in=reports.FAOL_LIBOS_HOLATLARI)
+    holatlar = dict(faol.values_list('holat').annotate(n=Count('id')))
+    mijozdagi = mijozdagi_liboslar(request.salon.id, list(faol.values_list('id', flat=True)))
+    narxlar = list(faol.values_list('ijara_narxi', flat=True))
+    tozalashda, tamirda = holatlar.get(Libos.Holat.TOZALASHDA, 0), holatlar.get(Libos.Holat.TAMIRDA, 0)
+    bosh = max(0, holatlar.get(Libos.Holat.BOSH, 0) - len(mijozdagi))
+    qaytishlar = sorted(v for v in mijozdagi.values() if v)
+    liboslar = {'jami': len(narxlar), 'bosh': bosh, 'mijozda': len(mijozdagi), 'tozalashda': tozalashda, 'tamirda': tamirda,
+                'ortacha_ijara': round(sum(narxlar) / len(narxlar)) if narxlar else 0,
+                'yaqin_qaytish': qaytishlar[0] if qaytishlar else None}
+
+    oxiri = bugun + timedelta(days=6)
+    zq = Zakaz.objects.filter(salon=request.salon)
+    olib = dict(zq.filter(olib_ketish__range=(bugun, oxiri), holat__in=OLIB_KETILMAGAN)
+                .values_list('olib_ketish').annotate(n=Count('id')))
+    qaytar = dict(zq.filter(qaytarish__range=(bugun, oxiri), holat=Zakaz.Holat.BERILDI)
+                  .values_list('qaytarish').annotate(n=Count('id')))
+    hafta = [{'sana': bugun + timedelta(days=i), 'olib': olib.get(bugun + timedelta(days=i), 0),
+              'qaytar': qaytar.get(bugun + timedelta(days=i), 0)} for i in range(7)]
+
+    # 6 oy: joriy oy va undan oldingi 5 tasi
+    oylar = []
+    y, m = bugun.year, bugun.month
+    for _ in range(6):
+        oylar.append((y, m))
+        y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+    oylar.reverse()
+    boshi = bugun.replace(year=oylar[0][0], month=oylar[0][1], day=1)
+    birinchi = (Tolov.objects.filter(zakaz=OuterRef('pk'), tur__in=[Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ])
+                .order_by('vaqt').values('vaqt')[:1])
+    sanalar = (zq.filter(sotuvchi=request.user).annotate(birinchi=Subquery(birinchi))
+               .filter(birinchi__date__gte=boshi).values_list('birinchi', flat=True))
+    soni = {}
+    for v in sanalar:
+        v = timezone.localtime(v)
+        soni[(v.year, v.month)] = soni.get((v.year, v.month), 0) + 1
+    mening = [{'oy': f'{y}-{m:02d}', 'zakazlar': soni.get((y, m), 0)} for y, m in oylar]
+    return {'liboslar': liboslar, 'hafta': hafta, 'mening': mening}
+
+
 class BoshEkranView(APIView):
     """Sotuvchi bosh ekrani: bugun olib ketiladigan va qaytariladigan liboslar, smena holati (FT-1.2)."""
     permission_classes = [IsStaff]
@@ -379,6 +426,7 @@ class BoshEkranView(APIView):
             'ertaga_olib': z('ertaga_olib'),
             'ertaga_qaytar': z('ertaga_qaytar'),
             'smena': {'ochiq': bool(smena), 'id': smena.id if smena else None},
+            **_xodim_korsatkichlari(request, bugun),
         })
 
 
