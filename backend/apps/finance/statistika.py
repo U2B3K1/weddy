@@ -293,13 +293,15 @@ def pul_oqimi(salon, dan, gacha, **_):
         tushum, zalog_in = s(Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ, Tolov.Tur.JARIMA), s(Tolov.Tur.ZALOG)
         zalog_out, xarajat, vozvrat, inkass = (s(Tolov.Tur.ZALOG_QAYTARISH), s(Tolov.Tur.XARAJAT), s(Tolov.Tur.VOZVRAT),
                                                s(Tolov.Tur.INKASSATSIYA))
-        if any((tushum, zalog_in, zalog_out, xarajat, vozvrat, inkass)):
-            qatorlar.append([nom, tushum, zalog_in, zalog_out, xarajat, vozvrat, inkass,
-                             tushum + zalog_in - zalog_out - xarajat - vozvrat - inkass])
-    j = [sum(q[i] for q in qatorlar) for i in range(1, 8)]
+        qoshildi = s(Tolov.Tur.KIRITISH)
+        if any((tushum, zalog_in, zalog_out, xarajat, vozvrat, inkass, qoshildi)):
+            qatorlar.append([nom, tushum, zalog_in, zalog_out, xarajat, vozvrat, inkass, qoshildi,
+                             tushum + zalog_in - zalog_out - xarajat - vozvrat - inkass + qoshildi])
+    j = [sum(q[i] for q in qatorlar) for i in range(1, 9)]
     return {'sarlavha': 'Pul oqimi', 'izoh': 'Kassa orqali o\'tgan pul. Kassadan tashqari (rahbar kiritgan) xarajatlar bu yerda yo\'q.',
             'ustunlar': _u(("To'lov usuli", 'matn'), ('Kirgan pul', 'pul'), ('Garov olindi', 'pul'), ('Garov qaytarildi', 'pul'),
-                           ('Xarajat', 'pul'), ('Pul qaytarildi', 'pul'), ('Inkassatsiya', 'pul'), ('Qolgan pul', 'pul')),
+                           ('Xarajat', 'pul'), ('Pul qaytarildi', 'pul'), ('Inkassatsiya', 'pul'), ("Kassaga qo'shildi", 'pul'),
+                           ('Qolgan pul', 'pul')),
             'qatorlar': qatorlar, 'jami': ['Jami', *j]}
 
 

@@ -13,6 +13,7 @@ urlpatterns = [
     path('tolovlar/<int:pk>/chek/', views.TolovChekView.as_view()),
     path('tolovlar/<int:pk>/tuzatish/', views.TolovTuzatishView.as_view()),
     path('inkassatsiya/', views.InkassatsiyaView.as_view()),
+    path('pul-qoshish/', views.PulQoshishView.as_view()),
     path('topshiriqlar/<int:pk>/qabul/', views.TopshiriqQabulView.as_view()),
     path('zaloglar/', views.ZaloglarView.as_view()),
     path('smenalar/', views.SmenalarView.as_view()),

@@ -237,6 +237,22 @@ class InkassatsiyaView(APIView):
         return Response(services.topshiriq_json(t), status=201)
 
 
+class PulQoshishView(APIView):
+    """POST {summa, izoh} — kassaga naqd qo'shish (izoh majburiy, tasdiq kerak emas)."""
+    faqat_korishda_ruxsat = True
+    permission_classes = [SalonYozishRuxsati]
+
+    def post(self, request):
+        ser = SanashSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        d = ser.validated_data
+        try:
+            t = services.pul_qoshish(salon=request.salon, xodim=request.user, summa=d['summa'], izoh=d['izoh'])
+        except KassaXatosi as e:
+            return xato(e)
+        return Response({'id': t.id, 'summa': t.summa}, status=201)
+
+
 class TopshiriqQabulView(APIView):
     """POST {summa?} — menga topshirilgan pulni sanab qabul qilish (summasiz — topshiruvchi aytgan summa)."""
     faqat_korishda_ruxsat = True  # C-12: obuna tugaganda ham boshlangan ish yakunlanadi

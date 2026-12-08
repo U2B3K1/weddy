@@ -23,6 +23,10 @@ RU = {
         'Без открытой смены оплата не принимается.',
     "Avval smenaga qo'shiling.":
         'Сначала присоединитесь к смене.',
+    "Izoh yozing: pul nima uchun qo'shilyapti.":
+        'Напишите комментарий: зачем добавляются деньги.',
+    'Avval smenani oching.':
+        'Сначала откройте смену.',
     "Bu zakazga to'lov qabul qilib bo'lmaydi.":
         'По этому заказу нельзя принять оплату.',
     "Chegirma tasdig'i kutilmoqda.":

@@ -420,13 +420,14 @@ def kassa_hisobot(smena):
     zalog_qaytgan = jami(Tolov.Tur.ZALOG_QAYTARISH)
     xarajat = jami(Tolov.Tur.XARAJAT)
     vozvrat = jami(Tolov.Tur.VOZVRAT, Tolov.Tur.INKASSATSIYA)
-    hisobdagi = smena.boshlangich_qoldiq + tushum + zalog_olingan - zalog_qaytgan - xarajat - vozvrat
+    qoshilgan = jami(Tolov.Tur.KIRITISH)
+    hisobdagi = smena.boshlangich_qoldiq + tushum + zalog_olingan + qoshilgan - zalog_qaytgan - xarajat - vozvrat
     sotuvchilar = {}
-    for t in smena.tolovlar.filter(tur__in=Tolov.KIRIM).select_related('xodim'):
+    for t in smena.tolovlar.filter(tur__in=Tolov.KIRIM).exclude(tur=Tolov.Tur.KIRITISH).select_related('xodim'):
         sotuvchilar[t.xodim.ism] = sotuvchilar.get(t.xodim.ism, 0) + t.summa
     return {
         'kun_boshidagi_qoldiq': smena.boshlangich_qoldiq, 'tushum': tushum,
-        'olingan_zaloglar': zalog_olingan, 'qaytarilgan_zaloglar': zalog_qaytgan,
+        'olingan_zaloglar': zalog_olingan, 'kassaga_qoshilgan': qoshilgan, 'qaytarilgan_zaloglar': zalog_qaytgan,
         'xarajatlar': xarajat, 'vozvrat_va_inkassatsiya': vozvrat,
         'hisobdagi_qoldiq': hisobdagi, 'fakt_qoldiq': smena.fakt_qoldiq,
         'farq': smena.farq, 'sotuvchilar': sotuvchilar,
@@ -617,6 +618,27 @@ def inkassatsiya(*, salon, xodim, rahbar, summa, izoh=''):
         raise KassaXatosi("Hisobingizda buncha naqd yo'q.")
     return _topshirish(salon=salon, smena=smena, kimdan=xodim, kimga=rahbar, rahbarga=True, summa=summa,
                        hisobdagi=summa, toliq=False, izoh=izoh)
+
+
+@transaction.atomic
+def pul_qoshish(*, salon, xodim, summa, izoh):
+    """Kassaga naqd qo'shish (masalan, 0 bilan ochilgan kassadan garov qaytarish yoki qaytim uchun): pul qo'shgan
+    xodim hisobiga kiradi, tushum emas. Tasdiq kerak emas — kim, qancha va nima uchun «Pul harakatlari»da ko'rinadi
+    (egasi, 2026-12-08: «pul qo'shish va izoh qo'shish»)."""
+    izoh = (izoh or '').strip()
+    if summa <= 0:
+        raise KassaXatosi("Summa musbat bo'lishi kerak.")
+    if not izoh:
+        raise KassaXatosi("Izoh yozing: pul nima uchun qo'shilyapti.")
+    _pul_olishi_shart(salon, xodim)
+    smena = xodim_smenasi(salon, xodim)
+    if not smena:
+        if not ochiq_smena(salon):
+            raise KassaXatosi('Avval smenani oching.', kod='smena_yoq')
+        raise KassaXatosi("Avval smenaga qo'shiling.", kod='smena_qoshilish')
+    smena = _qulfla(smena)
+    return Tolov.objects.create(salon=salon, smena=smena, tur=Tolov.Tur.KIRITISH, usul=Tolov.Usul.NAQD, summa=summa,
+                                xodim=xodim, izoh=izoh)
 
 
 @transaction.atomic

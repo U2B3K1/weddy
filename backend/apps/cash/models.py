@@ -90,6 +90,7 @@ class Tolov(SalonModel):
         VOZVRAT = 'vozvrat', 'Pulni qaytarish'
         XARAJAT = 'xarajat', 'Xarajat'
         INKASSATSIYA = 'inkassatsiya', 'Inkassatsiya'
+        KIRITISH = 'kiritish', "Kassaga pul qo'shildi"  # garov qaytarish yoki qaytim uchun naqd — tushum emas
 
     class Usul(models.TextChoices):
         NAQD = 'naqd', 'Naqd'
@@ -120,7 +121,7 @@ class Tolov(SalonModel):
     # O'tkazma cheki (skrinshot): o'tkazma bilan to'lovda majburiy (TolovView); rahbar «Keldi/Kelmadi» dan oldin ko'radi
     chek = models.FileField(upload_to=chek_yoli, storage=chek_ombori, blank=True)
 
-    KIRIM = ('avans', 'qoldiq', 'jarima', 'zalog')
+    KIRIM = ('avans', 'qoldiq', 'jarima', 'zalog', 'kiritish')
     CHIQIM = ('zalog_qaytarish', 'vozvrat', 'xarajat', 'inkassatsiya')
     class Meta:
         indexes = [  # daqiqalik eslatma va dashbord faqat tasdiq kutayotganlarni oladi — katta jadvalni aylanmasin

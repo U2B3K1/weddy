@@ -420,7 +420,7 @@ export default function App() {
   // Telefon (maket): Kassa ichki ekranlarining o'z sarlavhasi va izohi
   const KASSA_TELEFON = {
     tolov: [t("To'lov qabul qilish"), t("Ijara to'lovini qabul qilish")], xarajat: [t('Xarajat'), t('Salon xarajatini kiritish')],
-    inkassatsiya: [t('Pul topshirish'), t('Kassadan pul topshirish')], zalog: [t('Garovlar'), t('Zakazlar uchun olingan garovlar')],
+    inkassatsiya: [t('Pul topshirish'), t("Kassadan pul topshirish yoki kassaga qo'shish")], zalog: [t('Garovlar'), t('Zakazlar uchun olingan garovlar')],
     hisobot: [t('Smena hisoboti'), t("Joriy smena bo'yicha qisqa hisobot")], tarix: [t('Smenalar tarixi'), t('Smenalar yakuni va farqlar')],
     yangi: [t('Yangi zakaz'), t('Yangi ijara zakazini yaratish')],  // pastki panelda «Zakazlar» belgilanadi (maket)
   }

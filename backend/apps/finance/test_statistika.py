@@ -123,7 +123,7 @@ class StatistikaTests(TestCase):
         self.assertEqual(self.qator(x, 'Transport')[1:], [0, 50_000])  # tasdiq kutmoqda
         p = self.qator(self.h('pul-oqimi'), 'Naqd')
         # tushum: avanslar 2 000 000 + 900 000 + 1 000 000 + 500 000 + jarima 100 000
-        self.assertEqual(p[1:], [4_500_000, 500_000, 500_000, 50_000, 500_000, 0, 3_950_000])
+        self.assertEqual(p[1:], [4_500_000, 500_000, 500_000, 50_000, 500_000, 0, 0, 3_950_000])
 
     def test_kassa_bandlik_kelgusi_chegirma(self):
         smena_yopish(salon=self.salon, xodim=self.malika, fakt_qoldiq=4_940_000, izoh='10 ming yetmadi')
