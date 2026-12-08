@@ -1167,7 +1167,7 @@ export default {
   'Manekin ✓': 'Манекен ✓',
   'Manekinga': 'На манекен',
   "Rasm yo'q": 'Нет фото',
-  "Telefon rasmini to'g'ridan-to'g'ri yuklash mumkin — tizim o'zi kichraytiradi.": 'Можно загружать фото прямо с телефона — система сама уменьшит его.',
+  "Kamera yoki telefon rasmini to'g'ridan-to'g'ri yuklang — tizim uni o'zi 2:3 ga keltiradi va kichraytiradi.": 'Загружайте фото прямо с камеры или телефона — система сама приведёт его к 2:3 и уменьшит.',
   "Manekinda ko'rish va to'g'rilash": 'Посмотреть и поправить на манекене',
   "«Manekinga» — tizim rasm fonini olib tashlab, libosni manekin ustiga qo'yadi. Old tomondan, bir xil rangli fonda olingan rasmni tanlang.": '«На манекен» — система уберёт фон фото и наденет платье на манекен. Выберите фото спереди, снятое на однотонном фоне.',
   "Rasm o'chirilsinmi?": 'Удалить фото?',

@@ -160,6 +160,7 @@ select option { color: #0e1a2b; background: #fff; }
 .belgi { font-size: 11px; color: #ffb4ab; }
 .rasm-tor { display: flex; flex-wrap: wrap; gap: 8px; }
 .rasm-katak { position: relative; margin: 0; }
+.rasm-ramka { position: relative; }
 .rasm-katak img { width: 84px; height: 126px; object-fit: cover; border-radius: 6px; cursor: zoom-in; }
 .rasm-katak .belgi { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 4px; background: rgba(255,255,255,.9); color: var(--xato); text-align: center; border-radius: 0 0 6px 6px; }
 .rasm-ochir { position: absolute; top: 2px; right: 2px; width: 24px; height: 24px; padding: 0; border-radius: 50%; line-height: 1; background: rgba(0,0,0,.6); }

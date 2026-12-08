@@ -4,13 +4,15 @@ from django.db import transaction
 from PIL import Image
 
 from apps.catalog.models import Rasm
-from apps.catalog.rasm import KATTA, KATTA_MAKS, KICHIK, KICHIK_MAKS, _kadrlash, _oq_fonda, _webp, bosh_joyi_bor
+from apps.catalog.rasm import (KATTA, KATTA_MAKS, KICHIK, KICHIK_MAKS, _kadrlash, _oq_fonda, _webp, bosh_joyi_bor,
+                               ikki_uchga_kes, standartmi)
 
 
 class Command(BaseCommand):
     help = ("Libos rasmlarining karta va galereya nusxalarini asl nusxadan qayta yasaydi (2026-12-03): 2:3 ga sig'magan "
-            "rasmning bo'sh chetlari endi oq emas — rasm chetidagi rangda. Faqat bo'sh cheti borlari qayta yasaladi; asl "
-            "nusxa o'zgarmaydi. Deploydan keyin bir marta ishga tushiriladi; qayta ishga tushirish xavfsiz.")
+            "rasmning bo'sh chetlari endi oq emas — rasm chetidagi rangda; 2026-12-08 dan 2:3 ga yaqin tik rasm (kamera: 3:4, "
+            "9:16) kesib 2:3 qilinadi va «standart» bo'ladi. Faqat bo'sh cheti borlari yoki kesiladiganlari qayta yasaladi; "
+            "asl nusxa o'zgarmaydi. Deploydan keyin bir marta ishga tushiriladi; qayta ishga tushirish xavfsiz.")
 
     def add_arguments(self, parser):
         parser.add_argument('--sinov', action='store_true', help="Hech narsa yozmaydi — nechta rasm qayta yasalishini aytadi")
@@ -23,8 +25,9 @@ class Command(BaseCommand):
                 with rasm.asl.open('rb') as f:
                     img = Image.open(f)
                     img.load()
-                oq = _oq_fonda(img)
-                if not bosh_joyi_bor(oq):
+                asl = _oq_fonda(img)
+                oq = ikki_uchga_kes(asl)
+                if oq.size == asl.size and not bosh_joyi_bor(oq):
                     continue
                 if sinov:
                     yasaldi += 1
@@ -34,7 +37,8 @@ class Command(BaseCommand):
                 with transaction.atomic():
                     rasm.katta.save('katta.webp', ContentFile(katta), save=False)
                     rasm.kichik.save('kichik.webp', ContentFile(kichik), save=False)
-                    rasm.save(update_fields=['katta', 'kichik'])
+                    rasm.standart = standartmi(oq)
+                    rasm.save(update_fields=['katta', 'kichik', 'standart'])
                 # eski fayllar faqat yangilari bazaga yozilgach o'chiriladi (yangi nom — brauzer keshida eskisi qolmaydi)
                 for nom in eski:
                     if nom:

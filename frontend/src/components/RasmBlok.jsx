@@ -57,10 +57,13 @@ export default function RasmBlok({ libosId, rahbar, onOzgardi }) {
         {rasmlar.map((r) => (
           <figure key={r.id} className="rasm-katak">
             {/* Klaviatura bilan ham ochiladi (B-27) */}
-            <button type="button" className="r2-rasm-tugma" aria-label={t('Rasmni kattalashtirish')} onClick={() => setKattaRasm(r.katta)}>
-              <img src={r.kichik} alt={t('Libos rasmi')} />
-            </button>
-            {rahbar && !r.standart && <figcaption className="belgi" title={t("Tik (2:3) rasm eng yaxshi ko'rinadi; bu rasm chetlaridan kesilishi mumkin")}>{t('nisbati 2:3 emas')}</figcaption>}
+            {/* belgi rasmning o'zi ustida turadi — ostidagi «Manekinga» tugmasini yopmaydi */}
+            <div className="rasm-ramka">
+              <button type="button" className="r2-rasm-tugma" aria-label={t('Rasmni kattalashtirish')} onClick={() => setKattaRasm(r.katta)}>
+                <img src={r.kichik} alt={t('Libos rasmi')} />
+              </button>
+              {rahbar && !r.standart && <figcaption className="belgi" title={t("Tik (2:3) rasm eng yaxshi ko'rinadi; bu rasm chetlaridan kesilishi mumkin")}>{t('nisbati 2:3 emas')}</figcaption>}
+            </div>
             {/* «×» faqat ruxsat bo'lsa: rahbar yoki rasmni yuklagan xodim (B-28); o'chirish tasdiq bilan (B-07) */}
             {(r.ochira_oladi ?? rahbar) && <button type="button" className="rasm-ochir" aria-label={t("Rasmni o'chirish")} onClick={() => setOchirSurov(r.id)}>×</button>}
             {manekinYoq && (
@@ -74,8 +77,8 @@ export default function RasmBlok({ libosId, rahbar, onOzgardi }) {
       </div>
       <RasmTanlash onTanla={tanlandi} band={yuklanmoqda} />
       <p className="malumot">
-        {t("Har bir libos uchun 3–5 ta rasm yuklang (old, yon, orqa, tafsilot). Tik (2:3) rasm eng yaxshi ko'rinadi.")}
-        {t("Telefon rasmini to'g'ridan-to'g'ri yuklash mumkin — tizim o'zi kichraytiradi.")}
+        {t("Har bir libos uchun 3–5 ta rasm yuklang (old, yon, orqa, tafsilot). Tik (2:3) rasm eng yaxshi ko'rinadi.")}{' '}
+        {t("Kamera yoki telefon rasmini to'g'ridan-to'g'ri yuklang — tizim uni o'zi 2:3 ga keltiradi va kichraytiradi.")}
       </p>
       {manekinYoq && libos?.manekin && (
         <button type="button" className="ikkinchi" onClick={() => setManekinOyna(true)}>{t("Manekinda ko'rish va to'g'rilash")}</button>

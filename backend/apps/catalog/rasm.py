@@ -8,7 +8,7 @@ from statistics import median
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.db import transaction
-from PIL import Image, ImageOps, ImageStat, UnidentifiedImageError
+from PIL import Image, ImageChops, ImageOps, ImageStat, UnidentifiedImageError
 
 from .models import Aksessuar, Libos, Rasm
 from .services import KatalogXatosi
@@ -22,6 +22,10 @@ KENGAYTMA = {'JPEG': 'jpg', 'PNG': 'png', 'WEBP': 'webp'}  # asl nusxa kengaytma
 NISBAT = 2 / 3
 NISBAT_TOLERANTLIK = 0.12   # 2:3 dan shuncha farq qilsa «standart emas»
 MIN_PIKSEL = (400, 600)     # bundan kichik rasm sifatsiz hisoblanadi
+# Tik rasm 2:3 dan biroz farq qilsa (telefon/planshet kamerasi: 3:4 yoki 9:16), ortiqcha tomoni kesib 2:3 ga keltiriladi:
+# kamerada olingan rasm ham standartga tushadi (egasi, 2026-12-08). Uzun tomonning ko'pi bilan shuncha ulushi kesiladi —
+# 3:4 da en 11 %, 9:16 da bo'y 15.6 %; undan ko'p kesish (yotiq yoki juda ensiz rasm) libosni kesib qo'yardi.
+KESISH_MAKS = 0.16
 
 
 def ochish(fayl):
@@ -130,6 +134,47 @@ def _kadrlash(img, olcham):
     return kanvas
 
 
+def _mazmun_chegarasi(img):
+    """Rasmdagi libos (fondan farqli qism) chegarasi — kichraytirilgan nusxada, asl o'lchamga qaytarib. Fon bir xil
+    bo'lmasa (topib bo'lmasa) None."""
+    kichik = _sigdir(img, (240, 240))
+    fon = _bosh_joy_ranglari(kichik)
+    ranglar = list(fon.values())
+    asos = tuple(int(median(r[i] for r in ranglar)) for i in range(3))
+    farq = ImageChops.difference(kichik, Image.new('RGB', kichik.size, asos)).convert('L').point(lambda v: 255 if v > 40 else 0)
+    quti = farq.getbbox()
+    if not quti:
+        return None
+    kx, ky = img.width / kichik.width, img.height / kichik.height
+    return (quti[0] * kx, quti[1] * ky, quti[2] * kx, quti[3] * ky)
+
+
+def _oyna_boshi(uzunlik, oyna, a, b):
+    """[0, uzunlik] ichida `oyna` uzunlikdagi kesmaning boshi: mazmun [a, b] markazida, chegaradan chiqmaydi."""
+    return int(round(min(max((a + b) / 2 - oyna / 2, 0), uzunlik - oyna)))
+
+
+def ikki_uchga_kes(img):
+    """Tik rasm 2:3 ga yaqin bo'lsa, ortiqcha tomonini kesib aniq 2:3 qiladi; kesish joyi libos turgan joyga qarab
+    (libos o'rtada bo'lmasa ham kesilib qolmaydi). Yotiq, juda ensiz yoki allaqachon 2:3 rasm o'zgarmaydi."""
+    w, h = img.size
+    if w >= h:
+        return img
+    if w * 3 > h * 2:                       # 3:4 kabi — en ortiqcha
+        yangi_w = h * 2 // 3
+        if yangi_w == w or (w - yangi_w) / w > KESISH_MAKS:
+            return img
+        quti = _mazmun_chegarasi(img) or (0, 0, w, h)
+        x = _oyna_boshi(w, yangi_w, quti[0], quti[2])
+        return img.crop((x, 0, x + yangi_w, h))
+    yangi_h = w * 3 // 2                     # 9:16 kabi — bo'y ortiqcha
+    if yangi_h == h or (h - yangi_h) / h > KESISH_MAKS:
+        return img
+    quti = _mazmun_chegarasi(img) or (0, 0, w, h)
+    y = _oyna_boshi(h, yangi_h, quti[1], quti[3])
+    return img.crop((0, y, w, y + yangi_h))
+
+
 def bosh_joyi_bor(img):
     """Kadrlashda bo'sh chet qoladimi (rasm 2:3 kanvasni to'liq egallamaydimi) — katta yoki kichik nusxada."""
     return any(_sigdir(img, o).size != o for o in (KATTA, KICHIK))
@@ -154,9 +199,8 @@ def standartmi(img):
 
 def qayta_ishla(fayl):
     """(katta_bytes, kichik_bytes, standart) qaytaradi."""
-    img = ochish(fayl)
-    standart = standartmi(ImageOps.exif_transpose(img))
-    oq = _oq_fonda(img)
+    oq = ikki_uchga_kes(_oq_fonda(ochish(fayl)))   # _oq_fonda EXIF burilishni ham qo'llaydi
+    standart = standartmi(oq)
     return (_webp(_kadrlash(oq, KATTA), KATTA_MAKS),
             _webp(_kadrlash(oq, KICHIK), KICHIK_MAKS), standart)
 

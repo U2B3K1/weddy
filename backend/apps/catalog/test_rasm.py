@@ -371,6 +371,52 @@ class RasmQaytaIshlashTests(RasmBase):
         self.assertNotEqual(keyin[1][1], oldin[1][1])
 
 
+
+class RasmKameraKesishTests(RasmBase):
+    """Kamera rasmi (3:4 yoki 9:16 tik) ortiqcha tomoni kesilib aniq 2:3 bo'ladi va «standart» hisoblanadi
+    (egasi, 2026-12-08: «Kamerada olingan rasm standartga tushishi kerak»). Kesish libos turgan joyga qarab."""
+
+    def katta(self):
+        rasm = Rasm.objects.get()
+        return rasm, Image.open(rasm.katta.path).convert('RGB')
+
+    def test_3_4_kamera_rasmi_standart_va_bosh_chetsiz(self):
+        img = Image.new('RGB', (3000, 4000), (20, 20, 20))
+        img.paste((240, 240, 240), (1100, 500, 1900, 3800))     # libos o'rtada
+        self.assertEqual(self.yukla(self.malika, _jpeg(img)).status_code, 201)
+        rasm, k = self.katta()
+        self.assertTrue(rasm.standart)
+        self.assertEqual(k.size, KATTA)
+        self.assertGreater(min(k.getpixel((KATTA[0] // 2, KATTA[1] // 2))), 200)
+
+    def test_9_16_kamera_rasmi_standart(self):
+        self.assertEqual(self.yukla(self.malika, rasm_fayl((1125, 2000))).status_code, 201)
+        self.assertTrue(Rasm.objects.get().standart)
+
+    def test_chetdagi_libos_kesilib_qolmaydi(self):
+        """Libos o'ng chetga yaqin tursa, kesish chap tomondan — libos to'liq qoladi."""
+        img = Image.new('RGB', (3000, 4000), (20, 20, 20))
+        img.paste((240, 30, 30), (2600, 500, 2990, 3800))       # o'ng chetga deyarli tegib turgan libos
+        self.assertEqual(self.yukla(self.malika, _jpeg(img)).status_code, 201)
+        _, k = self.katta()
+        q, y_, b = k.getpixel((KATTA[0] - 10, KATTA[1] // 2))
+        self.assertGreater(q, 150)                               # o'ng chetda hamon libos (qizil)
+        self.assertLess(max(y_, b), 90)
+
+    def test_yotiq_rasm_kesilmaydi_standart_emas(self):
+        self.assertEqual(self.yukla(self.malika, rasm_fayl((2000, 1500))).status_code, 201)
+        self.assertFalse(Rasm.objects.get().standart)
+
+    def test_buyruq_eski_kamera_rasmini_kesib_standart_qiladi(self):
+        self.yukla(self.malika, rasm_fayl((1500, 2000)))
+        rasm = Rasm.objects.get()
+        Rasm.objects.filter(id=rasm.id).update(standart=False)   # eski usulda yuklangan: «2:3 emas»
+        out = io.StringIO()
+        call_command('rasmlarni_qayta_ishla', stdout=out)
+        self.assertIn('qayta yasaladi: 1', out.getvalue())
+        rasm.refresh_from_db()
+        self.assertTrue(rasm.standart)
+
 class RasmKengaytmaTests(RasmBase):
     """Asl nusxa kengaytmasi fayl nomidan emas, tekshirilgan formatdan olinadi (/media/ dan HTML bo'lib ochilmasin)."""
 
