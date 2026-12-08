@@ -4224,3 +4224,13 @@ html[lang='ru'] .ilova .xr-moddalar button { font-size: 12.5px; letter-spacing: 
 @media (min-width: 700px) and (max-height: 760px) {
   .ilova .kassa-statik .kassa-summa-panel .kassa-hisob { margin: 6px 0; }
 }
+/* (281) ma'lumot kam bo'lsa bloklar ekran oxirigacha cho'zilmaydi (egasi: «juda cho'zilib ketgan»):
+   mazmun balandligida turadi, faqat ekranga sig'may qolganda qisqaradi va ro'yxat ichida suriladi */
+@media (min-width: 700px) {
+  .ilova .kassa-statik > :is(.xr-tor, .pos-ish, .kassa-ikki) { flex: 0 1 auto; }
+  .ilova .kassa-statik .xr-ich { flex: 0 1 auto; }
+  .ilova .kassa-statik .kassa-maydon.kichik { height: auto; min-height: 76px; }
+}
+@media (min-width: 700px) and (max-height: 760px) {
+  .ilova .kassa-statik .kassa-maydon.kichik { min-height: 48px; height: 48px; }
+}
