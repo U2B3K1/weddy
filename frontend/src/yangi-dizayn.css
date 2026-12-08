@@ -108,6 +108,22 @@
     linear-gradient(rgba(80, 50, 20, .10), rgba(80, 50, 20, .10));
 }
 
+/* Ilova ichida tik ekran (planshet tik, telefon): yotiq zal surati va aksi faqat ekranning tepa yarmini to'ldirib, pasti bo'sh
+   to'q rang qolardi (egasi, 2026-12-08, Kassa → To'lov qabul: «fon rasmini yarmi yo'q»). Fon ekranga qotirilgan (sahifa uning
+   ustidan suriladi), shuning uchun kirish ekranidagidek surat butun ekranni qoplaydi, aksi kerak emas; pastga tomon sal qorayadi */
+@media (orientation: portrait) {
+  .platforma-fon.nurli:not(.toliq) img {
+    inset: 0; width: 100%; height: 100%; min-height: 0; aspect-ratio: auto; object-fit: cover; object-position: 50% 30%;
+    -webkit-mask-image: none; mask-image: none;
+  }
+  .platforma-fon.nurli:not(.toliq) .pf-nur { display: none; }
+  .platforma-fon.nurli:not(.toliq) .pf-siyoh {
+    inset: 0; height: auto; -webkit-mask-image: none; mask-image: none;
+    background: linear-gradient(180deg, rgba(14, 10, 7, .05) 0, rgba(14, 10, 7, .18) 45%, rgba(14, 10, 7, .45) 80%, rgba(14, 10, 7, .6) 100%),
+      linear-gradient(rgba(80, 50, 20, .10), rgba(80, 50, 20, .10));
+  }
+}
+
 /* ---------- Shisha bloklar ---------- */
 .ilova :is(.blok, .guruh, .dash-kpi-karta, .sozlama-saqlash, .dashbord-bosh, .trend) {
   border: 1px solid var(--k-chet); border-top-color: var(--k-chet-tepa); border-radius: 16px;
