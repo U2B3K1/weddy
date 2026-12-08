@@ -12,6 +12,9 @@ const MATN = {
   ru: { tayyorlanmoqda: 'Загрузка', tayyor: 'Готово', xush: 'Добро пожаловать', ochish: 'Открыть приложение' },
 }
 const ENG_KAM_MS = 1400
+// Bulutlar saytdagi «Xush kelibsiz» ekranidagidek (Reklama.jsx → Yuklanish, REVEAL) shu soniyada qotadi — oxirigacha
+// tarqalib ketmaydi va qayta boshlanmaydi (egasi, 2026-12-08)
+const QOTISH_S = 8.5
 
 export default function DasturEkrani({ tayyor, onOch }) {
   const M = MATN[ilovaTili()] || MATN.uz
@@ -19,6 +22,7 @@ export default function DasturEkrani({ tayyor, onOch }) {
   const [ketmoqda, setKetmoqda] = useState(false)
   const tayyorRef = useRef(tayyor)
   useEffect(() => { tayyorRef.current = tayyor }, [tayyor])
+  const video = useRef(null)
   const logo = salonLogosi()
   const b = brend()
 
@@ -37,6 +41,14 @@ export default function DasturEkrani({ tayyor, onOch }) {
     return () => cancelAnimationFrame(kadr)
   }, [])
 
+  useEffect(() => {
+    const v = video.current
+    if (!v) return undefined
+    const tekshir = () => { if (v.currentTime >= QOTISH_S) { v.pause(); v.currentTime = QOTISH_S; v.removeEventListener('timeupdate', tekshir) } }
+    v.addEventListener('timeupdate', tekshir)
+    return () => v.removeEventListener('timeupdate', tekshir)
+  }, [])
+
   const och = () => {
     if (ketmoqda) return
     setKetmoqda(true)
@@ -45,7 +57,7 @@ export default function DasturEkrani({ tayyor, onOch }) {
   return (
     <div className="rk dastur-ekrani">
       <div className={`rk-yuklanish ${ketmoqda ? 'rk-ketmoqda' : ''}`}>
-        <video className="rk-yuklanish-video" src="/yakun/osmon.mp4" poster="/yakun/osmon.jpg" muted autoPlay loop playsInline preload="auto" aria-hidden="true" />
+        <video ref={video} className="rk-yuklanish-video" src="/yakun/osmon.mp4" poster="/yakun/osmon.jpg" muted autoPlay playsInline preload="auto" aria-hidden="true" />
         <div className="rk-yuklanish-ichki">
           {logo
             ? <img className="dastur-ekrani-logo" src={logo} alt={b?.nomi || ''} draggable="false" />
