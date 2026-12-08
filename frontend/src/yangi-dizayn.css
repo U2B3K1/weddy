@@ -2305,8 +2305,23 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .xodim-kartalar > .xodim-karta { max-width: calc(var(--doira) + 16px); }
 .xodimlar > .kirish-chiqish { width: auto; }
 @media (prefers-reduced-motion: reduce) { .xodim-karta .xodim-harf { transition: none; } .xodim-karta:hover .xodim-harf { transform: none; } }
+/* Mutanosiblik (egasi, 2026-12-08: «oradagi masofa proporsiyalarini qayta ko'r»): o'lcham va oraliqlar doiraga (D) bog'langan —
+   sarlavha ≈ 0,18–0,2 D, logo→sarlavha ≈ 0,24 D, sarlavha→doira va doiralar orasi ≈ 0,28 D, ro'yxat→«Hisobdan chiqish» ≈ 0,34 D.
+   Telefonda D = 112 (20 · 28 · 32 · 28 · 40). Planshet va kompyuterda 1–2 profil bo'lsa D = 144 — avval guruh (D 120, sarlavha 22)
+   714×1143 planshet ekranining uchdan biriga ham yetmay, mayda ko'rinardi */
+@media (min-width: 700px) {
+  .kirish .kirish-panel:has(> .xodimlar:not(.qurilma-kutish)) { gap: 34px; }
+  .kirish .kirish-panel:has(> .xodimlar:not(.qurilma-kutish)) .kirish-logo svg { width: 48px; height: 48px; }
+  .kirish .kirish-panel:has(> .xodimlar:not(.qurilma-kutish)) .kirish-logo span { font-size: 28px; }
+  .kirish .xodimlar:not(.qurilma-kutish) { gap: 30px; }
+  .kirish .xodimlar:not(.qurilma-kutish) > .kirish-sarlavha { font-size: 28px; }
+  .xodimlar:not(.qurilma-kutish) > .kirish-chiqish { margin-top: 8px; font-size: 17px; }
+  .xodim-kartalar .xodim-karta-ism { margin-top: 14px; font-size: 18px; }
+  .xodim-kartalar .xodim-karta-rol { font-size: 14px; }
+}
 @media (min-width: 700px) {
   .xodim-kartalar { --oraliq: 16px; --doira: 120px; }
+  .xodim-kartalar[data-guruh="a"] { --oraliq: 24px; --doira: 144px; }
   .xodim-kartalar[data-guruh="b"], .xodim-kartalar[data-guruh="d"] { --ust: 4; --doira: 112px; }
   .xodim-kartalar[data-guruh="c"] { --ust: 3; --doira: 120px; }
   .xodim-kartalar[data-guruh="e"] { --ust: 5; --doira: 104px; }
