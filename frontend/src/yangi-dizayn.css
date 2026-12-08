@@ -1975,7 +1975,8 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .ilova .doimiy-q .soz-tahrir { margin: 10px 0 0; }
 .ilova .xarajat-doimiy-qosh { align-self: flex-start; margin-top: 12px; border-radius: 999px; }
 .ilova .xarajat-panel .soz-tahrir { margin-top: 10px; }
-@media (max-width: 1180px) { .ilova .xarajat-ikki { grid-template-columns: minmax(0, 1fr); } }
+/* 1400 px dan tor ekranda (1280 kompyuter ham) jadval o'ng ustunga sig'maydi — «Tuzatish» chetdan chiqardi; ustunlar ustma-ust */
+@media (max-width: 1399px) { .ilova .xarajat-ikki { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
   .ilova .blok.xarajat-panel { padding: 16px; }
   .ilova .r2-xarajat-jadval th:nth-child(3), .ilova .r2-xarajat-jadval td:nth-child(3) { display: none; }
@@ -3990,3 +3991,48 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .ilova .smena-holat-matn > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ilova .smena-holat-matn small { color: rgba(214, 245, 226, .78); font: 600 13px/1.3 var(--sans); }
 .ilova .smena-holat-matn small.uzoq { color: var(--h-vaqt); }
+
+/* Yangi zakaz → Sana, tik planshet (700–899): kalendar 277 px ustunga qisilib, kun katagi 25 px qolardi — «4 bo'sh» uch qatorga
+   sinardi (egasi, planshet rasmi, 2026-12-08). Kalendar turgan qadamda chap ustun kengroq, ichki chekkalar ixcham, kun katagi
+   ~36 px; «N bo'sh» bitta qatorda. Qadam izohi ikki qatorgacha o'raladi; «Olib ketish / Qaytarish» katta harfsiz */
+@media (min-width: 700px) and (max-width: 899px) {
+  .zakaz-joy:has(.kuz) { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; }
+  .ilova .zakaz-joy .blok:has(> .kuz) { padding: 10px; }
+  .ilova .zakaz-joy .kuz-ichi { padding: 14px 8px 12px; }
+  .ilova .zakaz-joy .kuz-jadval { border-spacing: 3px; }
+  .ilova .yz-qadamlar { padding: 12px 14px; }
+  .ilova .zakaz-joy:has(.kuz) > .varaq { padding-inline: 14px; }
+  .ilova .zakaz-joy:has(.kuz) > .varaq button { max-width: 100%; white-space: normal; line-height: 1.25; padding-block: 10px; }
+  .ilova .yz-qadamlar .ip-matn small { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+}
+.kuz-kun .kuz-bosh-son { white-space: nowrap; }
+/* telefon: kalendar katagi ~40 px — «29 bo'sh» sig'ishi va o'ng ustun kesilmasligi uchun oraliq va chetlar kichrayadi */
+@media (max-width: 699px) {
+  .ilova .blok:has(> .kuz) { padding: 8px; }
+  .ilova .kuz-ichi { padding: 12px 4px 10px; }
+  .ilova .kuz-jadval { border-spacing: 2px; width: 100%; table-layout: fixed; }
+  .ilova .kuz .kuz-kun { font-size: 14px; }
+}
+/* tor kalendar (telefon va tik planshet): «29 bo'sh» katakka sig'adi */
+@media (max-width: 899px) { .kuz-kun .kuz-bosh-son { font-size: 9px; letter-spacing: -.02em; } }
+.ilova .kuz .kuz-karta-nomi { font: 600 13px/1.2 var(--sans); letter-spacing: 0; text-transform: none; color: var(--matn-2); }
+
+/* (279) ekran moslashuvi skaneri topganlari — asosan ruscha uzun yozuvlar */
+/* Yangi zakaz qadamlari: qadam nomi sig'masa ikkinchi qatorga o'raladi (avval «Клиент и подтверждение» kesilardi) */
+.ilova .yz-qadamlar .zakaz-ip li > :is(span, button) { white-space: normal; text-align: left; }
+.ilova .yz-qadamlar .ip-matn b { line-height: 1.2; white-space: normal; }
+/* To'lov usullari: tor POS ustunida uchta tugma sig'adi («Перевод» chetdan chiqardi) */
+.ilova .pos-usullar button { min-width: 0; gap: 6px; padding-inline: 6px; white-space: nowrap; }
+.ilova .pos-usullar .tugma-ikon { width: 18px; height: 18px; flex: none; }
+/* Xarajat moddalari: uzun nom («Коммунальные») plitkaga sig'adi */
+.ilova .xr-moddalar button { padding-inline: 4px; }
+.ilova .xr-moddalar button > span:not(.xr-belgi) { max-width: 100%; hyphens: auto; }
+html[lang='ru'] .ilova .xr-moddalar button { font-size: 12.5px; letter-spacing: -.01em; }
+@media (max-width: 699px) {
+  /* Liboslar asboblar qatori: «Kategoriyalar» tugmasi siqilmaydi, tanlovlar qolgan joyni bo'lishadi */
+  .ilova .libos-sahifa .jadval-asboblar > button.ikkinchi { flex: none; padding-inline: 12px; }
+}
+@media (max-width: 420px) {
+  /* Kassa → smena hisoboti: «56 480 000 so'm» kartaga sig'adi */
+  .ilova .dash-kpi.smena-kpi .dash-kpi-karta .kpi-matn b { font-size: 15.5px !important; }  /* 2815 dagi 18px !important ni toraytiradi */
+}
