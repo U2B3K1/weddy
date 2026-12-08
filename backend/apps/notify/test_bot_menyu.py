@@ -76,9 +76,26 @@ class YangiZakazTests(Base):
         for qism in ('Yangi zakaz', f'Zakaz #{z.raqam}', 'Dilnoza', '+998901234567', 'Libos A12 (A12)',
                      f'{self.dan:%d.%m.%Y}', "Jami 2 000 000 so'm", 'Sotuvchi: Malika'):
             self.assertIn(qism, m)
-        services.kutayotganlarni_yubor()  # navbatdan — zakaz saqlash Telegramni kutmaydi
+        services.kutayotganlarni_yubor()  # avans olinguncha kutadi — chatga «Vaqtinchalik bron · 0 so'm» ketmaydi
+        self.assertEqual(self.yuborilgan, [])
+        smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=0)
+        with self.captureOnCommitCallbacks(execute=True):
+            tolov_qabul(salon=self.salon, xodim=self.malika, tur=Tolov.Tur.AVANS, summa=500_000, zakaz=z)
+        services.kutayotganlarni_yubor()  # avans olindi — darhol, yangi holat bilan
         self.assertEqual({c for c, *_ in self.yuborilgan}, {RAHBAR_CHAT, SOTUVCHI_CHAT})
         self.assertTrue(all(kw.get('jim') for *_, kw in self.yuborilgan))
+        for _, m, _, _ in self.yuborilgan:
+            self.assertIn(f'Zakaz #{z.raqam} · Bron', m)
+            self.assertIn("to'langan 500 000 so'm · qoldiq 1 500 000 so'm", m)
+            self.assertNotIn('Vaqtinchalik', m)
+
+    def test_avans_olinmasa_10_daqiqadan_keyin_vaqtinchalik_bron_bolib_ketadi(self):
+        z = self.zakaz()
+        keyin = timezone.now() + services.YANGI_ZAKAZ_KUTISH + timedelta(seconds=1)
+        with mock.patch.object(services.timezone, 'now', return_value=keyin):
+            services.kutayotganlarni_yubor()
+        self.assertEqual({c for c, *_ in self.yuborilgan}, {RAHBAR_CHAT, SOTUVCHI_CHAT})
+        self.assertTrue(all(f'Zakaz #{z.raqam} · Vaqtinchalik bron' in m for _, m, _, _ in self.yuborilgan))
 
     def test_rahbarning_ozi_olsa_bitta_xabar_va_xato_zakazni_buzmaydi(self):
         with self.captureOnCommitCallbacks(execute=True):
@@ -940,7 +957,8 @@ class XabarSozlamaTests(Base):
         with mock.patch.object(services.timezone, 'localtime', return_value=tun):
             z = self.zakaz()
         x = Xabar.objects.get(tur='yangi_zakaz', xodim=self.malika)
-        self.assertIsNone(x.keyin)
+        self.assertLessEqual(x.keyin, timezone.now() + services.YANGI_ZAKAZ_KUTISH)  # tinch vaqtni emas, avansni kutadi
+        services.yangi_zakaz_tayyor(z)
         self.yuborilgan.clear()
         services.kutayotganlarni_yubor()
         matn = next(m for c, m, _, kw in self.yuborilgan if c == SOTUVCHI_CHAT)
@@ -1275,8 +1293,8 @@ class QotishTests(Base):
         self.assertTrue(self.rahbar.bot_sozlama['maxfiy'])
 
     def test_navbat_vaqt_chegarasida_toxtaydi(self):
-        self.zakaz()
-        self.zakaz(dan=self.dan + timedelta(days=5), telefon='+998907777777')
+        for z in (self.zakaz(), self.zakaz(dan=self.dan + timedelta(days=5), telefon='+998907777777')):
+            services.yangi_zakaz_tayyor(z)  # avans kutmasdan — navbat namunasi sifatida
         self.assertEqual(Xabar.objects.filter(holat=Xabar.Holat.KUTILMOQDA).count(), 4)
         self.assertEqual(services.kutayotganlarni_yubor(muddat=1e-9), 1)  # bittasidan keyin to'xtadi
         self.assertEqual(services.kutayotganlarni_yubor(), 3)

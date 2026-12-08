@@ -34,6 +34,10 @@ KIRISH_KODI_URINISH = 5
 ARXIV_TURLAR = {'yangi_zakaz', 'zakaz_ozgardi'}
 ARXIV_KUN = 7  # yuborilmay qolgan arxiv xabari shuncha kun navbatda kutadi (eslatmalar — 1 kun)
 JIM_TURLAR = ARXIV_TURLAR
+# «Yangi zakaz» xabari avans olinguncha shuncha kutadi (egasi, 2026-12-08: avans olingan zakaz chatga «Vaqtinchalik
+# bron · to'langan 0» bo'lib kelgan — xabar zakaz saqlangan zahoti, kassadagi avansdan oldin yozilardi). Avans olinishi
+# bilan darhol ketadi (`yangi_zakaz_tayyor`); olinmasa — shu vaqtdan keyin. Matn yuborish paytida qayta yasaladi.
+YANGI_ZAKAZ_KUTISH = timedelta(minutes=10)
 
 # Xodim botda o'zi yoqib-o'chira oladigan xabar guruhlari: kalit → (nom, xabar turlari, shu guruhni oladigan rollar).
 # Ro'yxatda yo'q turlar — qaror yoki pul bilan bog'liq (chegirma, xarajat, o'tkazma, qurilma, kassa topshirish,
@@ -122,6 +126,8 @@ def _yubor(xabar_id):
                  .filter(id=xabar_id, holat=Xabar.Holat.KUTILMOQDA).first())
         if not xabar or (xabar.keyin and xabar.keyin > timezone.now()):
             return None
+        if xabar.tur == 'yangi_zakaz':
+            _yangi_zakaz_matnini_yangila(xabar)
         matn, tugmalar = xabar.matn, xabar.tugmalar
         if bot_soz(xabar.xodim)['maxfiy'] and xabar.tur not in ARXIV_TURLAR:  # chatda mazmun ko'rinmaydi — xodim tugmani bosgandagina ochiladi
             t = til.xodim_tili(xabar.xodim)
@@ -139,8 +145,23 @@ def _yubor(xabar_id):
         except Exception:  # noqa: BLE001 — xabarnoma asosiy amalni hech qachon yiqitmasligi kerak
             log.exception('Telegram xabarini yuborishda kutilmagan xato')
             xabar.holat, xabar.xato_matni = Xabar.Holat.XATO, 'kutilmagan xato'
-        xabar.save(update_fields=['holat', 'yuborilgan', 'xato_matni'])
+        xabar.save(update_fields=['holat', 'yuborilgan', 'xato_matni', 'matn'])
         return True
+
+
+def _yangi_zakaz_matnini_yangila(xabar):
+    """«Yangi zakaz» matni yuborish paytidagi holatdan: avans, holat (bron), bekor — chatdagi arxiv to'g'ri bo'lsin."""
+    from apps.orders.models import Zakaz
+
+    from .bot_menyu import zakaz_matni
+    try:
+        zakaz_id = int(xabar.kalit.split(':', 1)[1])
+        z = Zakaz.objects.select_related('mijoz', 'sotuvchi', 'filial', 'salon').filter(
+            id=zakaz_id, salon_id=xabar.salon_id).first()
+        if z:
+            xabar.matn = til.matn(zakaz_matni(z, 'Yangi zakaz\n'), til.xodim_tili(xabar.xodim))
+    except Exception:  # noqa: BLE001 — eski matn bilan bo'lsa ham ketsin
+        log.exception("Yangi zakaz matnini yangilab bo'lmadi")
 
 
 def xabar_yoz(xodim, tur, matn, tugmalar=None, kalit='', darhol=True):
@@ -226,7 +247,9 @@ def _jamla(navbat, hozir):
     with transaction.atomic():
         # Bir vaqtda ikki jarayon (bot va cron) jamlasa, ikki xil jamlanma chiqardi — qatorlar qulflanadi,
         # band qatorlar shu safar o'tkazib yuboriladi
-        kutganlar = (navbat.filter(keyin__isnull=False).exclude(tur='jamlanma').select_related('xodim')
+        # zakaz arxivi jamlanmaga qo'shilmaydi: u tinch vaqtni emas, avansni kutadi va alohida xabar bo'lib qoladi
+        kutganlar = (navbat.filter(keyin__isnull=False).exclude(tur='jamlanma').exclude(tur__in=ARXIV_TURLAR)
+                     .select_related('xodim')
                      .select_for_update(skip_locked=True, of=('self',)).order_by('id'))
         guruhlar = {}
         for x in kutganlar:
@@ -382,11 +405,24 @@ def yangi_zakaz_xabari(zakaz):
     try:
         from .bot_menyu import zakaz_matni
         matn = zakaz_matni(zakaz, 'Yangi zakaz\n')
-        return [xabar_yoz(x, 'yangi_zakaz', matn, kalit=f'yangi_zakaz:{zakaz.id}', darhol=False)
-                for x in arxiv_oluvchilar(zakaz)]
+        xabarlar = [xabar_yoz(x, 'yangi_zakaz', matn, kalit=f'yangi_zakaz:{zakaz.id}', darhol=False)
+                    for x in arxiv_oluvchilar(zakaz)]
+        if zakaz.holat == zakaz.Holat.VAQTINCHALIK:  # avans kassada keyin olinadi — xabar uni kutadi
+            Xabar.objects.filter(id__in=[x.id for x in xabarlar if x], holat=Xabar.Holat.KUTILMOQDA).update(
+                keyin=timezone.now() + YANGI_ZAKAZ_KUTISH)
+        return xabarlar
     except Exception:  # noqa: BLE001 — xabar zakazni hech qachon buzmasin
         log.exception('Yangi zakaz xabarini yozib bo\'lmadi')
         return []
+
+
+def yangi_zakaz_tayyor(zakaz):
+    """Zakazga avans olindi — kutib turgan «Yangi zakaz» xabari darhol ketadi (matni yuborishda yangilanadi)."""
+    try:
+        Xabar.objects.filter(kalit=f'yangi_zakaz:{zakaz.id}', tur='yangi_zakaz',
+                             holat=Xabar.Holat.KUTILMOQDA).update(keyin=None)
+    except Exception:  # noqa: BLE001
+        log.exception("Yangi zakaz xabarini yuborishga chiqarib bo'lmadi")
 
 
 def zakaz_ozgarishi_xabari(zakaz, matn):

@@ -203,6 +203,8 @@ def tolov_qabul(*, salon, xodim, tur, summa, usul=Tolov.Usul.NAQD, zakaz=None, i
         zakaz.holat = Zakaz.Holat.BRON
         Bron.objects.filter(zakaz=zakaz).update(turi=Bron.Turi.MUSTAHKAM, muddati=None)
         AksessuarBron.objects.filter(zakaz=zakaz).update(turi=Bron.Turi.MUSTAHKAM, muddati=None)
+        from apps.notify.services import yangi_zakaz_tayyor
+        transaction.on_commit(lambda z=zakaz: yangi_zakaz_tayyor(z))  # chatga «Bron · to'langan …» bo'lib ketadi
     if tur in (Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ) and tolangan_summa(zakaz) == zakaz.jami:
         if zakaz.tolangan_sana:  # daromad yopilgan oyda tan olingan, narx keyin oshgan — farq bugun tan olinadi
             zakaz.tushum_farqlari.filter(sana=None).update(sana=timezone.localdate())
