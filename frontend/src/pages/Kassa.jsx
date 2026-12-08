@@ -11,7 +11,7 @@ import SmenaTugma from '../components/SmenaTugma'
 import AmalToast from '../components/AmalToast'
 import {
   inkassatsiyaQil, kassaZaloglar, smenaChiqish, smenaHolati, smenaOchishIzoh, smenaQoshilish, smenaTuzat, smenaYopish, smenalarRoyxat, som, sozlamalar,
-  otkazmaTasdiq, tolovQabul, topshiriqQabul, xarajatModdalari, xarajatYarat, tolovKutayotganlar, xatoMatni, zalogBelgila,
+  otkazmaTasdiq, tolovQabul, topshiriqQabul, xarajatModdalari, xarajatYarat, xarajatlar, tolovKutayotganlar, xatoMatni, zalogBelgila,
   guruhla, sanaMatni,
 } from '../api'
 import SummaInput from '../components/SummaInput'
@@ -36,7 +36,7 @@ function useBand() {
   return [band, ishla]
 }
 
-const KASSA_MODDALARI = ['tozalash', 'tamir', 'transport', 'kommunal', 'reklama', 'boshqa']
+const KASSA_MODDALARI = ['tozalash', 'tamir', 'kommunal', 'reklama', 'transport', 'boshqa']  // maket tartibi (egasi, 2026-12-08)
 // Click/Payme hozircha ishlatilmaydi (2026-11-01) — kerak bo'lsa ro'yxatga qaytariladi, server ularni qabul qiladi
 const USULLAR = [['naqd', t('Naqd')], ['karta', t('Terminal')], ['otkazma', t("O'tkazma")]]
 const USUL_NOMI = { ...Object.fromEntries(USULLAR), click: 'Click', payme: 'Payme' }
@@ -77,7 +77,7 @@ const SMENA_KERAK = ['tolov', 'xarajat', 'inkassatsiya', 'zalog', 'hisobot']
 // ostida ichki bo'limlar (App'dagi segment): yangi zakaz, to'lov qabul qilish, xarajat, inkassatsiya, garovlar,
 // smena hisoboti, tarix. Summalar raqamli klaviaturadan kiritiladi — planshetda barmoq bilan qulay.
 // `onZakaz(id, amal)` (ixtiyoriy, App) — to'lovdan keyin zakaz kartasini ochish; amal 'berish' — berish formasiga
-export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZakaz, tolovZakaz, onZakaz }) {
+export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZakaz, tolovZakaz, onZakaz, onSahifa }) {
   const [s, setS] = useState(null)
   const [xabar, setXabar] = useState({ turi: '', matn: '' })
   const [oyna, setOyna] = useState(null) // 'ochish' | 'chiqish' | 'yopish'
@@ -219,7 +219,9 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
           {bolim === 'yangi' && yangiZakaz}
           {bolim === 'tolov' && <TolovPOS key={tolovZakaz?.n} boshZakaz={tolovZakaz?.id} onTolandi={yukla} onSmenaOchish={() => ochOyna('ochish')} onZakaz={onZakaz} />}
           {bolim === 'xarajat' && (
-            <XarajatPOS s={s} rahbar={rahbar} onYuborish={(b) => bajar(() => xarajatYarat({ ...b, kassadan: true }), rahbar ? t('Xarajat kassadan yozildi.') : t("Xarajat kassadan yozildi (rahbar tasdig'ini kutadi)."))} />
+            <XarajatPOS s={s} rahbar={rahbar} onBarchasi={rahbar && onSahifa ? () => onSahifa('hisobotlar:xarajat') : null}
+              onYuborish={(b) => bajar(() => xarajatYarat(b), !b.kassadan ? t("Xarajat yozildi — kassadagi naqdga ta'sir qilmaydi.")
+                : rahbar ? t('Xarajat kassadan yozildi.') : t("Xarajat kassadan yozildi (rahbar tasdig'ini kutadi)."))} />
           )}
           {bolim === 'inkassatsiya' && (
             <InkassatsiyaPOS s={s} rahbarlar={s.rahbarlar} hamkasblar={s.hamkasblar || []} smenada={(s.xodimlar || []).map((x) => x.id)}
@@ -294,7 +296,18 @@ function SmenaPaneli({ s, rahbar, ixcham, amalsiz, ochishTugmasi, onOch, onQoshi
   return (
     <div className={`smena-panel${ixcham ? ' ixcham' : ''}`}>
       {/* Maket (KassaShisha): «Smena ochiq · Malika │ Naqd … Terminal … O'tkazma … │ amal» */}
-      <span className="smena-holat ochiq"><i aria-hidden="true" />{t('Smena ochiq')} · {s.ishtirokchilar.join(', ')}{s.filial ? ` · ${s.filial}` : ''}</span>
+      {/* ikkinchi qatorda — smena qachondan va qancha vaqtdan beri ochiq (egasi, 2026-12-08: «anglashmovchilik bo'lmasin»);
+          kechadan beri ochiq bo'lsa — sariq */}
+      <span className="smena-holat ochiq"><i aria-hidden="true" />
+        <span className="smena-holat-matn">
+          <span>{t('Smena ochiq')} · {s.ishtirokchilar.join(', ')}{s.filial ? ` · ${s.filial}` : ''}</span>
+          {s.ochilgan && (
+            <small className={kunYozuvi(s.ochilgan) !== t('Bugun') ? 'uzoq' : undefined}>
+              {t('{v} dan · {d} ochiq', { v: kunliSoat(s.ochilgan), d: davomiylik(s.ochilgan) })}
+            </small>
+          )}
+        </span>
+      </span>
       {s.yuborilgan?.length > 0 && <span className="smena-kim">
         {s.yuborilgan.map((tp) => <small key={tp.id} className="malumot">{t('{kim} hali tasdiqlamadi: {s}', { kim: tp.kimga, s: som(tp.summa) })}</small>)}</span>}
       <span className="smena-ajratgich" aria-hidden="true" />
@@ -857,7 +870,7 @@ function Hisobot({ h, ochilgan }) {
   return (
     <section className="blok kassa-panel kassa-daftar" aria-label={t('Naqd pul hisobi')}>
       <div className="kassa-panel-bosh"><h3><NavIkona nom="hujjat" className="tugma-ikon" />{t('Naqd pul hisobi')}</h3>
-        {ochilgan && <span className="malumot">{t('smena {v} dan', { v: soatMatni(ochilgan) })}</span>}</div>
+        {ochilgan && <span className="malumot">{t('smena {v} dan', { v: kunliSoat(ochilgan) })}</span>}</div>
       {qatorlar.map(([n, v, b]) => (
         <div key={n} className="kassa-satr"><span>{n}</span>
           <span className={v && b === '+' ? 'kassa-kirim' : v && b === '−' ? 'kassa-chiqim' : undefined}>{v && b ? `${b}${guruhla(v)}` : guruhla(v)}</span></div>
@@ -872,6 +885,23 @@ function Hisobot({ h, ochilgan }) {
 }
 
 // Kanvas «Pul harakatlari»: smenadagi har bir to'lov — vaqt, tavsif (kim, holat), usul, summa (+ kirim / − chiqim)
+// Smena bir necha kun ochiq qolishi mumkin: soat ostida kuni (egasi, 2026-12-08: «sana yetishmayapti» — kechagi 17:08 bugungi
+// 10:05 dan keyin turgani tushunarsiz edi)
+const kunYozuvi = (v) => {
+  if (!v) return ''
+  const kun = new Date(v).toLocaleDateString('sv-SE')
+  return kun === kunIso(0) ? t('Bugun') : kun === kunIso(-1) ? t('Kecha') : sanaMatni(kun)
+}
+// smena qancha vaqtdan beri ochiq: «45 daq», «9 soat 10 daq», «31 kun 9 soat»
+const davomiylik = (v) => {
+  const daq = Math.max(0, Math.floor((Date.now() - new Date(v).getTime()) / 60000))
+  const kun = Math.floor(daq / 1440), soat = Math.floor((daq % 1440) / 60), qolgan = daq % 60
+  if (kun) return soat ? t('{k} kun {s} soat', { k: kun, s: soat }) : t('{k} kun', { k: kun })
+  if (soat) return qolgan ? t('{s} soat {d} daq', { s: soat, d: qolgan }) : t('{s} soat', { s: soat })
+  return t('{d} daq', { d: qolgan })
+}
+// bugungi bo'lsa faqat soat, aks holda «Kecha 17:08» / «05.12.2026 17:08»
+const kunliSoat = (v) => (kunYozuvi(v) === t('Bugun') ? soatMatni(v) : `${kunYozuvi(v)} ${soatMatni(v)}`)
 function PulHarakatlari({ royxat }) {
   return (
     <section className="blok kassa-panel" aria-label={t('Pul harakatlari')}>
@@ -884,7 +914,7 @@ function PulHarakatlari({ royxat }) {
               <tbody>
                 {qism.map((x) => (
                   <tr key={x.id}>
-                    <td><b>{soatMatni(x.vaqt)}</b></td>
+                    <td><span className="kassa-ikki-qator"><b>{soatMatni(x.vaqt)}</b><small>{kunYozuvi(x.vaqt)}</small></span></td>
                     <td><span className="kassa-ikki-qator"><span>{harakatTavsifi(x.tavsif)}</span><small>{x.xodim}{x.holat ? ` · ${serverNomi(x.holat)}` : ''}</small></span></td>
                     <td><span className="kassa-tur">{serverNomi(x.usul_nomi)}</span></td>
                     <td className={`ong ${x.usul === 'naqd' ? (x.summa < 0 ? 'kassa-chiqim' : 'kassa-kirim') : ''}`}><b>{x.summa > 0 ? '+' : '−'}{guruhla(Math.abs(x.summa))}</b></td>
@@ -927,78 +957,173 @@ function HisobSatrlari({ qatorlar }) {
   )
 }
 
-// Xarajat (kanvas): chapda modda plitkalari (belgi bilan) va izoh; o'ngda summa, klaviatura, «kassada naqd → yozilgandan keyin»;
-// ostida bugungi xarajatlar. Summa kassadagi naqddan oshsa — yozib bo'lmaydi.
-function XarajatPOS({ s, rahbar, onYuborish }) {
+// Xarajat (egasining maketi, 2026-12-08): «Xarajat kiritish» — 1) modda plitkalari (asosiy oltitasi, qolgani «Barchasi»da),
+// 2) summa va klaviatura, 3) izoh; keng ekranda (≥1024) 1 va 3 chapda, 2 o'ngda; yonida «Bugungi xarajatlar» (kecha bilan
+// taqqoslash, 7 kunlik chiziq) va «So'nggi xarajatlar». Sotuvchi xarajati doim kassadan; rahbar «Kartadan to'landi»ni ham
+// tanlay oladi (kassadagi naqdga tegmaydi). Kassadan chiqadigan summa kassadagi naqddan oshsa — yozib bo'lmaydi.
+const TANGA = 'M12 7c4.4 0 8-1.3 8-3s-3.6-3-8-3-8 1.3-8 3 3.6 3 8 3ZM4 4v4c0 1.7 3.6 3 8 3s8-1.3 8-3V4M4 8v4c0 1.7 3.6 3 8 3s8-1.3 8-3V8M4 12v4c0 1.7 3.6 3 8 3s8-1.3 8-3v-4'
+const QALAM = 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4ZM13.5 6.5l4 4'
+const OCHIR = 'M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1ZM17 9l-6 6M11 9l6 6'
+const BELGI = 'M5 12.5l4.5 4.5L19 7.5'
+const PASTGA = 'm6 9 6 6 6-6'
+const Chiz = ({ d, className = 'tugma-ikon' }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+)
+const kunIso = (siljish) => { const d = new Date(); d.setDate(d.getDate() + siljish); return d.toLocaleDateString('sv-SE') }
+// doimiy xarajat qoralamasi (rahbar hali tasdiqlamagan oylik ijara va h.k.) — haqiqiy chiqim emas; rad etilgani ham
+const haqiqiy = (x) => x.holat !== 'rad' && !(x.doimiy && x.holat === 'kutilmoqda')
+
+function XarajatPOS({ s, rahbar, onYuborish, onBarchasi }) {
   // modda oldindan tanlanmaydi: «Transport» tanlangan holda ochilardi va xodim tanlamay yozsa noto'g'ri moddaga tushardi
   const [modda, setModda] = useState('')
   const [moddalar, setModdalar] = useState([])
+  const [hammasi, setHammasi] = useState(false)
   useEffect(() => {
-    xarajatModdalari().then((m) => setModdalar(m.filter((x) => !x.standart || KASSA_MODDALARI.includes(x.kod)))).catch(() => {})
-  }, [])
+    // sotuvchiga ijara, oylik va bank kabi rahbar moddalari ko'rinmaydi; salonning o'z moddalari hammaga
+    xarajatModdalari().then((m) => setModdalar(m.filter((x) => rahbar || !x.standart || KASSA_MODDALARI.includes(x.kod)))).catch(() => {})
+  }, [rahbar])
+  const asosiy = KASSA_MODDALARI.map((k) => moddalar.find((m) => m.kod === k)).filter(Boolean)
+  const qolgan = moddalar.filter((m) => !KASSA_MODDALARI.includes(m.kod))
+  const korinadi = hammasi || qolgan.some((m) => m.kod === modda) ? [...asosiy, ...qolgan] : asosiy
+  const [royxat, setRoyxat] = useState(null)
+  const yukla = useCallback(() => xarajatlar().then(setRoyxat).catch(() => setRoyxat([])), [])
+  useEffect(() => { yukla() }, [yukla])
   const [summa, setSumma] = useState('')
   const [izoh, setIzoh] = useState('')
+  const [kassadan, setKassadan] = useState(true)
   const naqd = s.mening_hisobim ?? s.hisobot.hisobdagi_qoldiq
   const n = Number(summa) || 0
-  const kop = n > naqd
-  const nom = serverNomi(moddalar.find((m) => m.kod === modda)?.nomi) || t('Xarajat')
+  const kop = kassadan && n > naqd
   const yetishmaydi = [!modda && t('modda'), !(n > 0) && t('summa')].filter(Boolean)
-  const bugungi = (s.harakatlar || []).filter((h) => h.tur === 'xarajat')
   const [band, ishla] = useBand()
+  const saqla = () => ishla(() => onYuborish({ modda, summa: n, izoh, kassadan, usul: kassadan ? 'naqd' : 'karta' }))
+    .then((ok) => { if (ok) { setSumma(''); setIzoh(''); setModda(''); yukla() } })
   return (
-    <>
-      <div className="kassa-ikki">
-        <section className="blok kassa-panel" aria-label={t('Xarajat moddasi')}>
-          <div className="kassa-panel-bosh"><h3><NavIkona nom="hujjat" className="tugma-ikon" />{t('Xarajat moddasi')}</h3><span className="malumot">{t('bittasini tanlang')}</span></div>
-          <div className="kassa-moddalar" role="radiogroup" aria-label={t('Xarajat turi')}>
-            {moddalar.map((m) => (
-              <button key={m.kod} type="button" role="radio" aria-checked={modda === m.kod} className={modda === m.kod ? 'tanlandi' : ''} onClick={() => setModda(m.kod)}>
-                <ModdaBelgi kod={m.kod} />{serverNomi(m.nomi)}
-              </button>
-            ))}
+    <div className="xr-tor">
+      <section className="blok kassa-panel xr-kirit" aria-label={t('Xarajat kiritish')}>
+        <div className="kassa-panel-bosh">
+          <h3><NavIkona nom="hamyon" className="tugma-ikon" />{t('Xarajat kiritish')}</h3>
+          {rahbar ? (
+            <label className="xr-manba">
+              <select aria-label={t('Pul qayerdan')} value={kassadan ? 'kassa' : 'karta'} onChange={(e) => setKassadan(e.target.value === 'kassa')}>
+                <option value="kassa">{t('Kassadan chiqadi')}</option>
+                <option value="karta">{t("Kartadan to'landi")}</option>
+              </select>
+              <Chiz d={PASTGA} />
+            </label>
+          ) : <span className="xr-manba">{t('Kassadan chiqadi')}</span>}
+        </div>
+        <div className="xr-ich">
+          <div className="xr-blok xr-modda-blok">
+            <div className="xr-qadam">
+              <span className="xr-raqam" aria-hidden="true">1</span><h4 id="xr-modda-nom">{t('Moddani tanlang')}</h4>
+              {qolgan.length > 0 && (
+                <button type="button" className="xr-barchasi" aria-expanded={korinadi.length > asosiy.length} onClick={() => setHammasi((h) => !h)}>
+                  {korinadi.length > asosiy.length ? t('Kamroq') : t('Barchasi')}<NavIkona nom={korinadi.length > asosiy.length ? 'chap' : 'ong'} className="tugma-ikon" />
+                </button>
+              )}
+            </div>
+            <div className="kassa-moddalar xr-moddalar" role="radiogroup" aria-labelledby="xr-modda-nom">
+              {korinadi.map((m) => (
+                <button key={m.kod} type="button" role="radio" aria-checked={modda === m.kod} className={modda === m.kod ? 'tanlandi' : ''} onClick={() => setModda(m.kod)}>
+                  <ModdaBelgi kod={m.kod} /><span>{serverNomi(m.nomi)}</span>
+                  {modda === m.kod && <span className="xr-belgi" aria-hidden="true"><Chiz d={BELGI} /></span>}
+                </button>
+              ))}
+            </div>
           </div>
-          <label className="kassa-yorliq">{t('Izoh')}
-            <textarea className="kassa-maydon" value={izoh} maxLength={300} placeholder={t('Nima uchun? Masalan: Bella ustaxonaga olib borildi')} onChange={(e) => setIzoh(e.target.value)} />
-          </label>
-        </section>
-        <section className="blok kassa-panel" aria-label={t('Xarajat')}>
-          <div className="kassa-panel-bosh"><h3><ModdaBelgi kod={modda} />{nom}</h3><span className="holat vaqtinchalik">{t('kassadan chiqadi')}</span></div>
-          <Summa qiymat={summa} />
-          <Klaviatura qiymat={summa} onOzgar={setSumma} />
-          <HisobSatrlari qatorlar={[[t('Kassada naqd'), naqd], [t('Yozilgandan keyin'), naqd - n]]} />
-          {kop && <p className="xato">{t("Kassadagi naqddan ko'p bo'lishi mumkin emas.")}</p>}
-          {!kop && yetishmaydi.length > 0 && <p className="malumot r2-sabab">{t('Tanlang: {nima}', { nima: yetishmaydi.join(', ') })}</p>}
-          <button className="pos-tugma" disabled={band || yetishmaydi.length > 0 || kop}
-            onClick={() => ishla(() => onYuborish({ modda, summa: n, izoh })).then((ok) => ok && (setSumma(''), setIzoh(''), setModda('')))}>
-            {n > 0 ? t('{s} xarajatni yozish', { s: som(n) }) : t('Xarajatni yozish')}
-          </button>
-          {!rahbar && <p className="izoh-q"><NavIkona nom="yordam" className="tugma-ikon" /><span>{t("Xodim yozgan xarajat rahbar tasdiqlaguncha «kutilmoqda» bo'lib turadi.")}</span></p>}
-        </section>
+          <div className="xr-blok xr-summa-blok">
+            <div className="xr-qadam"><span className="xr-raqam" aria-hidden="true">2</span><h4>{t('Summani kiriting')}</h4></div>
+            <div className={`xr-summa${n > 0 ? ' bor' : ''}`}>
+              <Chiz d={TANGA} className="xr-tanga" />
+              <output aria-live="polite"><b>{guruhla(summa || 0)}</b> {t("so'm")}</output>
+              <button type="button" className="xr-ochir" aria-label={t("O'chirish")} disabled={!summa} onClick={() => setSumma(summa.slice(0, -1))}><Chiz d={OCHIR} /></button>
+            </div>
+            <Klaviatura qiymat={summa} onOzgar={setSumma} />
+          </div>
+          <div className="xr-blok xr-izoh-blok">
+            <label className="xr-qadam" htmlFor="xr-izoh"><span className="xr-raqam" aria-hidden="true">3</span><h4>{t('Izoh')} <small>({t('ixtiyoriy')})</small></h4></label>
+            <div className="xr-izoh">
+              <Chiz d={QALAM} />
+              <textarea id="xr-izoh" rows={2} value={izoh} maxLength={300} placeholder={t('Nima uchun? Masalan: Bella ustaxonaga olib borildi')} onChange={(e) => setIzoh(e.target.value)} />
+              <small aria-hidden="true">{izoh.length} / 300</small>
+            </div>
+          </div>
+        </div>
+        {kop && <p className="xato">{t("Kassadagi naqddan ko'p bo'lishi mumkin emas.")} {t('Kassada: {s}', { s: som(naqd) })}</p>}
+        <button className="pos-tugma xr-saqla" disabled={band || yetishmaydi.length > 0 || kop} onClick={saqla}>
+          <Chiz d={BELGI} />{t('Xarajatni saqlash')}
+        </button>
+        {!kop && yetishmaydi.length > 0 && <p className="malumot r2-sabab xr-sabab">{t('Tanlang: {nima}', { nima: yetishmaydi.join(', ') })}</p>}
+        {!rahbar && <p className="izoh-q"><NavIkona nom="yordam" className="tugma-ikon" /><span>{t("Xodim yozgan xarajat rahbar tasdiqlaguncha «kutilmoqda» bo'lib turadi.")}</span></p>}
+      </section>
+      <div className="xr-yon">
+        <BugungiXarajat royxat={royxat} rahbar={rahbar} />
+        <SonggiXarajatlar royxat={royxat} onBarchasi={onBarchasi} />
       </div>
-      {bugungi.length > 0 && (
-        <section className="blok kassa-panel" aria-label={t('Bugungi xarajatlar')}>
-          <div className="kassa-panel-bosh"><h3><NavIkona nom="tarix" className="tugma-ikon" />{t('Bugungi xarajatlar')}</h3>
-            <span className="malumot">{t('jami')} {som(bugungi.reduce((a, h) => a - h.summa, 0))}</span></div>
-          <div className="hisobot-ora">
-            <table className="kassa-jadval">
-              <thead><tr><th>{t('Vaqt')}</th><th>{t('Modda')}</th><th>{t('Izoh')}</th><th>{t('Kim')}</th><th className="ong">{t('Summa')}</th><th>{t('Holat')}</th></tr></thead>
-              <tbody>
-                {bugungi.map((h) => (
-                  <tr key={h.id}>
-                    <td><b>{soatMatni(h.vaqt)}</b></td>
-                    <td>{serverNomi(h.tavsif.replace(/^Xarajat · /, ''))}</td>
-                    <td className="kassa-kesik">{h.izoh || '—'}</td>
-                    <td>{h.xodim}</td>
-                    <td className="ong"><b>{guruhla(-h.summa)}</b></td>
-                    <td><span className={`holat ${h.holat === 'tasdiqlandi' ? 'bron' : h.holat.startsWith('rad') ? 'qarz' : 'vaqtinchalik'}`}>{h.holat ? serverNomi(h.holat) : '—'}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+    </div>
+  )
+}
+
+// Bugungi xarajatlar: jami, kechagi bilan farq (xarajat oshsa — qizil), oxirgi 7 kun chizig'i
+function BugungiXarajat({ royxat, rahbar }) {
+  const kunlar = [-6, -5, -4, -3, -2, -1, 0].map(kunIso)
+  const jami = Object.fromEntries(kunlar.map((k) => [k, 0]))
+  for (const x of royxat || []) if (haqiqiy(x) && x.sana in jami) jami[x.sana] += x.summa
+  const qiymat = kunlar.map((k) => jami[k])
+  const [kecha, bugun] = qiymat.slice(-2)
+  const farq = kecha > 0 ? Math.round(((bugun - kecha) / kecha) * 100) : null
+  const eng = Math.max(...qiymat, 1)
+  const nuqta = qiymat.map((v, i) => [(i / 6) * 200, 58 - (v / eng) * 50])
+  const chiziq = nuqta.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ')
+  return (
+    <section className="blok kassa-panel xr-bugun" aria-label={t('Bugungi xarajatlar')}>
+      <div className="kassa-panel-bosh"><h3><NavIkona nom="tarix" className="tugma-ikon" />{t('Bugungi xarajatlar')}</h3>
+        {!rahbar && <span className="malumot">{t('siz yozganlar')}</span>}</div>
+      <p className="xr-jami"><b>{guruhla(bugun)}</b> {t("so'm")}</p>
+      <div className="xr-taqqos">
+        {farq !== null && farq !== 0 && (
+          <span className={`xr-farq ${farq > 0 ? 'oshdi' : 'kamaydi'}`}>{farq > 0 ? '↑' : '↓'} {farq > 0 ? '+' : '−'}{Math.abs(farq)}%</span>
+        )}
+        <span>{t('Kecha: {s}', { s: som(kecha) })}</span>
+      </div>
+      <div className="xr-chiziq">
+        <svg viewBox="0 0 200 60" preserveAspectRatio="none" role="img"
+          aria-label={t('Oxirgi 7 kun: {q}', { q: kunlar.map((k, i) => `${k.slice(8)}.${k.slice(5, 7)} — ${som(qiymat[i])}`).join('; ') })}>
+          <defs><linearGradient id="xr-chiziq-fon" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#F3BF70" stopOpacity=".38" /><stop offset="1" stopColor="#F3BF70" stopOpacity="0" /></linearGradient></defs>
+          <path d={`${chiziq} L200 60 L0 60 Z`} fill="url(#xr-chiziq-fon)" />
+          <path d={chiziq} fill="none" stroke="#F3BF70" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+        </svg>
+        <span className="xr-nuqta" style={{ top: `${(nuqta[6][1] / 60) * 100}%` }} aria-hidden="true" />
+      </div>
+    </section>
+  )
+}
+
+const vaqtYozuvi = (x) => {
+  const soat = soatMatni(x.yaratilgan)
+  const kun = x.sana === kunIso(0) ? t('Bugun') : x.sana === kunIso(-1) ? t('Kecha') : sanaMatni(x.sana)
+  return soat && x.sana >= kunIso(-1) ? `${kun}, ${soat}` : kun
+}
+
+function SonggiXarajatlar({ royxat, onBarchasi }) {
+  const oxirgi = (royxat || []).filter((x) => !(x.doimiy && x.holat === 'kutilmoqda')).slice(0, 3)
+  return (
+    <section className="blok kassa-panel xr-songgi" aria-label={t("So'nggi xarajatlar")}>
+      <div className="kassa-panel-bosh"><h3><NavIkona nom="tarix" className="tugma-ikon" />{t("So'nggi xarajatlar")}</h3>
+        {onBarchasi && <button type="button" className="xr-barchasi" onClick={onBarchasi}>{t('Barchasi')}<NavIkona nom="ong" className="tugma-ikon" /></button>}</div>
+      {royxat === null ? <p className="malumot">{t('Yuklanmoqda…')}</p> : oxirgi.length === 0 ? <p className="malumot">{t('Hali xarajat yozilmagan.')}</p> : (
+        <ul className="xr-qatorlar">
+          {oxirgi.map((x) => (
+            <li key={x.id} className={x.holat === 'rad' ? 'rad' : ''}>
+              <span className="xr-katak"><ModdaBelgi kod={x.modda} /></span>
+              <span className="xr-nom"><b>{serverNomi(x.modda_nomi)}</b><small>{x.izoh || x.kiritgan || '—'}</small></span>
+              <span className="xr-pul"><b>−{som(x.summa)}</b><small>{x.holat === 'kutilmoqda' ? t('kutilmoqda') : x.holat === 'rad' ? t('rad etildi') : vaqtYozuvi(x)}</small></span>
+            </li>
+          ))}
+        </ul>
       )}
-    </>
+    </section>
   )
 }
 

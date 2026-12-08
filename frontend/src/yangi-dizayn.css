@@ -3853,3 +3853,140 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .ustki-menyu .menyu-til > span { flex: 1; color: var(--matn-2); font-size: 13px; font-weight: 600; }
 :where(.ilova) .ustki-menyu .menyu-til button { min-height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: 999px; font-size: 13px; color: var(--matn-2); }
 :where(.ilova) .ustki-menyu .menyu-til button.faol { border-color: rgba(243, 191, 112, .55); background: rgba(243, 191, 112, .14); color: var(--tilla); }
+
+/* ---------- Kassa → Xarajat (egasining maketi, 2026-12-08): «Xarajat kiritish» 1-2-3 qadam; keng ekranda (≥1024) yonida
+   «Bugungi xarajatlar» va «So'nggi xarajatlar». Telefon va planshetda hammasi bitta ustunda ---------- */
+.ilova .xr-tor { display: grid; gap: 16px; align-items: start; }
+.ilova .xr-yon { display: grid; gap: 16px; }
+.ilova .xr-kirit .kassa-panel-bosh h3 { font-size: 19px; }
+.ilova .xr-kirit .kassa-panel-bosh h3 .tugma-ikon { width: 24px; height: 24px; }
+.ilova .xr-manba { position: relative; display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px;
+  border: 1px solid rgba(243, 191, 112, .40); background: rgba(18, 11, 8, .36); color: var(--oq); font: 600 14px/1.2 var(--sans); }
+.ilova label.xr-manba { padding: 0; }
+.ilova .xr-manba select { appearance: none; -webkit-appearance: none; min-height: 40px; width: auto; padding: 0 40px 0 16px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--oq); font: 600 14px/1.2 var(--sans); cursor: pointer; }
+.ilova .xr-manba select option { background: #1E1611; color: var(--oq); }
+.ilova .xr-manba select:focus-visible { outline: 2px solid var(--tilla); outline-offset: 2px; }
+.ilova .xr-manba .tugma-ikon { position: absolute; right: 14px; top: 50%; margin-top: -8px; width: 16px; height: 16px; color: var(--matn-2); pointer-events: none; }
+
+.ilova .xr-ich { display: grid; gap: 22px; grid-template-areas: "modda" "summa" "izoh"; }
+.ilova .xr-modda-blok { grid-area: modda; }
+.ilova .xr-summa-blok { grid-area: summa; }
+.ilova .xr-izoh-blok { grid-area: izoh; }
+.ilova .xr-blok { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ilova .xr-qadam { display: flex; align-items: center; gap: 10px; margin: 0; }
+.ilova label.xr-qadam { flex-direction: row; justify-content: flex-start; text-align: left; }
+.ilova .xr-qadam h4 { margin: 0; color: var(--oq); font: 700 15.5px/1.3 var(--sans); }
+.ilova .xr-qadam h4 small { color: var(--matn-2); font: inherit; font-weight: 500; }
+.ilova .xr-raqam { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--faol-fon); color: var(--faol-rang); font: 800 13.5px/1 var(--sans); box-shadow: var(--faol-nur); }
+.ilova .xr-barchasi { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; margin-left: auto; padding: 0 4px 0 10px;
+  border: 0; background: none; color: var(--matn-2); font: 600 14px/1 var(--sans); box-shadow: none; }
+.ilova .xr-barchasi .tugma-ikon { width: 16px; height: 16px; }
+.ilova .xr-barchasi:hover:not(:disabled) { color: var(--tilla); background: none; filter: none; }
+.ilova .xr-barchasi:focus-visible { outline: 2px solid var(--tilla); outline-offset: 2px; border-radius: 8px; }
+
+.ilova .xr-moddalar { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.ilova .xr-moddalar button { position: relative; min-height: 104px; gap: 10px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, .12);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .02)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .10);
+  color: var(--oq); font: 600 14px/1.25 var(--sans); text-align: center; }
+.ilova .xr-moddalar button > span:not(.xr-belgi) { overflow-wrap: break-word; hyphens: none; }
+.ilova .xr-moddalar .modda-belgi { width: 34px; height: 34px; }
+.ilova .xr-moddalar button.tanlandi { border-color: var(--tilla); color: var(--oq);
+  background: linear-gradient(180deg, rgba(243, 191, 112, .34), rgba(176, 116, 48, .16));
+  box-shadow: 0 0 0 1px var(--tilla), 0 0 22px rgba(243, 191, 112, .30), inset 0 1px 0 rgba(255, 236, 200, .35); }
+.ilova .xr-belgi { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--faol-fon); color: var(--faol-rang); }
+.ilova .xr-belgi .tugma-ikon { width: 15px; height: 15px; stroke-width: 2.6; }
+
+.ilova .xr-summa { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 72px; padding: 0 10px 0 18px;
+  border-radius: 18px; border: 1.5px solid rgba(243, 191, 112, .55); background: rgba(18, 11, 8, .42);
+  box-shadow: 0 0 22px rgba(243, 191, 112, .12), inset 0 1px 0 rgba(255, 236, 200, .10); }
+.ilova .xr-summa.bor { border-color: var(--tilla); }
+.ilova .xr-tanga { width: 30px; height: 30px; color: var(--tilla); }
+.ilova .xr-summa output { text-align: center; color: var(--oq); font: 700 22px/1.1 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ilova .xr-summa output b { font: 800 34px/1.1 var(--sans); font-variant-numeric: tabular-nums lining-nums; }
+.ilova button.xr-ochir { display: grid; place-items: center; width: 48px; min-height: 48px; padding: 0; border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .12); background: rgba(255, 255, 255, .04); color: var(--matn-2); box-shadow: none; }
+.ilova button.xr-ochir:hover:not(:disabled) { color: var(--oq); background: rgba(255, 255, 255, .10); filter: none; }
+.ilova button.xr-ochir:disabled { opacity: .45; }
+.ilova button.xr-ochir .tugma-ikon { width: 24px; height: 24px; }
+.ilova .xr-summa-blok .klaviatura { gap: 8px; }
+.ilova .xr-summa-blok .klaviatura button { min-height: 54px; font-size: 24px; border-radius: 12px; }
+
+.ilova .xr-izoh { position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px 26px; border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, .14); background: rgba(18, 11, 8, .34); }
+.ilova .xr-izoh:focus-within { border-color: var(--tilla-toq); box-shadow: 0 0 0 3px rgba(232, 173, 92, .22); }
+.ilova .xr-izoh > .tugma-ikon { flex: none; width: 20px; height: 20px; margin-top: 2px; color: var(--matn-2); }
+.ilova .xr-izoh textarea { flex: 1; min-width: 0; min-height: 24px; padding: 0; border: 0; background: none; box-shadow: none; resize: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+  color: var(--oq); font: 500 15px/1.5 var(--sans); }
+.ilova .xr-izoh textarea:focus, .ilova .xr-izoh textarea:focus-visible { outline: none; box-shadow: none; }
+.ilova .xr-izoh textarea::placeholder { color: var(--matn-3); }
+.ilova .xr-izoh small { position: absolute; right: 14px; bottom: 7px; color: var(--matn-3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+
+.ilova .xr-kirit .xato { margin: 18px 0 0; }
+.ilova .xr-kirit .pos-tugma.xr-saqla { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 64px; margin-top: 22px;
+  border-radius: 18px; font: 700 18px/1 var(--sans); }
+.ilova .xr-kirit .xato + .pos-tugma.xr-saqla { margin-top: 10px; }
+.ilova .xr-saqla .tugma-ikon { width: 24px; height: 24px; stroke-width: 2.4; }
+.ilova .xr-sabab { margin: 8px 0 0; text-align: center; }
+
+/* yon kartalar */
+.ilova .xr-jami { margin: 0; color: var(--oq); font: 700 18px/1.2 var(--sans); }
+.ilova .xr-jami b { font: 800 34px/1.1 var(--sans); font-variant-numeric: tabular-nums lining-nums; }
+.ilova .xr-taqqos { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; color: var(--matn-2); font-size: 13.5px; }
+.ilova .xr-farq { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 8px; font: 700 13px/1.3 var(--sans); }
+.ilova .xr-farq.oshdi { background: rgba(240, 128, 137, .16); color: var(--h-qarz); }
+.ilova .xr-farq.kamaydi { background: rgba(98, 212, 163, .14); color: var(--h-bron); }
+.ilova .xr-chiziq { position: relative; height: 72px; margin-top: 12px; }
+.ilova .xr-chiziq svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ilova .xr-nuqta { position: absolute; right: -4px; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; background: #FFF4E0;
+  box-shadow: 0 0 0 2px var(--tilla), 0 0 10px rgba(243, 191, 112, .8); }
+.ilova .xr-songgi .kassa-panel-bosh { margin-bottom: 12px; flex-wrap: nowrap; }
+.ilova .xr-yon .kassa-panel-bosh h3 { font-size: 16px; white-space: nowrap; }
+.ilova .xr-yon .xr-barchasi { flex: none; }
+.ilova .xr-qatorlar { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ilova .xr-qatorlar li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px;
+  border-radius: 12px; border: 1px solid rgba(255, 255, 255, .08); background: rgba(255, 255, 255, .03); }
+.ilova .xr-katak { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: rgba(243, 191, 112, .12); }
+.ilova .xr-katak .modda-belgi { width: 22px; height: 22px; color: var(--tilla); }
+.ilova .xr-nom, .ilova .xr-pul { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ilova .xr-nom b { color: var(--oq); font: 700 14px/1.3 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ilova .xr-nom small, .ilova .xr-pul small { color: var(--matn-3); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ilova .xr-pul { align-items: flex-end; text-align: right; }
+.ilova .xr-pul b { color: var(--h-qarz); font: 700 14px/1.3 var(--sans); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ilova .xr-qatorlar li.rad b { text-decoration: line-through; opacity: .7; }
+
+@media (min-width: 1024px) {
+  .ilova .xr-tor { grid-template-columns: minmax(0, 1fr) minmax(270px, 330px); }
+  .ilova .xr-ich { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "modda summa" "izoh summa"; column-gap: 24px; }
+  .ilova .xr-moddalar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ilova .xr-moddalar button { min-height: 92px; font-size: 13.5px; }
+  .ilova .xr-moddalar .modda-belgi { width: 30px; height: 30px; }
+  .ilova .xr-summa { min-height: 60px; gap: 8px; padding-left: 14px; }
+  .ilova .xr-tanga { width: 24px; height: 24px; }
+  .ilova .xr-summa output { font-size: 16px; }
+  .ilova .xr-summa output b { font-size: 24px; }
+  .ilova button.xr-ochir { width: 42px; min-height: 42px; }
+  .ilova .xr-summa-blok .klaviatura button { min-height: 50px; font-size: 21px; }
+  .ilova .xr-izoh-blok { align-self: end; }
+  .ilova .xr-kirit .pos-tugma.xr-saqla { min-height: 58px; }
+}
+@media (max-width: 699px) {
+  .ilova .xr-moddalar { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .ilova .xr-moddalar button { min-height: 92px; font-size: 13px; }
+  .ilova .xr-summa output b { font-size: 28px; }
+}
+/* bitta ustunli ekranda «Bugungi xarajatlar» ixcham: chapda summa va taqqos, o'ngda chiziq */
+@media (max-width: 1023px) {
+  .ilova .xr-bugun { display: grid; grid-template-columns: auto minmax(120px, 1fr); grid-template-areas: "bosh bosh" "jami chiziq" "taqqos chiziq"; column-gap: 24px; }
+  .ilova .xr-bugun > .kassa-panel-bosh { grid-area: bosh; }
+  .ilova .xr-bugun > .xr-jami { grid-area: jami; }
+  .ilova .xr-bugun > .xr-taqqos { grid-area: taqqos; align-self: start; }
+  .ilova .xr-bugun > .xr-chiziq { grid-area: chiziq; height: 64px; margin: 0 6px 0 0; align-self: center; }
+}
+/* Smena paneli: ikkinchi qatorda qachondan va qancha vaqt ochiq (egasi, 2026-12-08); kechadan beri ochiq bo'lsa sariq */
+.ilova .smena-holat-matn { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ilova .smena-holat-matn > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ilova .smena-holat-matn small { color: rgba(214, 245, 226, .78); font: 600 13px/1.3 var(--sans); }
+.ilova .smena-holat-matn small.uzoq { color: var(--h-vaqt); }

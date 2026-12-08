@@ -553,7 +553,7 @@ export default function App() {
         {sahifa === 'mijozlar' && <Mijozlar rahbar={rahbar} onZakaz={zakaz} bolim={mijozlarBolim} onYangiZakaz={faqatKorish ? undefined : (mijoz) => yangiZakazga({ mijoz })} />}
         {sahifa === 'katalog' && <Katalog rahbar={rahbar} bolim={katalogBolim} onZakaz={zakaz} yangiOch={libosQosh} onYangiYopildi={setLibosQosh} />}
         {sahifa === 'kassa' && (
-          <Kassa rahbar={rahbar} bolim={kassaBolim} onBolim={setKassaBolim} tolovZakaz={tolovZakaz} onZakaz={zakazOch}
+          <Kassa rahbar={rahbar} bolim={kassaBolim} onBolim={setKassaBolim} tolovZakaz={tolovZakaz} onZakaz={zakazOch} onSahifa={setSahifa}
             yangiZakaz={<YangiZakaz onTayyor={zakaz} boshlangich={yangiBosh}
               onTolov={(id) => { setTolovZakaz({ id, n: Date.now() }); setKassaBolim('tolov'); window.scrollTo(0, 0) }} />} />
         )}

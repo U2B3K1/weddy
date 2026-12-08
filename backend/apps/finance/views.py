@@ -22,7 +22,8 @@ def xarajat_json(x, nomlar=None):
         nomlar = modda_nomlari(x.salon_id)
     return {'id': x.id, 'sana': x.sana, 'modda': x.modda, 'modda_nomi': nomlar.get(x.modda, x.modda), 'doimiy': x.doimiy_id is not None, 'summa': x.summa, 'usul': x.usul,
             'izoh': x.izoh, 'holat': x.holat, 'kiritgan': x.kiritgan.ism if x.kiritgan else None,
-            'kassadan': x.tolov_id is not None, 'filial': x.filial_id}
+            'kassadan': x.tolov_id is not None, 'filial': x.filial_id,
+            'yaratilgan': x.yaratilgan}  # Kassa → Xarajat: «So'nggi xarajatlar»da soati
 
 
 class XarajatSerializer(serializers.Serializer):
