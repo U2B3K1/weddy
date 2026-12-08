@@ -970,11 +970,6 @@
 .ilova .bandlik .libos-katak-matn b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* o'ng panel: tanlangan kun — to'rt quti, keyin ro'yxatlar */
 .ilova .bandlik-yon .kun-varaq { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
-.kun-qutilar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
-.kun-qutilar > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .07); }
-.kun-qutilar small { color: var(--matn-3); font-size: 12.5px; }
-.kun-qutilar b { font: 800 22px/1.1 var(--sans); color: var(--oq); font-variant-numeric: tabular-nums; }
-.kun-qutilar .yashil b { color: var(--yaxshi); }
 .ilova .bandlik-yon .kun-guruhlar { display: flex; flex-direction: column; gap: 12px; }
 
 /* =================== Yangi zakaz — kanvas (YangiZakazSanaShisha) =================== */

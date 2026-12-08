@@ -389,13 +389,7 @@ function KunVaraq({ kun, qatorlar, onZakaz, onYop, bugun }) {
         <span className="kun-varaq-xulosa">{tn(bosh, "{n} libos bo'sh")}</span>
         {onYop && <button type="button" className="ikkinchi kichik" onClick={onYop}>{t('Yopish')}</button>}
       </div>
-      {/* kanvas: kun bo'yicha to'rt son */}
-      <div className="kun-qutilar">
-        <div><small>{t('Beriladi')}</small><b>{guruh.olib.size}</b></div>
-        <div><small>{t('Qaytadi')}</small><b>{guruh.qaytar.size}</b></div>
-        <div><small>{t('Tozalashga')}</small><b>{guruh.tozalash.size}</b></div>
-        <div className="yashil"><small>{t("Bo'sh qoladi")}</small><b>{bosh}</b></div>
-      </div>
+      {/* kun bo'yicha to'rt son (beriladi, qaytadi…) olib tashlandi — Dashboard'da bor (egasi, 2026-12-09) */}
       {bor.length === 0 ? (
         <p className="malumot">{t("Bu kuni bron yo'q — hamma libos bo'sh.")}</p>
       ) : (
