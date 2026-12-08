@@ -217,7 +217,17 @@ select option { color: #0e1a2b; background: #fff; }
   .chop-etilmaydi, .pastki, .yuqori { display: none !important; }
   .hujjat-oyna { position: static; padding: 0; background: #fff; overflow: visible; }
   .hujjat { max-width: none; padding: 0; }
-  .ilova > main > *:not(.hujjat-oyna) { display: none; }
+  /* Hujjat sahifa ichida chuqurroq ham turadi (Kassa → To'lov → «Kvitansiya»): ota bloklari qoladi (bezaksiz),
+     ular ichidagi boshqa hamma narsa yashiriladi. Avval faqat main'ning bevosita bolasi hisobga olinardi —
+     Kassadagi kvitansiya ota bloki bilan birga yashirinib, varaq bo'sh chiqardi (egasi, planshet, 2026-12-08). */
+  .ilova > main > :not(.hujjat-oyna):not(:has(.hujjat-oyna)),
+  .ilova > main :has(.hujjat-oyna) > :not(.hujjat-oyna):not(:has(.hujjat-oyna)) { display: none !important; }
+  .ilova > main :has(.hujjat-oyna) {
+    display: block !important; position: static !important; width: auto !important; max-width: none !important;
+    height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important;
+    background: none !important; box-shadow: none !important; overflow: visible !important; transform: none !important;
+    filter: none !important; backdrop-filter: none !important;
+  }
 }
 .obuna-banner { max-width: 480px; margin: 0 auto 8px; width: calc(100% - 32px); }
 
