@@ -112,6 +112,32 @@ function useEkrangaSigdir(ref, deps) {
   }, deps)  // eslint-disable-line react-hooks/exhaustive-deps
 }
 
+// Planshet va kompyuterda (≥700) Liboslar sahifasi «dastur kabi» joyida turadi (egasi, 2026-12-08: «Sahifa joyida turadi.
+// Ko'ylaklar 3 ta 3 ta tepaga swipe bo'lib chiqadi»): ro'yxat oynasiga aynan 3 qator karta sig'adi (balandlik — `--libos-qator`),
+// har 3-qator boshida snap nuqtasi — bir surish keyingi 3 qatorni chiqaradi (past ekranda 2 yoki 1). Ustunlar soni CSS grididan
+function useUchtalab(ref, deps) {
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return undefined
+    const hisobla = () => {
+      const kartalar = [...el.querySelectorAll(':scope > .libos-karta')]
+      if (window.innerWidth < 700) { el.style.removeProperty('--libos-qator'); kartalar.forEach((k) => { k.style.scrollSnapAlign = '' }); return }
+      const cs = getComputedStyle(el)
+      const gap = parseFloat(cs.rowGap) || 0
+      const ichki = el.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0)
+      // 3 qator; past ekranda (yotiq planshet) karta 170 px dan pastga tushmasin — sig'ganicha 2 yoki 1 qator
+      const qator = Math.max(1, Math.min(3, Math.floor((ichki + gap) / (170 + gap))))
+      el.style.setProperty('--libos-qator', `${Math.max(150, Math.floor((ichki - (qator - 1) * gap) / qator))}px`)
+      const ustun = Math.max(1, cs.gridTemplateColumns.split(' ').filter(Boolean).length)
+      kartalar.forEach((k, i) => { k.style.scrollSnapAlign = Math.floor(i / ustun) % qator === 0 ? 'start' : '' })
+    }
+    hisobla()
+    const ro = new ResizeObserver(hisobla)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, deps)  // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
   const torRef = useRef(null)
   const filtrRef = useRef(null)
@@ -153,7 +179,6 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
     }
   }
 
-  useEkrangaSigdir(torRef, [royxat.length, xabar.matn])
   useEkrangaSigdir(filtrRef, [royxat.length, xabar.matn])
   const kutayotgan = royxat.filter((l) => l.holat === 'tasdiq_kutilmoqda').sort(artikulTartib)
   const korinadiganKutayotgan = kutayotganHammasi ? kutayotgan : kutayotgan.slice(0, KUTAYOTGAN_KORSAT)
@@ -166,6 +191,7 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
   const katalogda = royxat.filter((l) => l.holat !== 'tasdiq_kutilmoqda')
   const faol = katalogda.filter((l) => !NOFAOL.includes(l.holat))
   const korinadi = saralash(katalogda.filter((l) => (!kat || l.kategoriya === kat) && (!olcham || l.olcham === olcham) && mosHolat(l, holat)), tartib)
+  useUchtalab(torRef, [korinadi.map((l) => l.id).join(','), tanlangan, xabar.matn, kutayotganHammasi])
   const ortacha = faol.length ? Math.round(faol.reduce((s, l) => s + l.ijara_narxi, 0) / faol.length) : 0
   const katNomlari = [...new Set(katalogda.map((l) => l.kategoriya))].sort()
   const olchamlar = [...new Set(faol.map((l) => (l.olcham || '').trim()).filter(Boolean))].sort(olchamTartib)
@@ -377,7 +403,7 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
         {korinadi.length === 0 && <p className="malumot jadval-bosh">{q || kat || holat || olcham ? t("Bu filtr bo'yicha libos yo'q.") : t("Hali libos yo'q — birinchi libosni qo'shing.")}</p>}
       {/* Butik javoni: tanlangan libos tafsiloti o'z qatoridan keyin butun kenglikda.
           Foydalanuvchi so'rovi: sahifa joyida turadi — keng ekranda kartalar ro'yxat kabi o'z oynasi ichida yuqoriga suriladi (CSS) */}
-      <div className="libos-tor panel-ichi" ref={torRef}>
+      <div className={`libos-tor panel-ichi${tanlangan !== null ? ' ochiq' : ''}`} ref={torRef}>
         {korinadi.map((l) => (
           <Fragment key={l.id}>
             <button type="button" className={`libos-karta ${tanlangan === l.id ? 'tanlandi' : ''}`} aria-expanded={tanlangan === l.id}
