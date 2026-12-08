@@ -264,7 +264,7 @@ export default function App() {
     return (
       <>
         <SahifaNomi nom={t('Kirish')} />
-        <PlatformaFon nurli rasm={kirishFoni()} />
+        <PlatformaFon nurli toliq rasm={kirishFoni()} />
         {/* o'rnatilgan dasturda bosh sahifa (reklama) yo'q — dastur kirishdan boshlanadi */}
         {!dasturdami() && <button className="kirish-orqaga ikkinchi kichik" onClick={() => kirishga(false)}>← {t('Bosh sahifa')}</button>}
         <Kirish onKirdi={(x) => { setXodim(x); setSahifaXom('bosh'); meBrend().then(setXodim).catch(() => {}) }} />
