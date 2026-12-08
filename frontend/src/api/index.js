@@ -153,6 +153,13 @@ export const salonLogoYukla = (fayl) => {
   return api.post('/dastur-korinishi/logo/', fd).then((r) => r.data)
 }
 export const salonLogoOchir = () => api.delete('/dastur-korinishi/logo/').then((r) => r.data)
+// turi: 'standart-rasm' (rasmi yo'q libos va aksessuar) yoki 'fon' (kirish ekrani foni)
+export const brendRasmYukla = (turi, fayl) => {
+  const fd = new FormData()
+  fd.append('rasm', fayl)
+  return api.post(`/dastur-korinishi/${turi}/`, fd).then((r) => r.data)
+}
+export const brendRasmOchir = (turi) => api.delete(`/dastur-korinishi/${turi}/`).then((r) => r.data)
 export const boshLiboslar = (dan, gacha, bandlarniKorsat = false, q = '') =>
   api
     .get('/bronlar/bosh/', {

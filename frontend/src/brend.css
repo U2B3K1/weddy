@@ -66,6 +66,23 @@
   border: 1px solid rgba(228, 193, 150, .25); overflow: hidden; }
 .brend-logo-oldi img { max-width: 84%; max-height: 84%; object-fit: contain; }
 .brend-logo-oldi svg { width: 56px; height: 56px; color: var(--tilla, #e4c196); }
+/* Standart libos rasmi (2:3) va kirish foni (16:9) — kichik ko'rinish, rasm katakni qoplaydi */
+.brend-rasm-oldi { flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 12px;
+  background: rgba(0, 0, 0, .25); border: 1px solid rgba(228, 193, 150, .25); color: var(--matn-2, #a89c8c); }
+.brend-rasm-oldi.standart-rasm { width: 64px; height: 96px; }
+.brend-rasm-oldi.fon { width: 160px; height: 90px; }
+.brend-rasm-oldi img { width: 100%; height: 100%; object-fit: cover; }
+.brend-rasm-oldi i { font-style: normal; }
+/* «i» belgisi — rasm talablari; bosilganda nom ostida ochiladi */
+.brend-talab-tugma { display: inline-grid; place-items: center; width: 28px; height: 28px; min-height: 0; margin: -4px 0 -4px 6px; padding: 0;
+  vertical-align: middle; border: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--tilla, #e4c196); cursor: pointer; }
+.brend-talab-tugma svg { width: 18px; height: 18px; }
+.brend-talab-tugma:hover, .brend-talab-tugma[aria-expanded="true"] { background: rgba(228, 193, 150, .14); }
+.brend-talab { display: block; margin: 8px 0 2px; padding: 10px 12px; border-radius: 12px; background: rgba(228, 193, 150, .08);
+  border: 1px solid rgba(228, 193, 150, .25); font: 500 13px/1.45 var(--sans); color: var(--matn-2, #cfc4b4); }
+.brend-talab b { display: block; color: var(--oq, #fff); font-weight: 700; }
+.brend-talab ul { margin: 2px 0 8px; padding-left: 18px; }
+.brend-talab ul:last-child { margin-bottom: 0; }
 .brend-fonlar { display: flex; gap: 12px; flex-wrap: wrap; margin: 0; padding: 0; border: 0; }
 .brend-fon { display: grid; justify-items: center; gap: 8px; padding: 10px 10px 8px; border-radius: 16px; cursor: pointer;
   border: 1px solid rgba(228, 193, 150, .18); background: rgba(255, 255, 255, .02); min-width: 92px; }

@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import path, re_path
 
 from . import views, views_admin, views_brend, views_filial, views_integratsiya, views_platforma
 
@@ -32,6 +32,7 @@ admin_urlpatterns = [
     path('xodimlar-boshqaruv/<int:pk>/', views_admin.XodimBoshqaruvView.as_view()),
     path('dastur-korinishi/', views_brend.DasturKorinishiView.as_view()),
     path('dastur-korinishi/logo/', views_brend.LogoView.as_view()),
+    re_path(r'^dastur-korinishi/(?P<turi>standart-rasm|fon)/$', views_brend.BrendRasmView.as_view()),
 ]
 
 # O'rnatiladigan dastur (PWA) manifesti — ochiq, /api/pwa/ ostida

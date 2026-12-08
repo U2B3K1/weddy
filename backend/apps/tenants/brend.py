@@ -16,6 +16,12 @@ from apps.catalog.rasm import ochish
 
 LOGO_OLCHAM = 512
 LOGO_MAKS_BAYT = 400 * 1024
+# Premiumdagi qo'shimcha rasmlar: (model maydoni, eng katta tomoni px, WebP sifati). Talablar frontendda ham yoziladi
+# (DasturKorinishi.jsx → TALABLAR) — o'zgartirilsa ikkalasi birga
+RASMLAR = {
+    'standart-rasm': ('standart_rasm', 1200, 82),   # libos kartasi 2:3 — 800×1200 gacha
+    'fon': ('kirish_fon', 1920, 80),                # kirish ekrani foni — keng ekran uchun
+}
 
 # Libosa standart ikonkalari (frontend/public/ikonka/) va dastur foni
 STANDART = {'192': '/ikonka/libosa-192.png', '512': '/ikonka/libosa-512.png',
@@ -100,6 +106,37 @@ def logo_yuklash(*, salon, fayl):
     return salon
 
 
+def _webp(img, sifat):
+    buf = io.BytesIO()
+    img.save(buf, 'WEBP', quality=sifat, method=6)
+    return buf.getvalue()
+
+
+@transaction.atomic
+def rasm_yuklash(*, salon, turi, fayl):
+    """Standart libos rasmi yoki kirish foni: burilish to'g'rilanadi, kichraytiriladi, WebP. Eski fayl o'chadi."""
+    maydon, olcham, sifat = RASMLAR[turi]
+    img = ImageOps.exif_transpose(ochish(fayl)).convert('RGB')
+    img.thumbnail((olcham, olcham), Image.LANCZOS)
+    eski = getattr(salon, maydon).name or None
+    getattr(salon, maydon).save(f'{turi}.webp', ContentFile(_webp(img, sifat)), save=False)
+    salon.save(update_fields=[maydon])
+    if eski:
+        transaction.on_commit(lambda: default_storage.delete(eski))
+    return salon
+
+
+@transaction.atomic
+def rasm_ochirish(*, salon, turi):
+    maydon = RASMLAR[turi][0]
+    eski = getattr(salon, maydon).name or None
+    setattr(salon, maydon, '')
+    salon.save(update_fields=[maydon])
+    if eski:
+        transaction.on_commit(lambda: default_storage.delete(eski))
+    return salon
+
+
 @transaction.atomic
 def logo_ochirish(*, salon):
     eski = salon.logo.name or None
@@ -142,13 +179,18 @@ def brend_json(salon, request=None):
         'ikonka': _url(request, ik['192']),
         'apple': _url(request, ik['apple']),
         'manifest': f'/api/pwa/manifest/{salon.ilova_kalit}/',
+        # tarif pasaytirilsa fayllar o'chmaydi, faqat ko'rsatilmaydi (logo kabi)
+        'standart_rasm': _url(request, salon.standart_rasm.url) if faol and salon.standart_rasm else None,
+        'fon': _url(request, salon.kirish_fon.url) if faol and salon.kirish_fon else None,
     }
 
 
 def sozlama_json(salon, request=None):
     """Sozlamadagi «Dastur ko'rinishi» bo'limi uchun."""
     return {**brend_json(salon, request), 'ilova_nomi': salon.ilova_nomi, 'ikonka_fon': salon.ikonka_fon,
-            'yuklangan_logo': _url(request, salon.logo.url) if salon.logo else None}
+            'yuklangan_logo': _url(request, salon.logo.url) if salon.logo else None,
+            'yuklangan_standart_rasm': _url(request, salon.standart_rasm.url) if salon.standart_rasm else None,
+            'yuklangan_fon': _url(request, salon.kirish_fon.url) if salon.kirish_fon else None}
 
 
 def manifest(salon=None):

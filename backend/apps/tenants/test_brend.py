@@ -153,6 +153,40 @@ class BrendTests(TestCase):
         self.salon.refresh_from_db()
         self.assertFalse(self.salon.logo)
 
+    def test_standart_rasm_va_fon(self):
+        """Premium: standart libos rasmi va kirish foni yuklanadi (WebP, kichraytirilgan), brendda chiqadi, o'chiriladi."""
+        c = self.api(self.rahbar)
+        katta = lambda: logo_fayl('rasm.png')   # 800×400
+        self.assertEqual(c.post('/api/dastur-korinishi/fon/', {'rasm': katta()}, format='multipart').status_code, 403)
+        self.tarif(self.premium)
+        for turi, kalit in (('standart-rasm', 'standart_rasm'), ('fon', 'fon')):
+            r = c.post(f'/api/dastur-korinishi/{turi}/', {'rasm': katta()}, format='multipart')
+            self.assertEqual(r.status_code, 200, r.content)
+            self.assertTrue(r.json()[kalit].endswith('.webp'))
+        self.salon.refresh_from_db()
+        with self.salon.kirish_fon.open('rb') as f:
+            self.assertEqual(Image.open(f).format, 'WEBP')
+        b = self.api(self.malika).get('/api/auth/me/').json()['brend']
+        self.assertTrue(b['standart_rasm'] and b['fon'])
+        # sotuvchi o'zgartira olmaydi
+        self.assertEqual(self.api(self.malika).delete('/api/dastur-korinishi/fon/').status_code, 403)
+        # tarif tushsa — ko'rsatilmaydi, fayl qoladi
+        self.tarif(self.oddiy)
+        self.assertIsNone(c.get('/api/dastur-korinishi/').json()['fon'])
+        self.tarif(self.premium)
+        eski = self.salon.kirish_fon.name
+        with self.captureOnCommitCallbacks(execute=True):
+            b = c.delete('/api/dastur-korinishi/fon/').json()
+        self.assertIsNone(b['fon'])
+        self.assertIsNotNone(b['standart_rasm'])
+        self.salon.refresh_from_db()
+        self.assertFalse(self.salon.kirish_fon)
+        self.assertFalse(default_storage.exists(eski))
+        # rasm bo'lmagan fayl — 400
+        yomon = SimpleUploadedFile('x.png', b'rasm emas', content_type='image/png')
+        self.assertEqual(c.post('/api/dastur-korinishi/fon/', {'rasm': yomon}, format='multipart').status_code, 400)
+        self.assertEqual(c.post('/api/dastur-korinishi/boshqa/', {'rasm': katta()}, format='multipart').status_code, 404)
+
     def test_platforma_tarifda_brending(self):
         from .auth import make_platform_token
         from .models import PlatformaAdmini

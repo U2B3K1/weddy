@@ -92,3 +92,32 @@ class LogoView(APIView):
             brend.logo_ochirish(salon=salon)
             jurnalga_yoz(salon, request.user, 'salon_rekvizit_ozgardi', 'logo', 'bor', '')
         return Response(brend.sozlama_json(salon, request))
+
+
+class BrendRasmView(APIView):
+    """Premium: `standart-rasm` (rasmi yo'q libos va aksessuar) yoki `fon` (kirish ekrani). POST (multipart `rasm`) —
+    yuklash/almashtirish; DELETE — olib tashlash (Libosa standartiga qaytadi). Rahbar."""
+    parser_classes = [MultiPartParser, FormParser]
+    permission_classes = [IsRahbar, SalonYozishRuxsati]
+
+    def post(self, request, turi):
+        salon = request.salon
+        if not brend.brend_faol(salon):
+            return Response(PREMIUM_KERAK, status=403)
+        fayl = request.FILES.get('rasm')
+        if not fayl:
+            return Response({'detail': 'Rasm tanlanmagan.'}, status=400)
+        try:
+            brend.rasm_yuklash(salon=salon, turi=turi, fayl=fayl)
+        except KatalogXatosi as e:
+            return Response({'detail': str(e)}, status=400)
+        jurnalga_yoz(salon, request.user, 'salon_rekvizit_ozgardi', brend.RASMLAR[turi][0], '', 'yangi')
+        return Response(brend.sozlama_json(salon, request))
+
+    def delete(self, request, turi):
+        salon = request.salon
+        maydon = brend.RASMLAR[turi][0]
+        if getattr(salon, maydon):
+            brend.rasm_ochirish(salon=salon, turi=turi)
+            jurnalga_yoz(salon, request.user, 'salon_rekvizit_ozgardi', maydon, 'bor', '')
+        return Response(brend.sozlama_json(salon, request))

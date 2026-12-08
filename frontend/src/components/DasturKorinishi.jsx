@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { BELGI_D } from '../pages/ezazBelgi'
-import { dasturKorinishi, dasturKorinishiSaqla, salonLogoOchir, salonLogoYukla, xatoMatni } from '../api'
+import { brendRasmOchir, brendRasmYukla, dasturKorinishi, dasturKorinishiSaqla, salonLogoOchir, salonLogoYukla, xatoMatni } from '../api'
 import { brendQoy } from '../brend'
 import { belgili, t } from '../lugat'
 import OrnatishKarta from './OrnatishKarta'
@@ -10,6 +10,37 @@ import { SPanel, SQator, Yorliq } from './SozlamaUI'
 // Premium tarifda: salon logosi, dastur nomi va telefon ekranidagi ikonka foni — saqlangach ilovadagi hamma logolar
 // va o'rnatiladigan dastur salonniki bo'ladi. Oddiy tarifda bo'lim qulf bilan ko'rinadi: dastur Libosa logosi bilan ishlaydi.
 const FONLAR = [['toq', t("To'q")], ['tilla', t('Tilla')], ['oq', t('Oq')], ['libosa', 'Libosa']]
+
+// Yuklanadigan rasmlarga talablar — «i» belgisi bosilganda chiqadi. Majburiy: server shunga qarab rad etadi
+// (apps/catalog/rasm.py → ochish: fayl turi, 10 MB, 50 mln piksel); tavsiya — chiroyli chiqishi uchun (brend.py → RASMLAR)
+const MAJBURIY = [t('Fayl turi: PNG, JPG yoki WebP'), t('Hajmi 10 MB gacha')]
+const TALABLAR = {
+  logo: [t("Shaffof fonli PNG — ikonka foni ustida toza turadi"), t("Kvadratga yaqin shakl, kamida 512×512 piksel")],
+  'standart-rasm': [t("Tik surat (2:3), kamida 800×1200 piksel"), t("Libos kartasida rasm katakni to'liq qoplaydi — chetlari biroz qirqilishi mumkin")],
+  fon: [t("Yotiq surat (16:9), kamida 1920×1080 piksel"), t("Profillar o'qilishi uchun fon xiralashtirib, qoraytirib ko'rsatiladi")],
+}
+
+// «i» belgisi: bosilganda rasm talablari ochiladi (yana bosilsa yopiladi)
+function Talab({ turi }) {
+  const [ochiq, setOchiq] = useState(false)
+  return (
+    <>
+      <button type="button" className="brend-talab-tugma" aria-expanded={ochiq} aria-label={t('Rasm talablari')} onClick={() => setOchiq(!ochiq)}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 7.5h.01" />
+        </svg>
+      </button>
+      {ochiq && (
+        <span className="brend-talab" role="note">
+          <b>{t('Majburiy')}</b>
+          <ul>{MAJBURIY.map((x) => <li key={x}>{x}</li>)}</ul>
+          <b>{t('Tavsiya')}</b>
+          <ul>{TALABLAR[turi].map((x) => <li key={x}>{x}</li>)}</ul>
+        </span>
+      )}
+    </>
+  )
+}
 
 export default function DasturKorinishi() {
   const [d, setD] = useState(null)
@@ -59,7 +90,7 @@ export default function DasturKorinishi() {
           </div>
         )}
 
-        <SQator nomi={t('Salon logosi')} izoh={t("PNG (shaffof fonli bo'lsa yaxshi), JPG yoki WebP. Kvadratga yaqin logo ikonkada chiroyli turadi.")}>
+        <SQator nomi={<>{t('Salon logosi')}<Talab turi="logo" /></>} izoh={t("PNG (shaffof fonli bo'lsa yaxshi), JPG yoki WebP. Kvadratga yaqin logo ikonkada chiroyli turadi.")}>
           <div className="brend-logo-joy">
             <span className="brend-logo-oldi">
               {logo ? <img src={logo} alt={t('Salon logosi')} /> : <svg viewBox="-60 -40 640 640" aria-hidden="true"><path d={BELGI_D} fill="currentColor" /></svg>}
@@ -74,6 +105,13 @@ export default function DasturKorinishi() {
             )}
           </div>
         </SQator>
+
+        <RasmQator turi="standart-rasm" premium={premium} band={band} bajar={bajar} rasm={d.yuklangan_standart_rasm}
+          nomi={t('Libos standart rasmi')} izoh={t("Rasmi yo'q libos va aksessuarlarda chiqadi. Yuklanmasa — logo oq fonda.")}
+          ok={t('Standart rasm saqlandi.')} ochdi={t('Standart rasm olib tashlandi.')} />
+        <RasmQator turi="fon" premium={premium} band={band} bajar={bajar} rasm={d.yuklangan_fon}
+          nomi={t('Kirish oynasi foni')} izoh={t("«Kim kirmoqda?» va PIN oynasi orqasida. Yuklanmasa — saroy zali.")}
+          ok={t('Fon saqlandi.')} ochdi={t('Fon olib tashlandi.')} />
 
         <SQator nomi={t('Dastur nomi')} izoh={t("Telefon ekranida ikonka ostida chiqadi. Bo'sh bo'lsa — salon nomi.")}>
           <input className="soz-tanlov" maxLength={24} value={nomi} placeholder={d.salon} disabled={!premium} aria-label={t('Dastur nomi')}
@@ -102,6 +140,26 @@ export default function DasturKorinishi() {
         <OrnatishKarta doim />
       </div>
     </SPanel>
+  )
+}
+
+// Standart libos rasmi va kirish foni: kichik ko'rinish, yuklash/almashtirish, olib tashlash
+function RasmQator({ turi, nomi, izoh, rasm, premium, band, bajar, ok, ochdi }) {
+  const fayl = useRef(null)
+  return (
+    <SQator nomi={<>{nomi}<Talab turi={turi} /></>} izoh={izoh}>
+      <div className="brend-logo-joy">
+        <span className={`brend-rasm-oldi ${turi}`}>{rasm ? <img src={rasm} alt={nomi} /> : <i aria-hidden="true">—</i>}</span>
+        <input ref={fayl} type="file" accept="image/png,image/jpeg,image/webp" hidden
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) bajar(() => brendRasmYukla(turi, f), ok) }} />
+        <button type="button" className="kichik" disabled={!premium || band} aria-busy={band} onClick={() => fayl.current?.click()}>
+          {rasm ? t('Almashtirish') : t('Rasm yuklash')}
+        </button>
+        {rasm && premium && (
+          <button type="button" className="ikkinchi kichik" disabled={band} onClick={() => bajar(() => brendRasmOchir(turi), ochdi)}>{t('Olib tashlash')}</button>
+        )}
+      </div>
+    </SQator>
   )
 }
 

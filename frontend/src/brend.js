@@ -21,10 +21,14 @@ const tinglovchilar = new Set()
 export const brend = () => joriy
 // Premium va logo yuklangan — ilova ichidagi logolar salonniki
 export const salonLogosi = () => (joriy?.premium && joriy.logo) || null
+// Premium: rasmi yo'q libos va aksessuarning standart rasmi va kirish ekrani foni (yuklanmagan bo'lsa — null, Libosa standarti)
+export const salonStandartRasmi = () => (joriy?.premium && joriy.standartRasm) || null
+export const kirishFoni = () => (joriy?.premium && joriy.fon) || null
 
 export function brendQoy(b) {
   const yangi = b ? { premium: !!b.premium, nomi: b.nomi || 'Libosa', salon: b.salon || '', logo: b.logo || null,
-    ikonka: b.ikonka || null, apple: b.apple || null, manifest: b.manifest || STANDART_MANIFEST } : null
+    ikonka: b.ikonka || null, apple: b.apple || null, manifest: b.manifest || STANDART_MANIFEST,
+    standartRasm: b.standart_rasm || null, fon: b.fon || null } : null
   if (JSON.stringify(yangi) === JSON.stringify(joriy)) return
   joriy = yangi
   try { if (yangi) localStorage.setItem(KALIT, JSON.stringify(yangi)); else localStorage.removeItem(KALIT) } catch { /* — */ }

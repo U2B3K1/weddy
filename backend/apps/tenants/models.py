@@ -138,6 +138,10 @@ class Salon(models.Model):
     IKONKA_FONLARI = ('toq', 'tilla', 'oq', 'libosa')               # 'libosa' — logo bo'lsa ham standart Libosa ikonkasi
     ikonka_fon = models.CharField(max_length=8, default='toq')
     brend_versiya = models.PositiveIntegerField(default=0)          # ikonkalar qayta yasalganda oshadi (fayl nomida)
+    # Premium: rasmi yo'q libos va aksessuarning standart rasmi (bo'sh — Libosa belgisi yoki salon logosi) va kirish
+    # ekrani («Kim kirmoqda?», PIN) foni (bo'sh — saroy zali). WebP, brend.py da kichraytiriladi
+    standart_rasm = models.FileField(upload_to='brend/standart/', blank=True)
+    kirish_fon = models.FileField(upload_to='brend/fon/', blank=True)
 
     OGOHLANTIRISH_KUN = 7  # muddat o'tgach shuncha kun ogohlantirish, keyin «faqat ko'rish»
 

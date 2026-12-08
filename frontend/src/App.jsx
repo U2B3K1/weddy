@@ -25,7 +25,7 @@ import Sozlamalar from './pages/Sozlamalar'
 import YangiZakaz from './pages/YangiZakaz'
 import Zakazlar from './pages/Zakazlar'
 import BrendBelgi, { useBrendNomi } from './components/BrendBelgi'
-import { brendQoy, dasturdami, ishchiniUla } from './brend'
+import { brendQoy, dasturdami, ishchiniUla, kirishFoni } from './brend'
 import { AKADEMIYA } from './akademiya/host'
 import { OYLAR } from './components/kalendar/sana'
 import { bogin, xodimIsmi } from './nomlar'
@@ -264,7 +264,7 @@ export default function App() {
     return (
       <>
         <SahifaNomi nom={t('Kirish')} />
-        <PlatformaFon nurli />
+        <PlatformaFon nurli rasm={kirishFoni()} />
         {/* o'rnatilgan dasturda bosh sahifa (reklama) yo'q — dastur kirishdan boshlanadi */}
         {!dasturdami() && <button className="kirish-orqaga ikkinchi kichik" onClick={() => kirishga(false)}>← {t('Bosh sahifa')}</button>}
         <Kirish onKirdi={(x) => { setXodim(x); setSahifaXom('bosh'); meBrend().then(setXodim).catch(() => {}) }} />

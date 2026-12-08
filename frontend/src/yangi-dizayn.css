@@ -89,7 +89,7 @@
 .platforma-fon.nurli .pf-nur {
   position: absolute; inset: calc(var(--zal-h) * .78 - 40px) 0 auto 0; height: calc(var(--zal-h) * .64); aspect-ratio: auto;
   animation: none; transform: scaleY(-1); mix-blend-mode: normal; filter: blur(4px);
-  background: linear-gradient(rgba(14, 10, 7, .72), rgba(14, 10, 7, .72)), url(/kelinlar/saroy.jpg) center top / auto var(--zal-h) no-repeat;
+  background: linear-gradient(rgba(14, 10, 7, .72), rgba(14, 10, 7, .72)), var(--zal-rasm, url(/kelinlar/saroy.jpg)) center top / auto var(--zal-h) no-repeat;   /* --zal-rasm — premium salonning kirish foni (PlatformaFon.jsx) */
   -webkit-mask-image: linear-gradient(to top, transparent 0, #000 30%, #000 60%, transparent 100%);
   mask-image: linear-gradient(to top, transparent 0, #000 30%, #000 60%, transparent 100%);
 }
@@ -1028,6 +1028,8 @@
    o'lcham :where() ichida, eng past ustunlikda. Fon va belgi rangi esa katak fonidan ustun turadi. */
 :where(.standart-rasm) { width: 100%; height: 100%; border-radius: inherit; }
 span.standart-rasm { display: flex; align-items: center; justify-content: center; flex: none; overflow: hidden; background: #FFFFFF; color: #C2915A; }
+span.standart-rasm.salon-standart { background: var(--yuza-2); }   /* premium salon yuklagan rasm — katakni to'liq qoplaydi */
+span.standart-rasm.salon-standart > img { width: 100%; height: 100%; object-fit: cover; }
 span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height: 62%; height: auto; }  /* kichik katakda belgi nisbatan kattaroq */
 .libos-foto > .standart-rasm { position: absolute; inset: 0; }
 .ilova .lf-korinish > .standart-rasm { width: 56px; height: 64px; border-radius: 10px; }
@@ -2247,6 +2249,10 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .kirish .pin-tugma { border: 1px solid rgba(243, 191, 112, .4); background: rgba(18, 11, 8, .3); color: var(--oq); font: 600 24px/1 var(--sans); }
 .kirish .pin-tugma:hover:not(:disabled) { border-color: var(--tilla); background: rgba(243, 191, 112, .1); }
 
+/* «Kim kirmoqda?» bosqichida shisha panel yo'q — profillar to'g'ridan-to'g'ri fon ustida (egasi, 2026-12-08: «avatar orqasidagi
+   kvadratni olib tashlash»). PIN va salon kirishida panel qoladi. Matn o'qilishi uchun yengil soya */
+.kirish .kirish-panel:has(> .xodimlar) { border-color: transparent; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.kirish .kirish-panel:has(> .xodimlar) :is(.kirish-sarlavha, .xodim-karta-ism, .xodim-karta-rol, .kirish-chiqish, .logo) { text-shadow: 0 2px 12px rgba(0, 0, 0, .75); }
 /* «Kim kirmoqda?» — Netflix'dagidek profillar: kartasiz katta doira rasm, ostida ism va lavozim (egasi, 2026-12-07).
    Ustunlar profillar soniga qarab (Kirish.jsx → data-guruh): a 1–2 · b 3–4 · c 5–6 · d 7–12 · e 13+
      telefon:   2 · 2 · 3 · 3 · 3      planshet: 2 · 4 · 3 · 4 · 5      kompyuter: 2 · 4 · 6 · 6 · 6
@@ -2263,6 +2269,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 }
 .xodim-karta:active:not(:disabled) { transform: none; }
 .xodim-karta .xodim-harf { width: min(100%, var(--doira)); height: auto; aspect-ratio: 1; font-size: calc(var(--doira) * .4);
+  background: linear-gradient(rgba(228, 193, 150, .16), rgba(228, 193, 150, .16)), #1C140D;   /* to'q asos — fon (salon surati) doira ichidan ko'rinmasin */
   border: 2px solid rgba(243, 191, 112, .35); box-shadow: 0 14px 30px -14px rgba(0, 0, 0, .8);
   transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease; }
 .xodim-karta .xodim-foto { object-fit: cover; padding: 0; background: var(--yuza-1); }
