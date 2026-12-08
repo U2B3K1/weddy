@@ -4465,3 +4465,7 @@ html[lang='ru'] .ilova .xr-moddalar button { font-size: 12.5px; letter-spacing: 
   /* ≥1280: chap filtr ustuni ham shu balandlikda, ichida suriladi */
   .ilova .libos-joy > .libos-filtr { position: static; max-height: none !important; min-height: 0; }
 }
+/* «Libos qo'shish» — «Qo'shiladi» katagidagi standart rasm: salonning o'z standart surati (oq fonli libos) tepadan kesilib,
+   faqat oq fon ko'rinardi (egasi, 2026-12-08). Surat 2:3 katakka butunligicha sig'adi */
+.ilova .lf-korinish > .standart-rasm { width: 44px; height: 66px; flex: none; overflow: hidden; }
+.ilova .lf-korinish > .standart-rasm img { width: 100%; height: 100%; object-fit: contain; object-position: center; border-radius: 0; }
