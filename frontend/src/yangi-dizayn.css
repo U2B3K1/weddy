@@ -2252,6 +2252,8 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 /* «Kim kirmoqda?» bosqichida shisha panel yo'q — profillar to'g'ridan-to'g'ri fon ustida (egasi, 2026-12-08: «avatar orqasidagi
    kvadratni olib tashlash»). PIN va salon kirishida panel qoladi. Matn o'qilishi uchun yengil soya */
 .kirish .kirish-panel:has(> .xodimlar) { border-color: transparent; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* telefonda panel chegarasi yo'q — tepadagi «← Bosh sahifa» tugmasi logoning ustiga tushmasin */
+@media (max-width: 699px) { .kirish .kirish-panel:has(> .xodimlar) { padding-top: 64px; } }
 .kirish .kirish-panel:has(> .xodimlar) :is(.kirish-sarlavha, .xodim-karta-ism, .xodim-karta-rol, .kirish-chiqish, .logo) { text-shadow: 0 2px 12px rgba(0, 0, 0, .75); }
 /* «Kim kirmoqda?» — Netflix'dagidek profillar: kartasiz katta doira rasm, ostida ism va lavozim (egasi, 2026-12-07).
    Ustunlar profillar soniga qarab (Kirish.jsx → data-guruh): a 1–2 · b 3–4 · c 5–6 · d 7–12 · e 13+

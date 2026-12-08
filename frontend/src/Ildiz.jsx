@@ -39,7 +39,7 @@ if (!AKADEMIYA && !mehmon()) ilovaYukla().catch(() => {})
 // taklifini bermaydi va menyudagi «Ilovamiz» ko'rinmay qolardi (egasi, 2026-12-07)
 if (!AKADEMIYA) { manifestQoy(); ishchiniUla() }
 
-// O'rnatilgan dastur ochilganda — avval «Xush kelibsiz» ekrani (DasturEkrani), har ochilishda bir marta
+// O'rnatilgan dastur ochilganda — avval bulutli ochilish ekrani (DasturEkrani, 5 s), keyin o'zi kirishga o'tadi; har ochilishda bir marta
 const EKRAN = 'weddy.dastur_ekrani'
 const ekranKerak = () => {
   if (AKADEMIYA || !dasturdami()) return false
@@ -49,6 +49,7 @@ const ekranKerak = () => {
 export default function Ildiz() {
   const [holat, setHolat] = useState(() => (ekranKerak() ? 'ekran' : mehmon() ? 'reklama' : Ilova ? 'ilova' : 'kutish'))
   const [ilovaTayyor, setIlovaTayyor] = useState(!!Ilova)
+  const [ostida, setOstida] = useState(false)
   useEffect(() => {
     if (holat !== 'ekran') return
     ilovaYukla().then(() => setIlovaTayyor(true)).catch(() => setIlovaTayyor(true))
@@ -84,15 +85,19 @@ export default function Ildiz() {
   }, [holat])
 
   if (holat === 'ekran') {
+    // Tuman tarqalayotganda ostida kirish oynasi allaqachon turadi (ostida) — orada bo'sh ekran qolmaydi.
+    // Ilova ikkala holatda ham ro'yxatning birinchi o'rnida — ekran yopilganda qayta qurilmaydi (miltillamaydi).
+    // Kod yuklanmagan bo'lsa (xato) — odatdagi yo'l: yuklab ko'radi, bo'lmasa xabar.
     return (
-      <DasturEkrani tayyor={ilovaTayyor} onOch={() => {
-        try { sessionStorage.setItem(EKRAN, '1') } catch { /* — */ }
-        // kod yuklanmagan bo'lsa (xato) — odatdagi yo'l: yuklab ko'radi, bo'lmasa xabar
-        if (Ilova) setHolat('ilova'); else och(false)
-      }} />
+      <>
+        {ostida && Ilova && <Ilova />}
+        <DasturEkrani tayyor={ilovaTayyor}
+          onUygon={() => { try { sessionStorage.setItem(EKRAN, '1') } catch { /* — */ } if (Ilova) setOstida(true) }}
+          onTugadi={() => { if (Ilova) setHolat('ilova'); else och(false) }} />
+      </>
     )
   }
-  if (holat === 'ilova' && Ilova) return <Ilova />
+  if (holat === 'ilova' && Ilova) return <><Ilova />{null}</>
   if (holat === 'xato') {
     return (
       <p role="alert" style={{ position: 'fixed', inset: 0, display: 'grid', placeItems: 'center', margin: 0, padding: 24, textAlign: 'center', color: '#F5F2EE', background: '#0e1a2b', fontSize: 18 }}>
