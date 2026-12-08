@@ -4036,3 +4036,191 @@ html[lang='ru'] .ilova .xr-moddalar button { font-size: 12.5px; letter-spacing: 
   /* Kassa → smena hisoboti: «56 480 000 so'm» kartaga sig'adi */
   .ilova .dash-kpi.smena-kpi .dash-kpi-karta .kpi-matn b { font-size: 15.5px !important; }  /* 2815 dagi 18px !important ni toraytiradi */
 }
+
+/* ---------- (280) Kassa: «dastur kabi» bitta ekran (egasi, 2026-12-08: «Bir sahifaga sig'ishi kerak. Dastur kabi statik tursin»).
+   Planshet va kompyuterda (≥700) `.kassa-statik` bo'limi ekran balandligini to'ldiradi: sahifa surilmaydi, sarlavha ostidagi izoh
+   yashiriladi, smena paneli bir-ikki qator, klaviatura qolgan balandlikka moslashadi. Juda past ekranda sig'masa — `main` ichida
+   suriladi (saqlash tugmasi hech qachon yo'qolib qolmaydi). Telefon o'zgarmaydi. Egasining plansheti: tik 711×1063, yotiq 1138×636 ---------- */
+@media (min-width: 700px) {
+  .ilova main:has(> .kassa-statik) { flex: none; display: flex; flex-direction: column; height: 100vh; height: 100svh; min-height: 0; overflow-y: auto;
+    padding-top: 16px; padding-bottom: 16px; }
+  .ilova main:has(> .kassa-statik) > .ustki { flex: none; margin-bottom: 14px; }
+  .ilova main:has(> .kassa-statik) .ustki-nom > :not(h1) { display: none; }
+  .ilova .kassa-statik { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+  .ilova .kassa-statik > * { flex: none; }
+  /* smena paneli: izoh («Smenani oxirgi qolgan xodim yopadi») yashiriladi — tugma o'zi tushunarli */
+  .ilova .kassa-statik > .smena-panel:not(.yopiq) { padding-top: 10px; padding-bottom: 10px; row-gap: 6px; }
+  .ilova .kassa-statik > .smena-panel .smena-izoh { display: none; }
+
+  /* Xarajat: kiritish kartasi qolgan balandlikni oladi; ichida 1 va 3 chapda, 2 (summa + klaviatura) o'ngda */
+  .ilova .kassa-statik > .xr-tor { flex: 1 1 auto; min-height: 0; align-items: stretch; }
+  .ilova .kassa-statik .xr-kirit { display: flex; flex-direction: column; min-height: 0; padding-top: 14px; padding-bottom: 14px; }
+  .ilova .kassa-statik .xr-kirit > .kassa-panel-bosh { margin-bottom: 12px; }
+  .ilova .kassa-statik .xr-ich { flex: 1 1 auto; min-height: 0; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "modda summa" "izoh summa"; gap: 14px 20px; }
+  .ilova .kassa-statik .xr-blok { gap: 10px; }
+  .ilova .kassa-statik .xr-moddalar { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .ilova .kassa-statik .xr-moddalar button { min-height: 84px; gap: 6px; font-size: 13px; }
+  .ilova .kassa-statik .xr-moddalar .modda-belgi { width: 28px; height: 28px; }
+  .ilova .kassa-statik .xr-izoh-blok { align-self: stretch; }
+  .ilova .kassa-statik .xr-izoh { flex: 1 1 auto; min-height: 64px; max-height: 140px; padding: 10px 14px 22px; }
+  .ilova .kassa-statik .xr-izoh textarea { height: 100%; }
+  .ilova .kassa-statik .xr-summa-blok { min-height: 0; }
+  .ilova .kassa-statik .xr-summa { min-height: 56px; gap: 8px; padding-left: 14px; }
+  .ilova .kassa-statik .xr-tanga { width: 24px; height: 24px; }
+  .ilova .kassa-statik .xr-summa output { font-size: 16px; }
+  .ilova .kassa-statik .xr-summa output b { font-size: 26px; }
+  .ilova .kassa-statik button.xr-ochir { width: 42px; min-height: 42px; }
+  /* klaviatura qatorlari bo'sh balandlikka cho'ziladi: 44 px dan kichik emas, 64 px dan katta emas */
+  .ilova .kassa-statik .xr-summa-blok .klaviatura { flex: 1 1 auto; min-height: 0; grid-auto-rows: minmax(44px, 64px); grid-template-rows: repeat(4, minmax(44px, 64px)); align-content: start; }
+  .ilova .kassa-statik .xr-summa-blok .klaviatura button { min-height: 44px; height: 100%; font-size: 21px; }
+  .ilova .kassa-statik .xr-kirit .xato { margin-top: 10px; }
+  .ilova .kassa-statik .xr-kirit .pos-tugma.xr-saqla { flex: none; min-height: 54px; margin-top: 14px; font-size: 17px; }
+  .ilova .kassa-statik .xr-sabab { margin-top: 6px; }
+  /* yon kartalar: ustun balandligidan oshmaydi, «So'nggi xarajatlar» ro'yxati ichida suriladi */
+  .ilova .kassa-statik .xr-yon { min-height: 0; grid-template-rows: auto minmax(0, 1fr); align-content: start; }
+  .ilova .kassa-statik .xr-songgi { min-height: 0; overflow: hidden; }
+  .ilova .kassa-statik .xr-qatorlar { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+}
+/* keng ekranda smena paneli bitta qator: ismlar sig'masa «…» bilan qisqaradi, tugma qatorda qoladi */
+@media (min-width: 1024px) {
+  /* asosiy qator: holat, naqd, usullar, tugma; holat 290 px dan torayganda qator o'raladi (Click/Payme qo'shilganda ham buzilmaydi).
+     «… hali tasdiqlamadi» yozuvlari — alohida ixcham qator */
+  .ilova .kassa-statik > .smena-panel:not(.yopiq) { flex-wrap: wrap; column-gap: 14px; row-gap: 4px; }
+  .ilova .kassa-statik > .smena-panel:not(.yopiq) .smena-usullar { column-gap: 14px; flex-wrap: nowrap; }
+  .ilova .kassa-statik > .smena-panel:not(.yopiq) .smena-holat-matn small { overflow: visible; }
+  .ilova .kassa-statik > .smena-panel:not(.yopiq) .smena-holat { flex: 1 1 0; min-width: 290px; }
+  .ilova .kassa-statik > .smena-panel:not(.yopiq) :is(.smena-naqd, .smena-usullar, .smena-ajratgich) { flex: none; }
+  .ilova .kassa-statik > .smena-panel:not(.yopiq) .smena-amallar { flex: none; margin-left: auto; }
+  .ilova .kassa-statik > .smena-panel:not(.yopiq) .smena-amallar { order: 11; }
+  .ilova .kassa-statik > .smena-panel:not(.yopiq) .smena-kim { order: 10; flex: 1 1 320px; display: flex; flex-wrap: wrap; gap: 0 16px; padding-left: 40px; font-size: 13px; }
+}
+/* past ekran (yotiq planshet ~636, kichik noutbuk): plitkalar, izoh va tugma pastroq */
+@media (min-width: 700px) and (max-height: 760px) {
+  .ilova main:has(> .kassa-statik) { padding-top: 12px; padding-bottom: 12px; }
+  .ilova main:has(> .kassa-statik) > .ustki { margin-bottom: 10px; }
+  .ilova .kassa-statik { gap: 10px; }
+  .ilova .kassa-statik .xr-kirit { padding-top: 12px; padding-bottom: 12px; }
+  .ilova .kassa-statik .xr-kirit > .kassa-panel-bosh { margin-bottom: 8px; }
+  .ilova .kassa-statik .xr-ich { row-gap: 10px; }
+  .ilova .kassa-statik .xr-blok { gap: 8px; }
+  .ilova .kassa-statik .xr-moddalar button { min-height: 70px; gap: 4px; }
+  .ilova .kassa-statik .xr-moddalar .modda-belgi { width: 24px; height: 24px; }
+  .ilova .kassa-statik .xr-summa { min-height: 48px; }
+  .ilova .kassa-statik .xr-izoh { min-height: 52px; }
+  .ilova .kassa-statik .xr-kirit .pos-tugma.xr-saqla { min-height: 48px; margin-top: 10px; }
+  .ilova .kassa-statik .pos-chek-izoh { display: none; }
+}
+/* tik planshet (700–1023): yon kartalar kiritish ostida yonma-yon, qolgan balandlikka sig'adi */
+@media (min-width: 700px) and (max-width: 1023px) {
+  .ilova .kassa-statik > .xr-tor { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .ilova .kassa-statik .xr-yon { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); grid-template-rows: minmax(0, 1fr); }
+  .ilova .kassa-statik .xr-moddalar button { font-size: 12px; padding-inline: 3px; }
+  .ilova .kassa-statik .xr-bugun { grid-template-columns: minmax(0, 1fr); grid-template-areas: "bosh" "jami" "taqqos" "chiziq"; align-content: start; }
+  .ilova .kassa-statik .xr-bugun > .xr-chiziq { height: 48px; margin: 8px 6px 0 0; }
+  .ilova .kassa-statik .xr-summa-blok .klaviatura { grid-template-rows: repeat(4, minmax(44px, 56px)); }
+}
+/* To'lov qabul: ro'yxat qolgan balandlikni oladi va ichida suriladi; to'lov kartasi ixcham */
+@media (min-width: 700px) {
+  .ilova .kassa-statik > .pos-ish { flex: 1 1 auto; min-height: 0; align-items: stretch; }
+  .ilova .kassa-statik .pos-royxat { min-height: 0; overflow: hidden; }
+  .ilova .kassa-statik .pos-chek { position: static; padding: 14px; gap: 10px; }
+  .ilova .kassa-statik .pos-chek-bosh { padding-bottom: 10px; }
+  .ilova .kassa-statik .pos-chek-rasm { width: 52px; height: 60px; border-radius: 10px; }
+  .ilova .kassa-statik .pos-chek .pos-chek-matn .varaq-kimga { font-size: 18px; }
+  .ilova .kassa-statik .pos-hisob td { padding: 1px 0; }
+  .ilova .kassa-statik .pos-yorliq { display: none; }
+  .ilova .kassa-statik .pos-chek .klaviatura button { min-height: 46px; }
+  .ilova .kassa-statik .pos-chek .pos-tugma { min-height: 50px; }
+}
+/* tik planshet, zakaz tanlanganda: yig'ilgan ro'yxatda faqat tanlangan qator (ustun nomlari va guruh sarlavhalarisiz) */
+@media (min-width: 700px) and (max-width: 1023px) {
+  .ilova .kassa-statik .pos-royxat.yigilgan :is(.pos-jadval-bosh, .pos-guruh-nom) { display: none; }
+  .ilova .kassa-statik .pos-royxat.yigilgan .pos-guruh:not(:has(.tanlandi)) { display: none; }
+  .ilova .kassa-statik .pos-royxat.yigilgan .pos-asboblar { padding-top: 8px; padding-bottom: 8px; }
+  .ilova .kassa-statik .pos-ish:has(.pos-royxat.yigilgan) { grid-template-rows: auto minmax(0, 1fr); }
+}
+/* keng ekran: to'lov kartasi ikki ustun — chapda zakaz, hisob, summa va «Qabul qilish», o'ngda klaviatura va to'lov usuli */
+@media (min-width: 1024px) {
+  .ilova .kassa-statik > .pos-ish { grid-template-columns: minmax(0, 1fr) minmax(440px, 480px); }
+  /* tepada: chapda zakaz, hisob va summa, o'ngda klaviatura; pastda butun enda to'lov usuli va «Qabul qilish» */
+  .ilova .kassa-statik .pos-chek:has(> .klaviatura) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-content: start; column-gap: 14px; row-gap: 10px; }
+  .ilova .kassa-statik .pos-chek:has(> .klaviatura) > * { grid-column: 1 / -1; min-width: 0; }
+  .ilova .kassa-statik .pos-chek:has(> .klaviatura) > :is(.pos-chek-bosh, .pos-hisob, .pos-summa-qator) { grid-column: 1; }
+  .ilova .kassa-statik .pos-chek:has(> .klaviatura) > .pos-chek-bosh { grid-row: 1; }
+  .ilova .kassa-statik .pos-chek:has(> .klaviatura) > .pos-hisob { grid-row: 2; }
+  .ilova .kassa-statik .pos-chek:has(> .klaviatura) > .pos-summa-qator { grid-row: 3; align-self: end; }
+  .ilova .kassa-statik .pos-chek:has(> .klaviatura) > .klaviatura { grid-column: 2; grid-row: 1 / span 3; align-self: start; }
+  .ilova .kassa-statik .pos-chek:has(> .klaviatura) .klaviatura button { min-height: 44px; }
+  .ilova .kassa-statik .pos-chek:has(> .klaviatura) .pos-summa-qator { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .ilova .kassa-statik .pos-chek:has(> .klaviatura) .pos-tez { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ilova .kassa-statik .pos-chek .varaq-kimga { white-space: normal; }
+}
+/* Inkassatsiya: chap ustun (kimga + oxirgi topshirish) — telefonda o'z joyida qoladi (display: contents), tartib avvalgidek */
+.ilova .kassa-chap { display: contents; }
+.ilova .kassa-ikki > .kassa-summa-panel { order: 2; }
+.ilova .kassa-ikki .kassa-oxirgi { order: 3; }
+@media (min-width: 700px) {
+  .ilova .kassa-statik > .kassa-ikki { flex: 1 1 auto; min-height: 0; grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); align-items: stretch; gap: 14px; }
+  .ilova .kassa-statik .kassa-chap { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .ilova .kassa-statik .kassa-chap > .kassa-panel:first-child { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  .ilova .kassa-statik .kassa-chap > .kassa-oxirgi { flex: none; }
+  .ilova .kassa-statik .kassa-ikki .kassa-panel { padding: 14px 16px; }
+  .ilova .kassa-statik .kassa-ikki .kassa-panel-bosh { margin-bottom: 10px; }
+  /* oluvchilar ko'p bo'lsa ro'yxat ichida suriladi */
+  .ilova .kassa-statik .kassa-oluvchilar { flex: 0 1 auto; min-height: 64px; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+  .ilova .kassa-statik .kassa-oluvchilar .oluvchi { flex: none; min-height: 56px; padding-top: 8px; padding-bottom: 8px; }
+  .ilova .kassa-statik .kassa-panel .izoh-q { flex: none; margin-top: 10px; font-size: 13px; line-height: 1.4; }
+  .ilova .kassa-statik .kassa-yorliq { flex: none; margin-top: 10px; gap: 6px; }
+  .ilova .kassa-statik .kassa-maydon.kichik { min-height: 48px; height: 48px; resize: none; }
+  .ilova .kassa-statik .kassa-summa-panel .klaviatura button { min-height: 46px; }
+  .ilova .kassa-statik .kassa-summa-panel .kassa-hisob { margin: 10px 0; padding: 6px 14px; }
+  .ilova .kassa-statik .kassa-summa-panel .kassa-satr { padding: 3px 0; }
+  .ilova .kassa-statik .kassa-summa-panel .pos-tugma { min-height: 50px; }
+}
+@media (min-width: 700px) and (max-width: 1023px) {
+  .ilova .kassa-statik > .kassa-ikki { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ilova .kassa-statik .kassa-summa-panel .kassa-panel-bosh { flex-wrap: wrap; row-gap: 8px; }
+}
+@media (min-width: 700px) and (max-height: 760px) {
+  .ilova .kassa-statik .kassa-panel .izoh-q { display: none; }
+  .ilova .kassa-statik .kassa-summa-panel .klaviatura button { min-height: 44px; }
+  .ilova .kassa-statik .kassa-summa-panel .kassa-panel-bosh { margin-bottom: 8px; }
+  .ilova .kassa-statik .kassa-summa-panel .kassa-hisob { margin: 8px 0; padding: 4px 14px; }
+  .ilova .kassa-statik .kassa-summa-panel .kassa-satr { padding: 2px 0; }
+  .ilova .kassa-statik .kassa-summa-panel .pos-tugma { min-height: 48px; }
+  .ilova .kassa-statik .kassa-ikki .kassa-panel { padding-top: 12px; padding-bottom: 12px; }
+  .ilova .kassa-statik .kassa-summa-panel .pos-summa { min-height: 0; padding-top: 4px; padding-bottom: 4px; }
+  .ilova .kassa-statik .kassa-summa-panel .klaviatura { gap: 5px; }
+}
+@media (min-width: 700px) {
+  .ilova .kassa-statik .kassa-oxirgi .kassa-panel-bosh { flex-wrap: wrap; row-gap: 4px; }
+  .ilova .kassa-statik .kassa-oxirgi .kassa-qadamlar { gap: 6px; }
+  .ilova .kassa-statik .kassa-oxirgi .kassa-qadamlar li { flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px 10px; }
+  .ilova .kassa-statik .kassa-oxirgi .kassa-qadamlar .qadam-doira { width: 26px; height: 26px; }
+  .ilova .kassa-statik .kassa-oxirgi .kassa-qadamlar small { font-size: 12px; }
+}
+/* past ekranda «Oxirgi topshirish» qadamlari ixcham: belgi va matn yonma-yon */
+@media (min-width: 700px) and (max-height: 760px) {
+  .ilova .kassa-statik .kassa-oxirgi { padding-top: 10px; padding-bottom: 10px; }
+  .ilova .kassa-statik .kassa-oxirgi .kassa-panel-bosh { margin-bottom: 6px; }
+  .ilova .kassa-statik .kassa-oxirgi .kassa-qadamlar li { flex-direction: row; align-items: center; padding: 6px 8px; }
+  .ilova .kassa-statik .kassa-oxirgi .kassa-qadamlar .qadam-doira { width: 22px; height: 22px; flex: none; }
+}
+@media (min-width: 700px) and (max-height: 760px) {
+  .ilova main:has(> .kassa-statik) { padding-bottom: 8px; }
+  .ilova main:has(> .kassa-statik) > .ustki { margin-bottom: 6px; }
+  .ilova .kassa-statik { gap: 8px; }
+  .ilova .kassa-statik > .smena-panel:not(.yopiq) { padding-top: 8px; padding-bottom: 8px; row-gap: 2px; }
+}
+/* To'lov chekida klaviatura ixcham ustun — chap ustunga ruscha uzun yozuvlar ham sig'adi */
+@media (min-width: 1024px) {
+  .ilova .kassa-statik .pos-chek:has(> .klaviatura) { grid-template-columns: minmax(0, 1fr) 196px; }
+  .ilova .kassa-statik .pos-chek:has(> .klaviatura) .klaviatura { gap: 6px; }
+  .ilova .kassa-statik .pos-chek:has(> .klaviatura) .klaviatura button { min-width: 0; }
+  .ilova .kassa-statik .pos-chek:has(> .klaviatura) .pos-hisob td:first-child { white-space: nowrap; padding-right: 8px; }
+}
+@media (min-width: 700px) and (max-height: 760px) {
+  .ilova .kassa-statik .kassa-summa-panel .kassa-hisob { margin: 6px 0; }
+}

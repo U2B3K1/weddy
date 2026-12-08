@@ -72,6 +72,8 @@ function posIzoh(x, g, bugun, hozir) {
 const posGuruhi = (x, bugun) => (!['vaqtinchalik', 'bron'].includes(x.holat) ? 'qarz' : String(x.olib_ketish) <= bugun ? 'bugun' : 'oldin')
 // Smena ochiq bo'lishini talab qiladigan bo'limlar (yangi zakaz va tarix — talab qilmaydi)
 const SMENA_KERAK = ['tolov', 'xarajat', 'inkassatsiya', 'zalog', 'hisobot']
+// planshet va kompyuterda «dastur kabi» bitta ekranga sig'adigan bo'limlar (egasi, 2026-12-08: «Bir sahifaga sig'ishi kerak. Dastur kabi statik tursin»)
+const STATIK = ['xarajat', 'tolov', 'inkassatsiya']
 
 // 4.12: Kassa — POS ish joyi. Tepada smena paneli (holat, kim ishlayapti, kassadagi naqd, smena amallari),
 // ostida ichki bo'limlar (App'dagi segment): yangi zakaz, to'lov qabul qilish, xarajat, inkassatsiya, garovlar,
@@ -190,7 +192,7 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
   }
 
   return (
-    <div className={`pos kassa-tel${bolim === 'yangi' ? ' kassa-yangi' : ''}`}>
+    <div className={`pos kassa-tel${bolim === 'yangi' ? ' kassa-yangi' : ''}${STATIK.includes(bolim) && !smenaYoq ? ' kassa-statik' : ''}`}>
       {/* telefon: tablar o'rnida — Kassa bosh ekraniga qaytish (maket) */}
       <button type="button" className="havola kassa-orqaga" onClick={() => { onBolim('uy'); window.scrollTo(0, 0) }}><NavIkona nom="chap" className="tugma-ikon" />{t('Kassa')}</button>
       {/* «Yangi zakaz»da smena — ikkinchi darajali: telefonda bir qator (holat va naqd). «Smena hisoboti»da amallar «Kun yakuni»da. */}
@@ -1158,6 +1160,8 @@ function InkassatsiyaPOS({ s, rahbarlar, hamkasblar, smenada, onYuborish }) {
   return (
     <>
       <div className="kassa-ikki">
+        {/* chap ustun: kimga va (bo'lsa) oxirgi topshirish holati — planshetda bitta ekranga sig'adi; telefonda tartib o'zgarmaydi */}
+        <div className="kassa-chap">
         <section className="blok kassa-panel" aria-label={t('Kimga topshirasiz?')}>
           <div className="kassa-panel-bosh"><h3><NavIkona nom="mijozlar" className="tugma-ikon" />{t('Kimga topshirasiz?')}</h3></div>
           <div className="kassa-oluvchilar" role="radiogroup" aria-label={t('Kimga')}>
@@ -1183,7 +1187,29 @@ function InkassatsiyaPOS({ s, rahbarlar, hamkasblar, smenada, onYuborish }) {
             <textarea className="kassa-maydon kichik" value={izoh} maxLength={300} placeholder={t('Masalan: kunduzgi naqdni rahbarga topshirish')} onChange={(e) => setIzoh(e.target.value)} />
           </label>
         </section>
-        <section className="blok kassa-panel" aria-label={t('Topshiriladigan summa')}>
+          {oxirgi && (
+            <section className="blok kassa-panel kassa-oxirgi" aria-label={t('Oxirgi topshirish')}>
+              <div className="kassa-panel-bosh"><h3><NavIkona nom="bajarildi" className="tugma-ikon" />{t('Oxirgi topshirish')}</h3>
+                <span className="malumot">{som(oxirgi.summa)} · {oxirgi.ozi ? t("o'zingiz oldingiz") : t('{ism}ga', { ism: oxirgi.kimga })}</span></div>
+              {oxirgi.ozi ? (
+                <ol className="kassa-qadamlar">
+                  <li className="bajarildi"><span className="qadam-doira" aria-hidden="true"><NavIkona nom="bajarildi" /></span>
+                    <span><b>{t('Kassadan olindi')}</b><small>{soatMatni(oxirgi.vaqt)} · {t('smenangizdan ayirildi')}</small></span></li>
+                </ol>
+              ) : (
+              <ol className="kassa-qadamlar">
+                <li className="bajarildi"><span className="qadam-doira" aria-hidden="true"><NavIkona nom="xabar" /></span>
+                  <span><b>{t("So'rov")}</b><small>{t('{ism} yubordi', { ism: oxirgi.kimdan })} · {soatMatni(oxirgi.vaqt)}</small></span></li>
+                <li className={oxirgi.holat === 'qabul' ? 'bajarildi' : ''}><span className="qadam-doira" aria-hidden="true"><NavIkona nom="kassa" /></span>
+                  <span><b>{t('Sanaldi')}</b><small>{oxirgi.holat === 'qabul' ? `${oxirgi.kimga}: ${som(oxirgi.qabul_summa)}` : t('{ism} sanamoqda', { ism: oxirgi.kimga })}</small></span></li>
+                <li className={oxirgi.holat === 'qabul' ? 'bajarildi' : ''}><span className="qadam-doira" aria-hidden="true"><NavIkona nom="bajarildi" /></span>
+                  <span><b>{t('Tasdiqlandi')}</b><small>{oxirgi.holat === 'qabul' ? t('smenangizdan ayirildi') : t('kutilmoqda')}</small></span></li>
+              </ol>
+              )}
+            </section>
+          )}
+        </div>
+        <section className="blok kassa-panel kassa-summa-panel" aria-label={t('Topshiriladigan summa')}>
           <div className="kassa-panel-bosh"><h3><NavIkona nom="almashtir" className="tugma-ikon" />{t('Topshiriladigan summa')}</h3>
             {sizda > 0 && <button type="button" className="ikkinchi kichik" onClick={() => setSumma(String(sizda))}>{t('Hammasi')} · {guruhla(sizda)}</button>}</div>
           <Summa qiymat={summa} />
@@ -1198,27 +1224,6 @@ function InkassatsiyaPOS({ s, rahbarlar, hamkasblar, smenada, onYuborish }) {
           </button>
         </section>
       </div>
-      {oxirgi && (
-        <section className="blok kassa-panel" aria-label={t('Oxirgi topshirish')}>
-          <div className="kassa-panel-bosh"><h3><NavIkona nom="bajarildi" className="tugma-ikon" />{t('Oxirgi topshirish')}</h3>
-            <span className="malumot">{som(oxirgi.summa)} · {oxirgi.ozi ? t("o'zingiz oldingiz") : t('{ism}ga', { ism: oxirgi.kimga })}</span></div>
-          {oxirgi.ozi ? (
-            <ol className="kassa-qadamlar">
-              <li className="bajarildi"><span className="qadam-doira" aria-hidden="true"><NavIkona nom="bajarildi" /></span>
-                <span><b>{t('Kassadan olindi')}</b><small>{soatMatni(oxirgi.vaqt)} · {t('smenangizdan ayirildi')}</small></span></li>
-            </ol>
-          ) : (
-          <ol className="kassa-qadamlar">
-            <li className="bajarildi"><span className="qadam-doira" aria-hidden="true"><NavIkona nom="xabar" /></span>
-              <span><b>{t("So'rov")}</b><small>{t('{ism} yubordi', { ism: oxirgi.kimdan })} · {soatMatni(oxirgi.vaqt)}</small></span></li>
-            <li className={oxirgi.holat === 'qabul' ? 'bajarildi' : ''}><span className="qadam-doira" aria-hidden="true"><NavIkona nom="kassa" /></span>
-              <span><b>{t('Sanaldi')}</b><small>{oxirgi.holat === 'qabul' ? `${oxirgi.kimga}: ${som(oxirgi.qabul_summa)}` : t('{ism} sanamoqda', { ism: oxirgi.kimga })}</small></span></li>
-            <li className={oxirgi.holat === 'qabul' ? 'bajarildi' : ''}><span className="qadam-doira" aria-hidden="true"><NavIkona nom="bajarildi" /></span>
-              <span><b>{t('Tasdiqlandi')}</b><small>{oxirgi.holat === 'qabul' ? t('smenangizdan ayirildi') : t('kutilmoqda')}</small></span></li>
-          </ol>
-          )}
-        </section>
-      )}
     </>
   )
 }
