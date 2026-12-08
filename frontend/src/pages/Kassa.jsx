@@ -73,7 +73,7 @@ const posGuruhi = (x, bugun) => (!['vaqtinchalik', 'bron'].includes(x.holat) ? '
 // Smena ochiq bo'lishini talab qiladigan bo'limlar (yangi zakaz va tarix — talab qilmaydi)
 const SMENA_KERAK = ['tolov', 'xarajat', 'inkassatsiya', 'zalog', 'hisobot']
 // planshet va kompyuterda «dastur kabi» bitta ekranga sig'adigan bo'limlar (egasi, 2026-12-08: «Bir sahifaga sig'ishi kerak. Dastur kabi statik tursin»)
-const STATIK = ['xarajat', 'tolov', 'inkassatsiya']
+const STATIK = ['xarajat', 'tolov', 'inkassatsiya', 'hisobot']  // hisobot — egasi, 2026-12-08: «smena hisoboti sig'magan»
 
 // 4.12: Kassa — POS ish joyi. Tepada smena paneli (holat, kim ishlayapti, kassadagi naqd, smena amallari),
 // ostida ichki bo'limlar (App'dagi segment): yangi zakaz, to'lov qabul qilish, xarajat, inkassatsiya, garovlar,
@@ -906,7 +906,7 @@ const davomiylik = (v) => {
 const kunliSoat = (v) => (kunYozuvi(v) === t('Bugun') ? soatMatni(v) : `${kunYozuvi(v)} ${soatMatni(v)}`)
 function PulHarakatlari({ royxat }) {
   return (
-    <section className="blok kassa-panel" aria-label={t('Pul harakatlari')}>
+    <section className="blok kassa-panel kassa-harakat" aria-label={t('Pul harakatlari')}>
       <div className="kassa-panel-bosh"><h3><NavIkona nom="almashtir" className="tugma-ikon" />{t('Pul harakatlari')}</h3><span className="malumot">{tn(royxat.length, '{n} ta')}</span></div>
       {royxat.length === 0 ? <p className="malumot">{t("Bu smenada hali pul harakati yo'q.")}</p> : (
         <Sahifali royxat={royxat} hajm={8}>{(qism) => (
