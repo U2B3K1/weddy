@@ -310,7 +310,7 @@ function SmenaPaneli({ s, rahbar, ixcham, amalsiz, ochishTugmasi, onOch, onQoshi
           )}
         </span>
       </span>
-      {s.yuborilgan?.length > 0 && <span className="smena-kim">
+      {s.yuborilgan?.length > 0 && <span className="smena-kim" title={s.yuborilgan.map((tp) => t('{kim} hali tasdiqlamadi: {s}', { kim: tp.kimga, s: som(tp.summa) })).join(' · ')}>
         {s.yuborilgan.map((tp) => <small key={tp.id} className="malumot">{t('{kim} hali tasdiqlamadi: {s}', { kim: tp.kimga, s: som(tp.summa) })}</small>)}</span>}
       <span className="smena-ajratgich" aria-hidden="true" />
       {s.men_ishtirokchi ? (

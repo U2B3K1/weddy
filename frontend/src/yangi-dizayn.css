@@ -4114,10 +4114,16 @@ html[lang='ru'] .ilova .xr-moddalar button { font-size: 12.5px; letter-spacing: 
   .ilova .kassa-statik .xr-kirit > .kassa-panel-bosh { margin-bottom: 8px; }
   .ilova .kassa-statik .xr-ich { row-gap: 10px; }
   .ilova .kassa-statik .xr-blok { gap: 8px; }
-  .ilova .kassa-statik .xr-moddalar button { min-height: 70px; gap: 4px; }
+  .ilova .kassa-statik .xr-moddalar button { min-height: 56px; gap: 4px; }
   .ilova .kassa-statik .xr-moddalar .modda-belgi { width: 24px; height: 24px; }
   .ilova .kassa-statik .xr-summa { min-height: 48px; }
-  .ilova .kassa-statik .xr-izoh { min-height: 52px; }
+  /* (291b) avval «Izoh» maydoni «Xarajatni saqlash» tugmasi ostiga 9 px kirib qolardi (1138×636) */
+  .ilova .kassa-statik .xr-izoh { min-height: 46px; padding-top: 8px; padding-bottom: 18px; }
+  .ilova .kassa-statik .xr-izoh small { bottom: 4px; }
+  .ilova .kassa-statik .xr-izoh-blok { gap: 4px; }
+  .ilova .kassa-statik .xr-summa-blok { gap: 6px; }
+  .ilova .kassa-statik .xr-summa-blok .klaviatura { grid-auto-rows: minmax(40px, 64px); grid-template-rows: repeat(4, minmax(40px, 64px)); gap: 6px; }
+  .ilova .kassa-statik .xr-summa-blok .klaviatura button { min-height: 40px; }
   .ilova .kassa-statik .xr-kirit .pos-tugma.xr-saqla { min-height: 48px; margin-top: 10px; }
   .ilova .kassa-statik .pos-chek-izoh { display: none; }
 }
@@ -4548,8 +4554,7 @@ html[lang='ru'] .ilova .xr-moddalar button { font-size: 12.5px; letter-spacing: 
   .ilova .kassa-statik .zakaz-joy .kuz button.kuz-strelka-kichik { width: 32px; height: 32px; min-height: 32px; }
   .ilova .kassa-statik .zakaz-joy .kuz-jadval td { height: 40px; }
   /* o'ng varaqa surilsa ham «Davom etish» / «Saqlash» tugmasi doim pastda ko'rinadi */
-  .ilova .kassa-statik .zakaz-joy > .zakaz-jami .zakaz-tugmalar { position: sticky; bottom: -16px; z-index: 2; margin-bottom: -16px; padding: 12px 0 16px;
-    background: linear-gradient(to bottom, rgba(30, 23, 17, 0), rgb(30, 23, 17) 24%); }
+  .ilova .kassa-statik .zakaz-joy > .zakaz-jami .zakaz-tugmalar { position: sticky; bottom: -16px; z-index: 2; margin-bottom: -16px; padding: 12px 0 16px; }
   .ilova .kassa-statik .zakaz-joy .libos-filtr .jadval-asboblar { padding-top: 8px; padding-bottom: 8px; gap: 8px; }
   .ilova .kassa-statik .zakaz-joy .libos-filtr :is(select, input, button) { min-height: 40px; }
   /* Kassa → Smenalar tarixi va Garovlar: jadval / ro'yxat o'z panelida suriladi, sahifalash pastda joyida */
@@ -4676,4 +4681,48 @@ html[lang='ru'] .ilova .xr-moddalar button { font-size: 12.5px; letter-spacing: 
 @media (min-width: 700px) and (max-width: 1100px) {
   .ilova .kassa-statik > .kassa-asosiy:not(.bitta) { grid-template-rows: minmax(0, 1fr) auto; }
   .ilova .kassa-statik > .kassa-asosiy:not(.bitta) > .kassa-panel + .kassa-panel { max-height: 38svh; }
+}
+
+/* (291b) egasining planshet rasmlari: Yangi zakaz — «Davom etish» tugmasi ortida to'q tasma ko'rinardi (varaqa surilmasa ham);
+   yotiq planshetda kalendar ostidagi «Olib ketish → Qaytarish» kesilib qolardi */
+@keyframes yz-tugma-qopqoq { from, to { background: linear-gradient(to bottom, rgba(30, 23, 17, 0), rgba(30, 23, 17, .96) 30%); } }
+@supports (animation-timeline: scroll()) {
+  @media (min-width: 700px) {
+    /* qopqoq faqat varaqa surilib, tugma ostida yana matn bo'lganda; oxirigacha surilganda va surilmaydigan varaqada — yo'q */
+    .ilova .kassa-statik .zakaz-joy > .zakaz-jami .zakaz-tugmalar { animation: yz-tugma-qopqoq linear none; animation-timeline: scroll(nearest block);
+      animation-range: 0% calc(100% - 6px); }
+  }
+}
+@media (min-width: 700px) {
+  /* o'ng varaqa ichidagi narsa bo'yicha (bo'sh joy bilan ekran tagigacha cho'zilmaydi); uzun bo'lsa — ekran balandligida, o'zi suriladi */
+  .ilova .kassa-statik .zakaz-joy > .zakaz-jami { align-self: start; }
+}
+/* past ekran (yotiq planshet): yil o'qlari oy bilan bitta qatorda, kataklar va oraliqlar ixchamroq — butun oy va tanlov bir ekranda */
+@media (min-width: 700px) and (max-height: 800px) {
+  .ilova .kassa-statik .zakaz-joy .kuz-bosh { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 14px; margin-bottom: 2px; }
+  .ilova .kassa-statik .zakaz-joy .kuz-yil-nav { margin: 0; gap: 6px; }
+  .ilova .kassa-statik .zakaz-joy .kuz-jadval { border-spacing: 5px 3px; }
+  .ilova .kassa-statik .zakaz-joy .kuz-jadval td { height: 34px; }
+  .ilova .kassa-statik .zakaz-joy .kuz-ichi { padding-top: 8px; padding-bottom: 8px; }
+  .ilova .kassa-statik .zakaz-joy .kuz-tanlov { margin-top: 8px; }
+  .ilova .kassa-statik .zakaz-joy .kuz button.kuz-karta { padding-top: 8px; padding-bottom: 8px; min-height: 0; }
+  /* smena kartasi bitta qatorda: «… hali tasdiqlamadi» izohi ikkinchi qatorga tushmay, o'rtada qisqaradi (to'liq matni — ustiga bosib turganda) */
+  .ilova .kassa-statik:has(> .stack > .zakaz-joy) > .smena-panel:not(.yopiq) { flex-wrap: nowrap; }
+  .ilova .kassa-statik:has(> .stack > .zakaz-joy) > .smena-panel:not(.yopiq) .smena-holat { flex: 0 1 auto; min-width: 0; }
+  .ilova .kassa-statik:has(> .stack > .zakaz-joy) > .smena-panel:not(.yopiq) .smena-holat-matn > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ilova .kassa-statik:has(> .stack > .zakaz-joy) > .smena-panel:not(.yopiq) .smena-kim { order: 0; flex: 1 1 0; min-width: 0; display: block; padding-left: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ilova .kassa-statik:has(> .stack > .zakaz-joy) > .smena-panel:not(.yopiq) .smena-kim > small + small::before { content: ' · '; }
+  .ilova .kassa-statik:has(> .stack > .zakaz-joy) > .smena-panel:not(.yopiq) .smena-amallar { order: 0; }
+}
+/* (291b) Smena hisoboti, tik planshet: «Naqd pul hisobi» ostidagi «Kirimlar: …» va terminal izohi kartada surilib yashirinib qolardi —
+   yuqori qator ichidagi narsa bo'yicha, «Pul harakatlari» jadvali qolgan joyni oladi (o'zi suriladi) */
+@media (min-width: 700px) and (max-width: 1023px) and (min-height: 761px) {
+  .ilova .kassa-statik > .kassa-smena-tor:has(.kun-yakuni) { grid-template-rows: auto minmax(220px, 1fr); }
+  /* 4 ta ko'rsatkich kartasi — yotiq planshetdagidek yashirin: hammasi shu ekranda bor (takror) */
+  .ilova .kassa-statik:has(> .kassa-smena-tor .kun-yakuni) > .smena-kpi { display: none; }
+}
+/* (291b) kichik noutbuk (1366×768): «Naqd pul hisobi» kartasida terminal izohi surilib yashirinardi — past ekrandagidek ko'rsatilmaydi */
+@media (min-width: 1024px) and (max-height: 840px) {
+  .ilova .kassa-statik .kassa-daftar > .malumot:last-child { display: none; }
 }
