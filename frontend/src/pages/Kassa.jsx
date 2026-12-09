@@ -73,7 +73,7 @@ const posGuruhi = (x, bugun) => (!['vaqtinchalik', 'bron'].includes(x.holat) ? '
 // Smena ochiq bo'lishini talab qiladigan bo'limlar (yangi zakaz va tarix — talab qilmaydi)
 const SMENA_KERAK = ['tolov', 'xarajat', 'inkassatsiya', 'zalog', 'hisobot']
 // planshet va kompyuterda «dastur kabi» bitta ekranga sig'adigan bo'limlar (egasi, 2026-12-08: «Bir sahifaga sig'ishi kerak. Dastur kabi statik tursin»)
-const STATIK = ['xarajat', 'tolov', 'inkassatsiya', 'hisobot']  // hisobot — egasi, 2026-12-08: «smena hisoboti sig'magan»
+const STATIK = ['xarajat', 'tolov', 'inkassatsiya', 'hisobot', 'yangi', 'tarix', 'zalog']  // hisobot — egasi, 2026-12-08: «smena hisoboti sig'magan»
 
 // 4.12: Kassa — POS ish joyi. Tepada smena paneli (holat, kim ishlayapti, kassadagi naqd, smena amallari),
 // ostida ichki bo'limlar (App'dagi segment): yangi zakaz, to'lov qabul qilish, xarajat, inkassatsiya, garovlar,
