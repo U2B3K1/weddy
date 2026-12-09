@@ -121,12 +121,12 @@ test('sotuvchi: rahbar bo\'limlari ko\'rinmaydi, o\'zinikilari ochiladi', async 
   // shapka menyusi: «Chiqish» ustida profil rasmi — yuklangach shapkada va kirish ekranidagi kartochkada ko'rinadi
   await page.locator('.ustki-xodim').click()
   const menyu = page.getByRole('menu')
-  await expect(menyu.getByRole('menuitem', { name: 'Profil rasmini yuklash' })).toBeVisible()
+  await expect(menyu.getByRole('button', { name: 'Profil rasmini yuklash' })).toBeVisible()
   await menyu.locator('input[type=file]').setInputFiles('public/kelinlar/1.jpg')
   await expect(page.locator('.ustki-xodim .xodim-chip img')).toBeVisible()
   // ismga bosish — menyu ochiladi, undagi «Chiqish» PIN ekraniga qaytaradi
   await page.locator('.ustki-xodim').click()
-  await expect(menyu.getByRole('menuitem', { name: 'Profil rasmini almashtirish' })).toBeVisible()
+  await expect(menyu.getByRole('button', { name: 'Profil rasmini almashtirish' })).toBeVisible()
   await menyu.getByRole('menuitem', { name: 'Ilovadan chiqish' }).click()
   // smenada qo'lida naqd bo'lsa avval ogohlantirish chiqadi (oldingi testlar holatiga bog'liq) — bu yerda faqat chiqish tekshiriladi
   const kirishEkrani = page.locator('.pin-klaviatura, .kirish').first()

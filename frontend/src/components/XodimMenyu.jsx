@@ -110,34 +110,50 @@ export default function XodimMenyu({ xodim, rol, onChiqish, onRasm, onRasmOchir,
   const menyu = ochiq && (
     <div className={panel ? 'ustki-menyu panel-menyu' : 'ustki-menyu'} role="menu" ref={menyuRef}
       style={panel && joyi ? { left: joyi.left, bottom: joyi.bottom, '--past': `${joyi.bottom}px` } : undefined}>
-      {/* salon nomi bu yerda ham ortiqcha (foydalanuvchi) — telefonda va chap panelda faqat kim kirgani (rol belgi ostida yo'q) */}
-      {(ixcham || panel) && <p className="malumot"><b>{xodim.ism}</b>{xodim.ism?.trim() !== rol && ` · ${rol}`}</p>}
-      {filialBolimi && <QurilmaFilialiBolimi onOzgardi={() => { setOchiq(false); onFilialOzgardi?.() }} />}
-      {/* profil rasmi — kirish ekranidagi kartochkada va shapkada ko'rinadi */}
-      <button type="button" role="menuitem" disabled={yuklanmoqda} onClick={() => fayl.current?.click()}>
-        <NavIkona nom="kamera" className="tugma-ikon" />
-        {yuklanmoqda ? t('Yuklanmoqda…') : xodim.rasm ? t('Profil rasmini almashtirish') : t('Profil rasmini yuklash')}
-      </button>
-      <input ref={fayl} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={rasmTanla} />
-      {xodim.rasm && (
-        <button type="button" role="menuitem" onClick={() => onRasmOchir().catch((err) => setRasmXato(err.message))}>
-          <NavIkona nom="yop" className="tugma-ikon" />{t('Rasmni olib tashlash')}
+      {/* (294) egasi, 2026-12-09: «professional UX dek emas» — tepada profil kartasi (rasm, ism, rol; rasm ustiga bosib almashtiriladi),
+          keyin guruhlar ajratgich bilan: filial / til, Akademiya va yordam, oxirida — «Ilovadan chiqish» */}
+      <div className="xm-profil">
+        <button type="button" className="xm-rasm" disabled={yuklanmoqda} onClick={() => fayl.current?.click()}
+          aria-label={xodim.rasm ? t('Profil rasmini almashtirish') : t('Profil rasmini yuklash')}
+          title={xodim.rasm ? t('Profil rasmini almashtirish') : t('Profil rasmini yuklash')}>
+          <XodimBelgi xodim={xodim} harf={harf} />
+          <span className="xm-kamera" aria-hidden="true"><NavIkona nom="kamera" /></span>
         </button>
-      )}
+        <div className="xm-kim">
+          <b>{xodim.ism}</b>
+          {xodim.ism?.trim() !== rol && <small>{rol}</small>}
+          <span className="xm-rasm-amallar">
+            <button type="button" className="havola" disabled={yuklanmoqda} onClick={() => fayl.current?.click()}>
+              {yuklanmoqda ? t('Yuklanmoqda…') : xodim.rasm ? t('Rasmni almashtirish') : t('Rasm yuklash')}
+            </button>
+            {xodim.rasm && !yuklanmoqda && (
+              <button type="button" className="havola xm-ochir" aria-label={t('Rasmni olib tashlash')} title={t('Rasmni olib tashlash')}
+                onClick={() => onRasmOchir().catch((err) => setRasmXato(err.message))}>
+                <NavIkona nom="savat" />
+              </button>
+            )}
+          </span>
+        </div>
+      </div>
+      <input ref={fayl} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={rasmTanla} />
+      {filialBolimi && <QurilmaFilialiBolimi onOzgardi={() => { setOchiq(false); onFilialOzgardi?.() }} />}
       {/* til nomi o'z tilida yoziladi — boshqa tilni tanlagan odam ham o'z tilini taniydi. Academy ichidagi ilovada yo'q:
           u hozircha faqat o'zbekcha (docs/TIL_TZ.md, 6-bosqich) */}
       {!AKADEMIYA && <div className="menyu-til" role="group" aria-label={t('Ilova tili')}>
         <span>{t('Til')}</span>
-        {Object.entries(TILLAR).map(([k, nom]) => (
-          <button key={k} type="button" lang={k} aria-pressed={k === TIL} className={k === TIL ? 'faol' : undefined}
-            disabled={tilSaqlanmoqda} onClick={() => tilTanla(k)}>{nom}</button>
-        ))}
+        <span className="xm-segment">
+          {Object.entries(TILLAR).map(([k, nom]) => (
+            <button key={k} type="button" lang={k} aria-pressed={k === TIL} className={k === TIL ? 'faol' : undefined}
+              disabled={tilSaqlanmoqda} onClick={() => tilTanla(k)}>{nom}</button>
+          ))}
+        </span>
       </div>}
       {rasmXato && <p className="xato ustki-menyu-xato" role="alert">{rasmXato}</p>}
+      {!AKADEMIYA && <hr className="xm-ajratgich" />}
       {/* Akademiya — alohida manzilda (academy.libosa.uz), o'quv salonida; bir martalik havola bilan parolsiz ochiladi */}
       {!AKADEMIYA && (
         <button type="button" role="menuitem" disabled={akademiya} onClick={akademiyaOch}>
-          <NavIkona nom="hujjat" className="tugma-ikon" />{akademiya ? t('Ochilmoqda…') : t('Akademiya')}
+          <NavIkona nom="akademiya" className="tugma-ikon" />{akademiya ? t('Ochilmoqda…') : t('Akademiya')}
         </button>
       )}
       {/* savol yoki muammo — platforma egasiga Telegram bot orqali; javob ham botga keladi */}
@@ -146,9 +162,10 @@ export default function XodimMenyu({ xodim, rol, onChiqish, onRasm, onRasmOchir,
           <NavIkona nom="yordam" className="tugma-ikon" />{yordam ? t('Ochilmoqda…') : t("Qo'llab-quvvatlash")}
         </button>
       )}
+      <hr className="xm-ajratgich" />
       {/* xodim ilovadan chiqadi (PIN ekrani); salon logini qurilmada qoladi — keyingi xodim o'z PIN'i bilan kiradi.
           Smenadan chiqish bu emas — u Kassadagi «Pulni topshirib chiqish» */}
-      <button type="button" role="menuitem" disabled={tekshirilmoqda} onClick={chiqishBos}>
+      <button type="button" role="menuitem" className="xm-chiqish" disabled={tekshirilmoqda} onClick={chiqishBos}>
         <NavIkona nom="chiqish" className="tugma-ikon" />{t('Ilovadan chiqish')}
       </button>
     </div>
