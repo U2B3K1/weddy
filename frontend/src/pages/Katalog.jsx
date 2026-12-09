@@ -125,10 +125,12 @@ function useUchtalab(ref, deps) {
       const cs = getComputedStyle(el)
       const gap = parseFloat(cs.rowGap) || 0
       const ichki = el.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0)
-      // 3 qator; past ekranda (yotiq planshet) karta 170 px dan pastga tushmasin — sig'ganicha 2 yoki 1 qator
-      const qator = Math.max(1, Math.min(3, Math.floor((ichki + gap) / (170 + gap))))
-      el.style.setProperty('--libos-qator', `${Math.max(150, Math.floor((ichki - (qator - 1) * gap) / qator))}px`)
+      // sig'ganicha qator (ko'pi bilan 4; egasi, 2026-12-09: «ko'ylaklarning ko'prog'i ko'rinsin»); karta 150 px dan,
+      // bitta keng ustunda (tik planshet) — 140 px dan pastga tushmaydi
       const ustun = Math.max(1, cs.gridTemplateColumns.split(' ').filter(Boolean).length)
+      const eng = ustun === 1 ? 140 : 150
+      const qator = Math.max(1, Math.min(4, Math.floor((ichki + gap) / (eng + gap))))
+      el.style.setProperty('--libos-qator', `${Math.max(eng, Math.floor((ichki - (qator - 1) * gap) / qator))}px`)
       kartalar.forEach((k, i) => { k.style.scrollSnapAlign = Math.floor(i / ustun) % qator === 0 ? 'start' : '' })
     }
     hisobla()

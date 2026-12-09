@@ -4733,3 +4733,58 @@ html[lang='ru'] .ilova .xr-moddalar button { font-size: 12.5px; letter-spacing: 
 .ilova .r3k-kutayotgan .r3k-qator .havola { flex: none; }
 .ilova .r3k-kutayotgan:not(.yopiq) .r3k-qator { margin-bottom: 8px; }
 .ilova .r3k-kutayotgan.yopiq { padding-top: 10px; padding-bottom: 10px; }
+
+/* ---------- (293) Liboslar — tepa qism ixcham, kartalar ko'proq (egasi, 2026-12-09, planshet rasmlari: «Ko'ylaklar ko'prog'i
+   ko'rinishi kerak, tepa qismga maydaroq joy ber. Proportsiya bilan ishla»). ≥700: filtr va o'lcham qatorlari pastroq, karta
+   ichi ixcham, surat katagi doim 2:3 (eni karta balandligidan hisoblanadi); yotiq planshetda shapka bitta qatorda va 3 ustun ---------- */
+@media (min-width: 700px) {
+  .ilova main:has(> .stack > .libos-sahifa) > .ustki { margin-bottom: 10px; }
+  .ilova main:has(> .stack > .libos-sahifa) .bolim-amal .bosh-tugma { min-height: 40px; padding-block: 0; }
+  .ilova .libos-sahifa { gap: 10px; }
+  .ilova .libos-sahifa > .r3k-kutayotgan.yopiq { padding-top: 8px; padding-bottom: 8px; }
+  .ilova .libos-sahifa .jadval-panel > .jadval-asboblar { padding-top: 10px; padding-bottom: 10px; row-gap: 8px; }
+  .ilova .libos-sahifa .jadval-asboblar :is(select, input, button) { min-height: 40px; }
+  .ilova .libos-sahifa .jadval-asboblar > .tezkor-tablar button { min-height: 38px; }
+  .ilova .libos-sahifa .r2-olcham-chiplar.tor-filtr { padding-top: 6px; padding-bottom: 6px; gap: 6px; }
+  .ilova .libos-sahifa .r2-olcham-chiplar.tor-filtr button { min-height: 32px; min-width: 40px; padding-inline: 12px; }
+  .ilova .libos-joy > .jadval-panel > .libos-tor.panel-ichi { row-gap: 12px; padding-top: 12px; padding-bottom: 12px; }
+  /* karta: surat 2:3 — eni (qator balandligi − ichki chet) × 2/3; matn ixcham, holat belgisi sig'adi */
+  .ilova .libos-tor.panel-ichi > .libos-karta { grid-template-columns: min(calc((var(--libos-qator, 186px) - 20px) * 2 / 3), 40%) minmax(0, 1fr);
+    gap: 12px; padding: 10px; }
+  .ilova .libos-tor.panel-ichi > .libos-karta .libos-foto { min-height: 0; aspect-ratio: auto; }
+  .ilova .libos-tor.panel-ichi > .libos-karta .libos-matn { gap: 3px; padding: 0; }
+  .ilova .libos-tor.panel-ichi > .libos-karta .libos-matn > * { flex-shrink: 0; }
+  .ilova .libos-tor.panel-ichi > .libos-karta .libos-kat { font-size: 12px; }
+  .ilova .libos-tor.panel-ichi > .libos-karta .libos-nom { font-size: 15.5px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ilova .libos-tor.panel-ichi > .libos-karta .libos-qatorlar { gap: 2px; padding: 4px 0; }
+  .ilova .libos-tor.panel-ichi > .libos-karta .libos-qator { font-size: 13px; line-height: 1.25; }
+  .ilova .libos-tor.panel-ichi > .libos-karta .libos-holat { align-self: flex-start; margin-top: 4px; padding: 3px 10px; font-size: 12px; }
+}
+/* yotiq planshet / keng ekran: 3 ustun; shapka bitta qatorda — sarlavha, xulosa, «Libos qo'shish», qo'ng'iroqcha, sana */
+@media (min-width: 1000px) {
+  .ilova .libos-tor.panel-ichi { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  /* tor ustunda: qiymat bitta qatorda, nomi sig'masa «…» */
+  .ilova .libos-tor.panel-ichi > .libos-karta .libos-qator { gap: 6px; }
+  /* 3 ustunda karta pastroq (≈155 px) — qatorlar zichroq, holat belgisi kichikroq: hammasi sig'adi */
+  .ilova .libos-tor.panel-ichi > .libos-karta .libos-matn { gap: 2px; }
+  .ilova .libos-tor.panel-ichi > .libos-karta .libos-qatorlar { padding: 3px 0; }
+  .ilova .libos-tor.panel-ichi > .libos-karta .libos-qator { font-size: 12.5px; line-height: 1.2; }
+  .ilova .libos-tor.panel-ichi > .libos-karta .libos-holat { margin-top: 3px; min-height: 0; padding: 2px 8px; font-size: 11px; line-height: 15px; }
+  .ilova .libos-tor.panel-ichi > .libos-karta .libos-kat { line-height: 1.2; }
+  .ilova .libos-tor.panel-ichi > .libos-karta .libos-qator > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ilova .libos-tor.panel-ichi > .libos-karta .libos-qator > b { flex: none; white-space: nowrap; }
+}
+/* tik planshet (bitta ustun, matn keng): holat belgisi kartaning o'ng yuqori burchagida — karta pastroq bo'lsa ham sig'adi */
+@media (min-width: 700px) and (max-width: 999px) {
+  .ilova .libos-tor.panel-ichi > .libos-karta { position: relative; }
+  .ilova .libos-tor.panel-ichi > .libos-karta .libos-holat { position: absolute; top: 10px; right: 10px; left: auto; width: max-content; max-width: 50%; margin: 0; }
+}
+@media (min-width: 1000px) and (max-height: 800px) {
+  /* `.ustki-nom` — `display: contents`: sarlavha, xulosa va tugma shapka qatorining o'zida; xulosa qolgan joyni oladi, sig'masa «…» */
+  .ilova main:has(> .stack > .libos-sahifa) > .ustki { flex-wrap: nowrap; }
+  .ilova main:has(> .stack > .libos-sahifa) .ustki-nom > h1 { flex: none; }
+  .ilova main:has(> .stack > .libos-sahifa) .ustki-nom > .ustki-xulosa { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ilova main:has(> .stack > .libos-sahifa) .ustki-nom > .bolim-amal { order: 7; margin-left: 0; }
+  .ilova main:has(> .stack > .libos-sahifa) > .ustki > :is(.ustki-joy, .ustki-pill) { order: 8; }
+  .ilova main:has(> .stack > .libos-sahifa) > .ustki > .ustki-joy:not(:last-child) { margin-left: 0; }
+}
