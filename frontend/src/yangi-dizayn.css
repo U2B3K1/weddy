@@ -4726,3 +4726,10 @@ html[lang='ru'] .ilova .xr-moddalar button { font-size: 12.5px; letter-spacing: 
 @media (min-width: 1024px) and (max-height: 840px) {
   .ilova .kassa-statik .kassa-daftar > .malumot:last-child { display: none; }
 }
+
+/* (292) Liboslar, sotuvchi: «Rahbar tasdig'ini kutmoqda» — bitta ixcham qator (egasi: «juda muhim emas, katta joy bermaslik») */
+.ilova .r3k-kutayotgan .r3k-qator { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ilova .r3k-kutayotgan .r3k-qator h3 { margin: 0; font-size: 15px; }
+.ilova .r3k-kutayotgan .r3k-qator .havola { flex: none; }
+.ilova .r3k-kutayotgan:not(.yopiq) .r3k-qator { margin-bottom: 8px; }
+.ilova .r3k-kutayotgan.yopiq { padding-top: 10px; padding-bottom: 10px; }

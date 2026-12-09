@@ -159,8 +159,10 @@ test("C-25: sotuvchi qo'shgan libos unga «kutmoqda» bo'lib ko'rinadi, rahbar r
     await expect(s.getByText("Libos rahbar tasdig'iga yuborildi.")).toBeVisible()
     // sotuvchi o'zi qo'shganini ko'radi (faqat ko'rish, tugmasiz)
     const blok = s.locator('.diqqat-blok', { hasText: "Rahbar tasdig'ini kutmoqda" })
+    // (292) blok yig'iq — ro'yxat «Ko'rsatish» bosilganda ochiladi; ichida faqat shu tugma (tasdiq/rad tugmalari yo'q)
+    await blok.getByRole('button', { name: "Ko'rsatish" }).click()
     await expect(blok).toContainText('RAD-1')
-    await expect(blok.getByRole('button')).toHaveCount(0)
+    await expect(blok.getByRole('button')).toHaveCount(1)
     await ctx.close()
 
     await bolim(page, 'Liboslar')

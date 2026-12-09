@@ -154,6 +154,7 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
   const [oyna, setOyna] = useState(yangiOch ? 'yangi' : null) // 'yangi' | 'kategoriya' | null
   const [qoshishRejimi, setQoshishRejimi] = useState('bitta') // «Libos qo'shish» oynasida: 'bitta' | 'kop' (oraliq)
   const [kutayotganHammasi, setKutayotganHammasi] = useState(false) // «Tasdiq kutmoqda» to'liq ochilganmi
+  const [kutayotganOchiq, setKutayotganOchiq] = useState(false) // sotuvchida «Rahbar tasdig'ini kutmoqda» ro'yxati ochiqmi
   useEffect(() => { if (yangiOch && oyna !== 'yangi') onYangiYopildi?.(false) }, [yangiOch, oyna, onYangiYopildi])
   useEffect(() => { filiallar().then((r) => setFil(r.filiallar)).catch(() => {}) }, [])
   const [ybs, setYbs] = useState([])  // yetkazib beruvchilar (faqat rahbar)
@@ -248,15 +249,23 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
           {kutayotganTugma}
         </section>
       ) : (
-        <section className="blok diqqat-blok r3k-kutayotgan">
-          <h3>{t("Rahbar tasdig'ini kutmoqda ({n})", { n: kutayotgan.length })}</h3>
-          <p className="malumot">{t("Bu liboslar rahbar narx va tannarxni tasdiqlagach katalogga chiqadi. Qayta qo'shmang.")}</p>
-          <ul>
-            {korinadiganKutayotgan.map((l) => (
-              <li key={l.id}><b>{l.artikul}</b> {l.nomi}<span className="malumot"> · {l.kategoriya}{l.olcham ? `, ${l.olcham}` : ''} · {t("qo'shdi: {ism}", { ism: l.qoshgan || '—' })}</span></li>
-            ))}
-          </ul>
-          {kutayotganTugma}
+        // egasi (2026-12-09): «juda muhim emas» — sotuvchida bitta ixcham qator, ro'yxat faqat «Ko'rsatish» bosilganda
+        <section className={`blok diqqat-blok r3k-kutayotgan${kutayotganOchiq ? '' : ' yopiq'}`}>
+          <div className="r3k-qator">
+            <h3>{t("Rahbar tasdig'ini kutmoqda ({n})", { n: kutayotgan.length })}</h3>
+            <button type="button" className="havola" aria-expanded={kutayotganOchiq} onClick={() => setKutayotganOchiq(!kutayotganOchiq)}>
+              {kutayotganOchiq ? t('Yopish') : t("Ko'rsatish")}
+            </button>
+          </div>
+          {kutayotganOchiq && (<>
+            <p className="malumot">{t("Bu liboslar rahbar narx va tannarxni tasdiqlagach katalogga chiqadi. Qayta qo'shmang.")}</p>
+            <ul>
+              {korinadiganKutayotgan.map((l) => (
+                <li key={l.id}><b>{l.artikul}</b> {l.nomi}<span className="malumot"> · {l.kategoriya}{l.olcham ? `, ${l.olcham}` : ''} · {t("qo'shdi: {ism}", { ism: l.qoshgan || '—' })}</span></li>
+              ))}
+            </ul>
+            {kutayotganTugma}
+          </>)}
         </section>
       ))}
 
