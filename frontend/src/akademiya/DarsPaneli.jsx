@@ -18,6 +18,9 @@ const HA = 'M5 12.5l4.5 4.5L19 7.5'
 const YOQ = 'M6 6l12 12M18 6L6 18'
 const ORQAGA = 'M15 5l-7 7 7 7'
 const QULF = 'M7 11V8a5 5 0 0110 0v3M6 11h12v9H6z'
+const SAVOL = 'M12 21a9 9 0 100-18 9 9 0 000 18zM9.3 9.3a2.8 2.8 0 015.4 1c0 1.9-2.7 2.4-2.7 4M12 17.3h.01'
+const KITOB = 'M4 5.5A2.5 2.5 0 016.5 3H20v15H6.5A2.5 2.5 0 004 20.5zM4 20.5A2.5 2.5 0 006.5 23H20v-5'
+const KURSOR = 'M5 3l14.5 7.2-6.3 2-2.9 6.3z'
 
 // Tasvirlar (frontend/public/akademiya/): har bobning sahna-banneri, ustoz portreti va avatari — bitta salon, ikki qahramon
 const bobRasmi = (kalit) => `/akademiya/bob-${kalit}.jpg`
@@ -136,7 +139,11 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
 
   // Yoritgich: joriy qadamning nishonini ilova ekranida ochiq qoldiradi; qadam bajarilsa keyingisiga o'tadi.
   // Oxirgi qadamdan keyin savolsiz dars o'zi tekshiriladi.
-  const qadamTarifi = joriy && qadam < yol.length ? yol[qadam] : null
+  // (295) yo'naltirish va ilova faqat davom etayotgan darsning o'z sahifasi ochiq bo'lganda: «‹ Darslar» bilan kabinetga
+  // chiqilsa (yoki sahifa qayta ochilsa) ilova yopiladi va kabinet butun ekranda — avval yotiq planshetda kabinet tor chap
+  // ustunga siqilib, yonida ilova yoritilib turardi (egasi, 2026-12-09). «Davom etish» bosilsa — o'sha qadamdan davom etadi
+  const darsOchiq = !!joriyKod && tanlangan === joriyKod
+  const qadamTarifi = joriy && darsOchiq && qadam < yol.length ? yol[qadam] : null
   const qadamKaliti = qadamTarifi ? `${joriyKod}:${qadam}` : ''
   const tarifRef = useRef(null)
   useEffect(() => { darajaRef.current = xarita?.daraja?.raqam ?? null; tarifRef.current = { qadamTarifi, joriyKod, qadam, soni: yol.length, savol: !!joriy?.savollar?.length, oldingilar: yol.slice(0, qadam) } })
@@ -192,7 +199,7 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
   const qatorBos = (x) => {
     if (x.kirish_kerak) setKirishSorov(true)
     else if (!x.ochiq) setQulfXabar(navbat ? t('Avval «{nom}» darsini tugating — darslar ketma-ket ochiladi.', { nom: navbat.nomi }) : t('Bu dars hali yopiq.'))
-    else setTanlangan(x.kod)
+    else { setTanlangan(x.kod); if (x.joriy && qadam < yol.length) onRejim('mashq') }  // davom etayotgan dars — to'g'ri mashqqa
   }
   const varaq = boblar.find((b) => b.kalit === varaqBob && b.varaq)
   const ochiqVaraqlar = boblar.filter((b) => b.varaq).length
@@ -223,6 +230,18 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
   const tuzatish = ochiq && !savolli && yol.length > 0 && qadam >= yol.length && !tugadi
   useEffect(() => { onMashq(qadamKaliti || tuzatish ? true : tugadi ? 'yakun' : false) }, [qadamKaliti, tuzatish, tugadi, onMashq])
   useEffect(() => { if (tugadi) onRejim('dars') }, [tugadi, onRejim])
+  // Planshet yotiqdan tikka burilsa (ikki ustun → «Dars / Mashq») va qadam ketayotgan bo'lsa — yoritilgan joy ko'rinadigan
+  // «Mashq» ochiladi; avval tikda «Dars» tanlangan bo'lsa, burilgandan keyin dars matni ilovani yopib qolardi (egasi, 2026-12-09).
+  // Savollar ochiq bo'lsa — «Dars» qoladi (javob shu yerda beriladi)
+  const burilish = useRef({})
+  useEffect(() => { burilish.current = { mashqda: !!qadamKaliti, savolOchiq } })
+  useEffect(() => {
+    const tor = window.matchMedia?.('(max-width: 1099px)')
+    if (!tor) return undefined
+    const ozgardi = () => { if (tor.matches && burilish.current.mashqda && !burilish.current.savolOchiq) onRejim('mashq') }
+    tor.addEventListener('change', ozgardi)
+    return () => tor.removeEventListener('change', ozgardi)
+  }, [onRejim])
 
   return (
     <>
@@ -291,7 +310,7 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
                       <div className="ak-davom">
                         {navbat ? (
                           <>
-                            <button type="button" className="ak-tugma" onClick={() => setTanlangan(navbat.kod)}>
+                            <button type="button" className="ak-tugma" onClick={() => { setTanlangan(navbat.kod); if (navbat.joriy && qadam < yol.length) onRejim('mashq') }}>
                               {xarita.bajarilgan || navbat.joriy ? t('Davom etish') : t('Boshlash')} →
                             </button>
                             <p><small className="ak-mono"><b>{navbatBob?.nomi}</b> · {navbat.joriy && qadam < yol.length ? t('davom etyapti') : xarita.bajarilgan ? t('navbatdagi dars') : t('birinchi dars')}</small>{navbat.nomi}</p>
@@ -569,21 +588,28 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
                       {band === 'tekshir' ? t('Tekshirilmoqda…') : t('Natijani tekshirish')}
                     </button>
                   )}
-                  {dars.yordam.daraja === 0 && (
-                    <button type="button" className="ak-tugma ikkinchi keng" disabled={!!band} onClick={() => yordam(dars.kod)}>{t('Yordam')}</button>
+                  {/* (295) yordam va «boshidan» — bitta ixcham qatorda, asosiy tugmadan past darajada (egasi, 2026-12-09:
+                      «professionallik yetishmayapti» — katta ramkali «YORDAM» asosiy tugma bilan bahslashardi) */}
+                  {!darsQayta && (
+                    <div className="ak-dars-amallar">
+                      {dars.yordam.daraja === 0 && (
+                        <button type="button" className="ak-yordam-tugma" disabled={!!band} onClick={() => yordam(dars.kod)}>
+                          <Belgi d={SAVOL} />{t('Yordam')}
+                        </button>
+                      )}
+                      {/* darsni boshidan: qadamlar yo'qolmasligi uchun avval so'raydi. Menyudagi «Qayta boshlash» — butun kurs;
+                          bu — faqat shu dars (nomi ham shunga qarab boshqa) */}
+                      <button type="button" className="ak-matn-tugma kichik" disabled={!!band} onClick={() => setDarsQayta(true)}>{t('Darsni boshidan boshlash')}</button>
+                    </div>
                   )}
-                  {/* darsni boshidan: yordam qatorida, kichik; qadamlar yo'qolmasligi uchun avval so'raydi.
-                      Menyudagi «Qayta boshlash» — butun kurs; bu — faqat shu dars (nomi ham shunga qarab boshqa). */}
-                  {darsQayta ? (
+                  {darsQayta && (
                     <p className="ak-dars-qayta" role="alertdialog" aria-label={t('Darsni boshidan boshlash')}>
-                      Qadamlar boshidan boshlanadi — davom etamizmi?
+                      {t('Qadamlar boshidan boshlanadi — davom etamizmi?')}
                       <span>
                         <button type="button" className="ak-tugma" disabled={!!band} onClick={() => { setDarsQayta(false); boshla(dars.kod) }}>{t('Ha, boshidan')}</button>
                         <button type="button" className="ak-tugma ikkinchi" disabled={!!band} onClick={() => setDarsQayta(false)}>{t("Yo'q")}</button>
                       </span>
                     </p>
-                  ) : (
-                    <button type="button" className="ak-matn-tugma kichik" disabled={!!band} onClick={() => setDarsQayta(true)}>{t('Darsni boshidan boshlash')}</button>
                   )}
                 </div>
               </>
@@ -679,8 +705,8 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
         </button>
       )}
       <div className="ak-almash" role="tablist" aria-label={t("Ko'rinish")}>
-        <button type="button" role="tab" aria-selected={rejim === 'dars'} onClick={() => onRejim('dars')}>{t('Dars')}</button>
-        <button type="button" role="tab" aria-selected={rejim === 'mashq'} onClick={() => onRejim('mashq')}>{t('Mashq')}</button>
+        <button type="button" role="tab" aria-selected={rejim === 'dars'} onClick={() => onRejim('dars')}><Belgi d={KITOB} />{t('Dars')}</button>
+        <button type="button" role="tab" aria-selected={rejim === 'mashq'} onClick={() => onRejim('mashq')}><Belgi d={KURSOR} />{t('Mashq')}</button>
       </div>
     </>
   )

@@ -2851,6 +2851,7 @@ export default {
   'Natijani tekshirish': 'Проверить результат',
   'Yordam': 'Помощь',
   'Darsni boshidan boshlash': 'Начать урок сначала',
+  'Qadamlar boshidan boshlanadi — davom etamizmi?': 'Шаги начнутся сначала — продолжаем?',
   'Topshiriq bajarildi': 'Задание выполнено',
   'Darajangiz: {nom} · {xp} XP': 'Ваш уровень: {nom} · {xp} XP',
   'Yangi eslatma-varaq ochildi: «{nom}»': 'Открыта новая шпаргалка: «{nom}»',

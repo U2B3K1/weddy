@@ -633,3 +633,49 @@
 }
 /* raqamlar ustun bo'lib turadigan joylar: Manrope'da ham bir xil enda (avval monospace shu ishni qilardi) */
 :is(.ak-qobiq, .ak-kirish) :is(.ak-energiya em, .ak-reyting-orin, .ak-reyting-ball b, .ak-raqamlar b, .ak-xp) { font-variant-numeric: tabular-nums; }
+
+/* =====================================================================================================
+   (295) Dars ekrani — professional ko'rinish (egasi, 2026-12-09, planshet rasmlari: «professionallik yetishmayapti, UX
+   tarafdan»). Tartib o'zgarmaydi (qadam → vaziyat → nuqtalar — egasining avvalgi talablari), faqat darajalar aniqlashadi:
+   qadam kartasi — asosiy, uning tugmasi tilla (kartaning o'z rangi, oq «katta harfli» tugma kartaga begona edi);
+   yordam va «boshidan» — bitta ixcham qatorda; tor ekranda qadam tasmasi — hisoblagich, matn va aniq «Davom etish» tugmasi;
+   pastki almashtirgich belgilar bilan; «O'quv saloni» belgisi — ko'zni qamashtirmaydigan, lekin doim ko'rinadigan.
+   ===================================================================================================== */
+.ak-qobiq .ak-qadam { padding: 16px 18px 18px; border-color: rgba(243, 191, 112, .55); background: linear-gradient(180deg, rgba(243, 191, 112, .13), rgba(243, 191, 112, .06)); }
+.ak-qobiq .ak-qadam h3 { margin-bottom: 10px; color: var(--tilla); }
+.ak-qobiq .ak-qadam > p:first-of-type { font-size: 17px; font-weight: 500; line-height: 1.5; letter-spacing: -.005em; }
+.ak-qobiq .ak-qadam .ak-tugma { margin-top: 16px; min-height: 48px; border-color: transparent; border-radius: 10px;
+  background: linear-gradient(180deg, #FFD992, #E0A24A); color: #2A1A06; font: 700 15px/1.2 var(--sans); letter-spacing: 0; text-transform: none; }
+.ak-qobiq .ak-qadam .ak-tugma:hover:not(:disabled) { background: linear-gradient(180deg, #FFE2A8, #E8AE5A); }
+.ak-qobiq .ak-qadam .ak-tugma::after { content: '→'; margin-left: 8px; }
+/* vaziyat — ikkinchi darajali, chap chiziq bilan (iqtibosdek): «nega» qismi, qadamning o'zi emas */
+.ak-qobiq .ak-topshiriq-qisqa { margin: 16px 0 14px !important; padding-left: 12px; border-left: 2px solid rgba(255, 255, 255, .14); color: var(--matn-2); font-size: 14px; line-height: 1.55; }
+.ak-qobiq .ak-nuqtalar i { height: 5px; }
+/* yordam va «boshidan» — bitta qatorda */
+.ak-dars-amallar { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-top: 4px; }
+.ak-yordam-tugma { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 999px; background: rgba(255, 255, 255, .04); color: var(--oq); font: 600 14px/1 var(--sans); cursor: pointer; }
+.ak-yordam-tugma:hover:not(:disabled) { background: rgba(255, 255, 255, .09); border-color: rgba(255, 255, 255, .34); }
+.ak-yordam-tugma:disabled { opacity: .5; cursor: default; }
+.ak-yordam-tugma svg { width: 17px; height: 17px; color: var(--tilla); }
+.ak-dars-amallar .ak-matn-tugma { margin: 0 0 0 auto; padding: 0 4px; }
+/* «O'quv saloni» — tilla yorliq va xira tilla fon (avval butun qator to'q sariq — ilovadan ko'ra ko'zga ko'proq tashlanardi) */
+.ak-qobiq .ak-belgi { min-height: 34px; padding: 5px 14px; background: linear-gradient(90deg, rgba(243, 191, 112, .20), rgba(243, 191, 112, .08));
+  border-bottom: 1px solid rgba(243, 191, 112, .35); color: var(--matn-2); }
+.ak-qobiq .ak-belgi b { padding: 4px 8px; border-radius: 6px; background: var(--tilla); color: #1A120C; font-size: 11px; letter-spacing: .06em; }
+
+@media (max-width: 1099px) {
+  .ak-qobiq { --pastki: calc(62px + env(safe-area-inset-bottom)); }
+  /* qadam tasmasi: chapda hisoblagich doirasi, o'ngda ko'rsatma; «Davom etish» — matn ostida aniq tugma */
+  .ak-tasma { gap: 8px 14px; min-height: 68px; padding: 12px 16px; background: linear-gradient(180deg, #11161F, #0C1016); }
+  .ak-tasma b { display: grid; place-items: center; align-self: start; width: 44px; height: 44px; border: 2px solid var(--tilla); border-radius: 50%;
+    background: rgba(243, 191, 112, .10); font: 800 13px/1 var(--sans); font-variant-numeric: tabular-nums; }
+  .ak-tasma span { font: 500 15px/1.45 var(--sans); }
+  .ak-tasma em { min-height: 40px; display: inline-flex; align-items: center; padding: 0 16px; border: 0; border-radius: 10px;
+    background: linear-gradient(180deg, #FFD992, #E0A24A); color: #2A1A06; font: 700 14px/1 var(--sans); font-style: normal; }
+  /* «Dars / Mashq»: belgili, faol bo'lak — tilla «tabletka» */
+  .ak-almash { gap: 8px; padding: 7px 12px calc(7px + env(safe-area-inset-bottom)); background: #0C1016; }
+  .ak-almash button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; font: 700 15px/1 var(--sans); }
+  .ak-almash button svg { width: 19px; height: 19px; }
+  .ak-almash button[aria-selected="true"] { background: rgba(243, 191, 112, .14); color: var(--tilla); box-shadow: inset 0 0 0 1px rgba(243, 191, 112, .45); }
+}

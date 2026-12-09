@@ -179,19 +179,30 @@ export function yurit(oynaOl, qadam, { onTugadi, onHolat, oldingilar = [] }) {
   }
 
   const surildi = () => { oxirgiSurish = Date.now(); tik() }
+  // Ekran burildi (planshet yotiq ↔ tik): ilova eni o'zgaradi, joylar suriladi — yoritilgan joy yana ekran o'rtasiga
+  // olib kelinadi (egasi, 2026-12-09: burilgandan keyin yoritilgan blok yarmi ekrandan tashqarida qolardi).
+  // Faqat balandlik o'zgarsa (Android manzil qatori) — surilmaydi
+  let en = 0
+  const olchamOzgardi = () => {
+    const w = doc()?.defaultView?.innerWidth || 0
+    if (en && w && w !== en) { suruldi = null; oxirgiSurish = 0 }
+    en = w
+    tik()
+  }
   let ulangan = null
   const ula = (d) => {
     if (ulangan === d) return
     uz()
     d.addEventListener('click', bosildi, true); d.addEventListener('input', yozildi, true)
     // sahifa surilganda hoshiya darhol ergashadi (taymerni kutmaydi)
-    d.addEventListener('scroll', surildi, true); d.defaultView.addEventListener('resize', surildi)
+    d.addEventListener('scroll', surildi, true); d.defaultView.addEventListener('resize', olchamOzgardi)
+    en = d.defaultView.innerWidth
     ulangan = d
   }
   const uz = () => {
     try {
       ulangan?.removeEventListener('click', bosildi, true); ulangan?.removeEventListener('input', yozildi, true)
-      ulangan?.removeEventListener('scroll', surildi, true); ulangan?.defaultView?.removeEventListener('resize', surildi)
+      ulangan?.removeEventListener('scroll', surildi, true); ulangan?.defaultView?.removeEventListener('resize', olchamOzgardi)
     } catch { /* hujjat almashgan */ }
     ulangan = null
   }
