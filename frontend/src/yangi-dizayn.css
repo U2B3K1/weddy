@@ -4966,3 +4966,16 @@ html[lang='ru'] .ilova .xr-moddalar button { font-size: 12.5px; letter-spacing: 
   .ilova .libos-sahifa .jadval-panel > .jadval-asboblar > select { flex: 1 1 0; min-width: 0; }
   .ilova .libos-sahifa .jadval-asboblar > button.libos-kat-tugma { width: 44px; min-width: 44px; min-height: 44px; }
 }
+
+/* (302) egasi planshet rasmi bilan «fikring»: ⚙ (Kategoriyalar) baribir alohida qatorga tushardi — qidiruv `flex-basis: 280px`
+   talab qilardi va qatorda joy qolmasdi. Qidiruv qator oxiriga o'tdi va 200 px gacha qisqara oladi, ⚙ qatorda qoladi; bo'shagan joyga
+   ro'yxatning ikkinchi qatori sig'adi (karta balandligi oynaga qarab hisoblanadi — useUchtalab) */
+@media (min-width: 700px) {
+  /* qidiruv — qator oxirida: joy bo'lsa shu qatorda (≥200 px), bo'lmasa keyingi qatorga o'tib, butun enni oladi (siqilmaydi) */
+  .ilova .libos-sahifa .jadval-panel > .jadval-asboblar .libos-qidiruv { order: 10; flex: 1 1 200px; min-width: 200px; }
+}
+
+/* (303) egasi planshet rasmi bilan: «Qurilma ruxsat kutmoqda» oynasida QR kod eniga cho'zilib ketardi (392×220) —
+   `.xodimlar > :not(...) { width: 100% }` rasmga ham tegardi. QR doim kvadrat; telefon kamerasi o'qiy olishi shart */
+.xodimlar > img.qurilma-qr { width: 220px; height: 220px; max-width: 100%; aspect-ratio: 1; object-fit: contain; box-sizing: border-box; }
+@media (min-width: 700px) { .xodimlar > img.qurilma-qr { width: 240px; height: 240px; } }
