@@ -5,6 +5,7 @@ import {
   sanaMatni, guruhla,
 } from '../api'
 import KpiFiltr from './KpiFiltr'
+import { qisqa as kpiPul } from './DashMaket'
 import { BoshAmal } from './BoshJoy'
 import { Belgi } from './ZakazQatorlari'
 import NavIkona from './NavIkona'
@@ -26,7 +27,6 @@ const oldingiOy = (oy) => { const [y, m] = oy.split('-').map(Number); const d = 
 // «Xarajat kiritish» — tablar qatori o'ngida, oynada. Xarajat turlari (FT-13.1) — chap ustun ostida.
 const RANGLAR = ['#F3BF70', '#79A9F2', '#62D4A3', '#B79CF2', '#F08FB8', '#F2C46D', '#7FD1D9', '#C9CCD4']
 const kunOy = (s) => { const [, m, d] = String(s).split('-'); return `${Number(d)} ${oyKunli(Number(m) - 1)}` }
-const mln = (n) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1).replace('.', ',').replace(',0', '')} ${t('mln')}` : guruhla(n))
 
 export default function Xarajatlar() {
   const [oy, setOy] = useState(() => OyTanlash.joriy())
@@ -79,10 +79,10 @@ export default function Xarajatlar() {
         <button type="button" className="bosh-tugma" onClick={() => setOyna('yangi')}><NavIkona nom="qosh" className="tugma-ikon" />{t('Xarajat kiritish')}</button>
       </BoshAmal>
       <section className="dash-kpi libos-kpi" aria-label={t("Xarajat ko'rsatkichlari")}>
-        <KpiFiltr nom={t('Jami xarajat')} son={guruhla(jami)} ikon="chiqdi" rang="pushti" izoh={tn(tasdiqlangan.length, '{n} ta tasdiqlangan yozuv')} />
-        <KpiFiltr nom={t('Doimiy')} son={guruhla(doimiySumma)} ikon="kun" rang="kok" izoh={doimiyNomlar.length ? qisqa(doimiyNomlar) : t("bu oy hali yo'q")} />
-        <KpiFiltr nom={t("O'zgaruvchan")} son={guruhla(jami - doimiySumma)} ikon="tushum" rang="tilla" izoh={ozgaruvchanNomlar.length ? qisqa(ozgaruvchanNomlar) : t("bu oy hali yo'q")} />
-        <KpiFiltr nom={t('Tasdiq kutmoqda')} son={guruhla(kutayotgan.reduce((s, x) => s + x.summa, 0))} ikon="soat" rang="sariq"
+        <KpiFiltr nom={t('Jami xarajat')} son={kpiPul(jami)} ikon="chiqdi" rang="pushti" izoh={tn(tasdiqlangan.length, '{n} ta tasdiqlangan yozuv')} />
+        <KpiFiltr nom={t('Doimiy')} son={kpiPul(doimiySumma)} ikon="kun" rang="kok" izoh={doimiyNomlar.length ? qisqa(doimiyNomlar) : t("bu oy hali yo'q")} />
+        <KpiFiltr nom={t("O'zgaruvchan")} son={kpiPul(jami - doimiySumma)} ikon="tushum" rang="tilla" izoh={ozgaruvchanNomlar.length ? qisqa(ozgaruvchanNomlar) : t("bu oy hali yo'q")} />
+        <KpiFiltr nom={t('Tasdiq kutmoqda')} son={kpiPul(kutayotgan.reduce((s, x) => s + x.summa, 0))} ikon="soat" rang="sariq"
           izoh={kutayotgan.length ? tn(kutayotgan.length, '{n} ta · jamiga kirmagan') : t("kutayotgani yo'q")} />
       </section>
       {xabar.matn && <p className={`amal-xabar r2-xabar${xabar.turi === 'xato' ? ' xato' : ''}`} role="status">{xabar.matn}</p>}
@@ -174,7 +174,7 @@ function Taqsimot({ turlar, oy }) {
                   strokeDasharray={`${Math.max((q.bu / jami) * C - 2, 0.5)} ${C}`} strokeDashoffset={-boshlar[i]} transform="rotate(-90 70 70)" />
               ))}
             </svg>
-            <span className="taqsimot-markaz"><b>{mln(jami)}</b><small>{OyTanlash.nomi(oy)}</small></span>
+            <span className="taqsimot-markaz"><b>{kpiPul(jami)}</b><small>{OyTanlash.nomi(oy)}</small></span>
           </div>
           <ul className="taqsimot-royxat">
             {bor.map((q, i) => (

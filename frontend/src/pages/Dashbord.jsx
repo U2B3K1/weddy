@@ -450,6 +450,8 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
           yoylari olib tashlandi (foizlar KPI va oylik taqqoslashda) */}
       <div className={`dm-panjara${kopFilial && !planshet ? ' filialli' : ''}${tor ? ' savolli' : ''}`}>
         <div className="dm-kpilar">
+          {/* KPI ostidagi izoh qatorlari («sof foyda …», «… tasi yangi») olib tashlandi — to'rt karta bir xil bo'yda, ixcham
+              (egasi, 2026-12-10); ma'lumot karta ustida (title) qoladi */}
           <DmKpi ikon="kalendar" nom={t('Yangi zakazlar')} qiymat={<SanabChiq n={p.zakazlar.soni} f={String} />}
             oz={<Ozgarish foiz={p.zakazlar.ozgarish_foiz} oldingi={p.zakazlar.oldingi} />} qator={uchqunZ.qator} oldingi={uchqunZ.oldingi}
             title={tn(p.kun, "Oxirgi {n} kunda birinchi to'lovi olingan zakazlar; oldingi {n} kunda: {o}", { o: p.zakazlar.oldingi })}
@@ -461,11 +463,11 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
             onClick={() => onBolim?.('hisobotlar')} />
           <DmKpi ikon="foiz" nom={t('Daromadlilik')} qiymat={ren == null ? '—' : `${Math.round(ren)}%`}
             oz={renFarq != null ? <Ozgarish foiz={renFarq} birlik={` ${t('p.p.')}`} /> : null}
-            izoh={t('sof foyda {s}', { s: qisqa(p.foyda.sof) })} qator={uchqunF.qator} oldingi={uchqunF.oldingi}
+            qator={uchqunF.qator} oldingi={uchqunF.oldingi}
             title={tn(p.kun, "Sof foyda kirgan pulning necha foizi (oxirgi {n} kun): {s}. Xarajat kiritilmagan bo'lsa 100% ga yaqin chiqadi. Kassa usulida — Hisobotlar → «Oylik foyda».", { s: som(p.foyda.sof) })}
             onClick={() => onBolim?.('hisobotlar:pnl')} />
           <DmKpi ikon="odamlar" nom={t('Faol mijozlar')} qiymat={<SanabChiq n={m.faol} f={String} />}
-            oz={<Ozgarish foiz={m.faol_foiz} oldingi={m.faol_oldingi} />} izoh={tn(faolYangi, '{n} tasi yangi')}
+            oz={<Ozgarish foiz={m.faol_foiz} oldingi={m.faol_oldingi} />}
             qator={uchqunM.qator} oldingi={uchqunM.oldingi}
             title={tn(p.kun, 'Oxirgi {n} kunda ijara zakazi ochgan mijozlar: {yangi} tasi birinchi marta, {qaytgan} tasi avval ham ijaraga olgan; oldingi {n} kunda: {o}', { yangi: faolYangi, qaytgan: m.qaytgan, o: m.faol_oldingi })}
             onClick={() => onBolim?.('mijozlar')} />

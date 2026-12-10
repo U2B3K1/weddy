@@ -19,12 +19,13 @@ import { Belgi } from '../components/ZakazQatorlari'
 import { belgili, t, tn } from '../lugat'
 import { serverNomi } from '../nomlar'
 import Yorliqlar, { useKeng, useMedia } from '../components/Yorliqlar'
+import { qisqa as kpiPul } from '../components/DashMaket'
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
-// Ko'rsatkich kartasida katta summa qisqa: «62,3 mln» (to'liq summa — jadval jami qatorida)
-const kpiQiymat = (v, tur) => (tur === 'pul' && typeof v === 'number' && Math.abs(v) >= 1e7
-  ? `${(v / 1e6).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} ${t('mln')}` : korsat(v, tur))
+// Ko'rsatkich kartasida summa qisqa: «62,3 mln», «320 ming» (egasi, 2026-12-10: «sonlarni kichraytir yoki qisqartma
+// ishlat»; to'liq summa — jadval jami qatorida)
+const kpiQiymat = (v, tur) => (tur === 'pul' && typeof v === 'number' ? kpiPul(v) : korsat(v, tur))
 const korsat = (v, tur) => {
   if (v === null || v === undefined || v === '') return '—'
   if (tur === 'pul') return som(v)
@@ -359,7 +360,7 @@ function HisobotBolim({ onZakaz, onBolim }) {
 // Kanvas «Qaysi libos o'zini oqladi»: qoplash bo'yicha saralangan, qatorda rasm, nom, artikul · kategoriya.
 // Backend ustunlari: 0 Libos, 1 Kategoriya, 2 Berilgan, 3 Ijara narxi, 4 Tannarx, 5 Qoplash, 6 Oxirgi, 7 Bo'sh kun.
 const raqam = (n) => (n || 0).toLocaleString('ru-RU')
-const qisqaPul = (n) => (Math.abs(n) >= 1e7 ? `${(n / 1e6).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} ${t('mln')}` : raqam(n))
+const qisqaPul = kpiPul
 function LibosQoplash({ h, oldingi, kunlar, taf, och, children }) {
   const j = h.jami || []
   const old = oldingi?.jami
@@ -633,9 +634,9 @@ function Pnl({ r, oyNom, filial, oylar, qoshimcha, boshYorliq = 'oy' }) {
     <>
       {/* Egasining birinchi savoli bir qarashda: qancha kirdi, qancha chiqdi, nima qoldi — o'tgan oyning shu kunigacha bilan */}
       <section className="dash-kpi kpi-filtrlar pnl-kpi fy-kpi" aria-label={t("Oylik foyda ko'rsatkichlari")}>
-        <KpiFiltr nom={t('Kirgan pul')} son={som(K)} ikon="hamyon" rang="tilla" izoh={t('avans, qoldiq va jarimalar')} />
-        <KpiFiltr nom={t('Chiqqan pul')} son={som(C)} ikon="chiqdi" rang="qizil" izoh={K ? t('kirgan pulning {n}%', { n: Math.round((C / K) * 100) }) : t('xarajat, qaytarilgan va bonus')} />
-        <KpiFiltr nom={F < 0 ? t('Zarar') : t('Sof foyda')} son={som(F)} ikon="tushum" rang="yashil" xavf={F < 0}
+        <KpiFiltr nom={t('Kirgan pul')} son={kpiPul(K)} ikon="hamyon" rang="tilla" izoh={t('avans, qoldiq va jarimalar')} />
+        <KpiFiltr nom={t('Chiqqan pul')} son={kpiPul(C)} ikon="chiqdi" rang="qizil" izoh={K ? t('kirgan pulning {n}%', { n: Math.round((C / K) * 100) }) : t('xarajat, qaytarilgan va bonus')} />
+        <KpiFiltr nom={F < 0 ? t('Zarar') : t('Sof foyda')} son={kpiPul(F)} ikon="tushum" rang="yashil" xavf={F < 0}
           izoh={otgan ? `${taqqosNomi(otgan)}: ${som(otgan.sof_foyda)}` : t('kirdi − chiqdi')}
           trend={otgan && <Taqqos hozir={r.sof_foyda} oldin={otgan.sof_foyda} nomi={t('{s} bilan', { s: taqqosNomi(otgan) })} />} />
       </section>
@@ -925,7 +926,7 @@ function Bank({ onZakaz }) {
     farq: kiritilgan.length ? kiritilgan.reduce((a, q) => a + q.farq, 0) : null }
   const ozgarganlar = qatorlar.filter((q) => q.ozgardi && q.k !== '')
   // ko'rsatkich kartasida katta summa qisqa («22,5 mln»); aniq summa — jadvalning jami qatorida
-  const qisqa = (v) => (Math.abs(v) >= 1e7 ? `${(v / 1e6).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} ${t('mln')}` : guruhla(v))
+  const qisqa = kpiPul
 
   const saqla = async () => {
     setXabar({ turi: '', matn: '' }); setBand(true)
@@ -1067,10 +1068,10 @@ function Bonus({ onBolim }) {
       {d && (
         <section className="dash-kpi libos-kpi" aria-label={t("Bonus ko'rsatkichlari")}>
           <KpiFiltr nom={t('Hisobga kirgan zakazlar')} son={zakazlar} ikon="hujjat" rang="kok" izoh={t('libos shu oyda qaytarilgan')} />
-          <KpiFiltr nom={t("Ular bo'yicha ijara")} son={guruhla(ijara)} ikon="hamyon" rang="tilla" izoh={t('zakazlar summasi')} />
+          <KpiFiltr nom={t("Ular bo'yicha ijara")} son={kpiPul(ijara)} ikon="hamyon" rang="tilla" izoh={t('zakazlar summasi')} />
           <KpiFiltr nom={t('Bonus stavkasi')} son={`${foiz}%`} ikon="foiz" rang="pushti"
             pastki={onBolim ? <button type="button" className="kpi-pastki" onClick={() => onBolim('sozlamalar:bonus')}>{t('Sozlamada')}</button> : <small>{t('Sozlamada')}</small>} />
-          <KpiFiltr nom={t('Jami bonus')} son={guruhla(d.jami)} ikon="bajarildi" rang="yashil" izoh={t('foydadan ayiriladi')} />
+          <KpiFiltr nom={t('Jami bonus')} son={kpiPul(d.jami)} ikon="bajarildi" rang="yashil" izoh={t('foydadan ayiriladi')} />
         </section>
       )}
       <div className="xarajat-ikki">
