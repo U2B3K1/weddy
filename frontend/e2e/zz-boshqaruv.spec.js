@@ -167,6 +167,8 @@ test("C-25: sotuvchi qo'shgan libos unga «kutmoqda» bo'lib ko'rinadi, rahbar r
 
     await bolim(page, 'Liboslar')
     await page.getByRole('tab', { name: "Ro'yxat" }).click()
+    // (298) rahbarda ham blok yig'iq — formalar «Ko'rib chiqish» bosilganda
+    await page.locator('.diqqat-blok', { hasText: 'Tasdiq kutmoqda' }).getByRole('button', { name: "Ko'rib chiqish" }).click()
     const q = page.locator('.diqqat-blok .tasdiq', { hasText: 'RAD-1' })
     await q.getByRole('button', { name: 'Rad etish' }).click()
     const d = page.getByRole('dialog', { name: 'RAD-1 rad etilsinmi?' })

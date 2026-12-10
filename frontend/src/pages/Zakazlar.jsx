@@ -251,6 +251,16 @@ export default function Zakazlar({ tanlangan, onTanla, onYangi, onKassa, boshQ, 
   const skroll = useRef(null)
   const uchUstun = useMedia(UCH_USTUN)
   const telefon = useMedia('(max-width: 699px)')
+  // (297) telefon: yuqoridagi lupadan qidirilganda natija KPI kartalari ostida qolib ketardi — ro'yxat qidiruviga suriladi
+  // (ro'yxat yuklangach — undan oldin sahifa kalta, surib bo'lmaydi; bir marta)
+  const qidiruvJoy = useRef(null)
+  const qidiruvSuruldi = useRef(false)
+  const royxatBor = royxat !== null
+  useEffect(() => {
+    if (!telefon || !boshQ || !royxatBor || qidiruvSuruldi.current) return
+    qidiruvSuruldi.current = true
+    qidiruvJoy.current?.scrollIntoView({ block: 'start' })
+  }, [telefon, boshQ, royxatBor])
 
   useEffect(() => {
     const taymer = setTimeout(() => setQKech(q.trim()), 300)
@@ -313,7 +323,7 @@ export default function Zakazlar({ tanlangan, onTanla, onYangi, onKassa, boshQ, 
             {/* Qidiruv tablar qatorining o'ng chetida (egasi, 2026-12-03: «qidiruvni shu yerga joylashtir akuratniy qilib»);
                 qator sig'masa — tablar ostida, yana o'ng chetda */}
             <div className="zakaz-asboblar-ong">
-              <label className="qidiruv-maydon zakaz-qidiruv">
+              <label className="qidiruv-maydon zakaz-qidiruv" ref={qidiruvJoy}>
                 <NavIkona nom="qidiruv" className="tugma-ikon" />
                 <input type="search" className="jadval-qidiruv" placeholder={t('Raqam, telefon yoki ism')} aria-label={t('Zakaz qidirish')}
                   value={q} onChange={(e) => qidir(e.target.value)} />

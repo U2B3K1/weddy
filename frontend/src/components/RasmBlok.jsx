@@ -7,7 +7,7 @@ import { libosTafsilot, manekinSaqla, rasmFonsiz, rasmOchir, rasmYukla, sozlamal
 import { t } from '../lugat'
 
 // 7.3: libos rasmlari salonda standart sharoitda olinadi; tizim ularni o'zi 800×1200 va 300×450 WebP ga keltiradi.
-export default function RasmBlok({ libosId, rahbar, onOzgardi }) {
+export default function RasmBlok({ libosId, rahbar, onOzgardi, izohsiz = false }) {
   const [rasmlar, setRasmlar] = useState([])
   const [yuklanmoqda, setYuklanmoqda] = useState(false)
   const [xato, setXato] = useState('')
@@ -76,10 +76,11 @@ export default function RasmBlok({ libosId, rahbar, onOzgardi }) {
         {rasmlar.length === 0 && <p className="malumot">{t("Rasm yo'q")}</p>}
       </div>
       <RasmTanlash onTanla={tanlandi} band={yuklanmoqda} />
-      <p className="malumot">
+      {/* izohsiz — ro'yxatda takrorlanmasin (izoh ro'yxat boshida bir marta; «Tasdiq kutmoqda») */}
+      {!izohsiz && <p className="malumot">
         {t("Har bir libos uchun 3–5 ta rasm yuklang (old, yon, orqa, tafsilot). Tik (2:3) rasm eng yaxshi ko'rinadi.")}{' '}
         {t("Kamera yoki telefon rasmini to'g'ridan-to'g'ri yuklang — tizim uni o'zi 2:3 ga keltiradi va kichraytiradi.")}
-      </p>
+      </p>}
       {manekinYoq && libos?.manekin && (
         <button type="button" className="ikkinchi" onClick={() => setManekinOyna(true)}>{t("Manekinda ko'rish va to'g'rilash")}</button>
       )}

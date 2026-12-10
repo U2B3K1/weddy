@@ -24,6 +24,11 @@ export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, 
   const [q, setQ] = useState('')
   const [ochiq, setOchiq] = useState(null) // 'xabar' | null
   const [qidirOchiq, setQidirOchiq] = useState(false)  // telefon: qidiruv maydoni lupa bosilganda ochiladi (maket)
+  const qidirInput = useRef(null)
+  // (297) boshqa sahifaga o'tilganda ochiq qolgan qidiruv maydoni yopiladi (avval keyingi sahifada ham ochiq turardi)
+  const [oldingiSarlavha, setOldingiSarlavha] = useState(sarlavha)
+  if (oldingiSarlavha !== sarlavha) { setOldingiSarlavha(sarlavha); setQidirOchiq(false); setQ('') }
+  useEffect(() => { if (qidirOchiq) qidirInput.current?.focus() }, [qidirOchiq])  // ochilganda darrov yozish mumkin
   const joy = useRef(null)
   const [tor, setTor] = useState(() => window.matchMedia(TOR).matches)
   useEffect(() => {
@@ -83,9 +88,15 @@ export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, 
   const soni = xabarlar.reduce((s, x) => s + x.soni, 0) + (sozlash?.qolgan.length || 0) + qarorJami
   const bor = (x) => () => { setOchiq(null); onBolim(x.bolim, x) }
 
+  // (297) sahifaning o'zida zakaz qidiruvi ko'rinib tursa (qidiruv natijasi ro'yxati) — ikkinchi maydon ochilmaydi, o'shaniki tanlanadi
+  const lupaBos = () => {
+    const ich = !qidirOchiq && document.querySelector('main .zakaz-qidiruv input')
+    if (ich && ich.offsetParent) { ich.closest('label').scrollIntoView({ behavior: 'smooth', block: 'start' }); ich.focus({ preventScroll: true }); return }
+    setQidirOchiq(!qidirOchiq); setQ('')
+  }
   const lupa = (
     <button type="button" className="ustki-tugma ustki-qidir-tugma" aria-label={t('Zakaz qidirish')} aria-expanded={qidirOchiq}
-      onClick={() => setQidirOchiq(!qidirOchiq)}><NavIkona nom="qidiruv" className="tugma-ikon" /></button>
+      onClick={lupaBos}><NavIkona nom="qidiruv" className="tugma-ikon" /></button>
   )
   // Qo'ng'iroqcha hamma xodimda: rahbarga — qarorlar va ogohlantirishlar, sotuvchiga — chegirma natijasi, pul, qo'ng'iroqlar (R2)
   const qongiroq = (
@@ -159,7 +170,12 @@ export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, 
         <form className={`qidiruv-maydon ustki-qidiruv${qidirOchiq ? ' ochiq' : ''}`} role="search"
           onSubmit={(e) => { e.preventDefault(); if (q.trim()) { onQidir(q.trim()); setQ(''); setQidirOchiq(false) } }}>
           <NavIkona nom="qidiruv" className="tugma-ikon" />
-          <input type="search" placeholder={t('Zakaz: raqam, telefon yoki ism')} aria-label={t('Zakaz qidirish')} value={q} onChange={(e) => setQ(e.target.value)} />
+          <input ref={qidirInput} type="search" enterKeyHint="search" placeholder={t('Zakaz: raqam, telefon yoki ism')} aria-label={t('Zakaz qidirish')} value={q}
+            onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') { setQidirOchiq(false); setQ('') } }} />
+          {/* (297) yopish tugmasi — avval maydonni faqat lupani qayta bosib yopish mumkin edi */}
+          <button type="button" className="ustki-qidiruv-yop" aria-label={t('Qidiruvni yopish')} onClick={() => { setQidirOchiq(false); setQ('') }}>
+            <NavIkona nom="yop" className="tugma-ikon" />
+          </button>
         </form>
       )}
       {tepada ? createPortal(<>{qidiruvBor && lupa}{qongiroq}</>, tepada) : qongiroq}

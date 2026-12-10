@@ -240,15 +240,28 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
       )}
 
       {/* C-25: sotuvchi ham ko'radi — o'zi qo'shgan libos «yo'qolib qolmaydi» va takror qo'shilmaydi; rahbarda — tasdiq yoki rad */}
+      {/* (298) egasi (2026-12-10, planshet: «asosiy kontekst uchun joy kam, vidjetlarga ko'p joy berilgan»): rahbarda ham
+          «Tasdiq kutmoqda» bitta qator — formalar «Ko'rib chiqish» bosilganda; avval 100 ta libos formasi katalogni ekrandan surib yuborardi */}
       {kutayotgan.length > 0 && (rahbar ? (
-        <section className="blok diqqat-blok">
-          <h3>{t('Tasdiq kutmoqda ({n})', { n: kutayotgan.length })}</h3>
-          {korinadiganKutayotgan.map((l) => (
-            <TasdiqForma key={l.id} libos={l} rahbar={rahbar} onRasm={yukla}
-              onYuborish={(b) => bajar(() => libosTasdiq(l.id, b), t('{a} katalogga chiqdi.', { a: l.artikul }))}
-              onRad={(sabab) => bajar(() => libosRad(l.id, sabab), t("{a} rad etildi — arxivga o'tdi.", { a: l.artikul }))} />
-          ))}
-          {kutayotganTugma}
+        <section className={`blok diqqat-blok r3k-kutayotgan${kutayotganOchiq ? '' : ' yopiq'}`}>
+          <div className="r3k-qator">
+            <h3>{t('Tasdiq kutmoqda ({n})', { n: kutayotgan.length })}<small className="malumot">{t('narx va tannarxni kiritib tasdiqlang')}</small></h3>
+            <button type="button" className="havola" aria-expanded={kutayotganOchiq} onClick={() => setKutayotganOchiq(!kutayotganOchiq)}>
+              {kutayotganOchiq ? t('Yopish') : t("Ko'rib chiqish")}
+            </button>
+          </div>
+          {kutayotganOchiq && (<>
+            <p className="malumot">
+              {t("Har bir libos uchun 3–5 ta rasm yuklang (old, yon, orqa, tafsilot). Tik (2:3) rasm eng yaxshi ko'rinadi.")}{' '}
+              {t("Kamera yoki telefon rasmini to'g'ridan-to'g'ri yuklang — tizim uni o'zi 2:3 ga keltiradi va kichraytiradi.")}
+            </p>
+            {korinadiganKutayotgan.map((l) => (
+              <TasdiqForma key={l.id} libos={l} rahbar={rahbar} onRasm={yukla}
+                onYuborish={(b) => bajar(() => libosTasdiq(l.id, b), t('{a} katalogga chiqdi.', { a: l.artikul }))}
+                onRad={(sabab) => bajar(() => libosRad(l.id, sabab), t("{a} rad etildi — arxivga o'tdi.", { a: l.artikul }))} />
+            ))}
+            {kutayotganTugma}
+          </>)}
         </section>
       ) : (
         // egasi (2026-12-09): «juda muhim emas» — sotuvchida bitta ixcham qator, ro'yxat faqat «Ko'rsatish» bosilganda
@@ -605,7 +618,7 @@ function TasdiqForma({ libos, onYuborish, onRad, rahbar, onRasm }) {
   return (
     <div className="tasdiq">
       <span><b>{libos.artikul}</b> {libos.nomi} ({t("{kim} qo'shdi, narx {s}", { kim: libos.qoshgan, s: som(libos.ijara_narxi) })})</span>
-      <RasmBlok libosId={libos.id} rahbar={rahbar} onOzgardi={onRasm} />
+      <RasmBlok libosId={libos.id} rahbar={rahbar} onOzgardi={onRasm} izohsiz />
       <div className="libos-narxlar">
         <label>{t('Ijara narxi')} *<SummaInput value={narx} onChange={(e) => setNarx(e.target.value)} /></label>
         <label>{t('Tannarx')} *<SummaInput value={tannarx} onChange={(e) => setTannarx(e.target.value)} /><Info nom={t('Tannarx')}>{TANNARX_INFO}</Info></label>

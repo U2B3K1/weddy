@@ -298,6 +298,7 @@ export default function App() {
       setZakazFiltr((eski) => (filtr ? { holat: filtr, n: (eski?.n || 0) + 1 } : null))
       if (filtr) ich = 'royxat'
     }
+    setQidiruv(null)  // (297) eski qidiruv natijasi keyingi o'tishda qolib ketmasin (telefonda Zakazlar odatdagi ro'yxati o'rniga chiqardi)
     // «katalog:bosh» / «katalog:mijozda» / «katalog:xizmatda» — Liboslar ro'yxati shu holat filtri bilan (xodim bosh sahifasi kartalari)
     if (k === 'katalog' && ['bosh', 'mijozda', 'xizmatda'].includes(ich)) { const holat = ich; setLibosFiltr((eski) => ({ holat, n: (eski?.n || 0) + 1 })); ich = 'liboslar' }
     else if (k === 'katalog') setLibosFiltr(null)
@@ -504,7 +505,7 @@ export default function App() {
           sarlavha={panelNomi} izoh={panelIzoh} xulosa={panelXulosa} xulosaRef={setXulosaJoy} xodim={xodim} rahbar={rahbar} xabarlar={xabarlar} sozlash={sozlash}
           qarorSoni={rahbar ? tk : null} onQarorOzgardi={() => dashbord('oy', '').then(setXabarD).catch(() => {})}
           onBolim={xabargaOt} onChiqish={chiqish} onRasm={rasmYukla} onRasmOchir={rasmOchir} onKassa={() => setSahifa('kassa:hisobot')}
-          onQidir={(q) => { setQidiruv({ q, n: Date.now() }); setZakazlarBolim('royxat'); setSahifa('zakazlar') }}
+          onQidir={(q) => { setSahifa('zakazlar'); setZakazlarBolim('royxat'); setQidiruv({ q, n: Date.now() }) }}
           onFilialOzgardi={() => setFilialKalit((k) => k + 1)} dashbord={sahifa === 'bosh' && rahbar} shapkaJoy={shapkaTugmaJoy}
           onOrqaga={profilBolimlari.some(([k]) => k === sahifa) ? () => setSahifa('profil') : null}
           amal={<><div className="ustki-nom-amal" ref={setNomAmalJoy} />{amalTepada && <div className="bolim-amal" ref={setAmalJoy} />}</>}
