@@ -87,10 +87,13 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
   // Bo'lim tanlanganda: guruh sahifasida shu panelga o'tadi (guruhning birinchi bo'limi — sahifa boshiga)
   const yuklandi = s !== null
   useEffect(() => {
-    if (!yuklandi || bolim === 'bosh') return
+    if (!yuklandi) return
+    // planshetda sahifa emas, `.sozlama-joy` o'zi suriladi (307) — uni ham boshiga qaytaramiz
+    const boshiga = () => { window.scrollTo(0, 0); document.querySelector('.sozlama-joy')?.scrollTo(0, 0) }
+    if (bolim === 'bosh') { boshiga(); return }
     const id = ESKI_BOLIM[bolim] || bolim
     const g = SOZLAMA_BOLIMLAR.find((b) => b.id === id)?.guruh
-    if (!g || PANEL_TARTIBI[g].flat()[0] === id) window.scrollTo(0, 0)
+    if (!g || PANEL_TARTIBI[g].flat()[0] === id) boshiga()
     else document.getElementById(`soz-${id}`)?.scrollIntoView({ block: 'start' })
   }, [bolim, yuklandi])
 

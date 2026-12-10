@@ -4979,3 +4979,57 @@ html[lang='ru'] .ilova .xr-moddalar button { font-size: 12.5px; letter-spacing: 
    `.xodimlar > :not(...) { width: 100% }` rasmga ham tegardi. QR doim kvadrat; telefon kamerasi o'qiy olishi shart */
 .xodimlar > img.qurilma-qr { width: 220px; height: 220px; max-width: 100%; aspect-ratio: 1; object-fit: contain; box-sizing: border-box; }
 @media (min-width: 700px) { .xodimlar > img.qurilma-qr { width: 240px; height: 240px; } }
+
+/* Oylik foyda: KPI dan pastdagi bloklar o'rami (307) — telefonda oddiy oqim, oraliq sahifa ustuni bilan bir xil */
+.fy-surish { display: flex; flex-direction: column; gap: inherit; min-width: 0; }
+
+/* ---------- (307) Rahbar sahifalari ham «dastur kabi» bitta ekran (egasi, 2026-12-10, planshet rasmi «Umumiy hisobot»: «Rahbar
+   sahifalarini ham xodimnikiday gorizontal vertikal bo'lganida bir sahifaga sig'uvchi qil»). ≥700: `main` ekran balandligida;
+   sarlavha, bo'lim tugmalari, filtrlar va KPI joyida turadi, jadval yoki panel o'z ichida suriladi (Kassa, Zakazlar (291) kabi).
+   Hisobotlar (5 bo'lim), Dashboard va Sozlama. Telefon o'zgarmaydi ---------- */
+@media (min-width: 700px) {
+  .ilova main:has(> :is(.hisobot-sahifa, .bosh-sahifa, .sozlama-joy)) { flex: none; display: flex; flex-direction: column; height: 100vh; height: 100svh;
+    min-height: 0; overflow-y: auto; padding-top: 16px; padding-bottom: 16px; }
+  .ilova main:has(> :is(.hisobot-sahifa, .bosh-sahifa, .sozlama-joy)) > * { flex: none; margin-bottom: 0; }
+  .ilova main:has(> :is(.hisobot-sahifa, .bosh-sahifa, .sozlama-joy)) > :is(.ustki, .bolim-qator) { margin-bottom: 12px; }
+  .ilova main:has(> :is(.hisobot-sahifa, .bosh-sahifa, .sozlama-joy)) > .bolim-qator:not(:has(:is(button, input, select):not(.faqat-telefon *))) { margin-bottom: 0; }
+  /* suriladigan joy — bir xil ko'rinish: ingichka tilla chiziq, ichki surish tashqariga o'tmaydi */
+  .ilova :is(.hisobot-sahifa, .bosh-sahifa, .sozlama-joy) :is(.hisobot-ora, .fy-surish, .xarajat-ikki, .xarajat-ikki > *, .bank-sahifa > .kassa-panel),
+  .ilova main > :is(.bosh-sahifa, .sozlama-joy) { overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(243, 191, 112, .35) transparent; }
+
+  /* Hisobotlar: sahifa ustunlari mazmun balandligida, faqat sig'may qolganda qisqaradi */
+  .ilova main > .hisobot-sahifa { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+  .ilova main > .hisobot-sahifa > * { flex: none; margin: 0; }
+  .ilova .hisobot-sahifa > :is(.hisobot-ich, .xarajat-sahifa, .bank-sahifa, .fy-surish) { flex: 0 1 auto; min-height: 0; }
+  /* Umumiy hisobot (Liboslar / Xodimlar / Pul oqimi): KPI joyida, jadval panel ichida suriladi, sarlavhasi qotadi */
+  .ilova .hisobot-sahifa > .hisobot-ich { display: flex; flex-direction: column; gap: 12px; }
+  .ilova .hisobot-ich > * { flex: none; margin: 0; }
+  .ilova .hisobot-ich > .hisobot-panel { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .ilova .hisobot-ich > .hisobot-panel > * { flex: none; }
+  .ilova .hisobot-ich > .hisobot-panel > .hisobot-ora { flex: 0 1 auto; min-height: 0; max-height: none !important; overflow: auto; }
+  /* Oylik foyda: KPI joyida; «Qayerdan keldi», sharshara, oylar grafigi va qo'shimcha — bitta joyda suriladi */
+  .ilova .hisobot-sahifa > .fy-surish { overflow-y: auto; margin: 0 -12px; padding: 0 12px 4px; }
+  /* Xarajatlar: KPI joyida, ro'yxat va taqsimot ostida suriladi */
+  .ilova .hisobot-sahifa > .xarajat-sahifa { display: flex; flex-direction: column; gap: 12px; }
+  .ilova .xarajat-sahifa > * { flex: none; margin: 0; }
+  .ilova .xarajat-sahifa > .xarajat-ikki { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  /* Bank solishtirish: KPI joyida, ikki panel qolgan joyni bo'lishadi */
+  .ilova .hisobot-sahifa > .bank-sahifa { display: flex; flex-direction: column; gap: 12px; }
+  .ilova .bank-sahifa > * { flex: none; margin: 0; }
+  .ilova .bank-sahifa > .kassa-panel { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  .ilova .bank-sahifa > .kassa-panel ~ .kassa-panel { flex-shrink: 10; }  /* avval pastdagi izoh paneli qisqaradi — jadval ko'rinib tursin */
+
+  /* Dashboard va Sozlama: sarlavha joyida, kartalar ostida suriladi */
+  .ilova main > :is(.bosh-sahifa, .sozlama-joy) { flex: 0 1 auto; min-height: 0; overflow-y: auto; margin: 0 -12px; padding: 0 12px 4px; }
+}
+/* keng ekranda (≥1400) Xarajatlar ikki ustunli — har ustun o'zi suriladi */
+@media (min-width: 1400px) {
+  .ilova .xarajat-sahifa > .xarajat-ikki { overflow: hidden; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  .ilova .xarajat-sahifa > .xarajat-ikki > * { min-height: 0; overflow-y: auto; }
+}
+/* yotiq planshet (past ekran): sarlavha ostidagi izoh yashirin — jadvalga joy qolsin (Zakazlar, Mijozlar kabi) */
+@media (min-width: 1000px) and (max-height: 800px) {
+  .ilova main:has(> :is(.hisobot-sahifa, .sozlama-joy)) .ustki-nom > :is(p, .ustki-xulosa) { display: none; }
+  /* «Qatorni bosing» maslahati yashirin — qatorlar o'zi bosiladigan ko'rinishda; jadvalga bir qator ko'proq joy */
+  .ilova .hisobot-ich .hisobot-bosing { display: none; }
+}

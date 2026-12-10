@@ -223,7 +223,7 @@ function HisobotBolim({ onZakaz, onBolim }) {
   const pastki = h && (
     <>
       {h.qoshimcha && <Qoshimcha q={h.qoshimcha} />}
-      {h.kalitlar && h.qatorlar.length > 0 && !taf && <p className="malumot">{t("Qatorni bosing — shu davrda to'liq to'langan zakazlari ochiladi.")}</p>}
+      {h.kalitlar && h.qatorlar.length > 0 && !taf && <p className="malumot hisobot-bosing">{t("Qatorni bosing — shu davrda to'liq to'langan zakazlari ochiladi.")}</p>}
       {taf && <Tafsilot taf={taf} kalit={kalit} onZakaz={onZakaz} />}
       {TUSHUM_EMAS.has(kalit) && h.qatorlar.length > 0 && <TushumEslatma onBolim={onBolim} />}
     </>
@@ -379,7 +379,9 @@ function LibosQoplash({ h, oldingi, kunlar, taf, och, children }) {
           izoh={t("{n} tasi o'zini oqladi", { n: oqlagan })} />
       </section>
       <section className="blok jadval-panel hisobot-panel">
-        <div className="hisobot-panel-bosh"><h3>{hMatn(h.sarlavha)}</h3><span className="malumot">{t("qoplash bo'yicha saralangan")}</span></div>
+        {/* qoplash izohi «i» ichida — jadvalga joy qolsin (307, egasi: «bir sahifaga sig'sin») */}
+        <div className="hisobot-panel-bosh"><h3>{hMatn(h.sarlavha)}</h3><Info nom={hMatn(h.sarlavha)}>{t("Qoplash = libosdan butun vaqtda tushgan ijara ÷ uning sotib olingan narxi. Chiziqdagi oq belgi — 100%: undan o'tsa, libos o'z narxini qaytargan, qolgani foyda. Ijaralar va tushum — tanlangan davr, to'liq to'langan zakazlar bo'yicha.")}</Info>
+          <span className="malumot">{t("qoplash bo'yicha saralangan")}</span></div>
         <Tasma className="hisobot-ora" pastki={110}>
           <table className="hisobot libos-qoplash">
             <thead>
@@ -415,10 +417,6 @@ function LibosQoplash({ h, oldingi, kunlar, taf, och, children }) {
             </tfoot>
           </table>
         </Tasma>
-        <p className="izoh-q">
-          <NavIkona nom="yordam" className="tugma-ikon" />
-          <span>{t("Qoplash = libosdan butun vaqtda tushgan ijara ÷ uning sotib olingan narxi. Chiziqdagi oq belgi — 100%: undan o'tsa, libos o'z narxini qaytargan, qolgani foyda. Ijaralar va tushum — tanlangan davr, to'liq to'langan zakazlar bo'yicha.")}</span>
-        </p>
         {children}
       </section>
     </>
@@ -573,14 +571,18 @@ function PnlBolim({ grafikka }) {
       {xato && <p className="xato">{xato}</p>}
       {pnlFilial && <p className="malumot">{t("Filial natijasi: filialga biriktirilmagan (umumiy) xarajatlar, liboslar va zakazlar bu ko'rinishga kirmaydi.")}</p>}
       {hisobot?.yopilgan && <p className="malumot">{t("Bu oy yopilgan: ma'lumotlarini faqat rahbar o'zgartira oladi.")}</p>}
-      {hisobot && <Pnl r={hisobot} oyNom={oyYorliq(oy, joriy)} filial={pnlFilial} />}
-      {oylik && <FoydaOylar oylik={oylik} oy={oy} joriy={joriy} onOy={setOy} grafikRef={grafikRef} />}
-      {hisobot && <PnlQoshimcha r={hisobot} />}
+      {/* KPI dan pastdagi bloklar bitta `.fy-surish` ichida — planshetda sarlavha va KPI joyida, bular suriladi (307) */}
+      {hisobot ? (
+        <Pnl r={hisobot} oyNom={oyYorliq(oy, joriy)} filial={pnlFilial}>
+          {oylik && <FoydaOylar oylik={oylik} oy={oy} joriy={joriy} onOy={setOy} grafikRef={grafikRef} />}
+          <PnlQoshimcha r={hisobot} />
+        </Pnl>
+      ) : oylik && <FoydaOylar oylik={oylik} oy={oy} joriy={joriy} onOy={setOy} grafikRef={grafikRef} />}
     </div>
   )
 }
 
-function Pnl({ r, oyNom, filial }) {
+function Pnl({ r, oyNom, filial, children }) {
   // Kassa usuli: pul kirgan kun tushum. Kirdi − chiqdi = sof foyda (jarima kirdi, qaytarilgan/kelmagan/xarajat/bonus chiqdi)
   const kirdi = [
     { nom: t('Avans va qoldiq'), v: r.kirim, kalit: 'kirim' },
@@ -632,6 +634,7 @@ function Pnl({ r, oyNom, filial }) {
           trend={otgan && <Taqqos hozir={r.sof_foyda} oldin={otgan.sof_foyda} nomi={t('{s} bilan', { s: taqqosNomi(otgan) })} />} />
       </section>
       {/* «tannarxi kiritilmagan» va «tasdiqlanmagan xarajat» ogohlantirishlari — qo'ng'iroqchada (foydalanuvchi so'rovi, 2026-11-10) */}
+      <div className="fy-surish">
       <div className="fy-ikki">
         <section className="blok hisobot-panel" aria-label={t('Qayerdan keldi, qayerga ketdi')}>
           <div className="hisobot-panel-bosh"><h3>{t('Qayerdan keldi, qayerga ketdi')}</h3><span className="malumot">{oyNom}</span></div>
@@ -660,6 +663,8 @@ function Pnl({ r, oyNom, filial }) {
           )}
         </section>
         <Sharshara K={K} chiqdi={chiqdi} F={F} oyNom={oyNom} jarima={r.jarimalar} />
+      </div>
+      {children}
       </div>
     </>
   )
