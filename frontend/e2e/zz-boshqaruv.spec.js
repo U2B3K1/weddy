@@ -15,28 +15,22 @@ test('libos pasporti: hozir kimda, kelgusi bronlar; samaradorlik faqat rahbarga'
   await kirish(page, 'Rahbar', '1111')
   await bolim(page, 'Liboslar')
   await page.getByRole('tab', { name: "Ro'yxat" }).click()
-  await test.step("ko'rsatkich kartasi-filtr va chapdagi filtr ustuni (maket uslubi)", async () => {
-    const kpi = page.getByRole('region', { name: "Liboslar ko'rsatkichlari" })
-    const faol = kpi.getByRole('button', { name: /^Faol liboslar: \d+$/ })
-    await expect(faol).toHaveAttribute('aria-pressed', 'true')  // standart filtr
+  await test.step("chapdagi filtr ustuni (300: ko'rsatkich kartalari olib tashlandi — Dashboard'dagi «Liboslar holati» bilan takror edi)", async () => {
+    await expect(page.getByRole('region', { name: "Liboslar ko'rsatkichlari" })).toHaveCount(0)
     const filtr = page.getByRole('complementary', { name: 'Filtrlar' })  // 1280 px — filtr ustuni bor, tablar yashirin
     await expect(page.getByRole('tablist', { name: 'Kategoriya' })).toHaveCount(0)
     const kartalar = page.locator('.libos-tor .libos-karta')
+    await page.waitForLoadState('networkidle')
     const jami = await kartalar.count()
-    // «Ijaraga tayyor» kartasi — filtr ustunidagi «Ijaraga tayyor» bilan bir xil holat va son
-    const tayyor = kpi.getByRole('button', { name: /^Ijaraga tayyor: \d+$/ })
-    await page.waitForLoadState('networkidle')  // ko'rsatkich soni ma'lumot yuklangach to'g'ri bo'ladi (yuk ostida 0 o'qilib qolardi)
+    const tayyor = filtr.getByRole('button', { name: /^Ijaraga tayyor/ })
     await tayyor.click()
     await expect(tayyor).toHaveAttribute('aria-pressed', 'true')
-    await expect(filtr.getByRole('button', { name: /^Ijaraga tayyor/ })).toHaveAttribute('aria-pressed', 'true')
-    // son tugma bosilgandan keyin qayta o'qiladi — ko'rsatkich va ro'yxat bir xil ma'lumotdan
     await expect(async () => {
-      const n = Number((await tayyor.getAttribute('aria-label')).split(': ')[1])
+      const n = Number(((await tayyor.textContent()).match(/\d+/) || ['-1'])[0])
       await expect(kartalar).toHaveCount(n, { timeout: 2000 })
     }).toPass({ timeout: 15000 })
     await page.screenshot({ path: 'test-results/liboslar/1-kpi-filtr-1280.png', animations: 'disabled' })
     await filtr.getByRole('button', { name: 'Filtrlarni tozalash' }).click()
-    await expect(faol).toHaveAttribute('aria-pressed', 'true')
     await expect(kartalar).toHaveCount(jami)
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(page.getByRole('tablist', { name: 'Kategoriya' })).toBeVisible()  // telefonda filtrlar asboblar panelida

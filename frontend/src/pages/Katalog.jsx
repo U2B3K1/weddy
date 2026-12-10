@@ -16,7 +16,6 @@ import { bugunIso, kunlarSoni, oyKunliToliq } from '../components/kalendar/sana'
 import { belgili, t, tn } from '../lugat'
 import SummaInput from '../components/SummaInput'
 import StandartRasm from '../components/StandartRasm'
-import KpiFiltr from '../components/KpiFiltr'
 import { Belgi } from '../components/ZakazQatorlari'
 import { BoshAmal, BoshXulosa } from '../components/BoshJoy'
 
@@ -36,7 +35,6 @@ const mosHolat = (l, holat) => {
   if (holat === 'rasm') return l.standart_emas > 0 && !NOFAOL.includes(l.holat)
   return holat ? l.holat === holat : !NOFAOL.includes(l.holat)
 }
-const mlnQisqa = (n) => (n >= 1e6 ? `${(n / 1e6).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} ${t('mln')}` : som(n))
 const kunOy = (s) => (s ? String(s).slice(5, 10).split('-').reverse().join('.') : '')
 // Kanvas saralashlari: artikul (standart), ko'p ijaraga berilgan (shu oy), narx, eng yaqin bron
 const TARTIBLAR = [['artikul', t("Artikul bo'yicha")], ['kop', t("Ko'p ijaraga berilgan")], ['narx', t('Narxi qimmatdan')], ['bron', t('Yaqin bron')]]
@@ -195,19 +193,14 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
   const faol = katalogda.filter((l) => !NOFAOL.includes(l.holat))
   const korinadi = saralash(katalogda.filter((l) => (!kat || l.kategoriya === kat) && (!olcham || l.olcham === olcham) && mosHolat(l, holat)), tartib)
   useUchtalab(torRef, [korinadi.map((l) => l.id).join(','), tanlangan, xabar.matn, kutayotganHammasi])
-  const ortacha = faol.length ? Math.round(faol.reduce((s, l) => s + l.ijara_narxi, 0) / faol.length) : 0
   const katNomlari = [...new Set(katalogda.map((l) => l.kategoriya))].sort()
   const olchamlar = [...new Set(faol.map((l) => (l.olcham || '').trim()).filter(Boolean))].sort(olchamTartib)
   const mijozda = faol.filter((l) => l.mijozda).length
   const tayyor = faol.filter((l) => l.holat === 'bosh' && !l.mijozda).length
-  const tamirda = faol.filter((l) => l.holat === 'tamirda').length
-  const tozalashda = faol.filter((l) => l.holat === 'tozalashda').length
-  const yaqinQaytish = faol.filter((l) => l.mijozda && l.qaytish).map((l) => l.qaytish).sort()[0]
   // Filtr ustuni sonlari — boshqa tanlangan filtrlar hisobga olingan holda (kategoriya: holat+o'lcham; holat: kategoriya+o'lcham)
   const katSoni = (k) => katalogda.filter((l) => (!k || l.kategoriya === k) && (!olcham || l.olcham === olcham) && mosHolat(l, holat)).length
   const holatSoni = (h) => katalogda.filter((l) => (!kat || l.kategoriya === kat) && (!olcham || l.olcham === olcham) && mosHolat(l, h)).length
   const holatFiltrlari = [...HOLAT_FILTR, ...(rahbar ? RAHBAR_FILTR : [])]
-  const kpiBos = (h) => setHolat(holat === h ? '' : h)
   const tannarxsiz = rahbar ? faol.filter((l) => l.tannarx == null).length : 0
   const rasmiMosEmas = rahbar ? faol.filter((l) => l.standart_emas > 0).length : 0
 
@@ -218,19 +211,8 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
       {/* libos ochiq bo'lsa xabar uning ichida chiqadi — tugmalar pastda, tepadagi xabar ko'rinmay qolardi */}
       {xabar.matn && tanlangan === null && <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`}>{xabar.matn}</p>}
 
-      {/* Katalog holati bir qarashda (maket uslubi): kartalar — holat filtri, yana bosilsa «Faol liboslar».
-          Xodimda bu 4 karta bosh sahifada (egasi, 2026-12-08: «4 ta vidjetni dashboardiga o'tkazib ber») — bu yerda faqat rahbarga;
-          filtr «Faol liboslar» tanlovida qoladi */}
-      {rahbar && <section className="dash-kpi libos-kpi kpi-filtrlar" aria-label={t("Liboslar ko'rsatkichlari")}>
-        <KpiFiltr nom={t('Faol liboslar')} son={faol.length} ikon="libos" rang="tilla" izoh={t("o'rtacha ijara {s}", { s: mlnQisqa(ortacha) })}
-          tanlangan={holat === ''} onBos={() => setHolat('')} />
-        <KpiFiltr nom={t('Ijaraga tayyor')} son={tayyor} ikon="bajarildi" rang="yashil" tanlangan={holat === 'bosh'} onBos={() => kpiBos('bosh')}
-          izoh={faol.length ? t('faollarning {p}%', { p: Math.round((tayyor * 100) / faol.length) }) : t("hali libos yo'q")} />
-        <KpiFiltr nom={t('Mijozda')} son={mijozda} ikon="mijoz" rang="kok" tanlangan={holat === 'mijozda'} onBos={() => kpiBos('mijozda')}
-          izoh={yaqinQaytish ? t('eng yaqin qaytishi {sana}', { sana: kunOy(yaqinQaytish) }) : t('hammasi salonda')} />
-        <KpiFiltr nom={t("Ta'mir va tozalashda")} son={tamirda + tozalashda} ikon="tamir" rang="pushti" tanlangan={holat === 'xizmatda'}
-          onBos={() => kpiBos('xizmatda')} izoh={t("ta'mir {a} · tozalash {b}", { a: tamirda, b: tozalashda })} />
-      </section>}
+      {/* (300) 4 ko'rsatkich kartasi olib tashlandi: Dashboard'dagi «Liboslar holati» bilan bir xil edi va katalogga joy qoldirmasdi
+          (egasi, 2026-12-10: «Dashboardda bor ma'lumotlar takrorlangan»). Holat bo'yicha filtr — asboblar qatoridagi tanlovda (sonlari bilan) */}
       {/* Kamchiliklar kartochkalarda emas — statlar ostida bitta qator (B-13, B-17) */}
       {(tannarxsiz > 0 || rasmiMosEmas > 0) && (
         <p className="malumot r2-katalog-eslatma">
