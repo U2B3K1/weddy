@@ -10,7 +10,7 @@ import Tasdiq from '../components/Tasdiq'
 import SmenaTugma from '../components/SmenaTugma'
 import AmalToast from '../components/AmalToast'
 import {
-  inkassatsiyaQil, kassaZaloglar, pulQoshish, smenaChiqish, smenaHolati, smenaOchishIzoh, smenaQoshilish, smenaTuzat, smenaYopish, smenalarRoyxat, som, sozlamalar,
+  inkassatsiyaQil, kassaZaloglar, smenaChiqish, smenaHolati, smenaOchishIzoh, smenaQoshilish, smenaTuzat, smenaYopish, smenalarRoyxat, som, sozlamalar,
   otkazmaTasdiq, tolovQabul, topshiriqQabul, xarajatModdalari, xarajatYarat, xarajatlar, tolovKutayotganlar, xatoMatni, zalogBelgila,
   guruhla, sanaMatni,
 } from '../api'
@@ -227,7 +227,7 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
           )}
           {bolim === 'inkassatsiya' && (
             <InkassatsiyaPOS s={s} rahbarlar={s.rahbarlar} hamkasblar={s.hamkasblar || []} smenada={(s.xodimlar || []).map((x) => x.id)}
-              onYuborish={(summa, izoh, k) => k.qoshish ? bajar(() => pulQoshish({ summa, izoh }), t("Kassaga qo'shildi: {s}.", { s: som(summa) })) : bajar(() => inkassatsiyaQil(k.rahbar ? { summa, izoh, rahbar: k.id } : { summa, izoh, kimga: k.id }),
+              onYuborish={(summa, izoh, k) => bajar(() => inkassatsiyaQil(k.rahbar ? { summa, izoh, rahbar: k.id } : { summa, izoh, kimga: k.id }),
                 k.ozi ? t('Kassadan olindi: {s} — smenangizdan ayirildi.', { s: som(summa) }) : k.rahbar ? t('Inkassatsiya yozildi — rahbar Telegramda tasdiqlaydi.')
                   : t('Pul topshirildi: {ism} — u sanab, «Qabul qildim»ni bosadi.', { ism: k.ism }))} />
           )}
@@ -1146,9 +1146,9 @@ function InkassatsiyaPOS({ s, rahbarlar, hamkasblar, smenada, onYuborish }) {
   const rahbarIdlar = new Set(rahbarlar.map((r) => r.id))
   const tanlov = [...(s.ozim ? [{ ...s.ozim, rahbar: true, ozi: true, kalit: `o:${s.ozim.id}` }] : []),
     ...rahbarlar.map((r) => ({ ...r, rahbar: true, kalit: `r:${r.id}` })),
-    ...hamkasblar.filter((x) => !rahbarIdlar.has(x.id)).map((x) => ({ ...x, rahbar: false, kalit: `x:${x.id}` })),
-    // egasi, 2026-12-08: kassaga naqd qo'shish (0 bilan ochilgan kassadan garov qaytarish, qaytim) — izoh bilan, tasdiqsiz
-    { kalit: 'qoshish', qoshish: true, ism: t("Kassaga pul qo'shaman") }]
+    ...hamkasblar.filter((x) => !rahbarIdlar.has(x.id)).map((x) => ({ ...x, rahbar: false, kalit: `x:${x.id}` }))]
+  // (304) «Kassaga pul qo'shaman» (288) olib tashlandi — egasi, 2026-12-10: «bu funksiya kerak emas». Backend va eski
+  // yozuvlar (smena hisobotidagi «+ Kassaga qo'shilgan pul») qoladi — o'tgan smenalar hisobi buzilmasin
   // rahbarning o'zi — «O'zim olaman»; bitta rahbar bo'lsa — odatdagidek o'sha tanlangan (inkassatsiya)
   const [kalit, setKalit] = useState(s.ozim ? `o:${s.ozim.id}` : rahbarlar.length === 1 ? `r:${rahbarlar[0].id}` : tanlov.length === 1 ? tanlov[0].kalit : '')
   const [summa, setSumma] = useState('')
@@ -1156,9 +1156,7 @@ function InkassatsiyaPOS({ s, rahbarlar, hamkasblar, smenada, onYuborish }) {
   const kimga = tanlov.find((x) => x.kalit === kalit)
   const sizda = s.mening_hisobim ?? s.hisobot.hisobdagi_qoldiq
   const n = Number(summa) || 0
-  const qoshish = !!kimga?.qoshish
-  const kop = !qoshish && n > sizda
-  const izohYoq = qoshish && !izoh.trim()
+  const kop = n > sizda
   const [band, ishla] = useBand()
   const oxirgi = s.topshiriqlarim?.[0]
   return (
@@ -1167,30 +1165,28 @@ function InkassatsiyaPOS({ s, rahbarlar, hamkasblar, smenada, onYuborish }) {
         {/* chap ustun: kimga va (bo'lsa) oxirgi topshirish holati — planshetda bitta ekranga sig'adi; telefonda tartib o'zgarmaydi */}
         <div className="kassa-chap">
         <section className="blok kassa-panel" aria-label={t('Kimga topshirasiz?')}>
-          <div className="kassa-panel-bosh"><h3><NavIkona nom="mijozlar" className="tugma-ikon" />{qoshish ? t("Kassaga pul qo'shish") : t('Kimga topshirasiz?')}</h3></div>
+          <div className="kassa-panel-bosh"><h3><NavIkona nom="mijozlar" className="tugma-ikon" />{t('Kimga topshirasiz?')}</h3></div>
           <div className="kassa-oluvchilar" role="radiogroup" aria-label={t('Kimga')}>
             {tanlov.map((x) => (
               <button key={x.kalit} type="button" role="radio" aria-checked={kalit === x.kalit} className={`oluvchi${kalit === x.kalit ? ' tanlandi' : ''}`}
                 onClick={() => setKalit(x.kalit)}>
                 <span className="oluvchi-radio" aria-hidden="true" />
-                <span className="oluvchi-avatar" aria-hidden="true">{x.qoshish ? '+' : bosHarf(x.ism)}</span>
+                <span className="oluvchi-avatar" aria-hidden="true">{bosHarf(x.ism)}</span>
                 <span className="oluvchi-matn"><b>{x.ozi ? t("O'zim olaman") : x.ism}</b>
-                  <small>{x.qoshish ? t("Naqd kassaga kiradi · izoh bilan") : x.ozi ? t('Rahbar · tasdiq kerak emas') : x.rahbar ? t('Rahbar · Telegram orqali tasdiqlaydi') : smenada.includes(x.id) ? t('Smenada · pul kassada qoladi') : t("Hamkasb · berilganda smenaga qo'shiladi")}</small></span>
+                  <small>{x.ozi ? t('Rahbar · tasdiq kerak emas') : x.rahbar ? t('Rahbar · Telegram orqali tasdiqlaydi') : smenada.includes(x.id) ? t('Smenada · pul kassada qoladi') : t("Hamkasb · berilganda smenaga qo'shiladi")}</small></span>
               </button>
             ))}
           </div>
           {kimga && (
-            <p className="izoh-q"><NavIkona nom="yordam" className="tugma-ikon" /><span>{qoshish
-              ? t("Naqd kassaga kiradi va hisobingizga qo'shiladi — tasdiq kerak emas. Izohda nima uchun ekanini yozing: «Pul harakatlari»da ko'rinadi.")
-              : kimga.ozi
+            <p className="izoh-q"><NavIkona nom="yordam" className="tugma-ikon" /><span>{kimga.ozi
               ? t("Pul kassadan chiqadi va darhol hisobingizdan ayiriladi — siz rahbarsiz, tasdiq kerak emas. Smena yopilganda kamomad bo'lib chiqmaydi.")
               : kimga.rahbar
               ? t('Pul kassadan chiqadi — rahbar sanab, Telegramda tasdiqlaydi; shundan keyin smenangizdan ayiriladi.')
               : smenada.includes(kimga.id) ? t("Pul kassada qoladi: sizning hisobingizdan {ism}ning hisobiga o'tadi. {ism} sanab, «Qabul qildim»ni bosadi.", { ism: kimga.ism })
               : t("Pul kassada qoladi: sizning hisobingizdan {ism}ning hisobiga o'tadi ({ism} smenaga qo'shiladi). {ism} sanab, «Qabul qildim»ni bosadi.", { ism: kimga.ism })}</span></p>
           )}
-          <label className="kassa-yorliq">{qoshish ? t('Izoh (majburiy)') : t('Izoh')}
-            <textarea className="kassa-maydon kichik" value={izoh} maxLength={300} placeholder={qoshish ? t('Masalan: garov qaytarish uchun naqd') : t('Masalan: kunduzgi naqdni rahbarga topshirish')} onChange={(e) => setIzoh(e.target.value)} />
+          <label className="kassa-yorliq">{t('Izoh')}
+            <textarea className="kassa-maydon kichik" value={izoh} maxLength={300} placeholder={t('Masalan: kunduzgi naqdni rahbarga topshirish')} onChange={(e) => setIzoh(e.target.value)} />
           </label>
         </section>
           {oxirgi && (
@@ -1215,19 +1211,18 @@ function InkassatsiyaPOS({ s, rahbarlar, hamkasblar, smenada, onYuborish }) {
             </section>
           )}
         </div>
-        <section className="blok kassa-panel kassa-summa-panel" aria-label={qoshish ? t("Qo'shiladigan summa") : t('Topshiriladigan summa')}>
-          <div className="kassa-panel-bosh"><h3><NavIkona nom="almashtir" className="tugma-ikon" />{qoshish ? t("Qo'shiladigan summa") : t('Topshiriladigan summa')}</h3>
-            {!qoshish && sizda > 0 && <button type="button" className="ikkinchi kichik" onClick={() => setSumma(String(sizda))}>{t('Hammasi')} · {guruhla(sizda)}</button>}</div>
+        <section className="blok kassa-panel kassa-summa-panel" aria-label={t('Topshiriladigan summa')}>
+          <div className="kassa-panel-bosh"><h3><NavIkona nom="almashtir" className="tugma-ikon" />{t('Topshiriladigan summa')}</h3>
+            {sizda > 0 && <button type="button" className="ikkinchi kichik" onClick={() => setSumma(String(sizda))}>{t('Hammasi')} · {guruhla(sizda)}</button>}</div>
           <Summa qiymat={summa} />
           <Klaviatura qiymat={summa} onOzgar={setSumma} />
-          <HisobSatrlari qatorlar={[[t('Sizda'), sizda], [qoshish ? t("Qo'shiladi") : kimga?.ozi ? t('Olinadi') : t('Topshiriladi'), n], [t('Keyin sizda'), qoshish ? sizda + n : sizda - n]]} />
+          <HisobSatrlari qatorlar={[[t('Sizda'), sizda], [kimga?.ozi ? t('Olinadi') : t('Topshiriladi'), n], [t('Keyin sizda'), sizda - n]]} />
           {kop && <p className="xato">{t("Sizdagi naqddan ko'p topshirib bo'lmaydi.")}</p>}
-          {qoshish && n > 0 && izohYoq && <p className="malumot">{t("Izoh yozing: pul nima uchun qo'shilyapti.")}</p>}
           {!kop && n > 0 && kimga?.rahbar && s.pul_garov?.jami > 0 && sizda - n < s.pul_garov.jami && <GarovEslatma g={s.pul_garov} />}
-          <button className="pos-tugma" disabled={band || !kimga || !(n > 0) || kop || izohYoq}
+          <button className="pos-tugma" disabled={band || !kimga || !(n > 0) || kop}
             onClick={() => ishla(() => onYuborish(n, izoh, kimga)).then((ok) => ok && (setSumma(''), setIzoh('')))}>
             {/* C-27: hamkasbga berish inkassatsiya emas — pul kassada qoladi */}
-            {!kimga ? t('Topshirish') : qoshish ? t("Kassaga qo'shish") : kimga.ozi ? t('Kassadan olish') : kimga.rahbar ? t("{ism}ga topshirish so'rovini yuborish", { ism: kimga.ism }) : t('{ism}ga berish', { ism: kimga.ism })}
+            {!kimga ? t('Topshirish') : kimga.ozi ? t('Kassadan olish') : kimga.rahbar ? t("{ism}ga topshirish so'rovini yuborish", { ism: kimga.ism }) : t('{ism}ga berish', { ism: kimga.ism })}
           </button>
         </section>
       </div>
