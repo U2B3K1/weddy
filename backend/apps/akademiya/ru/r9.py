@@ -11,19 +11,11 @@ RU = {
         '{som(XATO_SUMMA)} — сумма, перешедшая в терминал. А наличных осталось {som(QOLDA)}.',
     "Xuddi shunday xato ertasi kuni — smena yopilib bo'lgach — bilinsa-chi?":
         'А если такая же ошибка обнаружится на следующий день — когда смена уже закрыта?',
-    "Endi hech narsa qilib bo'lmaydi":
-        'Тогда уже ничего не сделать',
-    "Qilsa bo'ladi: Kassa → «Smenalar tarixi» da smenani ochib, «Tuzatish» orqali sanalgan summa va izohni yozasiz.":
-        'Можно: в Касса → «История смен» откройте смену и через «Исправить» впишите пересчитанную сумму и комментарий.',
-    'Kassa → «Smenalar tarixi» → smena → «Tuzatish»: qayta sanalgan summa va izoh':
-        'Касса → «История смен» → смена → «Исправить»: пересчитанная сумма и комментарий',
-    "To'g'ri: yopilgan smenada to'lovning o'zi emas, smena natijasi tuzatiladi — sababi izohda, o'zgarish jurnalda qoladi.":
-        'Верно: в закрытой смене исправляют не саму оплату, а итог смены — причина в комментарии, изменение остаётся в журнале.',
-    "To'lovni o'chirib, qaytadan yozdiraman":
+    "Kassa → «Smenalar tarixi» da sanalgan summani o'zgartiraman":
+        'Изменю посчитанную сумму в Касса → «История смен»',
+                "To'lovni o'chirib, qaytadan yozdiraman":
         'Удалю оплату и попрошу записать заново',
-    "To'lov o'chirilmaydi — tizimda pul izsiz yo'qolmaydi. Yopilgan smena «Smenalar tarixi» da tuzatiladi.":
-        'Оплата не удаляется — в системе деньги не исчезают бесследно. Закрытую смену исправляют в «История смен».',
-    "{h['sotuvchi']} qo'ng'iroq qildi: «Kassada {som(QOLDA)} naqd bor, tizim esa {som(TIZIMDA)} deyapti. Terminal chekida {som(XATO_SUMMA)}lik to'lov turibdi — {BAND_FIO}, #{h['raqam']}-zakaz». Sababini toping va smena yopilmasidan tuzating.":
+        "{h['sotuvchi']} qo'ng'iroq qildi: «Kassada {som(QOLDA)} naqd bor, tizim esa {som(TIZIMDA)} deyapti. Terminal chekida {som(XATO_SUMMA)}lik to'lov turibdi — {BAND_FIO}, #{h['raqam']}-zakaz». Sababini toping va smena yopilmasidan tuzating.":
         "Звонит {h['sotuvchi']}: «В кассе {som(QOLDA)} наличными, а система показывает {som(TIZIMDA)}. На чеке терминала оплата на {som(XATO_SUMMA)} — {BAND_FIO}, заказ #{h['raqam']}». Найдите причину и исправьте до закрытия смены.",
     "To'lov topilmadi. «Qayta boshlash» ni bosing.":
         'Оплата не найдена. Нажмите «Начать заново».',
@@ -59,9 +51,7 @@ RU = {
         'Сумма не меняется. Нажмите «Сохранить исправление».',
     "To'lov usuli tuzatilgach, tizimdagi naqd shu summaga kamayadi, terminal esa shuncha ko'payadi — jami pul o'zgarmaydi.":
         'После исправления способа оплаты наличные в системе уменьшаются на эту сумму, а терминал увеличивается на столько же — общая сумма денег не меняется.',
-    "Xato smena yopilgandan keyin bilinsa, to'lovning o'zi emas, smena natijasi tuzatiladi: Kassa → «Smenalar tarixi» → smena → «Tuzatish» — qayta sanalgan summa va izoh bilan.":
-        'Если ошибка обнаружилась после закрытия смены, исправляют не саму оплату, а итог смены: Касса → «История смен» → смена → «Исправить» — с пересчитанной суммой и комментарием.',
-    'Smena farqini tekshiramiz':
+        'Smena farqini tekshiramiz':
         'Проверяем расхождение смены',
     'Kassa → Smena hisoboti · zakaz kartasi':
         'Касса → Отчёт смены · карточка заказа',
@@ -73,4 +63,14 @@ RU = {
         'Расхождение исчезло, никто не остался с «недостачей». Порядок всегда один: сравниваете наличные, терминал и деньги, насчитанные продавцом, находите подозрительную оплату в «Движение денег», исправляете в карточке заказа — с причиной. Исправление пишется в журнал, продавцу приходит сообщение. Если расхождение всё же остаётся — смену закрывают с этим расхождением, и оно видно на счёте продавца.',
     "Naqd ko'p, terminal kam — demak qaysidir to'lov noto'g'ri usul bilan yozilgan. Uni «Pul harakatlari» dan toping.":
         'Наличных много, терминала мало — значит, какая-то оплата записана не тем способом. Найдите её в «Движение денег».',
+    "Yopilgan smena o'zgartirilmaydi — shuning uchun farqni smena yopilmasidan oldin tekshirish kerak. Yopilgandan keyin farq va sababi yopishdagi izohda qoladi.":
+        'Закрытую смену не изменить — поэтому расхождение нужно проверить до закрытия смены. После закрытия расхождение и его причина остаются в комментарии при закрытии.',
+    "Smena yopilmasidan oldin farqni tekshiraman: yopilgan smena o'zgarmaydi, farq va sababi yopishdagi izohda qoladi":
+        'Проверю расхождение до закрытия смены: закрытая смена не меняется, расхождение и причина остаются в комментарии при закрытии',
+    "To'g'ri: hisob yopishdan oldin ekranda chiqadi. Yopilgan smena o'zgarmaydi — keyin bilingan xato faqat izoh sifatida qoladi.":
+        'Верно: итог виден на экране до закрытия. Закрытая смена не меняется — ошибка, найденная позже, остаётся только комментарием.',
+    "To'lov o'chirilmaydi — tizimda pul izsiz yo'qolmaydi. Yopilgan smena ham o'zgartirilmaydi.":
+        'Оплата не удаляется — в системе деньги не исчезают бесследно. Закрытая смена тоже не изменяется.',
+    "Yopilgan smena o'zgartirilmaydi: shuning uchun farq smena yopilmasidan oldin tekshiriladi. Yopilgandan keyin farq va sababi yopishdagi izohda qoladi.":
+        'Закрытая смена не изменяется: поэтому расхождение проверяют до закрытия смены. После закрытия расхождение и причина остаются в комментарии при закрытии.',
 }

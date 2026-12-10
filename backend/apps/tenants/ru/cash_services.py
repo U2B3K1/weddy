@@ -73,8 +73,8 @@ RU = {
         'Укажите причину исправления.',
     "Faqat zakazning avans yoki qoldiq to'lovi tuzatiladi.":
         'Исправить можно только авансовый или остаточный платёж заказа.',
-    'Smena yopilgan: kassa farqini «Smenalar tarixi» da tuzating.':
-        'Смена закрыта: исправьте расхождение кассы в «Истории смен».',
+    "Smena yopilgan: to'lov endi tuzatilmaydi. Farq sababi smena yopilgandagi izohda qoladi.":
+        'Смена закрыта: платёж больше не исправить. Причина расхождения остаётся в комментарии при закрытии смены.',
     "{t.xodim.ism} pulini topshirib chiqqan: to'lov endi tuzatilmaydi.":
         '{t.xodim.ism} уже сдал(а) деньги и вышел(шла): платёж больше не исправить.',
     "O'tkazma allaqachon tasdiqlangan: tuzatilmaydi.":

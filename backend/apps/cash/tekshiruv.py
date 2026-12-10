@@ -1,9 +1,8 @@
-"""Kunlik garov tekshiruvi (FT-12.5) va yopilgan smenani tuzatish (FT-12.11)."""
+"""Kunlik garov tekshiruvi (FT-12.5) va smenalar tarixi. Yopilgan smena o'zgartirilmaydi (2026-12-10, egasi qarori)."""
 from django.db import transaction
 from django.utils import timezone
 
 from apps.orders.models import Zalog
-from apps.tenants.models import Xodim, jurnalga_yoz
 
 from .models import Smena, ZalogTekshiruvi
 from .services import KassaXatosi, _faol_ishtirokchi
@@ -77,28 +76,6 @@ def zalogni_belgilash(*, salon, xodim, smena, zalog, joyida, izoh=''):
 
 
 @transaction.atomic
-def smenani_tuzatish(*, salon, rahbar, smena, fakt_qoldiq=None, izoh=None):
-    """Yopilgan smenani faqat rahbar o'zgartiradi (FT-12.11): fakt qoldiq va izoh; farq qayta hisoblanadi, jurnalga yoziladi."""
-    if rahbar.rol != Xodim.Rol.RAHBAR:
-        raise KassaXatosi("Yopilgan smenani faqat rahbar o'zgartiradi.")
-    smena = Smena.objects.select_for_update().get(id=smena.id, salon=salon)
-    if not smena.yopilgan:
-        raise KassaXatosi('Smena hali ochiq: u odatdagi tartibda yopiladi.')
-    eski = f'fakt {smena.fakt_qoldiq}, farq {smena.farq}'
-    if fakt_qoldiq is not None:
-        if fakt_qoldiq < 0:
-            raise KassaXatosi("Qoldiq manfiy bo'lishi mumkin emas.")
-        smena.fakt_qoldiq = fakt_qoldiq
-        smena.farq = fakt_qoldiq - smena.hisobdagi_qoldiq
-    if izoh is not None:
-        smena.izoh = izoh
-    if smena.farq != 0 and not (smena.izoh or '').strip():
-        raise KassaXatosi('Kassa farqi bor: izoh majburiy.')
-    smena.save(update_fields=['fakt_qoldiq', 'farq', 'izoh'])
-    jurnalga_yoz(salon, rahbar, 'smena_tuzatildi', f'smena {smena.sana:%d.%m.%Y}', eski, f'fakt {smena.fakt_qoldiq}, farq {smena.farq}')
-    return smena
-
-
 def smena_json(s):
     return {'id': s.id, 'sana': s.sana, 'ochgan': s.ochgan.ism, 'filial': s.filial.nomi if s.filial_id else None,
             'ochilgan': s.ochilgan,  # kanvas «Vaqt» ustuni: 09:02 – 20:15 (yopilgan — vaqt)
@@ -119,4 +96,4 @@ def yopishda_zalog_hisobi(smena):
     return ''
 
 
-__all__ = ['zalog_royxati', 'pul_zaloglar', 'qaytarish_sharti', 'zalogni_belgilash', 'smenani_tuzatish', 'smena_json', 'yopishda_zalog_hisobi', 'timezone']
+__all__ = ['zalog_royxati', 'pul_zaloglar', 'qaytarish_sharti', 'zalogni_belgilash', 'smena_json', 'yopishda_zalog_hisobi', 'timezone']

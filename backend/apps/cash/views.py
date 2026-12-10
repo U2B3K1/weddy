@@ -388,30 +388,3 @@ class SmenalarView(APIView):
                            | Q(seyf_farq__lt=0) | Q(seyf_farq__gt=0))
         qs = qs.select_related('ochgan', 'filial').order_by('-id')[:40]
         return Response([tekshiruv.smena_json(s) for s in qs])
-
-
-class SmenaTuzatishView(APIView):
-    """PATCH — yopilgan smenaning fakt qoldig'i va izohini faqat rahbar o'zgartiradi (FT-12.11)."""
-    faqat_korishda_ruxsat = True  # C-12: obuna tugaganda ham boshlangan ish yakunlanadi
-
-    def get_permissions(self):
-        from apps.tenants.permissions import IsRahbar
-        return [IsRahbar(), SalonYozishRuxsati()]
-
-    def patch(self, request, pk):
-        from .models import Smena
-
-        class S(serializers.Serializer):
-            fakt_qoldiq = serializers.IntegerField(min_value=0, required=False)
-            izoh = serializers.CharField(max_length=300, required=False, allow_blank=True)
-
-        ser = S(data=request.data)
-        ser.is_valid(raise_exception=True)
-        smena = Smena.objects.filter(salon=request.salon, id=pk).first()
-        if not smena:
-            return Response({'detail': 'Smena topilmadi.'}, status=404)
-        try:
-            smena = tekshiruv.smenani_tuzatish(salon=request.salon, rahbar=request.user, smena=smena, **ser.validated_data)
-        except KassaXatosi as e:
-            return xato(e)
-        return Response(tekshiruv.smena_json(Smena.objects.select_related('ochgan', 'filial').get(id=smena.id)))

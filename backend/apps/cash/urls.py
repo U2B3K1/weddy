@@ -17,5 +17,4 @@ urlpatterns = [
     path('topshiriqlar/<int:pk>/qabul/', views.TopshiriqQabulView.as_view()),
     path('zaloglar/', views.ZaloglarView.as_view()),
     path('smenalar/', views.SmenalarView.as_view()),
-    path('smenalar/<int:pk>/', views.SmenaTuzatishView.as_view()),
 ]

@@ -240,7 +240,6 @@ export const doimiyXarajatOzgartir = (id, body) => patch(`/doimiy-xarajatlar/${i
 export const kassaZaloglar = () => get('/kassa/zaloglar/')
 export const zalogBelgila = (body) => post('/kassa/zaloglar/', body)
 export const smenalar = () => get('/kassa/smenalar/')
-export const smenaTuzat = (id, body) => patch(`/kassa/smenalar/${id}/`, body)
 // Smenalar tarixi filtr bilan: { farqli: 1 } — faqat kassa yoki terminal farqi bilan yopilganlar
 export const smenalarRoyxat = (params) => get('/kassa/smenalar/', params)
 export const pnl = (oy, filial) => get('/hisobotlar/pnl/', { oy, filial: filial || undefined })

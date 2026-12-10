@@ -1,6 +1,6 @@
 """R9 — Smena farqini tekshiramiz (rahbar). Vaziyat: sotuvchi terminaldan o'tgan 50 000 so'mlik avansni «naqd» deb yozgan —
 tizim bo'yicha kassada naqd ko'p, terminalda esa kam. Smena ochiq paytda rahbar to'lov usulini zakaz kartasida tuzatadi
-(Zakazlar.jsx TolovTuzatish → cash.services.tolov_tuzatish); yopilgan smena — Kassa → Smenalar tarixi → «Tuzatish»."""
+(Zakazlar.jsx TolovTuzatish → cash.services.tolov_tuzatish); yopilgan smena o'zgartirilmaydi (2026-12-10 dan)."""
 from datetime import timedelta
 
 from django.utils import timezone
@@ -26,12 +26,12 @@ SAVOLLAR = [
      ]},
     {'matn': "Xuddi shunday xato ertasi kuni — smena yopilib bo'lgach — bilinsa-chi?",
      'variantlar': [
-         ('iloj', "Endi hech narsa qilib bo'lmaydi", False,
-          "Qilsa bo'ladi: Kassa → «Smenalar tarixi» da smenani ochib, «Tuzatish» orqali sanalgan summa va izohni yozasiz."),
-         ('tarix', "Kassa → «Smenalar tarixi» → smena → «Tuzatish»: qayta sanalgan summa va izoh", True,
-          "To'g'ri: yopilgan smenada to'lovning o'zi emas, smena natijasi tuzatiladi — sababi izohda, o'zgarish jurnalda qoladi."),
+         ('tarix', "Kassa → «Smenalar tarixi» da sanalgan summani o'zgartiraman", False,
+          "Yopilgan smena o'zgartirilmaydi — shuning uchun farqni smena yopilmasidan oldin tekshirish kerak. Yopilgandan keyin farq va sababi yopishdagi izohda qoladi."),
+         ('oldin', "Smena yopilmasidan oldin farqni tekshiraman: yopilgan smena o'zgarmaydi, farq va sababi yopishdagi izohda qoladi", True,
+          "To'g'ri: hisob yopishdan oldin ekranda chiqadi. Yopilgan smena o'zgarmaydi — keyin bilingan xato faqat izoh sifatida qoladi."),
          ('ochir', "To'lovni o'chirib, qaytadan yozdiraman", False,
-          "To'lov o'chirilmaydi — tizimda pul izsiz yo'qolmaydi. Yopilgan smena «Smenalar tarixi» da tuzatiladi."),
+          "To'lov o'chirilmaydi — tizimda pul izsiz yo'qolmaydi. Yopilgan smena ham o'zgartirilmaydi."),
      ]},
 ]
 
@@ -104,8 +104,8 @@ def yol(h):
 def bilim(h):
     return [
         "To'lov usuli tuzatilgach, tizimdagi naqd shu summaga kamayadi, terminal esa shuncha ko'payadi — jami pul o'zgarmaydi.",
-        "Xato smena yopilgandan keyin bilinsa, to'lovning o'zi emas, smena natijasi tuzatiladi: Kassa → «Smenalar tarixi» → smena → "
-        "«Tuzatish» — qayta sanalgan summa va izoh bilan.",
+        "Yopilgan smena o'zgartirilmaydi: shuning uchun farq smena yopilmasidan oldin tekshiriladi. Yopilgandan keyin farq va "
+        "sababi yopishdagi izohda qoladi.",
     ]
 
 

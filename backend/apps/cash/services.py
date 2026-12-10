@@ -311,7 +311,7 @@ def tolov_tuzatish(*, salon, rahbar, tolov, usul=None, summa=None, sabab=''):
     """Rahbar xato yozilgan avans/qoldiqni tuzatadi (naqd «Terminal» deb yoki 100 000 o'rniga 1 000 000 yozilgan).
 
     Faqat smena ochiq va to'lovni olgan xodim hali pulini topshirmagan paytda: shunda smena yopilishida kassa farqi,
-    terminal sverkasi va xodimning shaxsiy hisobi to'g'ri chiqadi. Yopilgan smena «Smenalar tarixi» da tuzatiladi.
+    terminal sverkasi va xodimning shaxsiy hisobi to'g'ri chiqadi. Yopilgan smena o'zgartirilmaydi.
     """
     from apps.orders.changes import _log, tolov_holatini_mosla
     if rahbar.rol != Xodim.Rol.RAHBAR or rahbar.salon_id != salon.id:
@@ -322,7 +322,7 @@ def tolov_tuzatish(*, salon, rahbar, tolov, usul=None, summa=None, sabab=''):
     if t.tur not in (Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ) or not t.zakaz_id:
         raise KassaXatosi("Faqat zakazning avans yoki qoldiq to'lovi tuzatiladi.")
     if t.smena.yopilgan:
-        raise KassaXatosi("Smena yopilgan: kassa farqini «Smenalar tarixi» da tuzating.")
+        raise KassaXatosi("Smena yopilgan: to'lov endi tuzatilmaydi. Farq sababi smena yopilgandagi izohda qoladi.")
     if t.smena.ishtirokchilar.filter(xodim=t.xodim, chiqqan__isnull=False).exists():
         raise KassaXatosi(f"{t.xodim.ism} pulini topshirib chiqqan: to'lov endi tuzatilmaydi.")
     if t.tasdiq in (Tolov.Tasdiq.KELDI, Tolov.Tasdiq.KELMADI):

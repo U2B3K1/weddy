@@ -12,7 +12,7 @@ from apps.notify.models import Xabar
 from apps.orders.rental import libos_berish
 from apps.orders.services import zakaz_yaratish
 from apps.tenants.auth import make_staff_token
-from apps.tenants.models import Jurnal, Xodim
+from apps.tenants.models import Xodim
 
 from .models import Smena, Tolov
 from .services import smena_ochish, smena_yopish, tolov_qabul
@@ -92,27 +92,20 @@ class ZalogTekshiruviTests(Base):
 
 
 class SmenaTuzatishTests(Base):
-    """FT-12.11: yopilgan smenani faqat rahbar o'zgartiradi."""
+    """Smenalar tarixi; yopilgan smena o'zgartirilmaydi (2026-12-10 dan tuzatish yo'q)."""
 
     def setUp(self):
         super().setUp()
         smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=100_000)
         self.smena = smena_yopish(salon=self.salon, xodim=self.malika, fakt_qoldiq=90_000, izoh='10 ming kam')
 
-    def test_rahbar_tuzatadi(self):
+    def test_yopilgan_smena_ozgarmaydi(self):
         j = self.r.patch(f'/api/kassa/smenalar/{self.smena.id}/', {'fakt_qoldiq': 100_000, 'izoh': 'Qayta sanaldi'}, format='json')
-        self.assertEqual((j.status_code, j.data['farq'], j.data['fakt_qoldiq']), (200, 0, 100_000))
-        self.assertTrue(Jurnal.objects.filter(salon=self.salon, harakat='smena_tuzatildi').exists())
-        self.assertEqual(self.r.get('/api/kassa/smenalar/').data[0]['farq'], 0)
+        self.assertEqual(j.status_code, 404)
+        self.assertEqual(self.r.get('/api/kassa/smenalar/').data[0]['farq'], -10_000)
 
-    def test_sotuvchi_tuzata_olmaydi_va_farqda_izoh(self):
-        u = f'/api/kassa/smenalar/{self.smena.id}/'
-        self.assertEqual(self.m.patch(u, {'fakt_qoldiq': 100_000}, format='json').status_code, 403)
+    def test_tarixni_faqat_rahbar_koradi(self):
         self.assertEqual(self.m.get('/api/kassa/smenalar/').status_code, 403)
-        self.assertEqual(self.r.patch(u, {'fakt_qoldiq': 50_000, 'izoh': ''}, format='json').status_code, 409)
-        salon2, _, _ = salon_yarat('boshqa')
-        r2 = Xodim.objects.create(salon=salon2, ism='R2', rol=Xodim.Rol.RAHBAR)
-        self.assertEqual(self.api(r2).patch(u, {'fakt_qoldiq': 1}, format='json').status_code, 404)
 
     def test_faqat_farqlilar(self):
         # setUp dagi smena −10 000 farq bilan; ikkinchisi farqsiz, uchinchisi ochiq — ro'yxatda faqat birinchisi
@@ -122,14 +115,7 @@ class SmenaTuzatishTests(Base):
         self.assertEqual(len(self.r.get('/api/kassa/smenalar/').data), 3)
         j = self.r.get('/api/kassa/smenalar/', {'farqli': 1}).data
         self.assertEqual([s['id'] for s in j], [self.smena.id])
-        # tuzatilib farq 0 bo'lsa — ro'yxatdan chiqadi
-        self.r.patch(f'/api/kassa/smenalar/{self.smena.id}/', {'fakt_qoldiq': 100_000}, format='json')
-        self.assertEqual(self.r.get('/api/kassa/smenalar/', {'farqli': 1}).data, [])
         self.assertNotEqual(farqsiz.id, self.smena.id)
-
-    def test_ochiq_smena_tuzatilmaydi(self):
-        s = smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=0)
-        self.assertEqual(self.r.patch(f'/api/kassa/smenalar/{s.id}/', {'fakt_qoldiq': 1}, format='json').status_code, 409)
 
     def test_inkassatsiya(self):  # FT-12.6
         smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=500_000)

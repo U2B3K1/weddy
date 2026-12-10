@@ -13,10 +13,6 @@ RU = {
         'Если залога нет на месте, комментарий обязателен.',
     'Garov joyida emas: {zalog.yorliq} ({zalog.get_turi_display()}), zakaz #{zalog.zakaz.raqam}.\nBelgiladi: {xodim.ism}. Izoh: {izoh.strip()}':
         'Залог не на месте: {zalog.yorliq} ({zalog.get_turi_display()}), заказ #{zalog.zakaz.raqam}.\nОтметил(а): {xodim.ism}. Комментарий: {izoh.strip()}',
-    "Yopilgan smenani faqat rahbar o'zgartiradi.":
-        'Закрытую смену изменяет только руководитель.',
-    'Smena hali ochiq: u odatdagi tartibda yopiladi.':
-        'Смена ещё открыта: она закрывается в обычном порядке.',
     'fakt {smena.fakt_qoldiq}, farq {smena.farq}':
         'факт {smena.fakt_qoldiq}, разница {smena.farq}',
     "Qoldiq manfiy bo'lishi mumkin emas.":

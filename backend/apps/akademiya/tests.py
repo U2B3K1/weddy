@@ -1071,7 +1071,7 @@ class RahbarYoliTests(Base):
         self.assertFalse(Libos.objects.filter(salon=self.salon, nomi='Marvarid').exists())
 
     def test_smena_farqi(self):
-        javob = 'togri|tarix'
+        javob = 'togri|oldin'
         h = self.boshla('R9')
         n = self.tekshir('R9', javob)
         self.assertEqual([m['ok'] for m in n['mezonlar']], [False, False, True, True])

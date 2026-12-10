@@ -10,7 +10,7 @@ import Tasdiq from '../components/Tasdiq'
 import SmenaTugma from '../components/SmenaTugma'
 import AmalToast from '../components/AmalToast'
 import {
-  inkassatsiyaQil, kassaZaloglar, smenaChiqish, smenaHolati, smenaOchishIzoh, smenaQoshilish, smenaTuzat, smenaYopish, smenalarRoyxat, som, sozlamalar,
+  inkassatsiyaQil, kassaZaloglar, smenaChiqish, smenaHolati, smenaOchishIzoh, smenaQoshilish, smenaYopish, smenalarRoyxat, som, sozlamalar,
   otkazmaTasdiq, tolovQabul, topshiriqQabul, xarajatModdalari, xarajatYarat, xarajatlar, tolovKutayotganlar, xatoMatni, zalogBelgila,
   guruhla, sanaMatni,
 } from '../api'
@@ -559,7 +559,7 @@ function SmenaOchish({ seyfda, xato, onYuborish }) {
 }
 
 // Kanvas (KassaYopishShisha): chapda tizimdagi summa, sanalgan naqd, farq, «Pul qayerda qoladi?», izoh;
-// o'ngda raqamli klaviatura va «Smenani yopish» / «Qaytish». Yopilgan smenani faqat rahbar «Smenalar tarixi»da tuzatadi.
+// o'ngda raqamli klaviatura va «Smenani yopish» / «Qaytish». Yopilgan smena o'zgartirilmaydi.
 function SmenaYopish({ hisobda, tekshirilmagan, rahbarlar, ozim, pulGarov, terminalda, xato, onYuborish, onQaytish }) {
   const [summa, setSumma] = useState('')
   const [izoh, setIzoh] = useState('')
@@ -623,7 +623,7 @@ function SmenaYopish({ hisobda, tekshirilmagan, rahbarlar, ozim, pulGarov, termi
           {onQaytish && <button type="button" className="ikkinchi sy-qaytish" onClick={onQaytish}>{t('Qaytish')}</button>}
         </div>
       </div>
-      <p className="sy-izoh">{t("Yopilgan smenani o'zgartirib bo'lmaydi — farqni faqat rahbar «Smenalar tarixi»da izoh bilan tuzatadi.")}</p>
+      <p className="sy-izoh">{t("Yopilgan smenani o'zgartirib bo'lmaydi: avval hisobni tekshiring, farq bo'lsa sababini yozing.")}</p>
       {surov && (
         <Tasdiq sarlavha={t('Smenani yopasizmi?')} tugma={t('Smenani yopish')}
           matn={`${t("Smena yopiladi, keyin to'lov qabul qilib bo'lmaydi. Sanalgan naqd: {s}", { s: som(Number(summa)) })}${ozi ? t(" — o'zingiz olasiz, seyfda qolmaydi")
@@ -1316,7 +1316,7 @@ function ZalogTekshiruvi({ onOzgardi, onZakaz }) {
 }
 
 // FT-12.11: yopilgan smenani faqat rahbar o'zgartiradi (qayta sanash natijasi); o'zgarish jurnalga yoziladi.
-// Kanvas: chapda jadval (sana, xodim, vaqt, hisobda, sanaldi, farq, holat), o'ngda tanlangan smena tafsiloti va «Tuzatish».
+// Kanvas: chapda jadval (sana, xodim, vaqt, hisobda, sanaldi, farq, holat), o'ngda tanlangan smena tafsiloti (faqat ko'rish).
 // «Faqat farqlilar» — kassa, terminal yoki seyf farqi bilan yopilgan smenalar (serverda); xodim bo'yicha — sahifada.
 const farqBelgi = (f) => (f == null ? ['—', ''] : f === 0 ? [t("Farq yo'q"), 'yashil'] : f < 0 ? [som(f), 'qizil'] : [`+${som(f)}`, 'ogoh'])
 // «7 noyabr» (shu yil), «30 dekabr 2025» (boshqa yil)
@@ -1326,16 +1326,10 @@ function YopilganSmenalar() {
   const [farqli, setFarqli] = useState(false)
   const [xodim, setXodim] = useState('')
   const [tanlangan, setTanlangan] = useState(null)
-  const [tuzat, setTuzat] = useState(null)  // oynada tuzatilayotgan smena
   const [xabar, setXabar] = useState({ turi: '', matn: '' })
   const yukla = useCallback(() => smenalarRoyxat(farqli ? { farqli: 1 } : undefined).then(setRoyxat)
     .catch((e) => setXabar({ turi: 'xato', matn: xatoMatni(e) })), [farqli])
   useEffect(() => { yukla() }, [yukla])
-  const yopTuzat = useCallback(() => setTuzat(null), [])
-  const saqla = async (s, body) => {
-    await smenaTuzat(s.id, body)  // xato bo'lsa oyna o'zi ko'rsatadi
-    setTuzat(null); setXabar({ turi: 'ok', matn: t('Smena tuzatildi.') }); await yukla()
-  }
   const xodimlar = [...new Set((royxat || []).map((s) => s.ochgan))]
   const korinadi = (royxat || []).filter((s) => !xodim || s.ochgan === xodim)
   const sm = korinadi.find((s) => s.id === tanlangan) || korinadi.find((s) => s.yopilgan) || korinadi[0]
@@ -1400,43 +1394,10 @@ function YopilganSmenalar() {
             {(sm.izoh || sm.ochish_izohi) && (
               <p className="izoh-q kassa-izoh-blok"><NavIkona nom="yordam" className="tugma-ikon" /><span>{sm.izoh}{sm.izoh && sm.ochish_izohi ? ' · ' : ''}{sm.ochish_izohi && t('ochishda: {izoh}', { izoh: sm.ochish_izohi })}</span></p>
             )}
-            {sm.yopilgan
-              ? <button type="button" className="ikkinchi kassa-toliq" onClick={() => setTuzat(sm)}>{t('Tuzatish')}</button>
-              : <p className="malumot">{t('Smena hali ochiq — yopilganda sanalgan summa va farq shu yerda chiqadi.')}</p>}
-            {sm.yopilgan && <p className="malumot">{t("Tuzatish — qayta sanash natijasi; har o'zgarish jurnalda qayd etiladi.")}</p>}
+            {!sm.yopilgan && <p className="malumot">{t('Smena hali ochiq — yopilganda sanalgan summa va farq shu yerda chiqadi.')}</p>}
           </section>
         )}
       </div>
-      {tuzat && (
-        <Oyna sarlavha={`${t('Smenani tuzatish')} · ${sanaMatni(tuzat.sana)}`} onYop={yopTuzat}>
-          <SmenaTuzatish s={tuzat} onSaqla={(body) => saqla(tuzat, body)} />
-        </Oyna>
-      )}
     </>
-  )
-}
-// Yopilgan smenaning qayta sanash natijasi: sanalgan summa va izoh; farq jonli ko'rinadi
-function SmenaTuzatish({ s, onSaqla }) {
-  const [fakt, setFakt] = useState(String(s.fakt_qoldiq ?? ''))
-  const [izoh, setIzoh] = useState(s.izoh || '')
-  const [xato, setXato] = useState('')
-  const [band, setBand] = useState(false)
-  const farq = fakt === '' ? null : Number(fakt) - s.hisobdagi_qoldiq
-  const ozgardi = Number(fakt) !== s.fakt_qoldiq || izoh.trim() !== (s.izoh || '').trim()
-  const saqla = async () => {
-    setXato(''); setBand(true)
-    try { await onSaqla({ fakt_qoldiq: Number(fakt), izoh: izoh.trim() }) } catch (e) { setXato(xatoMatni(e)); setBand(false) }
-  }
-  return (
-    <div className="stack">
-      <p className="malumot">{belgili(t("{ism} ochgan smena. Tizim bo'yicha kassada: *{a}*, yopishda sanalgan: *{b}*. Pul qayta sanalgan bo'lsa — yangi summani kiriting, o'zgarish jurnalga yoziladi.", { ism: s.ochgan, a: som(s.hisobdagi_qoldiq), b: som(s.fakt_qoldiq) }))}</p>
-      <label>{t('Sanalgan summa')}<SummaInput value={fakt} onChange={(e) => setFakt(e.target.value)} /></label>
-      <Farq farq={farq} />
-      <label>{farq ? t('Izoh (farq sababi — majburiy)') : t('Izoh')}<input value={izoh} maxLength={300} onChange={(e) => setIzoh(e.target.value)} /></label>
-      <OynaXato matn={xato} />
-      <button className="pos-tugma" disabled={band || fakt === '' || !ozgardi || (!!farq && !izoh.trim())} onClick={saqla}>
-        {band ? t('Saqlanmoqda…') : t('Tuzatishni saqlash')}
-      </button>
-    </div>
   )
 }

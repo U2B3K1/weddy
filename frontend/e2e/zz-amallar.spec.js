@@ -394,19 +394,13 @@ test("kassa: garov tekshiruvi, inkassatsiya; rahbar: smena tuzatish, dashboard f
   const rahbar = await ctx.newPage()
   const xatolar2 = xatolarniKuzat(rahbar)
   await kirish(rahbar, 'Rahbar', '1111')
-  await test.step("smenalar tarixi: yopilgan smenani tuzatish", async () => {
+  await test.step("smenalar tarixi: yopilgan smena faqat ko'rinadi (tuzatish yo'q)", async () => {
     await bolim(rahbar, 'Kassa')
     await rahbar.getByRole('tab', { name: 'Smenalar tarixi', exact: true }).click()
-    // kanvas: jadvaldan yopilgan smena tanlanadi, o'ngdagi tafsilotda «Tuzatish» — oyna ochiladi
     await rahbar.locator('.tarix-jadval tbody tr', { hasText: 'Yopilgan' }).first().click()
     const tafsilot = rahbar.getByRole('region', { name: 'Smena tafsiloti' })
-    await tafsilot.getByRole('button', { name: 'Tuzatish' }).click()
-    const oyna = rahbar.getByRole('dialog', { name: /^Smenani tuzatish/ })
-    await oyna.getByLabel('Izoh').fill('Qayta sanaldi')
-    await oyna.getByRole('button', { name: 'Tuzatishni saqlash' }).click()
-    await expect(oyna).toHaveCount(0)
-    await expect(rahbar.getByText('Smena tuzatildi.')).toBeVisible()
-    await expect(tafsilot).toContainText('Qayta sanaldi')
+    await expect(tafsilot).toContainText('Sanaldi')
+    await expect(tafsilot.getByRole('button', { name: 'Tuzatish' })).toHaveCount(0)
   })
   await test.step("dashboard: filial tanlovi", async () => {
     await bolim(rahbar, 'Dashboard')
