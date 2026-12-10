@@ -2971,4 +2971,11 @@ export default {
   "Siz rasmiylashtirgan zakazlar: birinchi to'lovi (avans) olingan oy bo'yicha. Oxirgi ustun — joriy, hali tugamagan oy": 'Заказы, оформленные вами: по месяцу первой оплаты (аванса). Последний столбец — текущий, ещё не закончившийся месяц',
   "o'tgan oy": 'прошлый месяц',
   "Yopilgan smenani o'zgartirib bo'lmaydi: avval hisobni tekshiring, farq bo'lsa sababini yozing.": 'Закрытую смену изменить нельзя: сначала проверьте итог, при расхождении укажите причину.',
+  "Oylik foyda bo'limlari": 'Разделы «Прибыль за месяц»',
+  'Kirdi va chiqdi': 'Приход и расход',
+  'Foyda grafigi': 'График прибыли',
+  "Jurnal bo'limlari": 'Разделы журнала',
+  'Telegram xabarlari ({n})': 'Сообщения Telegram ({n})',
+  "Dastur ko'rinishi bo'limlari": 'Разделы «Вид приложения»',
+  'Nom va ikonka': 'Название и иконка',
 }

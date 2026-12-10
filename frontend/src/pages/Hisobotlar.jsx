@@ -18,6 +18,7 @@ import KpiFiltr from '../components/KpiFiltr'
 import { Belgi } from '../components/ZakazQatorlari'
 import { belgili, t, tn } from '../lugat'
 import { serverNomi } from '../nomlar'
+import Yorliqlar, { useKeng, useMedia } from '../components/Yorliqlar'
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
@@ -573,16 +574,21 @@ function PnlBolim({ grafikka }) {
       {hisobot?.yopilgan && <p className="malumot">{t("Bu oy yopilgan: ma'lumotlarini faqat rahbar o'zgartira oladi.")}</p>}
       {/* KPI dan pastdagi bloklar bitta `.fy-surish` ichida — planshetda sarlavha va KPI joyida, bular suriladi (307) */}
       {hisobot ? (
-        <Pnl r={hisobot} oyNom={oyYorliq(oy, joriy)} filial={pnlFilial}>
-          {oylik && <FoydaOylar oylik={oylik} oy={oy} joriy={joriy} onOy={setOy} grafikRef={grafikRef} />}
-          <PnlQoshimcha r={hisobot} />
-        </Pnl>
+        <Pnl r={hisobot} oyNom={oyYorliq(oy, joriy)} filial={pnlFilial} boshYorliq={grafikka ? 'oylar' : 'oy'}
+          oylar={oylik && <FoydaOylar oylik={oylik} oy={oy} joriy={joriy} onOy={setOy} grafikRef={grafikRef} />}
+          qoshimcha={<PnlQoshimcha r={hisobot} />} />
       ) : oylik && <FoydaOylar oylik={oylik} oy={oy} joriy={joriy} onOy={setOy} grafikRef={grafikRef} />}
     </div>
   )
 }
 
-function Pnl({ r, oyNom, filial, children }) {
+function Pnl({ r, oyNom, filial, oylar, qoshimcha, boshYorliq = 'oy' }) {
+  const keng = useKeng()
+  // ≤1100 da ikki panel ustma-ust tushadi — har biri o'z yorlig'ida («Kirdi va chiqdi», «Foyda grafigi»)
+  const ustma = useMedia('(max-width: 1100px)')
+  const [yorliq, setYorliqXom] = useState(boshYorliq)  // eski «Grafik» bo'limidan kelinsa — «Oylar bo'yicha»
+  const setYorliq = setYorliqXom
+  if (yorliq === 'grafik' && !ustma) setYorliqXom('oy')  // ekran kengaysa — ikki panel yana yonma-yon
   // Kassa usuli: pul kirgan kun tushum. Kirdi − chiqdi = sof foyda (jarima kirdi, qaytarilgan/kelmagan/xarajat/bonus chiqdi)
   const kirdi = [
     { nom: t('Avans va qoldiq'), v: r.kirim, kalit: 'kirim' },
@@ -634,9 +640,15 @@ function Pnl({ r, oyNom, filial, children }) {
           trend={otgan && <Taqqos hozir={r.sof_foyda} oldin={otgan.sof_foyda} nomi={t('{s} bilan', { s: taqqosNomi(otgan) })} />} />
       </section>
       {/* «tannarxi kiritilmagan» va «tasdiqlanmagan xarajat» ogohlantirishlari — qo'ng'iroqchada (foydalanuvchi so'rovi, 2026-11-10) */}
+      {/* planshet va kompyuterda uch yorliq — har biri bitta ekranda (egasi, 2026-12-10, «A»); telefonda hammasi ketma-ket */}
+      {keng && (
+        <Yorliqlar nom={t("Oylik foyda bo'limlari")} joriy={yorliq} onTanla={setYorliq} className="fy-yorliqlar"
+          royxat={[...(ustma ? [['oy', t('Kirdi va chiqdi')], ['grafik', t('Foyda grafigi')]] : [['oy', t('Shu oy')]]),
+            ...(oylar ? [['oylar', t("Oylar bo'yicha")]] : []), ['bilish', t('Bilish foydali')]]} />
+      )}
       <div className="fy-surish">
-      <div className="fy-ikki">
-        <section className="blok hisobot-panel" aria-label={t('Qayerdan keldi, qayerga ketdi')}>
+      {(!keng || yorliq === 'oy' || (ustma && yorliq === 'grafik')) && <div className="fy-ikki">
+        {(!keng || !ustma || yorliq === 'oy') && <section className="blok hisobot-panel" aria-label={t('Qayerdan keldi, qayerga ketdi')}>
           <div className="hisobot-panel-bosh"><h3>{t('Qayerdan keldi, qayerga ketdi')}</h3><span className="malumot">{oyNom}</span></div>
           <div className="fy-guruh">
             <p className="fy-guruh-bosh kirdi"><span>{t('Kirdi')}</span><span>{som(K)}</span></p>
@@ -661,10 +673,11 @@ function Pnl({ r, oyNom, filial, children }) {
               )}
             </div>
           )}
-        </section>
-        <Sharshara K={K} chiqdi={chiqdi} F={F} oyNom={oyNom} jarima={r.jarimalar} />
-      </div>
-      {children}
+        </section>}
+        {(!keng || !ustma || yorliq === 'grafik') && <Sharshara K={K} chiqdi={chiqdi} F={F} oyNom={oyNom} jarima={r.jarimalar} />}
+      </div>}
+      {(!keng || yorliq === 'oylar') && oylar}
+      {(!keng || yorliq === 'bilish') && qoshimcha}
       </div>
     </>
   )

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { amallarJurnali, som, telegramXabarlari, xatoMatni } from '../api'
 import Sahifali from './Sahifalash'
 import NavIkona from './NavIkona'
+import Yorliqlar, { useKeng } from './Yorliqlar'
 import { SPanel, Yorliq } from './SozlamaUI'
 import { oyKunli } from './kalendar/sana'
 import { t, tn } from '../lugat'
@@ -65,6 +66,9 @@ export default function Jurnal() {
   const [xabarlar, setXabarlar] = useState(null)
   const [q, setQ] = useState('')
   const [xato, setXato] = useState('')
+  // planshet va kompyuterda ikki yorliq — har biri bitta ekranda (egasi, 2026-12-10, «A»); telefonda ketma-ket
+  const keng = useKeng()
+  const [yorliq, setYorliq] = useState('jurnal')
   useEffect(() => {
     amallarJurnali().then(setAmallar).catch((e) => setXato(xatoMatni(e)))
     telegramXabarlari().then(setXabarlar).catch(() => setXabarlar([]))
@@ -82,16 +86,21 @@ export default function Jurnal() {
     return g
   }, {})).sort((a, b) => b.soni - a.soni)
 
+  const yorliqlar = keng && (
+    <Yorliqlar nom={t("Jurnal bo'limlari")} joriy={yorliq} onTanla={setYorliq} className="soz-yorliqlar"
+      royxat={[['jurnal', t('Jurnal')], ['telegram', yetmagan.length ? t('Telegram xabarlari ({n})', { n: yetmagan.length }) : t('Telegram xabarlari')]]} />
+  )
   return (
     <>
-      <SPanel id="jurnal" ikon="tarix" nomi={t('Jurnal')} izoh={t("Kim nimani qachon o'zgartirgan (oxirgi 200 ta)")}
+      {yorliqlar}
+      {(!keng || yorliq === 'jurnal') && <SPanel id="jurnal" ikon="tarix" nomi={t('Jurnal')} izoh={t("Kim nimani qachon o'zgartirgan (oxirgi 200 ta)")}
         ong={<input type="search" className="soz-tanlov soz-jurnal-qidiruv" placeholder={t('Qidirish: Malika, narx, L001')} aria-label={t('Jurnaldan qidirish')}
           value={q} onChange={(e) => setQ(e.target.value)} />}>
         {xato && <p className="xato">{xato}</p>}
         {amallar === null && !xato && <p className="soz-izoh">{t('Yuklanmoqda…')}</p>}
         {amallar && korinadi.length === 0 && <p className="soz-izoh">{t('Yozuv topilmadi.')}</p>}
         {korinadi.length > 0 && (
-          <Sahifali royxat={korinadi} hajm={PAST_EKRAN() ? 6 : 12} kalit={s} nomi="yozuv">{(qism) => qism.map((j, i) => (
+          <Sahifali royxat={korinadi} hajm={PAST_EKRAN() ? 5 : 12} kalit={s} nomi="yozuv">{(qism) => qism.map((j, i) => (
             <div key={`${i}-${j.vaqt}`} className="soz-jurnal-q">
               <span className="soz-mute">{qisqaVaqt(j.vaqt)}</span>
               <span className="soz-j-belgi" aria-hidden="true"><NavIkona nom={jurnalBelgi(j.harakat)} className="tugma-ikon" /></span>
@@ -102,8 +111,8 @@ export default function Jurnal() {
             </div>
           ))}</Sahifali>
         )}
-      </SPanel>
-      <SPanel ikon="xabar" nomi={t('Telegram xabarlari')} izoh={yetmagan.length > 0 ? t('Yetib bormagan: {n} ta — sababi pastda', { n: yetmagan.length }) : t('Bot xodimlarga yuborgan oxirgi xabarlar')}>
+      </SPanel>}
+      {(!keng || yorliq === 'telegram') && <SPanel ikon="xabar" nomi={t('Telegram xabarlari')} izoh={yetmagan.length > 0 ? t('Yetib bormagan: {n} ta — sababi pastda', { n: yetmagan.length }) : t('Bot xodimlarga yuborgan oxirgi xabarlar')}>
         {xabarlar === null && <p className="soz-izoh">{t('Yuklanmoqda…')}</p>}
         {xabarlar && xabarlar.length === 0 && <p className="soz-izoh">{t('Hali xabar yuborilmagan.')}</p>}
         {sabablar.length > 0 && (
@@ -117,7 +126,7 @@ export default function Jurnal() {
           </ul>
         )}
         {xabarlar && xabarlar.length > 0 && (
-          <Sahifali royxat={xabarlar} hajm={PAST_EKRAN() ? 6 : 10} nomi="xabar">{(qism) => (
+          <Sahifali royxat={xabarlar} hajm={PAST_EKRAN() ? (window.matchMedia('(max-height: 800px)').matches ? 3 : 6) : 10} nomi="xabar">{(qism) => (
             <table className="soz-jadval soz-tg-jadval">
               <thead><tr><th>{t('Vaqt')}</th><th>{t('Xabar')}</th><th className="ong">{t('Holat')}</th></tr></thead>
               <tbody>
@@ -134,7 +143,7 @@ export default function Jurnal() {
             </table>
           )}</Sahifali>
         )}
-      </SPanel>
+      </SPanel>}
     </>
   )
 }

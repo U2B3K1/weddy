@@ -4,6 +4,7 @@ import { brendRasmOchir, brendRasmYukla, dasturKorinishi, dasturKorinishiSaqla, 
 import { brendQoy } from '../brend'
 import { belgili, t } from '../lugat'
 import OrnatishKarta from './OrnatishKarta'
+import Yorliqlar, { useKeng } from './Yorliqlar'
 import { SPanel, SQator, Yorliq } from './SozlamaUI'
 
 // Sozlama → Ko'rinish va xabarlar → «Dastur ko'rinishi» (apps/tenants/brend.py).
@@ -48,6 +49,10 @@ export default function DasturKorinishi() {
   const [xabar, setXabar] = useState({ turi: '', matn: '' })
   const [band, setBand] = useState(false)
   const fayl = useRef(null)
+  // planshet va kompyuterda uch yorliq — har biri bitta ekranda (egasi, 2026-12-10, «A»); telefonda ketma-ket
+  const keng = useKeng()
+  const [yorliq, setYorliq] = useState('rasmlar')
+  const kor = (k) => !keng || yorliq === k
 
   const qoy = (j) => { setD(j); setNomi(j.ilova_nomi || ''); brendQoy(j) }
   useEffect(() => { dasturKorinishi().then(qoy).catch((e) => setXabar({ turi: 'xato', matn: xatoMatni(e) })) }, [])
@@ -90,6 +95,12 @@ export default function DasturKorinishi() {
           </div>
         )}
 
+        {keng && (
+          <Yorliqlar nom={t("Dastur ko'rinishi bo'limlari")} joriy={yorliq} onTanla={setYorliq} className="soz-yorliqlar"
+            royxat={[['rasmlar', t('Rasmlar')], ['ikonka', t('Nom va ikonka')], ['ornatish', t("O'rnatish")]]} />
+        )}
+
+        {kor('rasmlar') && <>
         <SQator nomi={<>{t('Salon logosi')}<Talab turi="logo" /></>} izoh={t("PNG (shaffof fonli bo'lsa yaxshi), JPG yoki WebP. Kvadratga yaqin logo ikonkada chiroyli turadi.")}>
           <div className="brend-logo-joy">
             <span className="brend-logo-oldi">
@@ -112,7 +123,9 @@ export default function DasturKorinishi() {
         <RasmQator turi="fon" premium={premium} band={band} bajar={bajar} rasm={d.yuklangan_fon}
           nomi={t('Kirish oynasi foni')} izoh={t("«Kim kirmoqda?» va PIN oynasi orqasida. Yuklanmasa — saroy zali.")}
           ok={t('Fon saqlandi.')} ochdi={t('Fon olib tashlandi.')} />
+        </>}
 
+        {kor('ikonka') && <>
         <SQator nomi={t('Dastur nomi')} izoh={t("Telefon ekranida ikonka ostida chiqadi. Bo'sh bo'lsa — salon nomi.")}>
           <input className="soz-tanlov" maxLength={24} value={nomi} placeholder={d.salon} disabled={!premium} aria-label={t('Dastur nomi')}
             onChange={(e) => setNomi(e.target.value)} />
@@ -134,10 +147,11 @@ export default function DasturKorinishi() {
             ))}
           </div>
         </fieldset>
+        </>}
 
         {xabar.matn && <p role="status" className={`soz-xabar ${xabar.turi === 'xato' ? 'xato' : ''}`}>{xabar.matn}</p>}
-        {premium && <YangilashKorsatma />}
-        <OrnatishKarta doim />
+        {kor('ornatish') && premium && <YangilashKorsatma />}
+        {kor('ornatish') && <OrnatishKarta doim />}
       </div>
     </SPanel>
   )

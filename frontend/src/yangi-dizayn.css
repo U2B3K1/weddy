@@ -5114,3 +5114,63 @@ html[lang='ru'] .ilova .xr-moddalar button { font-size: 12.5px; letter-spacing: 
   .ilova .brend-sozlama .brend-rasm-oldi.standart-rasm { width: 44px; height: 66px; }
   .ilova .brend-sozlama .brend-rasm-oldi.fon { width: 112px; height: 63px; }
 }
+/* (311) Dashboard yotiq planshetda (egasi tanlovi «A»: «Dashboard oldin bir sahifaga joylashgan edi»): maket qismi — KPI,
+   ijara tuzilmasi | dinamika | liboslar holati, oylik taqqoslash | eng ko'p ijaraga berilgan — birinchi ekranda; kartalar ixcham
+   (halqa, grafik, ustunlar, rasmlar kichik). «Bugungi nazorat», bandlik va filiallar — ostida, o'z ichida suriladi */
+@media (min-width: 1000px) and (max-height: 800px) {
+  .ilova main:has(> .bosh-sahifa) > .ustki { margin-bottom: 8px; }
+  .ilova main:has(.dm) .ustki-nom h1 { font-size: 26px; }
+  .ilova main:has(.dm) .ustki-nom :is(h1 + p, p) { margin-top: 2px; font-size: 13px; }
+  .ilova .dm-panjara, .ilova .dm-panjara.filialli { gap: 10px;
+    grid-template-areas: "k k k k k k k k k k k k k k k k k k k k k k k k" "d d d d d d d d d d d d d h h h h h h h h h h h" "t t t t t t t t u u u u u u u u l l l l l l l l" "f f f f f f f f f f f f f f f f f f f f f f f f"; }
+  /* dinamika sarlavhasi ikki ustunda (tik planshetdagidek): nom va davr summalari chapda, Tushum / Zakaz o'ngda */
+  .ilova .dm-dinamika .dm-sarlavha { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nom tugma" "leg tugma";
+    align-items: center; gap: 2px 12px; }
+  .ilova .dm-dinamika .dm-sarlavha > h3 { grid-area: nom; }
+  .ilova .dm-dinamika .dm-boshqaruv { display: contents; }
+  .ilova .dm-dinamika .dm-dinamika-legenda { grid-area: leg; }
+  .ilova .dm-dinamika .dm-davr { grid-area: tugma; }
+  .ilova .dm-legenda { gap: 4px; }
+  .ilova .dm { gap: 10px; }
+  .ilova .dm-kpi { padding: 8px 12px; gap: 0 10px; }
+  .ilova .dm-kpi-ikon { width: 32px; height: 32px; }
+  .ilova .dm-kpi-ikon .dm-belgi { width: 17px; height: 17px; }
+  .ilova .dm-kpi-son { font-size: 20px; }
+  .ilova .dm-uchqun { height: 18px; }
+  .ilova .dm-k { padding: 10px 14px; }
+  .ilova .dm-sarlavha { margin-bottom: 6px; }
+  .ilova .dm-sarlavha h3 { font-size: 15px; }
+  .ilova .dm-halqa, .ilova .dm-tuzilma .dm-halqa, .ilova .dm-holat .dm-halqa { width: 96px; height: 96px; }
+  .ilova .dm-tuzilma-ichi { gap: 10px; }
+  .ilova .dm-dinamika .tushum-chizigi { min-height: 0; height: 112px; }
+  .ilova .dm-ustunlar { min-height: 0; height: 76px; }
+  .ilova .dm-reja { margin-top: 6px; padding-top: 6px; }
+  .ilova .dm-holat .dm-legenda { gap: 4px; }
+  .ilova .dm-holat .dash-sanoq { margin-top: 6px; padding-top: 6px; }
+  /* eng ko'p ijaraga berilgan: rasm chapda, nom va son o'ngda — uch qator yonma-yon */
+  .ilova .dm-top-rasm { aspect-ratio: auto; height: 76px; }
+}
+/* (311) Oylik foyda planshet va kompyuterda yorliqlarda (egasi tanlovi «A»): tanlangan yorliq qolgan balandlikni to'ldiradi —
+   «Qayerdan keldi» ro'yxati o'z ichida suriladi, sharshara grafigi joyga moslanadi */
+@media (min-width: 700px) {
+  .ilova .fy-yorliqlar { flex: none; }
+  .ilova .hisobot-sahifa > .fy-surish:has(> .fy-ikki) { flex: 1 1 auto; display: flex; flex-direction: column; overflow: hidden; }
+  .ilova .fy-surish > .fy-ikki { flex: 1 1 auto; min-height: 0; }
+  .ilova .fy-ikki:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+  .ilova .fy-ikki > .hisobot-panel { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .ilova .fy-ikki .sh-quti { min-height: 110px; margin-top: 18px; }
+  /* «Oylar bo'yicha»: grafik va jadval qolgan joyni to'ldiradi; tik ekranda ustma-ust, teng bo'lib; jadval o'z ichida suriladi */
+  .ilova .hisobot-sahifa > .fy-surish:has(> .fy-pastki) { flex: 1 1 auto; display: flex; flex-direction: column; overflow: hidden; }
+  .ilova .fy-surish > .fy-pastki { flex: 1 1 auto; min-height: 0; grid-auto-rows: minmax(0, 1fr); }
+  .ilova .fy-pastki > .hisobot-panel { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; display: flex; flex-direction: column; }
+  .ilova .fy-pastki .fy-grafik { flex: 1 1 auto; min-height: 120px; aspect-ratio: auto; }
+  .ilova .fy-ikki .fy-sharshara .fy-xulosa p { padding: 7px 10px; }
+  .ilova .fy-ikki .fy-xulosa { margin-top: 8px; gap: 6px; }
+}
+/* (311) Bron va garov tik planshetda (700–760) bitta ekranda: qiymat va garov kartalari uch ustunda qoladi (telefonda — bitta) */
+@media (min-width: 700px) and (max-width: 760px) {
+  .ilova .sozlama-joy .soz-uch { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .ilova .sozlama-joy .soz-uch .soz-qadam { display: flex; width: 100%; }
+  .ilova .sozlama-joy .soz-uch .soz-qadam > button { width: 30px; height: 32px; flex: none; }
+  .ilova .sozlama-joy .soz-uch .soz-qadam-q { flex: 1; min-width: 0; }
+}
