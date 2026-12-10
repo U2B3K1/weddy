@@ -4897,24 +4897,51 @@ html[lang='ru'] .ilova .xr-moddalar button { font-size: 12.5px; letter-spacing: 
 
 /* ---------- (298) Planshet/kompyuter: ko'rsatkich kartalari — asosiy mazmunga joy (egasi, 2026-12-10, Liboslar rasmlari:
    «asosiy kontekst uchun joy kam qolgan, vidjetlarga ko'p joy berib yuborilgan») ----------
-   Liboslar, Zakazlar, Mijozlar, Hisobotlar, Bank: 2×2 (5 tasi 3 qator) katta kartalar (~210–330 px) o'rniga bitta ixcham qator;
+   Liboslar, Zakazlar, Mijozlar, Hisobotlar, Bank (299 dan: Aksessuarlar, Xarajatlar, Bonus, Sanoq, Salonchilar, Yetkazib beruvchilar, mijoz kartasi): 2×2 (5 tasi 3 qator) katta kartalar (~210–330 px) o'rniga bitta ixcham qator;
    tikka planshetda belgi plitkasi va izoh yashiriladi (nom kerak bo'lsa ikki qatorga o'tadi) */
 @media (min-width: 700px) {
-  .ilova main .dash-kpi.kpi-filtrlar { display: grid !important; min-height: 0; grid-template-columns: none !important; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
-  .ilova main .kpi-filtrlar > .dash-kpi-karta { position: relative; display: flex !important; flex-direction: row !important; align-items: center; gap: 12px;
+  .ilova main .dash-kpi:is(.kpi-filtrlar, .libos-kpi, .mijoz-kpi) { display: grid !important; min-height: 0; grid-template-columns: none !important; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+  .ilova main :is(.kpi-filtrlar, .libos-kpi, .mijoz-kpi) > .dash-kpi-karta { position: relative; display: flex !important; flex-direction: row !important; align-items: center; gap: 12px;
     min-width: 0; min-height: 0 !important; height: auto !important; padding: 10px 14px !important; border-radius: 14px; }
-  .ilova main .kpi-filtrlar > .dash-kpi-karta > .kpi-plitka { position: static !important; flex: none; width: 38px; height: 38px; margin: 0; }
-  .ilova main .kpi-filtrlar > .dash-kpi-karta > .kpi-plitka .kpi-ikon { width: 19px; height: 19px; }
-  .ilova main .kpi-filtrlar > .dash-kpi-karta > .kpi-matn { flex: 1; min-width: 0; display: flex !important; flex-direction: column; align-items: flex-start; gap: 1px; padding: 0 !important; }
-  .ilova main .kpi-filtrlar .kpi-matn .kpi-nom { max-width: 100%; padding: 0; font-size: 13.5px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ilova main .kpi-filtrlar .kpi-matn b { font-size: 22px !important; line-height: 1.15; white-space: nowrap; }
-  .ilova main .kpi-filtrlar .kpi-matn small { max-width: 100%; font-size: 12px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ilova main :is(.kpi-filtrlar, .libos-kpi, .mijoz-kpi) > .dash-kpi-karta > .kpi-plitka { position: static !important; flex: none; width: 38px; height: 38px; margin: 0; }
+  .ilova main :is(.kpi-filtrlar, .libos-kpi, .mijoz-kpi) > .dash-kpi-karta > .kpi-plitka .kpi-ikon { width: 19px; height: 19px; }
+  .ilova main :is(.kpi-filtrlar, .libos-kpi, .mijoz-kpi) > .dash-kpi-karta > .kpi-matn { flex: 1; min-width: 0; display: flex !important; flex-direction: column; align-items: flex-start; gap: 1px; padding: 0 !important; }
+  .ilova main :is(.kpi-filtrlar, .libos-kpi, .mijoz-kpi) .kpi-matn .kpi-nom { max-width: 100%; padding: 0; font-size: 13.5px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ilova main :is(.kpi-filtrlar, .libos-kpi, .mijoz-kpi) .kpi-matn b { font-size: 22px !important; line-height: 1.15; white-space: nowrap; }
+  .ilova main :is(.kpi-filtrlar, .libos-kpi, .mijoz-kpi) .kpi-matn small { max-width: 100%; font-size: 12px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ilova .libos-sahifa > .r3k-kutayotgan .r3k-qator h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
   .ilova .libos-sahifa > .r3k-kutayotgan .r3k-qator h3 small { font-size: 13.5px; font-weight: 500; }
 }
 @media (min-width: 700px) and (max-width: 999px) {
-  .ilova main .kpi-filtrlar > .dash-kpi-karta > .kpi-plitka { display: none; }
-  .ilova main .kpi-filtrlar > .dash-kpi-karta { align-items: flex-start; padding: 10px 12px !important; }
-  .ilova main .kpi-filtrlar .kpi-matn .kpi-nom { white-space: normal; overflow: visible; }
-  .ilova main .kpi-filtrlar .kpi-matn small, .ilova main .kpi-filtrlar > .dash-kpi-karta > :not(.kpi-plitka, .kpi-matn) { display: none; }
+  .ilova main :is(.kpi-filtrlar, .libos-kpi, .mijoz-kpi) > .dash-kpi-karta > .kpi-plitka { display: none; }
+  .ilova main :is(.kpi-filtrlar, .libos-kpi, .mijoz-kpi) > .dash-kpi-karta { align-items: flex-start; padding: 10px 12px !important; }
+  .ilova main :is(.kpi-filtrlar, .libos-kpi, .mijoz-kpi) .kpi-matn .kpi-nom { white-space: normal; overflow: visible; }
+  /* (299) summa kesilmasin («56 479 996 s…») — kichikroq, «so'm» kerak bo'lsa keyingi qatorga */
+  .ilova main :is(.kpi-filtrlar, .libos-kpi, .mijoz-kpi) .kpi-matn b { font-size: 18px !important; white-space: normal; overflow-wrap: anywhere; }
+  .ilova main :is(.kpi-filtrlar, .libos-kpi, .mijoz-kpi) .kpi-matn small, .ilova main :is(.kpi-filtrlar, .libos-kpi, .mijoz-kpi) > .dash-kpi-karta > :not(.kpi-plitka, .kpi-matn) { display: none; }
 }
+
+/* ---------- (299) Planshet sahifalari tekshiruvi (egasi, 2026-12-10: «boshqa sahifalarni ham planshetda tekshirib to'g'irla») ---------- */
+@media (min-width: 700px) {
+  /* Umumiy hisobot: tanlovlar yozuviga yarasha en oladi va qatorga sig'guncha yonma-yon (avval «Barcha filiallar», «Shu oy» alohida qatorlarda) */
+  .ilova .hisobot-asbob { display: flex !important; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .ilova .hisobot-asbob > :is(label.hisobot-boshqa, .hisobot-davr) { display: contents; }
+  .ilova .hisobot-asbob select.kichik-tanlov, .ilova .hisobot-asbob .hisobot-boshqa select { field-sizing: content; flex: 0 1 auto; width: auto; max-width: 100%; }
+  /* Smenalar tarixi: summalar ikki qatorga bo'linmasin («35 650 / 000») */
+  .ilova .tarix-jadval td.ong, .ilova .tarix-jadval th.ong { white-space: nowrap; }
+}
+@media (min-width: 700px) and (max-width: 999px) {
+  /* Sozlama (tikka): guruhlar bitta ustunda — ikki ustunda nomlar va qiymatlar sinib, kesilardi */
+  .ilova .sozlama-tor.ikki-ustun { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-flow: row; }
+  /* Yangi zakaz, 1-qadam (tikka): kalendar to'liq enda, varaqa ostida — avval kalendar siqilib, pastda bo'sh joy qolardi */
+  .ilova .zakaz-joy:has(.kuz) { grid-template-columns: minmax(0, 1fr) !important; }
+  .ilova .kassa-statik .zakaz-joy:has(.kuz) > .zakaz-jami { align-self: stretch; }
+  /* Mijozlar (tikka): «Qoldiq» ustuni ekrandan chiqib ketardi — «Jami ijara» yashiriladi (mijoz kartasida bor); «To'y» qoladi */
+  .ilova .mijoz-jadval :is(th, td).ong.tor-yashir { display: none; }
+  .ilova .mijoz-jadval :is(th, td) { padding-left: 8px; padding-right: 8px; }
+  /* Sanoq (tikka): uzun izoh tor ustunda siqilardi — matn tepada, filial va tugma ostida */
+  .ilova .sanoq-sahifa > .sanoq-holat { flex-wrap: wrap; }
+  .ilova .sanoq-sahifa > .sanoq-holat > .sanoq-holat-matn { flex: 1 1 calc(100% - 40px); }
+}
+/* Liboslar kartasi (ruscha): «Следующая бронь» kesilardi — yorliq kerak bo'lsa ikki qatorga */
+.ilova .libos-karta .libos-qator > span:first-child, .ilova .libos-tor.panel-ichi > .libos-karta .libos-qator > span:first-child { white-space: normal; overflow: visible; text-overflow: clip; }
