@@ -506,6 +506,7 @@ export default function App() {
           onBolim={xabargaOt} onChiqish={chiqish} onRasm={rasmYukla} onRasmOchir={rasmOchir} onKassa={() => setSahifa('kassa:hisobot')}
           onQidir={(q) => { setQidiruv({ q, n: Date.now() }); setZakazlarBolim('royxat'); setSahifa('zakazlar') }}
           onFilialOzgardi={() => setFilialKalit((k) => k + 1)} dashbord={sahifa === 'bosh' && rahbar} shapkaJoy={shapkaTugmaJoy}
+          onOrqaga={profilBolimlari.some(([k]) => k === sahifa) ? () => setSahifa('profil') : null}
           amal={<><div className="ustki-nom-amal" ref={setNomAmalJoy} />{amalTepada && <div className="bolim-amal" ref={setAmalJoy} />}</>}
           asbob={<div className="ustki-asbob" ref={setAsbobJoy} />} />
         {!onlayn && <section className="oflayn-qatlam" aria-label={t("Saqlangan ma'lumot")}><Oflayn /></section>}
@@ -539,20 +540,15 @@ export default function App() {
             amal={zakazAmal?.id === zakazId ? zakazAmal.amal : null}
             onKassa={() => setSahifa('kassa')} boshQ={zakazFiltr ? undefined : qidiruv?.q} boshHolat={zakazFiltr?.holat} />)}
         {sahifa === 'profil' && (
-          <div className="profil-sahifa">
-            <section className="blok tb-karta profil-karta" aria-label={t('Profil')}>
-              <span className="profil-rasm">{xodim.rasm ? <img src={xodim.rasm} alt="" /> : <b aria-hidden="true">{(xodim.ism || '?').trim().charAt(0).toUpperCase()}</b>}</span>
-              <span className="profil-matn"><b>{xodimIsmi(xodim.ism)}</b><small>{rolNomi}</small><FilialTanlov rahbar={false} /></span>
-            </section>
+          // (296) Profil — «sozlamalar» ko'rinishi: profil kartasi, bo'limlar, ilova (til, Akademiya, yordam), chiqish
+          <XodimMenyu sahifa xodim={xodim} ism={xodimIsmi(xodim.ism)} rol={rolNomi} onChiqish={chiqish} onRasm={rasmYukla} onRasmOchir={rasmOchir}
+            onKassa={() => setSahifa('kassa:hisobot')} qoshimcha={<FilialTanlov rahbar={false} />}>
             {profilBolimlari.map(([k, nom]) => (
-              <button key={k} type="button" className="blok tb-karta tb-qator" onClick={() => setSahifa(k)}>
-                <NavIkona nom={k} /><span>{nom}</span><NavIkona nom="ong" className="nav-ikon tb-ong" />
+              <button key={k} type="button" className="profil-qator" onClick={() => setSahifa(k)}>
+                <span className="pq-belgi"><NavIkona nom={k} /></span><span className="pq-nom">{nom}</span><NavIkona nom="ong" className="nav-ikon pq-ong" />
               </button>
             ))}
-            <div className="profil-chiqish">
-              <XodimMenyu xodim={xodim} rol={rolNomi} onChiqish={chiqish} onRasm={rasmYukla} onRasmOchir={rasmOchir} yon onKassa={() => setSahifa('kassa:hisobot')} />
-            </div>
-          </div>
+          </XodimMenyu>
         )}
         {sahifa === 'mijozlar' && <Mijozlar rahbar={rahbar} onZakaz={zakaz} bolim={mijozlarBolim} onYangiZakaz={faqatKorish ? undefined : (mijoz) => yangiZakazga({ mijoz })} />}
         {sahifa === 'katalog' && <Katalog key={libosFiltr?.n} rahbar={rahbar} bolim={katalogBolim} boshHolat={libosFiltr?.holat} onZakaz={zakaz} yangiOch={libosQosh} onYangiYopildi={setLibosQosh} />}

@@ -110,7 +110,14 @@ function MijozlarRoyxati({ rahbar, onZakaz, onYangiZakaz }) {
           </div>
         )}
         {xato && <p className="xato">{xato}</p>}
-        {qisqa && <p className="malumot">{t('Qidirish uchun telefon yoki ismning kamida 4 ta belgisini kiriting.')}</p>}
+        {/* (296) bo'sh holat: belgi, sarlavha va yo'l-yo'riq (avval kichik bitta qator, ostida bo'sh ekran) */}
+        {qisqa && (
+          <div className="mt-bosh-holat">
+            <span aria-hidden="true"><NavIkona nom="qidiruv" /></span>
+            <b>{t('Mijozni qidiring')}</b>
+            <p className="malumot">{t('Qidirish uchun telefon yoki ismning kamida 4 ta belgisini kiriting.')}</p>
+          </div>
+        )}
         {!qisqa && !xato && korinadigan.length === 0 && (
           <p className="malumot">{filtr === 'qora' ? t("Qora ro'yxatda hech kim yo'q.") : filtr ? t("{nom}: hech kim yo'q.", { nom: nomlar[filtr] }) : t('Mijoz topilmadi.')}</p>
         )}

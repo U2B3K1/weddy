@@ -20,7 +20,7 @@ const bugunMatn = () => { const d = new Date(); return `${d.getDate()} ${t(OYLAR
 // `shapkaJoy` — Shapka'dagi joy: telefonda (≤699) lupa va qo'ng'iroqcha logo qatorida chiziladi (egasining maketi, 2026-12-03),
 // qidiruv maydoni esa shu panelda ochiladi; keng ekranda hammasi shu panelda
 const TOR = '(max-width: 699px)'
-export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, xulosaRef, amal, asbob, xodim, rahbar, xabarlar, sozlash, qarorSoni, onQarorOzgardi, onQidir, onBolim, onChiqish, onRasm, onRasmOchir, onKassa, onFilialOzgardi, shapkaJoy = null, dashbord = false }) {
+export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, xulosaRef, amal, asbob, xodim, rahbar, xabarlar, sozlash, qarorSoni, onQarorOzgardi, onQidir, onBolim, onChiqish, onRasm, onRasmOchir, onKassa, onFilialOzgardi, shapkaJoy = null, dashbord = false, onOrqaga = null }) {
   const [q, setQ] = useState('')
   const [ochiq, setOchiq] = useState(null) // 'xabar' | null
   const [qidirOchiq, setQidirOchiq] = useState(false)  // telefon: qidiruv maydoni lupa bosilganda ochiladi (maket)
@@ -144,7 +144,9 @@ export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, 
     <header className="ustki" ref={joy}>
       <div className="ustki-nom">
         {/* Telefon (maket): sarlavha oldida bo'lim belgisi; `telefonNomi` — telefondagi sarlavha va izoh (rahbar Dashboard'ida salom, Kassa bo'limlari) */}
-        <h1>{ikon && <NavIkona nom={ikon} className="ustki-nom-ikon" />}
+        {/* (296) telefon: Profil ichidan ochilgan bo'lim (Liboslar, Mijozlar, Hisobotlar, Sozlama) — sarlavha oldida «‹» orqaga */}
+        <h1>{onOrqaga && <button type="button" className="ustki-orqaga" aria-label={t('Profilga qaytish')} onClick={onOrqaga}><NavIkona nom="chap" /></button>}
+          {ikon && <NavIkona nom={ikon} className="ustki-nom-ikon" />}
           {telefonNomi ? <><span className="nom-keng">{sarlavha}</span><span className="nom-tor">{telefonNomi[0]}</span></> : sarlavha}</h1>
         {telefonNomi && <p className="nom-tor nom-tor-izoh">{telefonNomi[1]}</p>}
         {izoh && <p>{izoh}</p>}

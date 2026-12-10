@@ -13,8 +13,11 @@ import { belgili, t, TIL, TILLAR, xodimTiliniAlmashtir } from '../lugat'
 // `panel` — planshetda (700–1199) chap panel pastida: belgi va ism, nav tugmalaridek (egasi, 2026-12-03: «Adminni chap panel
 //   pastiga tushir»); menyu panelning o'ng yonida, belgi bilan bir chiziqda ochiladi. Kompyuterda (≥1200) CSS yashiradi.
 // `filialBolimi` — menyu tepasida «Shu qurilma filiali» (rahbar Dashboard'ida yuqori panelda bu tugma yo'q).
+// `sahifa` — telefondagi «Profil» sahifasi (296): menyuning o'zi sahifa ko'rinishida — tepada profil kartasi, `children` —
+//   «Bo'limlar» guruhi (pastki panelda yo'q bo'limlar), keyin «Ilova» guruhi (til, Akademiya, yordam), oxirida «Ilovadan chiqish».
+//   `ism` — ko'rsatiladigan ism, `qoshimcha` — kartadagi qo'shimcha (filial tanlovi)
 export default function XodimMenyu({ xodim, rol, onChiqish, onRasm, onRasmOchir, onKassa, ixcham = false, yon = false, panel = false,
-  filialBolimi = false, onFilialOzgardi }) {
+  filialBolimi = false, onFilialOzgardi, sahifa = false, ism, qoshimcha, children }) {
   const [ochiq, setOchiq] = useState(false)
   const [rasmXato, setRasmXato] = useState('')
   const [yuklanmoqda, setYuklanmoqda] = useState(false)
@@ -175,6 +178,75 @@ export default function XodimMenyu({ xodim, rol, onChiqish, onRasm, onRasmOchir,
       onKassa={onKassa && (() => { setOgoh(null); onKassa() })}
       onChiqish={() => { setOgoh(null); onChiqish() }} />
   )
+
+  if (sahifa) {
+    const rasmMatni = xodim.rasm ? t('Profil rasmini almashtirish') : t('Profil rasmini yuklash')
+    return (
+      <div className="profil-sahifa">
+        <section className="blok profil-karta" aria-label={t('Profil')}>
+          <button type="button" className="profil-rasm" disabled={yuklanmoqda} onClick={() => fayl.current?.click()} aria-label={rasmMatni} title={rasmMatni}>
+            {xodim.rasm ? <img src={xodim.rasm} alt="" /> : <b aria-hidden="true">{harf}</b>}
+            <span className="xm-kamera" aria-hidden="true"><NavIkona nom="kamera" /></span>
+          </button>
+          <span className="profil-matn">
+            <b>{ism || xodim.ism}</b>
+            {(ism || xodim.ism)?.trim() !== rol && <small>{rol}</small>}
+            <span className="xm-rasm-amallar">
+              <button type="button" className="havola" disabled={yuklanmoqda} onClick={() => fayl.current?.click()}>
+                {yuklanmoqda ? t('Yuklanmoqda…') : xodim.rasm ? t('Rasmni almashtirish') : t('Rasm yuklash')}
+              </button>
+              {xodim.rasm && !yuklanmoqda && (
+                <button type="button" className="havola xm-ochir" aria-label={t('Rasmni olib tashlash')} title={t('Rasmni olib tashlash')}
+                  onClick={() => onRasmOchir().catch((err) => setRasmXato(err.message))}>
+                  <NavIkona nom="savat" />
+                </button>
+              )}
+            </span>
+            {qoshimcha}
+          </span>
+        </section>
+        <input ref={fayl} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={rasmTanla} />
+        {rasmXato && <p className="xato" role="alert">{rasmXato}</p>}
+        {children && (
+          <section className="profil-guruh" aria-labelledby="profil-bolimlar">
+            <h2 id="profil-bolimlar">{t("Bo'limlar")}</h2>
+            <div className="profil-royxat">{children}</div>
+          </section>
+        )}
+        {!AKADEMIYA && (
+          <section className="profil-guruh" aria-labelledby="profil-ilova">
+            <h2 id="profil-ilova">{t('Ilova')}</h2>
+            <div className="profil-royxat">
+              <div className="profil-qator profil-til" role="group" aria-label={t('Ilova tili')}>
+                <span className="pq-belgi"><NavIkona nom="til" /></span><span className="pq-nom">{t('Til')}</span>
+                <span className="xm-segment">
+                  {Object.entries(TILLAR).map(([k, nom]) => (
+                    <button key={k} type="button" lang={k} aria-pressed={k === TIL} className={k === TIL ? 'faol' : undefined}
+                      disabled={tilSaqlanmoqda} onClick={() => tilTanla(k)}>{nom}</button>
+                  ))}
+                </span>
+              </div>
+              <button type="button" className="profil-qator" disabled={akademiya} onClick={akademiyaOch}>
+                <span className="pq-belgi"><NavIkona nom="akademiya" /></span>
+                <span className="pq-nom">{akademiya ? t('Ochilmoqda…') : t('Akademiya')}</span><NavIkona nom="ong" className="nav-ikon pq-ong" />
+              </button>
+              <button type="button" className="profil-qator" disabled={yordam} onClick={yordamOch}>
+                <span className="pq-belgi"><NavIkona nom="yordam" /></span>
+                <span className="pq-nom">{yordam ? t('Ochilmoqda…') : t("Qo'llab-quvvatlash")}</span><NavIkona nom="ong" className="nav-ikon pq-ong" />
+              </button>
+            </div>
+          </section>
+        )}
+        {/* chiqish — alohida, eng pastda; smenada naqd bo'lsa avval ogohlantiradi (chiqishBos) */}
+        <div className="profil-royxat profil-chiqish">
+          <button type="button" className="profil-qator xavfli" disabled={tekshirilmoqda} onClick={chiqishBos}>
+            <span className="pq-belgi"><NavIkona nom="chiqish" /></span><span className="pq-nom">{t('Ilovadan chiqish')}</span>
+          </button>
+        </div>
+        {ogohlantirish}
+      </div>
+    )
+  }
 
   if (yon) {
     return (
