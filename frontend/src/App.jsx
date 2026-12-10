@@ -123,8 +123,9 @@ export default function App() {
   const [amalJoy, setAmalJoy] = useState(null)
   const [nomAmalJoy, setNomAmalJoy] = useState(null)
   const [asbobJoy, setAsbobJoy] = useState(null)
-  const boshJoyi = useMemo(() => ({ xulosa: xulosaJoy, amal: amalJoy, sozlamaYon: sozlamaYonJoy, nomAmal: nomAmalJoy, asbob: asbobJoy }),
-    [xulosaJoy, amalJoy, sozlamaYonJoy, nomAmalJoy, asbobJoy])
+  const [qidirJoy, setQidirJoy] = useState(null)  // (308) sahifa qidiruvi lupasi — qo'ng'iroqcha oldida
+  const boshJoyi = useMemo(() => ({ xulosa: xulosaJoy, amal: amalJoy, sozlamaYon: sozlamaYonJoy, nomAmal: nomAmalJoy, asbob: asbobJoy, qidir: qidirJoy }),
+    [xulosaJoy, amalJoy, sozlamaYonJoy, nomAmalJoy, asbobJoy, qidirJoy])
   // «Davom etyapsizmi?» — chiqish vaqti (ms) yoki null; faollikRef — taymerni qayta boshlash (oynadagi «Davom etish»)
   const [uxlayapti, setUxlayapti] = useState(null)
   const faollikRef = useRef(null)
@@ -509,7 +510,7 @@ export default function App() {
           onFilialOzgardi={() => setFilialKalit((k) => k + 1)} dashbord={sahifa === 'bosh' && rahbar} shapkaJoy={shapkaTugmaJoy}
           onOrqaga={profilBolimlari.some(([k]) => k === sahifa) ? () => setSahifa('profil') : null}
           amal={<><div className="ustki-nom-amal" ref={setNomAmalJoy} />{amalTepada && <div className="bolim-amal" ref={setAmalJoy} />}</>}
-          asbob={<div className="ustki-asbob" ref={setAsbobJoy} />} />
+          asbob={<div className="ustki-asbob" ref={setAsbobJoy} />} qidirJoy={<div className="ustki-qidir-joy" ref={setQidirJoy} />} />
         {!onlayn && <section className="oflayn-qatlam" aria-label={t("Saqlangan ma'lumot")}><Oflayn /></section>}
         {/* Kanvas: tablar chapda, bo'limning asosiy tugmasi o'ngda (sahifa BoshAmal bilan qo'yadi) */}
         <div className="bolim-qator">

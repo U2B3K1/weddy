@@ -20,7 +20,7 @@ const bugunMatn = () => { const d = new Date(); return `${d.getDate()} ${t(OYLAR
 // `shapkaJoy` — Shapka'dagi joy: telefonda (≤699) lupa va qo'ng'iroqcha logo qatorida chiziladi (egasining maketi, 2026-12-03),
 // qidiruv maydoni esa shu panelda ochiladi; keng ekranda hammasi shu panelda
 const TOR = '(max-width: 699px)'
-export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, xulosaRef, amal, asbob, xodim, rahbar, xabarlar, sozlash, qarorSoni, onQarorOzgardi, onQidir, onBolim, onChiqish, onRasm, onRasmOchir, onKassa, onFilialOzgardi, shapkaJoy = null, dashbord = false, onOrqaga = null }) {
+export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, xulosaRef, amal, asbob, xodim, rahbar, xabarlar, sozlash, qarorSoni, onQarorOzgardi, onQidir, onBolim, onChiqish, onRasm, onRasmOchir, onKassa, onFilialOzgardi, shapkaJoy = null, dashbord = false, onOrqaga = null, qidirJoy = null }) {
   const [q, setQ] = useState('')
   const [ochiq, setOchiq] = useState(null) // 'xabar' | null
   const [qidirOchiq, setQidirOchiq] = useState(false)  // telefon: qidiruv maydoni lupa bosilganda ochiladi (maket)
@@ -178,7 +178,8 @@ export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, 
           </button>
         </form>
       )}
-      {tepada ? createPortal(<>{qidiruvBor && lupa}{qongiroq}</>, tepada) : qongiroq}
+      {/* qidirJoy — sahifaning o'z qidiruvi (Sozlama) lupasi qo'ng'iroqcha oldida; bo'lsa, zakaz lupasi yashiriladi (CSS) */}
+      {tepada ? createPortal(<>{qidiruvBor && lupa}{qidirJoy}{qongiroq}</>, tepada) : <>{qidirJoy}{qongiroq}</>}
       {/* Salon nomi o'rnida — shu qurilma filiali (rahbar almashtiradi); bugungi sana — ma'lumot belgisi.
           Rahbar Dashboard'ida ikkalasi ham yo'q (egasining maketi, 2026-12-02): o'rnida sahifaning filial va davr tanlovlari
           (`asbob` joyi), qurilma filiali esa xodim menyusida */}

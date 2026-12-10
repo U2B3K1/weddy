@@ -245,6 +245,8 @@ function XarajatQator({ x, bajar, onTuzat, onRad }) {
           </>
         )}
         {x.holat !== 'rad' && <button type="button" className="havola" onClick={onTuzat}>{t('Tuzatish')}</button>}
+        {/* tik planshetda «Holat» ustuni yashirin (308) — rad etilgani shu yerda ko'rinadi */}
+        {x.holat === 'rad' && <span className="soz-holat qizil r2-rad-belgi">{t('Rad etilgan')}</span>}
       </div></td>
     </tr>
   )

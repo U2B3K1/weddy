@@ -2444,6 +2444,7 @@ export default {
   'Barcha sozlamalar': 'Все настройки',
   'Sozlamadan qidirish': 'Поиск по настройкам',
   'Sozlamani qidirish: jarima, PIN, SMS…': 'Поиск настройки: штраф, PIN, SMS…',
+  "Bo'lim nomi yoki so'z yozing: jarima, PIN, SMS, filial…": 'Введите раздел или слово: штраф, PIN, SMS, филиал…',
   "Topilgan bo'limlar": 'Найденные разделы',
   "Topilmadi. Boshqacha yozib ko'ring: masalan, «jarima», «parol».": 'Ничего не найдено. Попробуйте иначе: например, «штраф», «пароль».',
   "Sozlama yo'li": 'Путь в настройках',

@@ -7,10 +7,11 @@ import TayyorChegirmalar from '../components/TayyorChegirmalar'
 import Promokodlar from './Promokodlar'
 import Jurnal from '../components/Jurnal'
 import NavIkona from '../components/NavIkona'
+import SahifaQidiruv from '../components/SahifaQidiruv'
 import Sahifali from '../components/Sahifalash'
 import Oyna from '../components/Oyna'
 import Tasdiq from '../components/Tasdiq'
-import { BoshAmal, SozlamaYon } from '../components/BoshJoy'
+import { SozlamaYon } from '../components/BoshJoy'
 import { Almash, BelgiKarta, Qadam, RadioKarta, SPanel, SQator, Yorliq } from '../components/SozlamaUI'
 import { ESKI_BOLIM, GURUHLAR, SOZLAMA_BOLIMLAR, guruhNomi, sozlamaQidir } from './sozlamaBolimlari'
 import { bogin } from '../nomlar'
@@ -509,26 +510,19 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
           </div>
         )}
       </div>
-      {/* Qidiruv: «PIN», «SMS», «artikul», «filial»… — 20 ta bo'lim ichida adashmaslik uchun (B-36); kanvas: sarlavha o'ngida */}
-      <BoshAmal>
-      <div className="r2-sozlama-qidiruv">
-        <label className="qidiruv-maydon">
-          <NavIkona nom="qidiruv" className="tugma-ikon" />
-          <input type="search" className="jadval-qidiruv" aria-label={t('Sozlamadan qidirish')} placeholder={t('Sozlamani qidirish: jarima, PIN, SMS…')}
-            value={qidiruv} onChange={(e) => setQidiruv(e.target.value)} />
-        </label>
-        {qidiruv.trim() && (
+      {/* Qidiruv: «PIN», «SMS», «artikul», «filial»… — 20 ta bo'lim ichida adashmaslik uchun (B-36); (308) qo'ng'iroqcha oldidagi lupa */}
+      <SahifaQidiruv yorliq={t('Sozlamadan qidirish')} placeholder={t('Sozlamani qidirish: jarima, PIN, SMS…')} q={qidiruv} setQ={setQidiruv}>
+        {(yop) => qidiruv.trim() ? (
           <div className="r2-qidiruv-natija" role="list" aria-label={t("Topilgan bo'limlar")}>
             {topildi.length === 0 && <p className="malumot">{t("Topilmadi. Boshqacha yozib ko'ring: masalan, «jarima», «parol».")}</p>}
             {topildi.map((b) => (
-              <button key={b.id} type="button" role="listitem" onClick={() => { onBolim(b.id); setQidiruv(''); setMenuOchiq(false) }}>
+              <button key={b.id} type="button" role="listitem" onClick={() => { onBolim(b.id); yop(); setMenuOchiq(false) }}>
                 <NavIkona nom={b.ikon} /><span>{b.nomi}</span><small>{guruhNomi(b.guruh)}</small>
               </button>
             ))}
           </div>
-        )}
-      </div>
-      </BoshAmal>
+        ) : <p className="malumot sahifa-qidir-maslahat">{t("Bo'lim nomi yoki so'z yozing: jarima, PIN, SMS, filial…")}</p>}
+      </SahifaQidiruv>
       {guruh === null
         ? <SozlamaMarkazi onTanla={onBolim} qiymat={qiymat} diqqat={diqqat} />
         : (

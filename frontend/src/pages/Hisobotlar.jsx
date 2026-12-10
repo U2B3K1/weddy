@@ -929,7 +929,7 @@ function Bank({ onZakaz }) {
   return (
     <div className="stack hisobot-sahifa bank-sahifa">
       <section className="dash-kpi kpi-filtrlar bank-kpi" aria-label={t("Bank ko'rsatkichlari")}>
-        <KpiFiltr nom={t('Tizimdagi tushum')} son={qisqa(J.tizim)} ikon="tushum" rang="tilla" izoh={t("naqdsiz to'lovlar")} />
+        <KpiFiltr nom={t('Tizimda')} son={qisqa(J.tizim)} ikon="tushum" rang="tilla" izoh={t("naqdsiz to'lovlar")} />
         <KpiFiltr nom={t('Komissiya')} son={qisqa(J.kom)} ikon="foiz" rang="kok" izoh={t('bank ushlab qolgan')} />
         <KpiFiltr nom={t('Kutilgan sof')} son={qisqa(J.kutilgan)} ikon="bajarildi" rang="yashil" izoh={t('tushum − komissiya')} />
         <KpiFiltr nom={t("Bank ko'chirmasi")} son={J.bank == null ? '—' : qisqa(J.bank)} ikon="bank" rang="pushti" izoh={J.bank == null ? t('hali kiritilmagan') : t("{n} usul bo'yicha", { n: kiritilgan.length })} />
@@ -950,10 +950,10 @@ function Bank({ onZakaz }) {
                   <tr key={q.usul}>
                     <td><b>{USUL[q.usul]}</b></td>
                     <td className="ong">{guruhla(q.tizimda)}</td>
-                    <td className="ong"><SummaInput className="bank-input" aria-label={`${USUL[q.usul]} — bank komissiyasi`} value={q.m}
+                    <td className="ong"><SummaInput className="bank-input" placeholder="0" aria-label={`${USUL[q.usul]} — bank komissiyasi`} value={q.m}
                       onChange={(e) => setF({ ...f, [`${q.usul}_m`]: e.target.value })} /></td>
                     <td className="ong">{guruhla(q.kutilgan)}</td>
-                    <td className="ong"><SummaInput className="bank-input" aria-label={`${USUL[q.usul]} — bank ko'chirmasi`} value={q.k}
+                    <td className="ong"><SummaInput className="bank-input" placeholder="0" aria-label={`${USUL[q.usul]} — bank ko'chirmasi`} value={q.k}
                       onChange={(e) => setF({ ...f, [`${q.usul}_k`]: e.target.value })} /></td>
                     <td className="ong">{farqPill(q.farq)}</td>
                   </tr>

@@ -27,6 +27,12 @@ export function BoshAsbob({ children }) {
   return asbob ? createPortal(children, asbob) : null
 }
 
+// Sahifaning o'z qidiruvi (lupa) — yuqori qatorda qo'ng'iroqcha oldida; telefonda shapkada (308)
+export function BoshQidir({ children }) {
+  const { qidir } = useContext(BoshJoyi)
+  return qidir ? createPortal(children, qidir) : null
+}
+
 // Sozlama bo'limlari ro'yxati: keng ekranda (≥1200) chap panelga — App joy bersa; aks holda sahifaning o'zida (planshet, ☰)
 export function SozlamaYon({ children }) {
   const { sozlamaYon } = useContext(BoshJoyi)
