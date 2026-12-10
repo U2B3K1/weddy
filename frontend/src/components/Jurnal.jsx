@@ -6,6 +6,9 @@ import { SPanel, Yorliq } from './SozlamaUI'
 import { oyKunli } from './kalendar/sana'
 import { t, tn } from '../lugat'
 
+// planshet (yotiq va tik): jurnal sahifasi qisqaroq — panel bitta ekranga sig'adi (310)
+const PAST_EKRAN = () => window.matchMedia('(min-width: 700px) and (max-height: 800px), (min-width: 700px) and (max-width: 1199px)').matches
+
 // Kanvas jurnali (server vaqti UTC — mahalliy vaqtda): «bugun 11:20», «kecha 20:05», «7 noy, 17:40»
 const qisqaVaqt = (s) => {
   const v = new Date(s), n = (x) => String(x).padStart(2, '0'), soat = `${n(v.getHours())}:${n(v.getMinutes())}`
@@ -88,7 +91,7 @@ export default function Jurnal() {
         {amallar === null && !xato && <p className="soz-izoh">{t('Yuklanmoqda…')}</p>}
         {amallar && korinadi.length === 0 && <p className="soz-izoh">{t('Yozuv topilmadi.')}</p>}
         {korinadi.length > 0 && (
-          <Sahifali royxat={korinadi} hajm={12} kalit={s} nomi="yozuv">{(qism) => qism.map((j, i) => (
+          <Sahifali royxat={korinadi} hajm={PAST_EKRAN() ? 6 : 12} kalit={s} nomi="yozuv">{(qism) => qism.map((j, i) => (
             <div key={`${i}-${j.vaqt}`} className="soz-jurnal-q">
               <span className="soz-mute">{qisqaVaqt(j.vaqt)}</span>
               <span className="soz-j-belgi" aria-hidden="true"><NavIkona nom={jurnalBelgi(j.harakat)} className="tugma-ikon" /></span>
@@ -114,7 +117,7 @@ export default function Jurnal() {
           </ul>
         )}
         {xabarlar && xabarlar.length > 0 && (
-          <Sahifali royxat={xabarlar} hajm={10} nomi="xabar">{(qism) => (
+          <Sahifali royxat={xabarlar} hajm={PAST_EKRAN() ? 6 : 10} nomi="xabar">{(qism) => (
             <table className="soz-jadval soz-tg-jadval">
               <thead><tr><th>{t('Vaqt')}</th><th>{t('Xabar')}</th><th className="ong">{t('Holat')}</th></tr></thead>
               <tbody>

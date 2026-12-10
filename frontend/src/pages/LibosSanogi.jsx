@@ -7,6 +7,10 @@ import { bugunIso, oyKunliToliq } from '../components/kalendar/sana'
 import { t, tn } from '../lugat'
 import { filiallar, sanoq, sanoqBekor, sanoqBelgila, sanoqBoshla, sanoqYakunla, xatoMatni } from '../api'
 
+// Maydonga o'zi fokus — faqat sichqoncha/skanerli kompyuterda. Planshet va telefonda (sensor ekran) fokus ekran klaviaturasini
+// chiqarib qo'yardi — maydonga bosilmasa ham (egasi, 2026-12-10)
+const SICHQONCHA = () => window.matchMedia('(pointer: fine)').matches
+
 const JOY = { mijozda: t('tizimda: mijozda'), tamirda: t("ta'mirda"), tozalashda: t('tozalashda') }
 const JOY_QISQA = { mijozda: t('mijozda'), tamirda: t("ta'mirda"), tozalashda: t('tozalashda') }
 // Qator libos yoki aksessuar donasi (FT-01) bo'ladi — kalit va belgilash shunga qarab
@@ -138,14 +142,14 @@ function OchiqSanoq({ s, tarix, onYangila, onYakun, onBekor }) {
       setXabar({ turi: 'ok', matn: `✓ ${q.artikul} ${q.nomi}${q.joy === 'mijozda' ? ` — ${t('tizimda mijozda turibdi!')}` : ''}` })
     }
     setArtikul(''); setAktiv(-1)
-    kiritish.current?.focus()
+    if (SICHQONCHA()) kiritish.current?.focus()
   }
   const skaner = async (e) => {
     e.preventDefault()
     if (aktiv >= 0 && taklif[aktiv]) return tanla(taklif[aktiv])
     if (!artikul.trim()) return
     if (await belgila({ artikul })) setArtikul('')
-    kiritish.current?.focus()
+    if (SICHQONCHA()) kiritish.current?.focus()
   }
   const strelka = (e) => {
     if (!taklif.length) return
@@ -209,7 +213,7 @@ function OchiqSanoq({ s, tarix, onYangila, onYakun, onBekor }) {
             <form className="sanoq-kiritish" onSubmit={skaner}>
               <div className="sanoq-maydon">
                 <NavIkona nom="raqam" className="tugma-ikon" />
-                <input ref={kiritish} autoFocus value={artikul} onChange={(e) => { setArtikul(e.target.value); setAktiv(-1) }} onKeyDown={strelka}
+                <input ref={kiritish} autoFocus={SICHQONCHA()} value={artikul} onChange={(e) => { setArtikul(e.target.value); setAktiv(-1) }} onKeyDown={strelka}
                   placeholder={t('Raqamini tering yoki skanerlang, masalan: L-0012')} aria-label={t('Artikul')} maxLength={50} autoComplete="off"
                   role="combobox" aria-expanded={taklif.length > 0} aria-controls="sanoq-takliflar" aria-autocomplete="list"
                   aria-activedescendant={aktiv >= 0 ? `taklif-${aktiv}` : undefined} />

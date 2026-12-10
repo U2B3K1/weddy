@@ -20,6 +20,8 @@ import { filiallar, filialOzgartir, filialQosh, guruhla, som, qurilmaFilial, qur
 
 // GET /sozlamalar/ javobidagi faqat o'qiladigan belgilar (integratsiyalardan) saqlashga yuborilmaydi
 const faqatSozlama = ({ fiskal_eslatma: _f, fiskal_izoh: _i, tolov_havolasi: _t, ...qolgan }) => qolgan
+// planshet (yotiq va tik): ro'yxat sahifasi qisqaroq — panel bitta ekranga sig'adi (310)
+const PAST_EKRAN = () => window.matchMedia('(min-width: 700px) and (max-height: 800px), (min-width: 700px) and (max-width: 1199px)').matches
 const ROLLAR = [['sotuvchi', t('Sotuvchi')], ['kassir', t('Kassir')], ['rahbar', t('Rahbar')]]
 // Rol o'zgarganda nima bo'lishi — tasdiq oynasida (B-07)
 const ROL_IZOH = {
@@ -87,6 +89,12 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
 
   // Bo'lim tanlanganda: guruh sahifasida shu panelga o'tadi (guruhning birinchi bo'limi — sahifa boshiga)
   const yuklandi = s !== null
+  const [keng, setKeng] = useState(() => window.matchMedia('(min-width: 700px)').matches)
+  useEffect(() => {
+    const m = window.matchMedia('(min-width: 700px)'); const h = (e) => setKeng(e.matches)
+    m.addEventListener('change', h)
+    return () => m.removeEventListener('change', h)
+  }, [])
   useEffect(() => {
     if (!yuklandi) return
     // planshetda sahifa emas, `.sozlama-joy` o'zi suriladi (307) — uni ham boshiga qaytaramiz
@@ -94,9 +102,10 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
     if (bolim === 'bosh') { boshiga(); return }
     const id = ESKI_BOLIM[bolim] || bolim
     const g = SOZLAMA_BOLIMLAR.find((b) => b.id === id)?.guruh
-    if (!g || PANEL_TARTIBI[g].flat()[0] === id) boshiga()
+    // keng ekranda (≥700) faqat tanlangan panel ko'rinadi (310) — har doim boshidan
+    if (keng || !g || PANEL_TARTIBI[g].flat()[0] === id) boshiga()
     else document.getElementById(`soz-${id}`)?.scrollIntoView({ block: 'start' })
-  }, [bolim, yuklandi])
+  }, [bolim, yuklandi, keng])
 
   const bajar = async (fn, ok) => {
     setXabar({ turi: '', matn: '' })
@@ -426,7 +435,7 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
     ),
     qurilmalar: () => (
       <SPanel id="qurilmalar" ikon="qurilma" nomi={t('Qurilmalar va salon paroli')} izoh={t('Faqat ruxsat berilgan qurilmadan kiriladi')}>
-        <Sahifali royxat={qur} hajm={8} nomi="qurilma">{(qism) => qism.map((q) => (
+        <Sahifali royxat={qur} hajm={PAST_EKRAN() ? 5 : 8} nomi="qurilma">{(qism) => qism.map((q) => (
           <QurilmaQator key={q.id} q={q} fil={faolFilial ? fil : null} onChiqar={() => setChiqarSurov(q)}
             onRuxsat={() => bajar(() => qurilmaTasdiq(q.id), t('Qurilmaga ruxsat berildi.'))}
             onFilial={(filial) => bajar(() => qurilmaFilial(q.id, filial), t('Qurilma filiali saqlandi.'))} />
@@ -486,6 +495,10 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
   const joriyId = ESKI_BOLIM[bolim] || bolim
   const guruh = bolim === 'bosh' ? null : (SOZLAMA_BOLIMLAR.find((b) => b.id === joriyId)?.guruh || GURUHLAR[0].nomi)
   const topildi = sozlamaQidir(qidiruv)
+  // (310) planshet va kompyuterda (≥700) guruh sahifasida faqat tanlangan bo'lim paneli — ekranga sig'adi, «dastur kabi»
+  // (egasi: «Sozlamalarni gorizontal va vertikalga ekranga joylashadigan qil»); telefonda — guruhning hamma panellari ketma-ket
+  const guruhIdlari = guruh ? PANEL_TARTIBI[guruh].flat() : []
+  const tanlangan = guruhIdlari.includes(joriyId) ? joriyId : guruhIdlari[0]
 
   return (
     <div className="sozlama-joy">
@@ -531,7 +544,7 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
               <button type="button" className="havola" onClick={() => onBolim('bosh')}>{t('Barcha sozlamalar')}</button>
               <span aria-hidden="true">/</span><b>{guruhNomi(guruh)}</b>
             </nav>
-            {PANEL_TARTIBI[guruh].map((x) => (Array.isArray(x)
+            {keng ? <Fragment key={tanlangan}>{panellar[tanlangan]()}</Fragment> : PANEL_TARTIBI[guruh].map((x) => (Array.isArray(x)
               ? <div key={x.join('-')} className="soz-juft">{x.map((id) => <Fragment key={id}>{panellar[id]()}</Fragment>)}</div>
               : <Fragment key={x}>{panellar[x]()}</Fragment>))}
           </>

@@ -5081,3 +5081,36 @@ html[lang='ru'] .ilova .xr-moddalar button { font-size: 12.5px; letter-spacing: 
 @media (min-width: 700px) and (max-width: 1023px) and (min-height: 761px) {
   .ilova .kassa-statik:has(> .kassa-smena-tor .kun-yakuni) > .smena-kpi { display: none !important; }
 }
+/* (310) oyna sensor ekranda o'ziga fokus oladi (klaviatura chiqmasin) — ramka ko'rinmasin */
+.ilova .oyna:focus { outline: none; }
+/* (310) Bank solishtirish, yotiq planshet (egasi rasmi): «Jami» qatori panel ichida kesilib qolardi — jadval paneli qisqarmaydi,
+   qatorlar ixcham; qolgan joyni «Farq chiqsa — to'lovlar tarixi» oladi (o'zi suriladi) */
+@media (min-width: 700px) and (max-height: 800px) {
+  .ilova .bank-sahifa > .kassa-panel:has(.bank-jadval) { flex: none; }
+  .ilova .bank-sahifa > .kassa-panel:has(.bank-jadval) .hisobot-ora { max-height: none !important; overflow: visible; }
+  .ilova .bank-jadval :is(th, td) { padding-top: 6px; padding-bottom: 6px; }
+  .ilova .bank-jadval .bank-input { min-height: 38px; padding-block: 4px; }
+  .ilova .bank-sahifa .bank-oxir { margin-top: 10px; }
+  .ilova .bank-sahifa > .kassa-panel { padding-top: 14px; padding-bottom: 14px; }
+}
+/* (310) Sozlama → Qurilmalar, yotiq planshet (egasi rasmi): qatorlar ixcham — 8 ta qurilma sahifasi bir qarashda ko'rinadi */
+@media (min-width: 700px) and (max-height: 800px) {
+  .ilova .soz-qurilma { grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; padding: 4px 0; }
+  .ilova .soz-qurilma .soz-plitka.kichik { width: 32px; height: 32px; }
+  .ilova .soz-qurilma .soz-matn b { font-size: 14px; }
+  .ilova .soz-qurilma .soz-matn small { font-size: 12.5px; }
+}
+/* (310) Sozlama ichki bo'limlari yotiq planshetda bitta ekranda (egasi: «Sozlamalarni gorizontal va vertikalga ekranga joylashadigan
+   qil — dasturga o'xshasin»): keng ekranda faqat tanlangan bo'lim paneli ko'rinadi (Sozlamalar.jsx), bu yerda — ixcham chekinishlar
+   (yotiq va tik planshetda) */
+@media (min-width: 700px) and (max-height: 800px), (min-width: 700px) and (max-width: 1199px) {
+  .ilova .sozlama-joy .soz-bosh { padding: 12px 20px 10px; }
+  .ilova .sozlama-joy .soz-bosh .soz-plitka { width: 36px; height: 36px; }
+  .ilova .sozlama-joy .soz-tana { padding: 2px 20px 12px; }
+  .ilova .sozlama-joy .soz-qator { padding: 9px 0; }
+  .ilova .sozlama-joy > .soz-yol { margin-bottom: 8px; }
+  /* Dastur ko'rinishi: rasm ko'rinishlari kichikroq (bo'lim uzun — o'z ichida suriladi) */
+  .ilova .brend-sozlama .brend-logo-oldi { width: 64px; height: 64px; border-radius: 14px; }
+  .ilova .brend-sozlama .brend-rasm-oldi.standart-rasm { width: 44px; height: 66px; }
+  .ilova .brend-sozlama .brend-rasm-oldi.fon { width: 112px; height: 63px; }
+}

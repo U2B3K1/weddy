@@ -27,7 +27,9 @@ export default function Oyna({ sarlavha, onYop, children, keng = false, yon = fa
   // birinchi maydonga qaytib o'tardi: onYop har safar yangi funksiya bo'lgani uchun effekt qayta ishlardi.)
   useEffect(() => {
     const oldingi = document.activeElement
-    ref.current?.querySelector('input, select, textarea, button:not(.oyna-yop)')?.focus()
+    // sensor ekranda (planshet, telefon) matn maydoniga fokus ekran klaviaturasini o'zi chiqarardi — oynaning o'ziga fokus (egasi, 2026-12-10)
+    if (window.matchMedia('(pointer: fine)').matches) ref.current?.querySelector('input, select, textarea, button:not(.oyna-yop)')?.focus()
+    else ref.current?.focus({ preventScroll: true })
     return () => { if (oldingi && document.contains(oldingi)) oldingi.focus?.() }
   }, [])
 
@@ -62,7 +64,7 @@ export default function Oyna({ sarlavha, onYop, children, keng = false, yon = fa
   const ildiz = typeof document !== 'undefined' ? document.querySelector('.ilova') : null
   const oyna = (
     <div className={`oyna-parda${yon ? ' oyna-parda-yon' : ''}`} onClick={ehtiyotYop}>
-      <div className={`oyna${keng ? ' oyna-keng' : ''}${yon ? ' oyna-yon' : ''}`} role="dialog" aria-modal="true" aria-label={sarlavha} ref={ref}
+      <div className={`oyna${keng ? ' oyna-keng' : ''}${yon ? ' oyna-yon' : ''}`} role="dialog" aria-modal="true" aria-label={sarlavha} ref={ref} tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         onInput={() => { ozgardi.current = true }} onChange={() => { ozgardi.current = true }}>
         <div className="oyna-bosh">
