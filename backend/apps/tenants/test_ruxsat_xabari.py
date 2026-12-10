@@ -44,17 +44,8 @@ class FaqatKorishXabariTests(TestCase):
     def test_oqish_ochiq(self):
         r = self.api(self.rahbar)
         for yol in ('/api/mijozlar/', '/api/salonchilar/', '/api/promokodlar/', '/api/mavsumiy-narxlar/',
-                    '/api/tayyor-chegirmalar/', '/api/xodimlar-boshqaruv/', '/api/yordam-ruxsati/', '/api/integratsiyalar/'):
+                    '/api/tayyor-chegirmalar/', '/api/xodimlar-boshqaruv/', '/api/integratsiyalar/'):
             self.assertEqual(r.get(yol).status_code, 200, yol)
-
-    def test_texnik_yordam_ruxsati_faqat_korishda_ochiq(self):
-        """Koordinator qarori (R3): obuna tugaganda rahbar yordam so'ray oladi va ruxsatni bekor qila oladi."""
-        r = self.api(self.rahbar)
-        self.assertEqual(r.post('/api/yordam-ruxsati/', {'soat': 2}, format='json').status_code, 201)
-        self.assertTrue(r.get('/api/yordam-ruxsati/').json()['amalda'])
-        self.assertFalse(r.delete('/api/yordam-ruxsati/').json()['amalda'])
-        Salon.objects.filter(id=self.salon.id).update(holat=Salon.Holat.BLOKLANGAN)  # bloklangan — yopiq
-        self.assertIn(r.post('/api/yordam-ruxsati/', {'soat': 2}, format='json').status_code, (401, 403))  # bloklanganda kirish ham yopiq
 
     def test_faol_salonda_ishlaydi(self):
         Salon.objects.filter(id=self.salon.id).update(holat=Salon.Holat.FAOL)

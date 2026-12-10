@@ -35,10 +35,6 @@ RU = {
         'На тарифе {t.salonlar.count()} салонов — сначала переведите их на другой тариф.',
     "So'rov topilmadi.":
         'Запрос не найден.',
-    'Salon rahbari yordam ruxsatini bermagan yoki muddati tugagan.':
-        'Руководитель салона не дал разрешения на поддержку или срок разрешения истёк.',
-    'platforma admini {request.user.login}':
-        'администратор платформы {request.user.login}',
     "Bot tokeni «123456:ABC...» ko'rinishida bo'ladi (BotFather beradi).":
         'Токен бота имеет вид «123456:ABC...» (его выдаёт BotFather).',
     'Token tekshirilmadi: {e}':

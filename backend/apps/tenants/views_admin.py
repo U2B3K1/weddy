@@ -5,14 +5,10 @@ from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from datetime import timedelta
-
-from django.utils import timezone
-
 from apps.notify import telegram
 from apps.notify.services import ulash_kodi_yarat
 
-from .models import Filial, IshonchliQurilma, Xodim, YordamRuxsati, jurnalga_yoz, sozlama
+from .models import Filial, IshonchliQurilma, Xodim, jurnalga_yoz, sozlama
 from .permissions import IsRahbar, IsStaff, SalonYozishRuxsati, yozish_taqiqi
 
 SOZLAMA_MAYDONLARI = ('bufer_kun', 'vaqtinchalik_bron_soat', 'zalog_pul', 'zalog_hujjat', 'zalog_tillo',
@@ -363,36 +359,6 @@ class SalonParolView(APIView):
         request.salon.save(update_fields=['parol'])
         jurnalga_yoz(request.salon, request.user, 'salon_paroli_ozgardi', 'salon')
         return Response({'ok': True})
-
-
-# --- Yordam ruxsati (FT-22.5) ---
-
-class YordamRuxsatiView(APIView):
-    """Rahbar platforma egasiga muddatli ko'rish ruxsatini beradi yoki bekor qiladi."""
-    permission_classes = [IsRahbar]
-    # «Faqat ko'rish» (obuna tugagan) salonida ham ochiq: rahbar aynan shu paytda yordam so'raydi, yangi biznes amali emas
-    # (koordinator qarori, R3). Bloklangan salonda yopiq.
-    faqat_korishda_ruxsat = True
-
-    def get(self, request):
-        r = YordamRuxsati.amaldagi(request.salon)
-        return Response({'amalda': bool(r), 'tugaydi': r.tugaydi if r else None})
-
-    def post(self, request):
-        if (rad := yozish_taqiqi(request, self)):  # o'zbekcha sabab bilan (C-12)
-            return rad
-        soat = serializers.IntegerField(min_value=1, max_value=72).run_validation(request.data.get('soat'))
-        YordamRuxsati.objects.filter(salon=request.salon, bekor_qilingan=False).update(bekor_qilingan=True)
-        r = YordamRuxsati.objects.create(salon=request.salon, bergan=request.user,
-                                         tugaydi=timezone.now() + timedelta(hours=soat))
-        jurnalga_yoz(request.salon, request.user, 'yordam_ruxsati_berildi', 'platforma egasi', '', f'{soat} soat')
-        return Response({'amalda': True, 'tugaydi': r.tugaydi}, status=201)
-
-    def delete(self, request):
-        n = YordamRuxsati.objects.filter(salon=request.salon, bekor_qilingan=False).update(bekor_qilingan=True)
-        if n:
-            jurnalga_yoz(request.salon, request.user, 'yordam_ruxsati_bekor_qilindi', 'platforma egasi')
-        return Response({'amalda': False, 'tugaydi': None})
 
 
 # --- Boshlash ro'yxati (FT-22.7, soddalashtirilgan sozlash ustasi) ---

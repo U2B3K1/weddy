@@ -7,7 +7,7 @@ from rest_framework.test import APIClient
 from apps.bookings.tests import libos_yarat, salon_yarat
 
 from .auth import make_platform_token, make_staff_token
-from .models import IshonchliQurilma, Jurnal, PlatformaAdmini, Salon, Xodim, YordamRuxsati
+from .models import IshonchliQurilma, Jurnal, PlatformaAdmini, Salon, Xodim
 
 
 class Base(TestCase):
@@ -133,53 +133,15 @@ class QurilmaTests(Base):
         self.assertFalse(self.salon_login(nomi='Yangi').json()['kutilmoqda'])
 
 
-class YordamRuxsatiTests(Base):
-    """FT-22.5: platforma egasi salon ma'lumotini faqat rahbar bergan muddatli ruxsat bilan ko'radi."""
+class YordamRuxsatiOlibTashlanganTests(Base):
+    """Texnik yordam ruxsati 2026-12-10 da olib tashlandi: na rahbar beradi, na platforma egasi salon ichini ko'radi."""
 
-    def setUp(self):
-        super().setUp()
-        self.admin = PlatformaAdmini(login='egasi'); self.admin.set_parol('x' * 12); self.admin.save()
-        self.pc = APIClient(); self.pc.credentials(HTTP_AUTHORIZATION='Bearer ' + make_platform_token(self.admin))
-        from datetime import date
-        from apps.orders.services import zakaz_yaratish
-        zakaz_yaratish(salon=self.salon, xodim=self.malika, telefon='+998901', fio='Dilnoza', olib_ketish=date(2026, 11, 10),
-                       qaytarish=date(2026, 11, 12), libos_idlari=[libos_yarat(self.salon, self.kat, 'A', ijara_narxi=1_000_000).id])
-        self.url = f'/api/platforma/salonlar/{self.salon.id}/yordam/'
-
-    def test_ruxsatsiz_korib_bolmaydi(self):
-        self.assertEqual(self.pc.get(self.url).status_code, 403)
-
-    def test_ruxsat_bilan_koradi_va_jurnalga_yoziladi(self):
-        c = self.api(self.rahbar)
-        self.assertEqual(self.api(self.malika).post('/api/yordam-ruxsati/', {'soat': 2}, format='json').status_code, 403)
-        r = c.post('/api/yordam-ruxsati/', {'soat': 2}, format='json')
-        self.assertEqual((r.status_code, r.json()['amalda']), (201, True))
-        r = self.pc.get(self.url)
-        self.assertEqual(r.status_code, 200)
-        self.assertEqual([(z['raqam'], z['mijoz'], z['jami']) for z in r.json()['zakazlar']], [(1, 'Dilnoza', 1_000_000)])
-        j = Jurnal.objects.get(harakat='platforma_yordam_kirishi')
-        self.assertIn('egasi', j.obyekt)
-        self.assertTrue(self.pc.get('/api/platforma/salonlar/').json()[0]['yordam_ruxsati'])
-
-    def test_muddat_otgach_va_bekor_qilingach_yopiladi(self):
-        c = self.api(self.rahbar)
-        c.post('/api/yordam-ruxsati/', {'soat': 1}, format='json')
-        YordamRuxsati.objects.update(tugaydi=timezone.now() - timedelta(minutes=1))
-        self.assertEqual(self.pc.get(self.url).status_code, 403)
-        c.post('/api/yordam-ruxsati/', {'soat': 1}, format='json')
-        self.assertEqual(self.pc.get(self.url).status_code, 200)
-        self.assertEqual(c.delete('/api/yordam-ruxsati/').json()['amalda'], False)
-        self.assertEqual(self.pc.get(self.url).status_code, 403)
-
-    def test_ruxsat_faqat_shu_salonga(self):
-        b, xodim_b, _ = salon_yarat('b')
-        self.api(self.rahbar).post('/api/yordam-ruxsati/', {'soat': 1}, format='json')
-        self.assertEqual(self.pc.get(f'/api/platforma/salonlar/{b.id}/yordam/').status_code, 403)
-
-    def test_muddat_chegarasi(self):
-        c = self.api(self.rahbar)
-        self.assertEqual(c.post('/api/yordam-ruxsati/', {'soat': 0}, format='json').status_code, 400)
-        self.assertEqual(c.post('/api/yordam-ruxsati/', {'soat': 100}, format='json').status_code, 400)
+    def test_yollar_yoq(self):
+        admin = PlatformaAdmini(login='egasi'); admin.set_parol('x' * 12); admin.save()
+        pc = APIClient(); pc.credentials(HTTP_AUTHORIZATION='Bearer ' + make_platform_token(admin))
+        self.assertEqual(self.api(self.rahbar).post('/api/yordam-ruxsati/', {'soat': 2}, format='json').status_code, 404)
+        self.assertEqual(pc.get(f'/api/platforma/salonlar/{self.salon.id}/yordam/').status_code, 404)
+        self.assertNotIn('yordam_ruxsati', pc.get('/api/platforma/salonlar/').json()[0])
 
 
 class BoshlashTests(Base):

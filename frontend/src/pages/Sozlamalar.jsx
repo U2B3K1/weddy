@@ -15,7 +15,7 @@ import { Almash, BelgiKarta, Qadam, RadioKarta, SPanel, SQator, Yorliq } from '.
 import { ESKI_BOLIM, GURUHLAR, SOZLAMA_BOLIMLAR, guruhNomi, sozlamaQidir } from './sozlamaBolimlari'
 import { bogin } from '../nomlar'
 import { t, tn } from '../lugat'
-import { filiallar, filialOzgartir, filialQosh, guruhla, som, qurilmaFilial, qurilmalar, qurilmaOchirish, qurilmaTasdiq, salonParol, salonRekvizit, salonRekvizitSaqla, smsJurnali, sozlamalar, sozlamaSaqla, telefonMatni, xatoMatni, xodimlarBoshqaruv, xodimOzgartir, xodimQosh, xodimTelegramUlash, yordamBekor, yordamBer, yordamRuxsati } from '../api'
+import { filiallar, filialOzgartir, filialQosh, guruhla, som, qurilmaFilial, qurilmalar, qurilmaOchirish, qurilmaTasdiq, salonParol, salonRekvizit, salonRekvizitSaqla, smsJurnali, sozlamalar, sozlamaSaqla, telefonMatni, xatoMatni, xodimlarBoshqaruv, xodimOzgartir, xodimQosh, xodimTelegramUlash } from '../api'
 
 // GET /sozlamalar/ javobidagi faqat o'qiladigan belgilar (integratsiyalardan) saqlashga yuborilmaydi
 const faqatSozlama = ({ fiskal_eslatma: _f, fiskal_izoh: _i, tolov_havolasi: _t, ...qolgan }) => qolgan
@@ -42,7 +42,7 @@ const PANEL_TARTIBI = {
   Liboslar: ['katalog', 'artikul'],
   'Salon va xodimlar': ['xodimlar', 'kassa', 'bonus', ['rekvizitlar', 'filiallar']],
   "Ko'rinish va xabarlar": ['dastur', 'integratsiyalar', 'sms', 'dashbord'],
-  Xavfsizlik: ['qurilmalar', 'yordam', 'jurnal'],
+  Xavfsizlik: ['qurilmalar', 'jurnal'],
 }
 const ZALOG = [
   ['zalog_pul', t('Pul'), t('Naqd yoki karta — libos qaytgach qaytariladi')],
@@ -61,7 +61,6 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
   const [rek, setRek] = useState(null)
   const [rekAsl, setRekAsl] = useState(null)
   const [qur, setQur] = useState([])
-  const [yordam, setYordam] = useState(null)
   const [yangiParol, setYangiParol] = useState('')
   const [parolOchiq, setParolOchiq] = useState(false)
   const [fil, setFil] = useState([])
@@ -80,8 +79,8 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
   const [chiqarSurov, setChiqarSurov] = useState(null)  // ro'yxatdan chiqariladigan qurilma
 
   const yukla = useCallback(async () => {
-    const [a, b, c, d, e, f] = await Promise.all([sozlamalar(), xodimlarBoshqaruv(), salonRekvizit(), qurilmalar(), yordamRuxsati(), filiallar(true)])
-    setS(a); setAsl(JSON.stringify(a)); setXodimlar(b); setRek(c); setRekAsl(JSON.stringify(c)); setQur(d); setYordam(e); setFil(f.filiallar)
+    const [a, b, c, d, f] = await Promise.all([sozlamalar(), xodimlarBoshqaruv(), salonRekvizit(), qurilmalar(), filiallar(true)])
+    setS(a); setAsl(JSON.stringify(a)); setXodimlar(b); setRek(c); setRekAsl(JSON.stringify(c)); setQur(d); setFil(f.filiallar)
   }, [])
   useEffect(() => { yukla().catch((e) => setXabar({ turi: 'xato', matn: xatoMatni(e) })) }, [yukla])
 
@@ -448,21 +447,6 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
         )}
       </SPanel>
     ),
-    yordam: () => (
-      <SPanel id="yordam" ikon="yordam" nomi={t('Texnik yordam ruxsati')} izoh={t("Platforma egasi salon ma'lumotini faqat siz bergan muddatda ko'radi (faqat o'qish)")}
-        ong={yordam && (yordam.amalda ? <Yorliq tur="ogoh">{t('ochiq')}</Yorliq> : <Yorliq>{t("Ruxsat yo'q")}</Yorliq>)}>
-        {!yordam ? <p className="soz-izoh">{t('Yuklanmoqda…')}</p> : yordam.amalda ? (
-          <SQator nomi={t('Ruxsat amalda')} izoh={t('{v} gacha. Har kirish jurnalga yoziladi.', { v: vaqtMatni(yordam.tugaydi) })}>
-            <button type="button" className="xavfli kichik" onClick={() => bajar(yordamBekor, t('Ruxsat bekor qilindi.'))}>{t('Ruxsatni bekor qilish')}</button>
-          </SQator>
-        ) : (
-          <SQator nomi={t('Muddatli ruxsat berish')} izoh={t('Har kirish jurnalga yoziladi. Istalgan payt bekor qilasiz.')}>
-            <button type="button" className="ikkinchi kichik" aria-label={t('2 soatga ruxsat berish')} onClick={() => bajar(() => yordamBer(2), t('2 soatga ruxsat berildi.'))}>{t('2 soat')}</button>
-            <button type="button" className="ikkinchi kichik" aria-label={t('24 soatga ruxsat berish')} onClick={() => bajar(() => yordamBer(24), t('24 soatga ruxsat berildi.'))}>{t('24 soat')}</button>
-          </SQator>
-        )}
-      </SPanel>
-    ),
     jurnal: () => <Jurnal />,
   }
 
@@ -490,7 +474,6 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
     dashbord: sa.kunlik_hisobot ? t('har kuni {v}', { v: String(sa.kunlik_hisobot_vaqti).slice(0, 5) }) : t("hisobot o'chiq"),
     sms: sa.sms_eslatma || sa.sms_kvitansiya ? t('yoqilgan') : t("o'chiq"),
     qurilmalar: kutQur ? t('{n} ruxsat kutmoqda', { n: kutQur }) : tn(qur.length, '{n} qurilma'),
-    yordam: yordam ? (yordam.amalda ? t('ochiq') : t('yopiq')) : '',
     dastur: brend()?.premium ? brend().nomi : t('Libosa logosi'),
   }
   const diqqat = new Set([kutQur && 'qurilmalar', faolXodim.some((x) => !x.telegram_ulangan) && 'xodimlar'].filter(Boolean))

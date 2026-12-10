@@ -177,7 +177,6 @@ RU = {
     'Telegramni ulash': 'Подключить Telegram',
     'Telegramni uzish': 'Отключить Telegram',
     'Terminal': 'Терминал',
-    'Texnik yordam': 'Техподдержка',
     'Tillo buyum': 'Золотое изделие',
     "To'langan": 'Оплачено',
     "To'lov": 'Оплата',

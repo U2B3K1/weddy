@@ -42,7 +42,7 @@ Darslar xaritasiga qo'shilishi kerak:
 - **Filiallar** — qurilma filialga biriktiriladi, zakaz va kassa shu filialga yoziladi; har filialda alohida kassa bo'lishi mumkin.
 - **Ta'mir** va **tozalash** — tozalashdagi libos kelajakka ham bron qilinmaydi (atayin shunday).
 - **To'lov usullari** — naqd, terminal, o'tkazma, Click, Payme; terminal sverkasi va o'tkazma tasdig'i.
-- **Texnik yordam ruxsati** — rahbar platforma egasiga muddatli ko'rish ruxsatini beradi.
+- **Qo'llab-quvvatlash** — menyudan Telegram botda platforma egasiga yozish (texnik yordam ruxsati 2026-12-10 da olib tashlangan).
 - **Obuna** — sinov davri, to'lov, muddat o'tsa «faqat ko'rish» holati; botdagi «💳 To'lov».
 - **Boshlash ro'yxati** — rahbarning dashbordida tayyor turibdi; rahbar yo'lining birinchi darslari shu ro'yxat qadamlariga bog'lanadi, alohida «salonni tayyorlash» ixtiro qilinmaydi.
 - **Telefon ko'rinishi** — hujjatda faqat kompyuter va planshet. Sotuvchi darsni ko'pincha telefonda ochadi.
@@ -171,7 +171,7 @@ Dars 3–6 daqiqa. Kod: K — kirish (hamma), S — sotuvchi, P — pul (kassa r
 | R11 | Sanoq | Sanoq natijasidagi yo'q libosni topdi |
 | R12 | Hisobotlar | Oy tushumi va foydasini aytdi; garov nega daromad emasligini tushuntirdi |
 | R13 | Bot rahbar uchun | «Kassa», xabar ostidagi qaror tugmasi, «💳 To'lov»ni ishlatdi |
-| R14 | Yordam va obuna | Texnik yordam ruxsatini berdi va bekor qildi; obuna muddatini topdi |
+| R14 | Yordam va obuna | Yordamni «Qo'llab-quvvatlash» orqali so'rashni bildi (parol bermaydi); obuna muddatini topdi |
 
 **Ega o'zi sotuvchi bo'lgan salon:** K1–K4 → S1, S4, S8, S9 → P2, P3, P4, P6 → R1, R5, R12. Jami 16 dars, taxminan bir yarim soat.
 

@@ -26,7 +26,6 @@ export const SOZLAMA_BOLIMLAR = [
   { id: 'sms', izoh: t("Mijozga SMS eslatma va kvitansiya"), ikon: 'xabar', nomi: t('SMS eslatma'), guruh: "Ko'rinish va xabarlar", sozlar: 'sms kvitansiya eskiz' },
   { id: 'integratsiyalar', izoh: t("Telegram bot, Eskiz, Click va Payme"), ikon: 'vilka', nomi: t('Integratsiyalar'), guruh: "Ko'rinish va xabarlar", sozlar: 'telegram bot token eskiz click payme' },
   { id: 'qurilmalar', izoh: t("Ruxsat berilgan qurilmalar va salon paroli"), ikon: 'qurilma', nomi: t('Qurilmalar va parol'), guruh: 'Xavfsizlik', sozlar: 'planshet ruxsat salon paroli login' },
-  { id: 'yordam', izoh: t("Platforma egasiga muddatli ruxsat"), ikon: 'yordam', nomi: t('Texnik yordam'), guruh: 'Xavfsizlik', sozlar: 'platforma ruxsat' },
   { id: 'jurnal', izoh: t("Kim nimani qachon o'zgartirgan"), ikon: 'tarix', nomi: t('Jurnal'), guruh: 'Xavfsizlik', sozlar: "amallar kim o'zgartirdi telegram xabarlari" },
 ]
 // Eski bo'lim nomlari (havolalar, «boshlash» ro'yxati) — birlashtirilgan bo'limga olib boradi

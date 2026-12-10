@@ -283,7 +283,9 @@ class IshonchliQurilma(SalonModel):
 
 
 class YordamRuxsati(SalonModel):
-    """Salon rahbari platforma egasiga beradigan muddatli ko'rish ruxsati (FT-22.5)."""
+    """Salon rahbari platforma egasiga bergan muddatli ko'rish ruxsati (FT-22.5).
+
+    Funksiya 2026-12-10 da egasi qarori bilan olib tashlandi (ekran ham, API ham yo'q). Jadval eski yozuvlar uchun qoldi."""
     bergan = models.ForeignKey('Xodim', null=True, on_delete=models.SET_NULL, related_name='+')
     boshlangan = models.DateTimeField(auto_now_add=True)
     tugaydi = models.DateTimeField()

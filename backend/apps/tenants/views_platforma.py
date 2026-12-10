@@ -19,7 +19,7 @@ from rest_framework.views import APIView
 from . import arxiv, cheklov, elon, obuna
 from .auth import PlatformTokenAuthentication, make_platform_token
 from .models import (Ariza, IshonchliQurilma, ObunaTolovi, PlatformaAdmini, PlatformaElon,
-                     Salon, Tarif, Xodim, YordamRuxsati, jurnalga_yoz,
+                     Salon, Tarif, Xodim, jurnalga_yoz,
                      platforma_sozlama, sozlama)
 
 SINOV_KUN = 14  # FT-22.8
@@ -70,7 +70,6 @@ def salon_json(s):
         # faqat umumiy faollik (FT-22.5)
         'zakazlar_soni': getattr(s, 'zakazlar_soni', 0), 'faol_xodimlar': getattr(s, 'faol_xodimlar', 0),
         'oxirgi_kirish': s.oxirgi_kirish, 'yaratilgan': s.yaratilgan,
-        'yordam_ruxsati': bool(YordamRuxsati.amaldagi(s)),
         'chiqish_sanasi': s.chiqish_sanasi, 'chiqish_izohi': s.chiqish_izohi, 'ochiriladi': arxiv.ochiriladigan_sana(s),
         'tolov_kutmoqda': ObunaTolovi.objects.filter(salon=s, holat=ObunaTolovi.Holat.KUTILMOQDA).exists(),
     }
@@ -360,34 +359,6 @@ class PlatformaArizaView(PlatformaView):
     def delete(self, request, pk):
         Ariza.objects.filter(id=pk).delete()
         return Response(status=204)
-
-
-class PlatformaYordamView(PlatformaView):
-    """Salon ichidagi ma'lumot — faqat rahbar bergan, muddati o'tmagan yordam ruxsati bilan (FT-22.5).
-
-    Faqat o'qish. Har bir kirish salon jurnaliga yoziladi, rahbar uni ko'radi.
-    """
-
-    def get(self, request, pk):
-        from apps.finance import reports
-        from apps.orders.models import Zakaz
-
-        salon = Salon.objects.filter(id=pk).first()
-        if not salon:
-            raise NotFound('Salon topilmadi.')
-        ruxsat = YordamRuxsati.amaldagi(salon)
-        if not ruxsat:
-            raise PermissionDenied("Salon rahbari yordam ruxsatini bermagan yoki muddati tugagan.")
-        jurnalga_yoz(salon, None, 'platforma_yordam_kirishi', f'platforma admini {request.user.login}')
-        bugun = timezone.localdate()
-        zakazlar = (Zakaz.objects.filter(salon=salon).select_related('mijoz', 'sotuvchi').order_by('-raqam')[:50])
-        return Response({
-            'salon': salon.nomi, 'ruxsat_tugaydi': ruxsat.tugaydi,
-            'zakazlar': [{'raqam': z.raqam, 'holat': z.holat, 'mijoz': z.mijoz.fio or z.mijoz.telefon,
-                          'olib_ketish': z.olib_ketish, 'qaytarish': z.qaytarish, 'jami': z.jami,
-                          'sotuvchi': z.sotuvchi.ism if z.sotuvchi else None} for z in zakazlar],
-            'shu_oy': reports.foyda_zarar(salon, bugun.year, bugun.month),
-        })
 
 
 def platforma_sozlama_json():

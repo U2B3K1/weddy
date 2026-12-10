@@ -136,7 +136,7 @@ class HostChegarasiTests(Base):
         nodira = Xodim.objects.filter(salon=o.oquv_salon).exclude(id=o.oquv_xodim_id).first()
         for metod, yol in [('post', '/api/auth/salon-login/'), ('get', '/api/auth/xodimlar/'), ('post', '/api/auth/pin-login/'),
                            ('get', '/api/platforma/salonlar/'), ('post', '/api/platforma/login/'), ('post', '/api/salon/parol/'),
-                           ('post', '/api/telegram/'), ('patch', '/api/integratsiyalar/'), ('post', '/api/yordam-ruxsati/'),
+                           ('post', '/api/telegram/'), ('patch', '/api/integratsiyalar/'),
                            ('post', f'/api/xodimlar-boshqaruv/{nodira.id}/telegram-ulash/')]:
             r = getattr(c, metod)(yol, {}, format='json')
             self.assertEqual(r.status_code, 403, yol)
@@ -1136,9 +1136,8 @@ class RahbarYoliTests(Base):
         self.assertEqual(([b['tur'] for b in t['sahna']], t['yol']), (['bot', 'bot'], []))
         self.assertTrue(self.tekshir('R13', 'bugun|tugma|qaror|libos')['bajarildi'])
         self.boshla('R14')
-        self.assertEqual(self.c.post('/api/yordam-ruxsati/', {'soat': 2}, format='json').status_code, 403)  # o'quv salonida berilmaydi
-        self.assertFalse(self.tekshir('R14', 'parol|bekor|tolov|korish')['bajarildi'])
-        n = self.tekshir('R14', 'ruxsat|bekor|tolov|korish')
+        self.assertFalse(self.tekshir('R14', 'parol|tolov|korish')['bajarildi'])
+        n = self.tekshir('R14', 'qollab|tolov|korish')
         self.assertTrue(n['bajarildi'])
         self.assertIsNone(n['keyingi'] if all(x['bajarilgan'] for g in self.c.get('/api/akademiya/darslar/').data['yonalishlar']
                                               for x in g['darslar']) else None)

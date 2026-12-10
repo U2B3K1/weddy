@@ -18,9 +18,9 @@ YOQ = "O'quv salonida bu amal yo'q."
 # Akademiya hostida butunlay yopiq yo'llar: platforma paneli, Django admin va haqiqiy salonga kirish qadamlari
 _YOPIQ = ('/adminaka/', '/api/platforma/', '/api/auth/salon-login/', '/api/auth/xodimlar/', '/api/auth/qurilma-tasdiq/',
           '/api/auth/pin-login/', '/api/salon/parol/')
-# Faqat o'qish mumkin: o'quv salonidan tashqi dunyoga chiqadigan sozlamalar (Eskiz, Telegram, platforma egasiga ruxsat)
+# Faqat o'qish mumkin: o'quv salonidan tashqi dunyoga chiqadigan sozlamalar (Eskiz, Telegram)
 # Qurilmalar ro'yxati ochiq: o'quv salonida faqat darsning soxta qurilmalari bor (R3B), ruxsat/chiqarish tashqariga chiqmaydi
-_FAQAT_OQISH = ('/api/integratsiyalar/', '/api/yordam-ruxsati/', '/api/telegram/')
+_FAQAT_OQISH = ('/api/integratsiyalar/', '/api/telegram/')
 _XAVFSIZ = ('GET', 'HEAD', 'OPTIONS')
 
 

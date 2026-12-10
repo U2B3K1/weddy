@@ -2,7 +2,6 @@ import axios from 'axios'
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import { sanaMatni, som, xatoMatni } from '../api'
 import SummaInput from '../components/SummaInput'
-import { ZAKAZ_HOLATLARI } from '../nomlar'
 import Shapka from '../components/Shapka'
 import Logo from '../components/Logo'
 import NavIkona from '../components/NavIkona'
@@ -242,7 +241,6 @@ function SalonTafsilot({ s, tariflar, bajar }) {
           <tr><td>Faol xodimlar</td><td>{s.faol_xodimlar}</td></tr>
           <tr><td>Oxirgi kirish</td><td>{s.oxirgi_kirish ? s.oxirgi_kirish.slice(0, 16).replace('T', ' ') : '—'}</td></tr>
         </tbody></table>
-        {s.yordam_ruxsati && <Yordam salonId={s.id} />}
         <Chiqish s={s} bajar={bajar} />
       </div>
       <div className="stack">
@@ -759,30 +757,6 @@ function TarifTahrir({ t, onSaqla }) {
             filial_limit: Number(f.filial_limit), brending: f.brending }, 'Tarif saqlandi.')}>Saqlash</button>
         <button className="xavfli kichik" onClick={() => onSaqla({ faol: false }, 'Tarif yopildi.')}>Tarifni yopish</button>
       </div>
-    </div>
-  )
-}
-
-// FT-22.5: faqat rahbar bergan muddatli ruxsat bilan, faqat o'qish; har bir ochish salon jurnaliga yoziladi.
-function Yordam({ salonId }) {
-  const [d, setD] = useState(null)
-  const [xato, setXato] = useState('')
-  if (!d) {
-    return (
-      <>
-        <button className="ikkinchi" onClick={() => papi.get(`/salonlar/${salonId}/yordam/`).then((r) => setD(r.data)).catch((e) => setXato(xatoMatni(e)))}>
-          Yordam ko'rinishini ochish (jurnalga yoziladi)
-        </button>
-        {xato && <p className="xato">{xato}</p>}
-      </>
-    )
-  }
-  return (
-    <div className="stack">
-      <p className="malumot">Shu oy: tushum {som(d.shu_oy.tushum)}, sof foyda {som(d.shu_oy.sof_foyda)}. Oxirgi zakazlar:</p>
-      {d.zakazlar.map((z) => (
-        <p key={z.raqam} className="qator-matn">#{z.raqam} · {z.mijoz} · {sanaMatni(z.olib_ketish)} · {ZAKAZ_HOLATLARI[z.holat] || z.holat} · {som(z.jami)}</p>
-      ))}
     </div>
   )
 }
