@@ -214,7 +214,7 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
       {/* (300) 4 ko'rsatkich kartasi olib tashlandi: Dashboard'dagi «Liboslar holati» bilan bir xil edi va katalogga joy qoldirmasdi
           (egasi, 2026-12-10: «Dashboardda bor ma'lumotlar takrorlangan»). Holat bo'yicha filtr — asboblar qatoridagi tanlovda (sonlari bilan) */}
       {/* Kamchiliklar kartochkalarda emas — statlar ostida bitta qator (B-13, B-17) */}
-      {(tannarxsiz > 0 || rasmiMosEmas > 0) && (
+      {(tannarxsiz > 0 || rasmiMosEmas > 0) && !(rahbar && kutayotgan.length > 0) && (
         <p className="malumot r2-katalog-eslatma">
           {tannarxsiz > 0 && <span>{tn(tannarxsiz, '{n} ta libosning tannarxi kiritilmagan')} <button type="button" className="havola" onClick={() => setHolat('tannarxsiz')}>{t("Ko'rsatish")}</button></span>}
           {rasmiMosEmas > 0 && <span>{tn(rasmiMosEmas, '{n} ta libosning rasmini tik (2:3) qilib qayta olish kerak')} <button type="button" className="havola" onClick={() => setHolat('rasm')}>{t("Ko'rsatish")}</button></span>}
@@ -228,6 +228,13 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
         <section className={`blok diqqat-blok r3k-kutayotgan${kutayotganOchiq ? '' : ' yopiq'}`}>
           <div className="r3k-qator">
             <h3>{t('Tasdiq kutmoqda ({n})', { n: kutayotgan.length })}<small className="malumot">{t('narx va tannarxni kiritib tasdiqlang')}</small></h3>
+            {/* (301) egasi: «rahbarniki ham xodimniki kabi ko'proq libos ko'rinsin» — kamchilik eslatmalari alohida qator emas, shu qatorda */}
+            {(tannarxsiz > 0 || rasmiMosEmas > 0) && (
+              <span className="r3k-eslatma">
+                {tannarxsiz > 0 && <button type="button" className="havola" title={tn(tannarxsiz, '{n} ta libosning tannarxi kiritilmagan')} onClick={() => setHolat('tannarxsiz')}>{t('Tannarxi kiritilmagan')}: {tannarxsiz}</button>}
+                {rasmiMosEmas > 0 && <button type="button" className="havola" title={tn(rasmiMosEmas, '{n} ta libosning rasmini tik (2:3) qilib qayta olish kerak')} onClick={() => setHolat('rasm')}>{t('Rasmi 2:3 emas')}: {rasmiMosEmas}</button>}
+              </span>
+            )}
             <button type="button" className="havola" aria-expanded={kutayotganOchiq} onClick={() => setKutayotganOchiq(!kutayotganOchiq)}>
               {kutayotganOchiq ? t('Yopish') : t("Ko'rib chiqish")}
             </button>
@@ -327,7 +334,7 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
       {/* Keng ekranda chapda filtr ustuni (maket: kategoriya, o'lcham, holat — yonida soni); torroqda — asboblar panelidagi tablar */}
       <aside className="blok libos-filtr" aria-label={t('Filtrlar')} ref={filtrRef}>
         <div className="libos-filtr-guruh">
-          <h4>{t('Kategoriya')}</h4>
+          <h4>{t('Kategoriya')}{rahbar && <button type="button" className="havola libos-kat-tahrir" aria-label={t('Kategoriyalar')} title={t('Kategoriyalar')} onClick={() => setOyna('kategoriya')}><NavIkona nom="sozlamalar" className="tugma-ikon" /></button>}</h4>
           <ul>
             {[['', t('Hammasi')], ...katNomlari.map((k) => [k, k])].map(([k, nom]) => (
               <li key={k || 'hammasi'}>
@@ -392,7 +399,8 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
           <select className="kichik-tanlov" value={tartib} aria-label={t('Saralash')} onChange={(e) => setTartib(e.target.value)}>
             {TARTIBLAR.map(([k, nom]) => <option key={k} value={k}>{nom}</option>)}
           </select>
-          {rahbar && <button type="button" className="ikkinchi kichik" onClick={() => setOyna('kategoriya')}>{t('Kategoriyalar')}</button>}
+          {/* (301) matnli tugma planshetda alohida qatorga tushib, ro'yxatni pastga surardi — endi ikonka */}
+          {rahbar && <button type="button" className="ikkinchi kichik tor-filtr libos-kat-tugma" aria-label={t('Kategoriyalar')} title={t('Kategoriyalar')} onClick={() => setOyna('kategoriya')}><NavIkona nom="sozlamalar" className="tugma-ikon" /></button>}
           {/* «Libos qo'shish» — kanvasdagidek bo'lim boshida, tablar qatorining o'ngida (BoshAmal) */}
           <BoshAmal><button type="button" className="bosh-tugma" onClick={() => { setQoshishRejimi('bitta'); setXabar({ turi: '', matn: '' }); setOyna('yangi') }}><NavIkona nom="qosh" className="tugma-ikon" />{t("Libos qo'shish")}</button></BoshAmal>
         </div>

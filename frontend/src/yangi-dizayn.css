@@ -4945,3 +4945,24 @@ html[lang='ru'] .ilova .xr-moddalar button { font-size: 12.5px; letter-spacing: 
 }
 /* Liboslar kartasi (ruscha): «Следующая бронь» kesilardi — yorliq kerak bo'lsa ikki qatorga */
 .ilova .libos-karta .libos-qator > span:first-child, .ilova .libos-tor.panel-ichi > .libos-karta .libos-qator > span:first-child { white-space: normal; overflow: visible; text-overflow: clip; }
+
+/* (301) egasi (2026-12-10): «Liboslar ro'yxati rahbarniki ham xodimniki kabi ko'proq libos ko'rinadigan bo'lsin».
+   Rahbarda ortiqcha ikki qator bor edi: kamchilik eslatmalari (alohida qator) va matnli «Kategoriyalar» tugmasi
+   (planshetda asboblar qatoridan oshib, o'zi bitta qator egallardi). Eslatmalar «Tasdiq kutmoqda» qatoriga ko'chdi,
+   «Kategoriyalar» — ikonka (keng ekranda filtr ustunidagi «Kategoriya» sarlavhasi yonida). */
+.ilova .r3k-kutayotgan .r3k-qator .r3k-eslatma { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-left: auto; font-size: 13.5px; }
+.ilova .r3k-kutayotgan .r3k-qator .r3k-eslatma .havola { font-size: inherit; white-space: nowrap; }
+/* display berilmaydi — keng ekranda .tor-filtr { display: none } ishlashi kerak */
+.ilova .libos-sahifa .jadval-asboblar > button.libos-kat-tugma { flex: none; width: 40px; min-width: 40px; padding: 0; text-align: center; line-height: 0; }
+.ilova .libos-sahifa .jadval-asboblar > button.libos-kat-tugma .tugma-ikon { width: 18px; height: 18px; margin: 0; }
+.ilova .libos-filtr-guruh h4:has(.libos-kat-tahrir) { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ilova .libos-filtr-guruh .libos-kat-tahrir { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: -6px -2px -6px 0; color: var(--matn-2); }
+.ilova .libos-filtr-guruh .libos-kat-tahrir:hover { color: var(--tilla); }
+.ilova .libos-filtr-guruh .libos-kat-tahrir .tugma-ikon { width: 17px; height: 17px; margin: 0; }
+@media (max-width: 699px) {
+  .ilova .r3k-kutayotgan .r3k-qator:has(.r3k-eslatma) { flex-wrap: wrap; }
+  .ilova .r3k-kutayotgan .r3k-qator:has(.r3k-eslatma) h3 { flex: 1 1 0; min-width: 0; }
+  .ilova .r3k-kutayotgan .r3k-qator .r3k-eslatma { order: 3; flex-basis: 100%; margin-left: 0; }
+  .ilova .libos-sahifa .jadval-panel > .jadval-asboblar > select { flex: 1 1 0; min-width: 0; }
+  .ilova .libos-sahifa .jadval-asboblar > button.libos-kat-tugma { width: 44px; min-width: 44px; min-height: 44px; }
+}
