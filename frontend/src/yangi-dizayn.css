@@ -5062,3 +5062,22 @@ html[lang='ru'] .ilova .xr-moddalar button { font-size: 12.5px; letter-spacing: 
   .ilova .r2-xarajat-jadval .r2-rad-belgi { display: inline-flex; }
 }
 .ilova .r2-xarajat-jadval .r2-rad-belgi { display: none; }
+/* (309) Sozlama bosh sahifasi yotiq planshetda bitta ekranda (egasi rasmi: «Bitta sahifaga joylashmagan» — 2×3 kartada
+   pastki ikki karta ekrandan chiqardi): 3 ustun × 2 qator, qatorlar ixcham */
+@media (min-width: 1000px) and (max-height: 800px) {
+  .ilova .sozlama-tor.ikki-ustun { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, auto); gap: 12px; }
+  .ilova .sozlama-tor.ikki-ustun .sozlama-guruh-karta { padding: 12px 16px 6px; }
+  .ilova .sozlama-tor.ikki-ustun .dash-karta-bosh { margin-bottom: 2px; }
+  .ilova .sozlama-tor.ikki-ustun .dash-karta-bosh h3 { font-size: 16px; }
+  .ilova .sozlama-tor.ikki-ustun .sozlama-qatorlar button { min-height: 40px; padding-block: 4px; gap: 10px; }
+  .ilova .sozlama-tor.ikki-ustun .sozlama-matn b { font-size: 14px; }
+  .ilova .sozlama-tor.ikki-ustun .sozlama-qiymat { font-size: 13px; max-width: 58%; }
+}
+/* (309) Smena hisoboti: takror 4 ko'rsatkich kartasi yana chiqib qolgan edi — (298) dagi `display: grid !important` (hamma KPI uchun)
+   (291b) va past ekrandagi yashirishni bosib ketgan; «Pul harakatlari» jadvaliga tik planshetda 1,5 qator qolardi */
+@media (min-width: 700px) and (max-height: 760px) {
+  .ilova main .kassa-statik > .smena-kpi.dash-kpi { display: none !important; }
+}
+@media (min-width: 700px) and (max-width: 1023px) and (min-height: 761px) {
+  .ilova .kassa-statik:has(> .kassa-smena-tor .kun-yakuni) > .smena-kpi { display: none !important; }
+}
