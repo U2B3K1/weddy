@@ -25,30 +25,30 @@
 /* «Kim kirmoqda?» — dasturni o'rnatish kartasi: shisha qator, chapda dastur ikonkasi, o'ngda tilla tugma */
 .ornatish {
   align-self: stretch; margin-top: 6px; padding: 12px 12px 12px 12px; border-radius: 18px; text-align: left;
-  background: linear-gradient(180deg, rgba(228, 193, 150, .10), rgba(228, 193, 150, .04));
-  border: 1px solid rgba(228, 193, 150, .28);
+  background: linear-gradient(180deg, rgba(var(--z-e4c196), .10), rgba(var(--z-e4c196), .04));
+  border: 1px solid rgba(var(--z-e4c196), .28);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
 }
 .ornatish-qator { display: flex; align-items: center; gap: 12px; }
-.ornatish-ikonka { width: 52px; height: 52px; flex: none; border-radius: 13px; box-shadow: 0 6px 18px -6px rgba(0, 0, 0, .7), 0 0 0 1px rgba(228, 193, 150, .25); }
+.ornatish-ikonka { width: 52px; height: 52px; flex: none; border-radius: 13px; box-shadow: 0 6px 18px -6px rgba(0, 0, 0, .7), 0 0 0 1px rgba(var(--z-e4c196), .25); }
 .ornatish-matn { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .ornatish-matn b { font-size: 15px; font-weight: 700; color: var(--oq, #fbf6ee); }
 .ornatish-matn small { font-size: 12.5px; line-height: 1.4; color: var(--matn-2, rgba(251, 246, 238, .72)); }
 .kirish .ornatish .ornatish-tugma, .ornatish .ornatish-tugma {
   flex: none; min-height: 40px; padding: 0 18px; border-radius: 999px; border: 0; cursor: pointer;
-  background: linear-gradient(180deg, #f6d08f, #e2a95c); color: #241a10; font-weight: 700; font-size: 14px;
-  box-shadow: 0 6px 18px -8px rgba(226, 169, 92, .9);
+  background: linear-gradient(180deg, rgb(var(--z-f6d08f)), rgb(var(--z-e2a95c))); color: #241a10; font-weight: 700; font-size: 14px;
+  box-shadow: 0 6px 18px -8px rgba(var(--z-e2a95c), .9);
 }
-.ornatish .ornatish-tugma:focus-visible { outline: 2px solid var(--tilla, #e4c196); outline-offset: 3px; }
+.ornatish .ornatish-tugma:focus-visible { outline: 2px solid var(--tilla, rgb(var(--z-e4c196))); outline-offset: 3px; }
 .ornatish-izoh { margin: 8px 0 0; font-size: 12.5px; color: var(--matn-2, rgba(251, 246, 238, .72)); }
-.ornatish-qadamlar { list-style: none; margin: 12px 0 2px; padding: 12px 0 0; display: grid; gap: 10px; border-top: 1px solid rgba(228, 193, 150, .18); }
+.ornatish-qadamlar { list-style: none; margin: 12px 0 2px; padding: 12px 0 0; display: grid; gap: 10px; border-top: 1px solid rgba(var(--z-e4c196), .18); }
 .ornatish-qadamlar li { display: flex; align-items: center; gap: 10px; font-size: 13.5px; line-height: 1.4; color: var(--oq, #fbf6ee); }
-.ornatish-qadamlar b { color: var(--tilla, #e4c196); font-weight: 700; }
+.ornatish-qadamlar b { color: var(--tilla, rgb(var(--z-e4c196))); font-weight: 700; }
 /* Sozlama → Dastur ko'rinishi: o'rnatilgan dastur logo/nomni qanday yangilashi haqida izoh */
 .brend-yangilash { margin-top: 14px; }
 .brend-yangilash .ornatish-qadamlar li { align-items: flex-start; }
-.ornatish-belgi { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 9px; color: var(--tilla, #e4c196);
-  background: rgba(228, 193, 150, .12); font-size: 15px; font-weight: 700; }
+.ornatish-belgi { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 9px; color: var(--tilla, rgb(var(--z-e4c196)));
+  background: rgba(var(--z-e4c196), .12); font-size: 15px; font-weight: 700; }
 @media (max-width: 379px) {
   .ornatish-qator { flex-wrap: wrap; }
   .ornatish .ornatish-tugma { flex: 1 0 100%; }
@@ -57,37 +57,37 @@
 /* Sozlama: «Dastur ko'rinishi» */
 .brend-sozlama { display: grid; gap: var(--o-4, 16px); }
 .brend-qulf { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 14px;
-  background: rgba(228, 193, 150, .07); border: 1px dashed rgba(228, 193, 150, .35); }
-.brend-qulf svg { width: 22px; height: 22px; flex: none; color: var(--tilla, #e4c196); margin-top: 2px; }
+  background: rgba(var(--z-e4c196), .07); border: 1px dashed rgba(var(--z-e4c196), .35); }
+.brend-qulf svg { width: 22px; height: 22px; flex: none; color: var(--tilla, rgb(var(--z-e4c196))); margin-top: 2px; }
 .brend-qulf b { display: block; margin-bottom: 2px; }
 .brend-logo-joy { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .brend-logo-oldi { width: 96px; height: 96px; flex: none; display: grid; place-items: center; border-radius: 18px;
   background: repeating-conic-gradient(rgba(255, 255, 255, .06) 0 25%, transparent 0 50%) 0 0 / 16px 16px, rgba(0, 0, 0, .25);
-  border: 1px solid rgba(228, 193, 150, .25); overflow: hidden; }
+  border: 1px solid rgba(var(--z-e4c196), .25); overflow: hidden; }
 .brend-logo-oldi img { max-width: 84%; max-height: 84%; object-fit: contain; }
-.brend-logo-oldi svg { width: 56px; height: 56px; color: var(--tilla, #e4c196); }
+.brend-logo-oldi svg { width: 56px; height: 56px; color: var(--tilla, rgb(var(--z-e4c196))); }
 /* Standart libos rasmi (2:3) va kirish foni (16:9) — kichik ko'rinish, rasm katakni qoplaydi */
 .brend-rasm-oldi { flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 12px;
-  background: rgba(0, 0, 0, .25); border: 1px solid rgba(228, 193, 150, .25); color: var(--matn-2, #a89c8c); }
+  background: rgba(0, 0, 0, .25); border: 1px solid rgba(var(--z-e4c196), .25); color: var(--matn-2, #a89c8c); }
 .brend-rasm-oldi.standart-rasm { width: 64px; height: 96px; }
 .brend-rasm-oldi.fon { width: 160px; height: 90px; }
 .brend-rasm-oldi img { width: 100%; height: 100%; object-fit: cover; }
 .brend-rasm-oldi i { font-style: normal; }
 /* «i» belgisi — rasm talablari; bosilganda nom ostida ochiladi */
 .brend-talab-tugma { display: inline-grid; place-items: center; width: 28px; height: 28px; min-height: 0; margin: -4px 0 -4px 6px; padding: 0;
-  vertical-align: middle; border: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--tilla, #e4c196); cursor: pointer; }
+  vertical-align: middle; border: 0; border-radius: 50%; background: none; box-shadow: none; color: var(--tilla, rgb(var(--z-e4c196))); cursor: pointer; }
 .brend-talab-tugma svg { width: 18px; height: 18px; }
-.brend-talab-tugma:hover, .brend-talab-tugma[aria-expanded="true"] { background: rgba(228, 193, 150, .14); }
-.brend-talab { display: block; margin: 8px 0 2px; padding: 10px 12px; border-radius: 12px; background: rgba(228, 193, 150, .08);
-  border: 1px solid rgba(228, 193, 150, .25); font: 500 13px/1.45 var(--sans); color: var(--matn-2, #cfc4b4); }
+.brend-talab-tugma:hover, .brend-talab-tugma[aria-expanded="true"] { background: rgba(var(--z-e4c196), .14); }
+.brend-talab { display: block; margin: 8px 0 2px; padding: 10px 12px; border-radius: 12px; background: rgba(var(--z-e4c196), .08);
+  border: 1px solid rgba(var(--z-e4c196), .25); font: 500 13px/1.45 var(--sans); color: var(--matn-2, #cfc4b4); }
 .brend-talab b { display: block; color: var(--oq, #fff); font-weight: 700; }
 .brend-talab ul { margin: 2px 0 8px; padding-left: 18px; }
 .brend-talab ul:last-child { margin-bottom: 0; }
 .brend-fonlar { display: flex; gap: 12px; flex-wrap: wrap; margin: 0; padding: 0; border: 0; }
 .brend-fon { display: grid; justify-items: center; gap: 8px; padding: 10px 10px 8px; border-radius: 16px; cursor: pointer;
-  border: 1px solid rgba(228, 193, 150, .18); background: rgba(255, 255, 255, .02); min-width: 92px; }
-.brend-fon:has(input:checked) { border-color: var(--tilla, #e4c196); background: rgba(228, 193, 150, .10); box-shadow: 0 0 0 1px var(--tilla, #e4c196) inset; }
-.brend-fon:has(input:focus-visible) { outline: 2px solid var(--tilla, #e4c196); outline-offset: 2px; }
+  border: 1px solid rgba(var(--z-e4c196), .18); background: rgba(255, 255, 255, .02); min-width: 92px; }
+.brend-fon:has(input:checked) { border-color: var(--tilla, rgb(var(--z-e4c196))); background: rgba(var(--z-e4c196), .10); box-shadow: 0 0 0 1px var(--tilla, rgb(var(--z-e4c196))) inset; }
+.brend-fon:has(input:focus-visible) { outline: 2px solid var(--tilla, rgb(var(--z-e4c196))); outline-offset: 2px; }
 .brend-fon input { position: absolute; opacity: 0; pointer-events: none; }
 .brend-fon span { font-size: 12.5px; }
 /* telefon ekranidagidek: yumaloq kvadrat ikonka va ostida nom */
@@ -95,11 +95,11 @@
   box-shadow: 0 6px 16px -8px rgba(0, 0, 0, .8); }
 .brend-ikonka img { max-width: 70%; max-height: 70%; object-fit: contain; }
 .brend-ikonka.toq { background: linear-gradient(#2a2018, #100c09); }
-.brend-ikonka.tilla { background: linear-gradient(#f6d292, #d6a058); }
+.brend-ikonka.tilla { background: linear-gradient(rgb(var(--z-f6d292)), rgb(var(--z-d6a058))); }
 .brend-ikonka.oq { background: linear-gradient(#faf7f2, #ece5db); }
 .brend-ikonka.libosa { background: none; }
 .brend-ikonka-harf { font-size: 28px; font-weight: 700; line-height: 1; color: #2a2018; }
-.brend-ikonka.toq .brend-ikonka-harf { color: var(--tilla, #e4c196); }
+.brend-ikonka.toq .brend-ikonka-harf { color: var(--tilla, rgb(var(--z-e4c196))); }
 .brend-ikonka.libosa img { max-width: 100%; max-height: 100%; }
 
 /* Rasmi yo'q libos: Libosa belgisi o'rnida salon logosi (oq fonda, belgi bilan bir xil o'lcham) */
@@ -108,3 +108,42 @@ span.standart-rasm > .standart-rasm-logo { flex: none; width: 58%; max-height: 6
 /* Dastur ochilgandagi birinchi ekran: salon logosi va nomi */
 .dastur-ekrani-logo { width: 96px; height: 96px; object-fit: contain; margin-bottom: 6px; filter: drop-shadow(0 8px 24px rgba(0, 0, 0, .45)); }
 .dastur-ekrani-nomi { margin: 0 0 18px; font-family: var(--serif); font-size: 26px; letter-spacing: 3px; color: var(--oq); text-align: center; }
+
+/* Sarlavha shrifti (premium, egasi 2026-12-11: «faqat sarlavhalar va salon nomiga»; brend.js → uslubQoy). Jadval, summa va
+   formalar Manrope'da qoladi; chop hujjatlari o'z shriftida (Hujjat.jsx faqat sarlavhaga oladi). !important — sarlavhalarga
+   ko'p joyda aniq `font-family: var(--sans)` yozilgan; qoida faqat shrift tanlangan salonda ishlaydi */
+body.brend-faol[data-sarlavha] :is(.ilova, .kirish) :is(h1, h2, h3):not(.hujjat *),
+body.brend-faol[data-sarlavha] :is(.nav-brend-salon .nav-brend-matn b, .ilova-logo-salon .ilova-logo-matn b, .logo-salon span) { font-family: var(--sarlavha) !important; }
+
+/* «Rang va shrift» (BrendUslub.jsx): rang doirachalari, shriftlar (har biri o'z shriftida), namuna */
+.bu-ranglar { display: flex; flex-wrap: wrap; gap: 10px; }
+.bu-rang { display: grid; justify-items: center; gap: 6px; min-width: 72px; min-height: 0; padding: 8px 6px; border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .03); color: var(--matn-2); box-shadow: none; cursor: pointer; }
+.bu-rang > span { width: 34px; height: 34px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); }
+.bu-rang small { font-size: 12.5px; font-weight: 600; }
+.bu-rang.tanlangan { border-color: var(--tilla); color: var(--oq); box-shadow: 0 0 0 1px var(--tilla) inset; }
+.bu-rang:focus-visible, .bu-shrift:focus-visible, .bu-ozi:has(input:focus-visible) { outline: 2px solid var(--tilla); outline-offset: 2px; }
+.bu-ozi input { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.bu-ozi input::-webkit-color-swatch-wrapper { padding: 0; }
+.bu-ozi input::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.bu-ogoh { margin: 8px 0 0; color: var(--ogoh); }
+.bu-shriftlar { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 8px; width: 100%; }
+.bu-shrift { display: grid; gap: 2px; justify-items: start; min-height: 0; padding: 10px 14px; border-radius: 14px; text-align: left;
+  border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .03); color: var(--oq); box-shadow: none; cursor: pointer; }
+.bu-shrift b { font-size: 19px; font-weight: 700; line-height: 1.25; max-width: 100%; padding-right: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bu-shrift small { font-size: 12.5px; color: var(--matn-2); font-weight: 600; }
+.bu-shrift.tanlangan { border-color: var(--tilla); box-shadow: 0 0 0 1px var(--tilla) inset; }
+.bu-namuna { display: grid; gap: 12px; margin: 14px 0 4px; padding: 16px 18px; border-radius: 16px; background: rgba(18, 11, 8, .45);
+  border: 1px solid color-mix(in srgb, var(--bu) 60%, transparent); box-shadow: inset 0 0 26px color-mix(in srgb, var(--bu) 12%, transparent); }
+.bu-namuna-nom { font-size: 24px; font-weight: 700; color: var(--oq); }
+.bu-namuna-qator { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.bu-namuna-tugma { padding: 9px 18px; border-radius: 12px; background: var(--bu); color: #171717; font-weight: 700; }
+.bu-namuna-chip { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--bu); color: var(--bu); font-weight: 600; }
+.bu-namuna-son { font-size: 20px; font-weight: 800; color: var(--bu); font-variant-numeric: tabular-nums; }
+.bu-namuna-pill { padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+.bu-namuna-pill.qarz { color: var(--xavf); background: rgba(240, 128, 137, .14); }
+.bu-namuna-pill.tolandi { color: var(--yaxshi); background: rgba(98, 212, 163, .14); }
+.bu-tugmalar { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.ilova .soz-qator.bu-ust { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.ilova .bu-ust .soz-ong { justify-content: flex-start; }
+.ilova .bu-ozi input[type="color"] { flex: none; width: 34px; height: 34px; min-height: 0; min-width: 0; aspect-ratio: 1; }

@@ -139,8 +139,8 @@ export function MeningZakazlarim({ mening }) {
         <svg viewBox={`0 0 ${E} ${B}`} role="img" aria-label={mening.map((m) => `${oyNomi(m)} ${tn(m.zakazlar, '{n} ta')}`).join(', ')}>
           <defs>
             <linearGradient id="xd-maydon" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#F3BF70" stopOpacity=".32" />
-              <stop offset="1" stopColor="#F3BF70" stopOpacity="0" />
+              <stop offset="0" stopColor="var(--tilla)" stopOpacity=".32" />
+              <stop offset="1" stopColor="var(--tilla)" stopOpacity="0" />
             </linearGradient>
           </defs>
           {[0.5, 1].map((u) => <line key={u} x1={chap} x2={E - ong} y1={y(maks * u)} y2={y(maks * u)} className="xd-chiziq-tor" />)}
@@ -166,9 +166,9 @@ export function MeningZakazlarim({ mening }) {
 // Bandlik (7 kun) — Bandlik kalendari tepasidagi 4 ko'rsatkich grafik bilan (egasi, 2026-12-09: «4 tani dashboardga qo'sh
 // grafiklar bilan»): chapda yarim halqa (band ulushi) va 3 son, o'ngda har kun liboslar qanday bandligi — 100% ustun
 // (avansli bron, vaqtinchalik, tozalash kuni, bo'sh). Ma'lumot — /bronlar/kalendar/ (bugundan 7 kun), 1 daqiqada yangilanadi
-const BANDLIK_QISM = [['band', t('Bron'), '#E9A94A'], ['vaqt', t('Vaqtinchalik'), '#F8E6C4'], ['bufer', t('Tozalash kuni'), '#8E8378']]
+const BANDLIK_QISM = [['band', t('Bron'), 'var(--holat-bosh)'], ['vaqt', t('Vaqtinchalik'), 'var(--holat-mijozda)'], ['bufer', t('Tozalash kuni'), '#8E8378']]
 // xodim: ustun — bo'sh liboslar (tilla), ustida band bo'lganlar (bron, vaqtinchalik, tozalash — kulrang)
-const XODIM_QISM = [['bosh', t("Bo'sh — berish mumkin"), '#E9A94A'], ['band_hammasi', t('Band'), '#6F665E']]
+const XODIM_QISM = [['bosh', t("Bo'sh — berish mumkin"), 'var(--holat-bosh)'], ['band_hammasi', t('Band'), '#6F665E']]
 // `xodim` — sotuvchiga faqat ishiga keraklisi (egasi, 2026-12-09: «hodimga faqat keraklisini ber»): har kuni nechta libos
 // bo'sh (berish mumkin) va avansi olinmagan vaqtinchalik bronlar; band foizi va libos-kunlar — rahbarniki,
 // tozalash/ta'mir — «Liboslar holati»da bor

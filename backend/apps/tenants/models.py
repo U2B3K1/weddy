@@ -142,6 +142,10 @@ class Salon(models.Model):
     # ekrani («Kim kirmoqda?», PIN) foni (bo'sh — saroy zali). WebP, brend.py da kichraytiriladi
     standart_rasm = models.FileField(upload_to='brend/standart/', blank=True)
     kirish_fon = models.FileField(upload_to='brend/fon/', blank=True)
+    # Premium (egasi, 2026-12-11): brend rangi (tilla o'rniga asosiy rang, #RRGGBB; qolgan tuslar frontendda hisoblanadi —
+    # brendRang.js) va sarlavha shrifti (brend.SHRIFTLAR kaliti). Bo'sh — Libosa standarti (tilla, Manrope)
+    brend_rang = models.CharField(max_length=7, blank=True)
+    brend_shrift = models.CharField(max_length=24, blank=True)
 
     OGOHLANTIRISH_KUN = 7  # muddat o'tgach shuncha kun ogohlantirish, keyin «faqat ko'rish»
 

@@ -5,9 +5,9 @@
   --tun: #0B1220; --tun-chuqur: #070C16; --matn-yorug: #D4D7DE;
   /* panellar (shisha): .78 dan shaffof QILMANG */
   --shisha: rgba(22, 35, 58, .78); --shisha-ichki: rgba(251, 246, 238, .06);
-  --shisha-chet: rgba(228, 193, 150, .28); --shisha-chet-faol: #E4C196;
+  --shisha-chet: rgba(var(--z-e4c196), .28); --shisha-chet-faol: rgb(var(--z-e4c196));
   /* brend */
-  --tilla: #E4C196; --tilla-toq: #CC9866; --kok: #2F496E; --siyoh: #141B26;
+  --tilla: rgb(var(--z-e4c196)); --tilla-toq: rgb(var(--z-cc9866)); --kok: #2F496E; --siyoh: #141B26;
   /* matn */
   --oq: #FBF6EE; --matn: #FBF6EE; --matn-2: #C7CFDA;
   --chiziq: rgba(251, 246, 238, .18);
@@ -30,7 +30,7 @@
   --chegara: rgba(255, 255, 255, .07); --chegara-kuchli: rgba(255, 255, 255, .14);
   --matn-2: #A9B1BE; --matn-3: #8A93A3;   /* meta matn: panel ustida ≥4.5:1 (WCAG AA; 2026-11-07, B-40) */
   /* Oltin faqat: asosiy amal, faol bo'lim, fokus, sahifa sarlavhasi */
-  --tilla-xira: rgba(228, 193, 150, .14);
+  --tilla-xira: rgba(var(--z-e4c196), .14);
   /* Holat ranglari — zakaz yo'li bo'yicha */
   --h-bron: #7ED6A0; --h-vaqt: #F2C46D; --h-berildi: #8DB4E8; --h-qarz: #FF9B92; --h-yopildi: #A9B3C2;
   /* Shrift shkalasi (~1.2): meta · asosiy · kichik sarlavha · bo'lim · sahifa · ko'rgazma */
@@ -63,7 +63,7 @@ input {
 input::placeholder { color: rgba(251, 246, 238, .55); }
 input:focus {
   background: rgba(255, 255, 255, .28); border-color: var(--tilla);
-  box-shadow: 0 0 0 4px rgba(228, 193, 150, .22); outline: none;
+  box-shadow: 0 0 0 4px rgba(var(--z-e4c196), .22); outline: none;
 }
 
 button {
@@ -145,7 +145,7 @@ select {
 }
 select:focus {
   background: rgba(255, 255, 255, .28); border-color: var(--tilla);
-  box-shadow: 0 0 0 4px rgba(228, 193, 150, .22); outline: none;
+  box-shadow: 0 0 0 4px rgba(var(--z-e4c196), .22); outline: none;
 }
 select option { color: #0e1a2b; background: #fff; }
 .ilova main { max-width: 480px; margin: 0 auto; width: 100%; }
@@ -201,6 +201,9 @@ select option { color: #0e1a2b; background: #fff; }
 .hujjat h1 { margin: 0; font-size: 18px; color: #000; text-align: center; }
 /* Hujjat o'z shriftida (Times New Roman) qoladi: sarlavha ilovaning Manrope'ini olmaydi */
 .hujjat :is(h1, h2, h3, h4) { font-family: inherit; font-weight: 700; }
+/* Premium brend (Hujjat.jsx): sarlavha salon shriftida va rangida, ostida shu rangdagi ingichka chiziq */
+.hujjat h1 { font-family: var(--hujjat-sarlavha, inherit); color: var(--hujjat-rang, #000); }
+.hujjat[style*="--hujjat-rang"] header { padding-bottom: 8px; border-bottom: 1.5px solid var(--hujjat-rang); }
 .hujjat table { width: 100%; border-collapse: collapse; margin: 10px 0; }
 .hujjat-tomonlar td { width: 50%; vertical-align: top; padding: 4px 8px 4px 0; }
 .hujjat-jadval th, .hujjat-jadval td { border: 1px solid #000; padding: 4px 6px; text-align: left; }
@@ -292,7 +295,7 @@ textarea {
 textarea::placeholder { color: rgba(251, 246, 238, .55); }
 textarea:focus {
   background: rgba(255, 255, 255, .28); border-color: var(--tilla);
-  box-shadow: 0 0 0 4px rgba(228, 193, 150, .22); outline: none;
+  box-shadow: 0 0 0 4px rgba(var(--z-e4c196), .22); outline: none;
 }
 
 .manekin-qatlamlar { flex-wrap: wrap; }

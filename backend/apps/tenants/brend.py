@@ -23,6 +23,15 @@ RASMLAR = {
     'fon': ('kirish_fon', 1920, 80),                # kirish ekrani foni — keng ekran uchun
 }
 
+# Sarlavha shriftlari (premium): kalit → Google Fonts oilasi. Hammasida lotin (ʻ « » ham), kirill va 600–700 vazn bor
+# (2026-12-11 da fonts.googleapis.com dan tekshirilgan). Faqat sarlavha va salon nomiga — jadval, summa va formalar Manrope.
+# Frontenddagi ro'yxat (brendRang.js → SHRIFTLAR) bilan birga o'zgartiriladi
+SHRIFTLAR = {
+    'playfair': 'Playfair Display', 'cormorant': 'Cormorant Garamond', 'lora': 'Lora', 'alegreya': 'Alegreya',
+    'montserrat': 'Montserrat', 'raleway': 'Raleway', 'comfortaa': 'Comfortaa', 'el-messiri': 'El Messiri', 'caveat': 'Caveat',
+}
+RANG_RX = r'^#[0-9a-fA-F]{6}$'
+
 # Libosa standart ikonkalari (frontend/public/ikonka/) va dastur foni
 STANDART = {'192': '/ikonka/libosa-192.png', '512': '/ikonka/libosa-512.png',
             'maskable': '/ikonka/libosa-maskable.png', 'apple': '/ikonka/libosa-180.png'}
@@ -182,12 +191,15 @@ def brend_json(salon, request=None):
         # tarif pasaytirilsa fayllar o'chmaydi, faqat ko'rsatilmaydi (logo kabi)
         'standart_rasm': _url(request, salon.standart_rasm.url) if faol and salon.standart_rasm else None,
         'fon': _url(request, salon.kirish_fon.url) if faol and salon.kirish_fon else None,
+        'rang': salon.brend_rang if faol and salon.brend_rang else None,
+        'shrift': salon.brend_shrift if faol and salon.brend_shrift in SHRIFTLAR else None,
     }
 
 
 def sozlama_json(salon, request=None):
     """Sozlamadagi «Dastur ko'rinishi» bo'limi uchun."""
     return {**brend_json(salon, request), 'ilova_nomi': salon.ilova_nomi, 'ikonka_fon': salon.ikonka_fon,
+            'brend_rang': salon.brend_rang, 'brend_shrift': salon.brend_shrift,
             'yuklangan_logo': _url(request, salon.logo.url) if salon.logo else None,
             'yuklangan_standart_rasm': _url(request, salon.standart_rasm.url) if salon.standart_rasm else None,
             'yuklangan_fon': _url(request, salon.kirish_fon.url) if salon.kirish_fon else None}

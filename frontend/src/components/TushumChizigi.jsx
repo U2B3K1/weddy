@@ -58,7 +58,7 @@ function monoton(pts) {
 // `oldingiYoq` — taqqoslash chizig'i chizilmaydi (o'sha davrda ma'lumot yo'q). Nuqtalar ≤13 bo'lsa — har biri o'qda yoziladi.
 // `yigma` — qator davr boshidan yig'ilib boradi (har nuqtada `kunlik` — o'sha kunning o'zi): izohda oraliq, jami va
 // o'sha kun summasi; egri — monoton.
-export default function TushumChizigi({ kunlar, rang = '#B9833A', past = ENG_PAST, birlik = 'som', nom = t('Kunlik tushum'),
+export default function TushumChizigi({ kunlar, rang = 'rgb(var(--z-b9833a))', past = ENG_PAST, birlik = 'som', nom = t('Kunlik tushum'),
   yorliq = qisqaSana, oldingiNom = t('oldingi davr'), oldingiYoq = false, yigma = false }) {
   const f = birlik === 'ta' ? (v) => tn(v, '{n} ta') : som
   const ref = useRef(null)

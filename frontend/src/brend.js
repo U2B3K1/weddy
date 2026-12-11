@@ -6,6 +6,8 @@
 //
 // Manifest havolasi faqat ilova ichida qo'yiladi (bosh sahifa — reklama, uni dastur qilib o'rnatish taklif qilinmaydi).
 import { useSyncExternalStore } from 'react'
+import { brendAsosi, shriftManzili, shriftOilasi, togriRang, tusniBur } from './brendRang'
+import TUSLAR from './brendTuslar'
 
 const KALIT = 'weddy.brend'
 const STANDART_MANIFEST = '/api/pwa/manifest/'
@@ -28,13 +30,45 @@ export const kirishFoni = () => (joriy?.premium && joriy.fon) || null
 export function brendQoy(b) {
   const yangi = b ? { premium: !!b.premium, nomi: b.nomi || 'Libosa', salon: b.salon || '', logo: b.logo || null,
     ikonka: b.ikonka || null, apple: b.apple || null, manifest: b.manifest || STANDART_MANIFEST,
-    standartRasm: b.standart_rasm || null, fon: b.fon || null } : null
+    standartRasm: b.standart_rasm || null, fon: b.fon || null, rang: b.rang || null, shrift: b.shrift || null } : null
   if (JSON.stringify(yangi) === JSON.stringify(joriy)) return
   joriy = yangi
   try { if (yangi) localStorage.setItem(KALIT, JSON.stringify(yangi)); else localStorage.removeItem(KALIT) } catch { /* — */ }
   if (manifestQoyilgan) manifestQoy()
+  uslubQoy()
   tinglovchilar.forEach((f) => f())
 }
+
+// --- Brend rangi va sarlavha shrifti (premium; brendRang.js) ---
+// O'zgaruvchilar `body.brend-faol` da yoziladi: klassni faqat ilova va kirish ekranlari qo'yadi (App.jsx) — bosh sahifa
+// (reklama), Academy va platforma Libosa ranglarida qoladi. Rang qurilmada saqlangan brenddan darhol qo'yiladi —
+// kirish ekranida tilla «miltillab» o'tmasin.
+export function uslubMatni(rang, shrift) {
+  const qatorlar = []
+  if (rang && togriRang(rang)) {
+    const asos = brendAsosi(rang)
+    for (const [k, v] of Object.entries(TUSLAR)) qatorlar.push(`--z-${k}: ${tusniBur(asos, v).join(', ')};`)
+  }
+  const oila = shriftOilasi(shrift)
+  if (oila) qatorlar.push(`--sarlavha: '${oila}', var(--sans);`)
+  return qatorlar.length ? `body.brend-faol { ${qatorlar.join(' ')} }` : ''
+}
+
+export function uslubQoy(b = joriy) {
+  if (typeof document === 'undefined') return
+  const premium = !!b?.premium
+  const matn = premium ? uslubMatni(b.rang, b.shrift) : ''
+  const teg = document.getElementById('brend-uslub') || document.head.appendChild(Object.assign(document.createElement('style'), { id: 'brend-uslub' }))
+  if (teg.textContent !== matn) teg.textContent = matn
+  const oila = premium ? shriftOilasi(b.shrift) : null
+  if (oila) document.body.dataset.sarlavha = '1'; else delete document.body.dataset.sarlavha
+  if (oila) {
+    const href = shriftManzili(oila)
+    const l = document.getElementById('brend-shrift') || document.head.appendChild(Object.assign(document.createElement('link'), { id: 'brend-shrift', rel: 'stylesheet' }))
+    if (l.getAttribute('href') !== href) l.href = href
+  }
+}
+if (typeof document !== 'undefined' && document.body) uslubQoy()
 
 const obuna = (f) => { tinglovchilar.add(f); return () => tinglovchilar.delete(f) }
 export const useBrend = () => useSyncExternalStore(obuna, brend)

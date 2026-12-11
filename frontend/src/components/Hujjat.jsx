@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { guruhla, hujjat, hujjatTili, sanaMatni, telefonMatni, xatoMatni } from '../api'
+import { useBrend } from '../brend'
+import { qogozRangi, shriftOilasi } from '../brendRang'
 import { t } from '../lugat'
 
 // Hujjat tili tanlagichi: til nomi o'z tilida yoziladi (mijoz tilini tanlash uchun)
@@ -13,6 +15,13 @@ export default function Hujjat({ zakazId, tur, onYop }) {
   const [h, setH] = useState(null)
   const [xato, setXato] = useState('')
   const [band, setBand] = useState(false)
+  // Premium brend (egasi, 2026-12-11, «4a»): sarlavha salon shriftida va rangining qog'ozda o'qiladigan to'q tusida.
+  // Matn Times New Roman'da qoladi; fon rangi chop etilmaydi, shuning uchun faqat yozuv va chiziq
+  const b = useBrend()
+  const brendUslub = b?.premium ? {
+    ...(b.rang ? { '--hujjat-rang': qogozRangi(b.rang) } : {}),
+    ...(shriftOilasi(b.shrift) ? { '--hujjat-sarlavha': `'${shriftOilasi(b.shrift)}', 'Times New Roman', serif` } : {}),
+  } : undefined
 
   useEffect(() => {
     hujjat(zakazId, tur).then(setH).catch((e) => setXato(xatoMatni(e)))
@@ -46,7 +55,7 @@ export default function Hujjat({ zakazId, tur, onYop }) {
       </div>
       {xato && <p className="xato">{xato}</p>}
       {h && (
-        <article className="hujjat">
+        <article className="hujjat" style={brendUslub}>
           <header>
             <h1>{h.sarlavha}</h1>
             <p>{sanaMatni(h.sana)}</p>

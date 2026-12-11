@@ -6,7 +6,7 @@ import { oyQisqa } from './kalendar/sana'
 // 12 oylik ustunli grafik (6.5). Bitta o'lchov — bitta grafik: tushum va sof foyda alohida chiziladi (ikki o'qli grafik emas).
 // Rang validatsiyadan o'tgan: #B9833A — qorong'i fon (dataviz validator, dark band; ilova faqat qorong'i fonda).
 // Avval standart #9a4c95 (och fon uchun) edi — Hisobotda ustunlar binafsha chiqardi. Matn doim matn rangida.
-const RANG = '#B9833A'
+const RANG = 'rgb(var(--z-b9833a))'  // brend rangiga ergashadi (brendRang.js)
 const W = 440
 const H = 150
 const CHAP = 4

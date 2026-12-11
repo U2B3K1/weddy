@@ -68,11 +68,11 @@ function Uchqun({ qator, oldingi }) {
   return (
     <svg className="dm-uchqun" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
       <defs>
-        <linearGradient id={`u${id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#F3BF70" stopOpacity=".38" /><stop offset="100%" stopColor="#F3BF70" stopOpacity="0" /></linearGradient>
+        <linearGradient id={`u${id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--tilla)" stopOpacity=".38" /><stop offset="100%" stopColor="var(--tilla)" stopOpacity="0" /></linearGradient>
       </defs>
       {ikki && <path d={yol(nuqtalar(oldingi))} fill="none" vectorEffect="non-scaling-stroke" className="dm-uchqun-oldingi" />}
       <path d={`${d} L${W},${H} L0,${H} Z`} fill={`url(#u${id})`} />
-      <path d={d} fill="none" stroke="#F3BF70" strokeWidth="2" vectorEffect="non-scaling-stroke" className="dm-uchqun-chiziq" />
+      <path d={d} fill="none" stroke="var(--tilla)" strokeWidth="2" vectorEffect="non-scaling-stroke" className="dm-uchqun-chiziq" />
     </svg>
   )
 }
@@ -162,7 +162,7 @@ export function Tuzilma({ t: tz, kun }) {
             aria-label={t('Ijara tuzilmasi, jami {s}: {qismlar}', { s: som(tz.jami), qismlar: tz.qator.map((x) => `${x.nomi} ${Math.round((x.summa * 100) / tz.jami)}%`).join(', ') })}>
             <defs><filter id={`tn${id}`} x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4" /></filter></defs>
             <circle cx={ol / 2} cy={ol / 2} r={r} fill="none" strokeWidth={q} className="dm-halqa-iz" />
-            <circle cx={ol / 2} cy={ol / 2} r={r} fill="none" strokeWidth={q} stroke="#F3BF70" opacity=".42" filter={`url(#tn${id})`} />
+            <circle cx={ol / 2} cy={ol / 2} r={r} fill="none" strokeWidth={q} stroke="var(--tilla)" opacity=".42" filter={`url(#tn${id})`} />
             {tz.qator.map((x, i) => (
               <circle key={x.nomi} cx={ol / 2} cy={ol / 2} r={r} fill="none" stroke={TUZILMA_RANG[i]} strokeWidth={q}
                 strokeDasharray={`${Math.max(0.5, uzlar[i] - 2.5)} ${C}`} strokeDashoffset={-boshlar[i]} transform={`rotate(-90 ${ol / 2} ${ol / 2})`}
@@ -196,7 +196,7 @@ export function Tuzilma({ t: tz, kun }) {
 // halqa uchun: boshqa sahifalardagi holat belgilari (`--h-*` tokenlari) o'zgarmaydi. Maketdan o'lchangan va dataviz
 // tekshiruvidan o'tgan (qorong'i karta foni #1E1712): qo'shni qismlar oddiy ko'zda ΔE ≥ 17, rang ajratolmaslikda ≥ 12, fonga
 // kontrast ≥ 3:1; krem va kulrang ataylab xira (asosiy urg'u — tilla). Holat rang bilan yolg'iz emas — legendada nom va son bor.
-export const HOLATLAR = [['bosh', t("Bo'sh"), '#E9A94A'], ['mijozda', t('Mijozda'), '#F8E6C4'],
+export const HOLATLAR = [['bosh', t("Bo'sh"), 'var(--holat-bosh)'], ['mijozda', t('Mijozda'), 'var(--holat-mijozda)'],
   ['tozalashda', t('Tozalashda'), '#B8AFA6'], ['tamirda', t("Ta'mirda"), '#E4604E']]
 export function LiboslarHolati({ l, children }) {
   const ol = 140, q = 20, r = (ol - q) / 2, C = 2 * Math.PI * r

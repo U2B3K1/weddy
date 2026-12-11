@@ -7,6 +7,7 @@
 //
 // Yangi .css fayl qo'shilsa — shu ro'yxatga ham qo'shing (odatda oxiriga). Qo'shilmasa u kech yuklanadigan
 // bo'lakka tushib, boshqalardan KEYIN ulanadi va tartib o'zgaradi.
+import './brend-rang.css'   // tilla tuslarining standart qiymatlari (scripts/brend_rang.mjs)
 import './index.css'
 import './ichki.css'
 import './yangi-dizayn.css'

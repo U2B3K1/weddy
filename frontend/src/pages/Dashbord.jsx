@@ -25,7 +25,7 @@ const Ikona = ({ nom, className = 'kpi-ikon' }) => (
   </svg>
 )
 // Qorong'i yuza uchun dataviz validatordan o'tgan tilla (bitta qator — legenda kerak emas, sarlavha nomlaydi)
-const GRAFIK_RANG = '#F3BF70'  // shisha uslubi: yorqin tilla (to'q shisha ustida kontrast yetarli)
+const GRAFIK_RANG = 'var(--tilla)'  // shisha uslubi: yorqin tilla (to'q shisha ustida kontrast yetarli)
 const DAVRLAR = [7, 30, 90, 365]
 // egasining savollari kartalarida: 1 mln dan boshlab qisqa («4 mln so'm») — «4 000 000 so'…» tor kartada qirqilardi
 const qisqaSumma = (n) => (Math.abs(n) >= 1e6 ? `${(n / 1e6).toLocaleString('uz-UZ', { maximumFractionDigits: 1 })} ${t('mln')} ${t("so'm")}` : som(n))

@@ -7,9 +7,9 @@
   width: 100%; max-width: 520px; margin: 0 auto; border-radius: var(--r-panel); /* width shart: container-type flex ichida enini 0 ga tushiradi */
   container-type: inline-size; /* o'lchamlar ekranga emas, kalendar kengligiga qarab (cqi) */
   --k-urgu: #0B0F17;          /* oltin fondagi matn (tanlangan sana, hover) */
-  --k-tilla: #E4C196;
+  --k-tilla: rgb(var(--z-e4c196));
   background: rgba(11, 15, 23, .38); color: var(--k-oq); /* shaffof: orqadagi fasl rasmi karta ostida ham ko'rinadi */
-  border: 1px solid rgba(228, 193, 150, .22); box-shadow: 0 18px 40px rgba(0, 0, 0, .35);
+  border: 1px solid rgba(var(--z-e4c196), .22); box-shadow: 0 18px 40px rgba(0, 0, 0, .35);
   -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px);
 }
 /* Fasl rasmi: kalendar turgan blokning (Sana) butun foni bo'ylab, xira; matn va tugmalar ustida turadi */
@@ -114,8 +114,8 @@
 }
 
 /* Oltin urg'u: tanlangan oraliq va uning chetlari (avval oyning foto rangi edi) */
-.kuz-jadval td.kuz-ichida, .kuz-jadval td.kuz-bosh-chet, .kuz-jadval td.kuz-oxir-chet { background: rgba(228, 193, 150, .16); }
+.kuz-jadval td.kuz-ichida, .kuz-jadval td.kuz-bosh-chet, .kuz-jadval td.kuz-oxir-chet { background: rgba(var(--z-e4c196), .16); }
 .kuz .kuz-chet .kuz-raqam, .kuz .kuz-chet .kuz-kun:hover .kuz-raqam { background: var(--k-tilla); color: var(--k-urgu); }
 .kuz-bugun .kuz-raqam { box-shadow: inset 0 0 0 1.5px var(--k-tilla); }
-.kuz button.kuz-karta-navbat { border-color: var(--k-tilla); box-shadow: 0 0 0 3px rgba(228, 193, 150, .15); }
+.kuz button.kuz-karta-navbat { border-color: var(--k-tilla); box-shadow: 0 0 0 3px rgba(var(--z-e4c196), .15); }
 @media (prefers-reduced-motion: reduce) { .kalendar-fon { animation: none; } }

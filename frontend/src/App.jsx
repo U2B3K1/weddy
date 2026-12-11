@@ -93,6 +93,10 @@ export default function App() {
   // kampyuter versiyasiday ishlashi kerak»). «‹ Asosiy» — asosiy menyuni ko'rsatadi (boshqa bo'limga o'tilganda yana avvalgidek).
   // Planshetda (700–1199) panel kengaymaydi — 80 px'lik ixcham ko'rinishda bo'lim menyusi ham belgi ustida, nomi ostida
   // (egasi, 2026-12-05: «Chap panel shunday ixchamligicha qolsin. Bolimlar ochilishi qaytish knopkalar komp versiya kabi»).
+  // Brend rangi va shrifti (premium, brend.js → uslubQoy) faqat ilova va kirish ekranlarida: bosh sahifa (reklama),
+  // platforma va Academy Libosa ranglarida qoladi
+  const brendFaol = !AKADEMIYA && !platforma && (kirish || !!xodim)
+  useEffect(() => { document.body.classList.toggle('brend-faol', brendFaol) }, [brendFaol])
   const [yonPanel, setYonPanel] = useState(() => window.matchMedia('(min-width: 700px)').matches)
   useEffect(() => {
     const m = window.matchMedia('(min-width: 700px)'); const h = (e) => setYonPanel(e.matches)
@@ -357,7 +361,7 @@ export default function App() {
     ...(rahbar ? [['tarix', t('Smenalar tarixi'), 'tarix']] : [])]
   const ichki = {
     zakazlar: { joriy: zakazlarBolim, tanla: (b) => { setZakazlarBolim(b); setZakazId(null) }, royxat: [['royxat', t("Ro'yxat")], ['bandlik', t('Bandlik kalendari')]] },
-    katalog: { joriy: katalogBolim, tanla: setKatalogBolim, royxat: [['liboslar', t("Ro'yxat")], ['aksessuarlar', t('Aksessuarlar')], ['sanoq', t('Sanoq')], ...(rahbar ? [['yetkazib', t('Yetkazib beruvchilar')]] : [])] },
+    katalog: { joriy: katalogBolim, tanla: setKatalogBolim, royxat: [['liboslar', t("Ro'yxat")], ['aksessuarlar', t('Aksessuarlar')], ['sanoq', t('Sanoq')], ...(rahbar ? [['xaridlar', t('Xaridlar')], ['yetkazib', t('Yetkazib beruvchilar')]] : [])] },
     mijozlar: { joriy: mijozlarBolim, tanla: setMijozlarBolim, royxat: [['mijozlar', t('Mijozlar')], ['salonchilar', t('Salonchilar')]] },
     kassa: { joriy: kassaBolim, tanla: setKassaBolim, royxat: kassaRoyxat },
     hisobotlar: { joriy: hisobotlarBolim, tanla: setHisobotlarBolim, royxat: HISOBOT_ROYXAT },
@@ -366,7 +370,7 @@ export default function App() {
   // 2026-11-10; planshetda ham — 2026-12-05): Kassa, Hisobotlar, Liboslar. Zakazlar va Mijozlar (2 tadan) — tepada tab: sotuvchi
   // ular orasida bir bosishda o'tadi. «‹ Asosiy» — asosiy menyu (asosiyMenyu); boshqa bo'limga o'tilganda yana avvalgidek.
   // Telefonda — tepadagi tablar.
-  const LIBOS_IKON = { liboslar: 'katalog', aksessuarlar: 'yorliq', sanoq: 'bajarildi', yetkazib: 'bino' }
+  const LIBOS_IKON = { liboslar: 'katalog', aksessuarlar: 'yorliq', sanoq: 'bajarildi', xaridlar: 'hamyon', yetkazib: 'bino' }
   const yonBolimlar = yonPanel ? {
     kassa: { nomi: t('Kassa'), royxat: kassaRoyxat, joriy: kassaBolim, tanla: setKassaBolim },
     ...(rahbar ? { hisobotlar: { nomi: t('Hisobotlar'), royxat: HISOBOT_ROYXAT, joriy: hisobotlarBolim, tanla: setHisobotlarBolim } } : {}),
@@ -432,6 +436,7 @@ export default function App() {
     'katalog:liboslar': [t('Liboslar'), null],
     'katalog:aksessuarlar': [t('Aksessuarlar'), t("Fata, toj, taqinchoq — har dona o'z yorlig'i bilan hisobda")],
     'katalog:sanoq': [t("Libos sanog'i"), t("Javondagini belgilang — yo'qolgan yoki zakazsiz berilgan buyum shu yerda ko'rinadi")],
+    'katalog:xaridlar': [t('Xaridlar'), t("Bir narxga olingan liboslar to'plami — qancha to'landi, qanchasi qaytdi")],
     'katalog:yetkazib': [t('Yetkazib beruvchilar'), t('Libos va aksessuar kimdan olingan, kimga qancha qarz qoldi')],
     'mijozlar:mijozlar': [t('Mijozlar'), t("Kim qachon to'y qiladi, kimda qoldiq yoki qarz bor")],
     'mijozlar:salonchilar': [t('Salonchilar'), t('Mijoz olib keladigan makiyaj ustalari va salonlar')],
@@ -587,15 +592,15 @@ export default function App() {
         <svg className="nav-tolqin" viewBox="0 0 200 220" preserveAspectRatio="none" aria-hidden="true" focusable="false">
           <defs>
             <linearGradient id="nav-tolqin-ip" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="#F3BF70" stopOpacity="0" />
-              <stop offset=".3" stopColor="#F3BF70" stopOpacity=".45" />
+              <stop offset="0" stopColor="var(--tilla)" stopOpacity="0" />
+              <stop offset=".3" stopColor="var(--tilla)" stopOpacity=".45" />
               <stop offset=".7" stopColor="#FFE2B0" stopOpacity=".95" />
-              <stop offset="1" stopColor="#F3BF70" stopOpacity="0" />
+              <stop offset="1" stopColor="var(--tilla)" stopOpacity="0" />
             </linearGradient>
             <linearGradient id="nav-tolqin-tasma" x1="0" y1="1" x2="1" y2="0">
-              <stop offset="0" stopColor="#F3BF70" stopOpacity="0" />
-              <stop offset=".55" stopColor="#F3BF70" stopOpacity=".16" />
-              <stop offset="1" stopColor="#F3BF70" stopOpacity="0" />
+              <stop offset="0" stopColor="var(--tilla)" stopOpacity="0" />
+              <stop offset=".55" stopColor="var(--tilla)" stopOpacity=".16" />
+              <stop offset="1" stopColor="var(--tilla)" stopOpacity="0" />
             </linearGradient>
           </defs>
           <path className="tasma" d="M-10 190C40 185 80 150 115 118C150 86 175 62 210 52L210 80C185 88 165 110 130 135C95 160 50 196-10 205Z" />

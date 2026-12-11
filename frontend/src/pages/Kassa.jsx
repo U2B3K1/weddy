@@ -1093,9 +1093,9 @@ function BugungiXarajat({ royxat, rahbar }) {
       <div className="xr-chiziq">
         <svg viewBox="0 0 200 60" preserveAspectRatio="none" role="img"
           aria-label={t('Oxirgi 7 kun: {q}', { q: kunlar.map((k, i) => `${k.slice(8)}.${k.slice(5, 7)} — ${som(qiymat[i])}`).join('; ') })}>
-          <defs><linearGradient id="xr-chiziq-fon" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#F3BF70" stopOpacity=".38" /><stop offset="1" stopColor="#F3BF70" stopOpacity="0" /></linearGradient></defs>
+          <defs><linearGradient id="xr-chiziq-fon" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--tilla)" stopOpacity=".38" /><stop offset="1" stopColor="var(--tilla)" stopOpacity="0" /></linearGradient></defs>
           <path d={`${chiziq} L200 60 L0 60 Z`} fill="url(#xr-chiziq-fon)" />
-          <path d={chiziq} fill="none" stroke="#F3BF70" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+          <path d={chiziq} fill="none" stroke="var(--tilla)" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
         </svg>
         <span className="xr-nuqta" style={{ top: `${(nuqta[6][1] / 60) * 100}%` }} aria-hidden="true" />
       </div>

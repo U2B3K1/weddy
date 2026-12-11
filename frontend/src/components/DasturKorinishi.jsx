@@ -3,6 +3,7 @@ import { BELGI_D } from '../pages/ezazBelgi'
 import { brendRasmOchir, brendRasmYukla, dasturKorinishi, dasturKorinishiSaqla, salonLogoOchir, salonLogoYukla, xatoMatni } from '../api'
 import { brendQoy } from '../brend'
 import { belgili, t } from '../lugat'
+import BrendUslub from './BrendUslub'
 import OrnatishKarta from './OrnatishKarta'
 import Yorliqlar, { useKeng } from './Yorliqlar'
 import { SPanel, SQator, Yorliq } from './SozlamaUI'
@@ -65,7 +66,7 @@ export default function DasturKorinishi() {
 
   if (!d) {
     return (
-      <SPanel id="dastur" ikon="galereya" nomi={t("Dastur ko'rinishi")} izoh={t('Salon logosi va telefon ekranidagi ikonka')}>
+      <SPanel id="dastur" ikon="galereya" nomi={t("Dastur ko'rinishi")} izoh={t('Salon logosi, rangi, shrifti va telefon ekranidagi ikonka')}>
         <p className="soz-izoh">{xabar.matn || t('Yuklanmoqda…')}</p>
       </SPanel>
     )
@@ -80,7 +81,7 @@ export default function DasturKorinishi() {
   }
 
   return (
-    <SPanel id="dastur" ikon="galereya" nomi={t("Dastur ko'rinishi")} izoh={t('Salon logosi va telefon ekranidagi ikonka')}
+    <SPanel id="dastur" ikon="galereya" nomi={t("Dastur ko'rinishi")} izoh={t('Salon logosi, rangi, shrifti va telefon ekranidagi ikonka')}
       ong={premium ? <Yorliq tur="yashil">{t('Premium')}</Yorliq> : <Yorliq>{t('Libosa logosi')}</Yorliq>}>
       <div className="brend-sozlama">
         {!premium && (
@@ -89,7 +90,7 @@ export default function DasturKorinishi() {
               <rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" />
             </svg>
             <span>
-              <b>{t("O'z logongiz va ikonkangiz — Premium tarifda")}</b>
+              <b>{t("O'z logongiz, rangingiz va shriftingiz — Premium tarifda")}</b>
               <small className="soz-izoh">{t("Premiumda dastur ikonkasidan ichidagi hamma logolargacha salonniki bo'ladi — xodimlar o'z dasturingizdan foydalangandek. Tarifni o'zgartirish uchun platforma bilan bog'laning.")}</small>
             </span>
           </div>
@@ -97,7 +98,7 @@ export default function DasturKorinishi() {
 
         {keng && (
           <Yorliqlar nom={t("Dastur ko'rinishi bo'limlari")} joriy={yorliq} onTanla={setYorliq} className="soz-yorliqlar"
-            royxat={[['rasmlar', t('Rasmlar')], ['ikonka', t('Nom va ikonka')], ['ornatish', t("O'rnatish")]]} />
+            royxat={[['rasmlar', t('Rasmlar')], ['uslub', t('Rang va shrift')], ['ikonka', t('Nom va ikonka')], ['ornatish', t("O'rnatish")]]} />
         )}
 
         {kor('rasmlar') && <>
@@ -124,6 +125,8 @@ export default function DasturKorinishi() {
           nomi={t('Kirish oynasi foni')} izoh={t("«Kim kirmoqda?» va PIN oynasi orqasida. Yuklanmasa — saroy zali.")}
           ok={t('Fon saqlandi.')} ochdi={t('Fon olib tashlandi.')} />
         </>}
+
+        {kor('uslub') && <BrendUslub d={d} premium={premium} band={band} bajar={bajar} />}
 
         {kor('ikonka') && <>
         <SQator nomi={t('Dastur nomi')} izoh={t("Telefon ekranida ikonka ostida chiqadi. Bo'sh bo'lsa — salon nomi.")}>

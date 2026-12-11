@@ -53,17 +53,28 @@ class DasturKorinishiView(APIView):
         class S(serializers.Serializer):
             ilova_nomi = serializers.CharField(max_length=24, required=False, allow_blank=True, trim_whitespace=True)
             ikonka_fon = serializers.ChoiceField(choices=Salon.IKONKA_FONLARI, required=False)
+            brend_rang = serializers.RegexField(brend.RANG_RX, required=False, allow_blank=True,
+                                                error_messages={'invalid': "Rang #RRGGBB ko'rinishida bo'lsin."})
+            brend_shrift = serializers.ChoiceField(choices=[''] + list(brend.SHRIFTLAR), required=False)
 
         ser = S(data=request.data)
         ser.is_valid(raise_exception=True)
-        ozgardi = False
+        ikonka = uslub = False
         for nom, qiymat in ser.validated_data.items():
+            if nom == 'brend_rang':
+                qiymat = qiymat.upper()
             if getattr(salon, nom) != qiymat:
                 jurnalga_yoz(salon, request.user, 'salon_rekvizit_ozgardi', nom, getattr(salon, nom), qiymat)
                 setattr(salon, nom, qiymat)
-                ozgardi = True
-        if ozgardi:
+                if nom in ('brend_rang', 'brend_shrift'):
+                    uslub = True
+                else:
+                    ikonka = True
+        # rang va shrift ikonkaga tegmaydi — o'rnatilgan dasturga «yangilanish bor» taklifi chiqmasin
+        if ikonka:
             brend.ikonkalarni_yasa(salon)
+        if uslub:
+            salon.save(update_fields=['brend_rang', 'brend_shrift'])
         return Response(brend.sozlama_json(salon, request))
 
 

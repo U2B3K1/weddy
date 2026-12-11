@@ -201,3 +201,25 @@ class BrendTests(TestCase):
         self.assertEqual(r.status_code, 200, r.content)
         t.refresh_from_db()
         self.assertFalse(t.brending)
+
+    def test_rang_va_shrift(self):
+        """(premium, 2026-12-11) brend rangi va sarlavha shrifti: tekshiriladi, ikonkaga tegmaydi, tarif tushsa ko'rinmaydi."""
+        self.tarif(self.premium)
+        c = self.api(self.rahbar)
+        b = c.patch('/api/dastur-korinishi/', {'brend_rang': '#e9a6c0', 'brend_shrift': 'playfair'}, format='json').json()
+        self.assertEqual((b['rang'], b['shrift'], b['brend_rang']), ('#E9A6C0', 'playfair', '#E9A6C0'))
+        self.salon.refresh_from_db()
+        self.assertEqual(self.salon.brend_versiya, 0)          # ikonka qayta yasalmadi — dasturga «yangilanish» chiqmaydi
+        self.assertEqual(c.get('/api/auth/me/').json()['brend']['rang'], '#E9A6C0')
+        for yomon in ({'brend_rang': 'red'}, {'brend_rang': '#12345'}, {'brend_rang': '#E9A6C0;x'}, {'brend_shrift': 'Arial'}):
+            self.assertEqual(c.patch('/api/dastur-korinishi/', yomon, format='json').status_code, 400, yomon)
+        self.assertEqual(self.api(self.malika).patch('/api/dastur-korinishi/', {'brend_rang': '#000000'}, format='json').status_code, 403)
+        # standartga qaytarish
+        b = c.patch('/api/dastur-korinishi/', {'brend_rang': '', 'brend_shrift': ''}, format='json').json()
+        self.assertEqual((b['rang'], b['shrift']), (None, None))
+        # tarif tushsa — saqlanadi, lekin ko'rsatilmaydi
+        c.patch('/api/dastur-korinishi/', {'brend_rang': '#8EC5E8'}, format='json')
+        self.tarif(self.oddiy)
+        b = c.get('/api/dastur-korinishi/').json()
+        self.assertEqual((b['rang'], b['brend_rang']), (None, '#8EC5E8'))
+        self.assertEqual(c.patch('/api/dastur-korinishi/', {'brend_rang': '#000000'}, format='json').status_code, 403)
