@@ -20,13 +20,14 @@
      .rk-tugma      a'zo bo'lish
    Shrift — barcha matn EZAZ serifi (var(--serif)); rang — fil suyagi, urg'u tilla. */
 .rk-yk-chaqiriq {
-  height: 540vh; background: var(--yk-fon);
-  --ka: clamp(0, (var(--p, 0) - .08) / .05, 1);                      /* kichik yozuv: 1-so'z */
-  --kb: clamp(0, (var(--p, 0) - .13) / .05, 1);                      /* kichik yozuv: 2-so'z */
-  --kc: clamp(0, (var(--p, 0) - .27) / .07, 1);                      /* kichik yozuvning so'nishi */
-  --h: calc((var(--p, 0) - .4) / .2 * (var(--harf) + 5));            /* ko'tarilgan harflar soni */
-  --w: calc((var(--p, 0) - .6) / .18 * (var(--soz) + 2));            /* yorishgan so'zlar soni */
-  --t: clamp(0, (var(--p, 0) - .8) / .1, 1);                         /* tugmaning chiqishi */
+  /* 2026-12-11: 540vh → 420vh va yozuvlar erta boshlanadi — oldin bo'lim boshida ~1 ekran faqat bulutlar edi */
+  height: 420vh; background: var(--yk-fon);
+  --ka: clamp(0, (var(--p, 0) - .02) / .05, 1);                      /* kichik yozuv: 1-so'z */
+  --kb: clamp(0, (var(--p, 0) - .07) / .05, 1);                      /* kichik yozuv: 2-so'z */
+  --kc: clamp(0, (var(--p, 0) - .20) / .06, 1);                      /* kichik yozuvning so'nishi */
+  --h: calc((var(--p, 0) - .27) / .2 * (var(--harf) + 5));           /* ko'tarilgan harflar soni */
+  --w: calc((var(--p, 0) - .48) / .18 * (var(--soz) + 2));           /* yorishgan so'zlar soni */
+  --t: clamp(0, (var(--p, 0) - .68) / .1, 1);                        /* tugmaning chiqishi */
 }
 .rk-yk-osmon { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; opacity: var(--kir, 1); }
 /* video ustida: mayda donadorlik (rasm chizilgandek) va matn o'qilishi uchun tepa-pastda to'q ko'k parda */
@@ -77,7 +78,7 @@
 
 /* ---------- 2) Raqamlar: tilla sim-karkas (wireframe) chizma fonida tepada gologramma guldastalar, raqamlar bilan birga almashadi ---------- */
 .rk-yk-raqam {
-  height: 430vh;
+  height: 360vh;   /* 2026-12-11: 430vh → 360vh — sahifa qisqaroq */
   --k: var(--kir, 1);                    /* kirish: fon va shulaning paydo bo'lishi */
   --q: clamp(0, (var(--p, 0) - .04) / .92, 1);            /* raqamlar yo'li */
   --n: 4;                                                 /* statlar soni — har biri yo'lning 1/n ulushini oladi */
@@ -169,7 +170,7 @@
   .rk-yk-chaqiriq h2 span + span + span { display: block; margin-left: .55em; }
   .rk-yk-savol { padding: 0 var(--chet); }
   .rk-yk-past { left: var(--chet); right: var(--chet); bottom: 10svh; max-width: none; }
-  .rk-yk-raqam { height: 400vh; }
+  .rk-yk-raqam { height: 340vh; }
   .rk-yk-son { bottom: 9svh; max-width: 84vw; }
   .rk-yk-son b { font-size: min(16svh, 34vw); }
   .rk-yk-son span { letter-spacing: .2em; white-space: normal; line-height: 1.4; }

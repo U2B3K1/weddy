@@ -226,7 +226,15 @@ export default function Reklama({ onKirish }) {
             ))}
           </nav>
           <button className={`rk-dumaloq ${ovoz ? 'rk-ovozli' : ''}`} aria-label={ovoz ? M.nav.ovozOch : M.nav.ovozYoq} aria-pressed={ovoz}
-            onClick={ovozAlmash} data-magnit><i /><i /><i /></button>
+            title={ovoz ? M.nav.ovozOch : M.nav.ovozYoq} onClick={ovozAlmash} data-magnit>
+            {/* ovoz to'lqini belgisi (egasi, 2026-12-11: «to'lqinli variant»): har xil bo'yli beshta chiziq. O'chiqda — xira va
+                qimirlamaydi, yoqilganda — to'lqin bo'lib tebranadi (oldin uch nuqta «…» edi, ovoz ekani tushunilmasdi) */}
+            <svg className="rk-ovoz-belgi" viewBox="0 0 24 24" aria-hidden="true">
+              {[[4, 8], [8, 13], [12, 18], [16, 11], [20, 6]].map(([x, h], i) => (
+                <line key={x} x1={x} x2={x} y1={12 - h / 2} y2={12 + h / 2} style={{ '--i': i }} />
+              ))}
+            </svg>
+          </button>
           <button className="rk-pill" aria-expanded={menyu} aria-controls="rk-menyu" onClick={() => setMenyu(!menyu)} data-magnit>
             <span className="rk-pill-matn">{menyu ? M.nav.yopish : M.nav.menyu}</span><span className="rk-pill-belgi" aria-hidden="true"><i /><i /></span>
           </button>

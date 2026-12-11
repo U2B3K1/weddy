@@ -54,7 +54,7 @@ const uz = {
     matn: "Har bir libosning o'z obrazi bor. Libosa katalogida har biri rasmi, o'lchami, narxi va bandlik kalendari bilan saqlanadi — mijozga to'g'ri obrazni bir zumda topasiz.",
   },
   imkoniyat: {
-    yorliq: 'Imkoniyatlar', bosing: 'Kelinni bosing — aylanadi', aylanadi: 'bosilsa aylanadi',
+    yorliq: 'Imkoniyatlar', bosing: "Surib o'zingiz aylantiring", aylanadi: 'surib aylantirish mumkin',
     oldingi: 'Oldingi imkoniyat', keyingi: 'Keyingi imkoniyat',
     slaydlar: [
       { nom: 'Bron', obraz: "Atlas ko'ylak va zarchopon", joy: 'Saroy zali', shior: 'Bitta libos — ikki kelin emas',
@@ -141,7 +141,7 @@ const ru = {
     matn: 'У каждого платья свой образ. В каталоге Libosa каждое хранится с фото, размером, ценой и календарём занятости — нужный образ для невесты находится за секунду.',
   },
   imkoniyat: {
-    yorliq: 'Возможности', bosing: 'Нажмите на невесту — она повернётся', aylanadi: 'нажмите, чтобы повернуть',
+    yorliq: 'Возможности', bosing: 'Потяните, чтобы повернуть', aylanadi: 'можно повернуть, потянув',
     oldingi: 'Предыдущая возможность', keyingi: 'Следующая возможность',
     slaydlar: [
       { nom: 'Бронь', obraz: 'Атласное платье и золотой чапан', joy: 'Дворцовый зал', shior: 'Одно платье — не две невесты',

@@ -70,11 +70,11 @@
 /* "IJARA TIZIMI" kursivda qoladi, lekin rangi chap blokning qolgan qatorlari bilan bir xil — fil suyagi */
 .rk-bayonot h1 .rk-qator:last-child { color: var(--oq); }
 
-/* Tugmalar sarlavha ostida joy egallamasin — aks holda chap blok o'ngdagidan balandroq ko'tarilib qoladi.
-   Ular sarlavhalar bilan bir vaqtda ko'rinmaydi, shuning uchun bir joyga ustma-ust qo'yish mumkin. */
+/* Tugmalar sarlavha ostida, u bilan birga ko'rinadi (egasi, 2026-12-11; oldin ikkisi bir joyda navbat bilan chiqardi).
+   O'ng sarlavha chap sarlavhaning oxirgi qatoriga tekislanadi — tugmalar qatori balandligicha yuqoriroq turadi. */
 @media (min-width: 900px) and (min-aspect-ratio: 11/10) {
-  .rk-bayonot-chap { position: relative; }
-  .rk-bayonot .rk-amallar { position: absolute; left: 0; bottom: 0; margin-top: 0; flex-wrap: nowrap; width: max-content; } /* ikki tugma bir qatorda */
+  .rk-bayonot .rk-amallar { margin-top: clamp(18px, 3vh, 30px); flex-wrap: nowrap; width: max-content; } /* ikki tugma bir qatorda */
+  .rk .rk-bayonot-ong { margin-bottom: calc(clamp(18px, 3vh, 30px) + 56px); }   /* 56px — tugma balandligi; .rk p margin'ini bosib o'tish uchun .rk bilan */
 }
 
 
@@ -89,32 +89,39 @@
      76–89%   "Har bir libos qayerda, / kimda va qachon qaytadi" chiqadi
      95–100%  yozuvlar so'nadi, keyin keyingi bo'lim ("Bitta libos — …") keladi
    Shu bosqichlarning hammasiga joy yetishi uchun bosh kadr 260vh → 760vh qilindi.
+   2026-12-11 (egasi: sahifa uzun, bo'sh ekranlar, tugmalar sarlavha bilan birga ko'rinmaydi) — yangi jadval, 760vh → 480vh:
+     0–50%    LIBOSA harflari yiqiladi (asl tezlik)
+     30–38%   tugmalar paydo bo'ladi va bosh kadr OXIRIGACHA turadi (sarlavhalar ostida)
+     44–52%   saroy g'ira-shira bo'ladi
+     50–63%   chap sarlavha, 56–66% — o'ng sarlavha
+     66–100%  hammasi turadi; so'nmaydi — keyingi bo'lim kelganda sahna yozuvlari bilan birga yuqoriga ketadi
+              (oldin 95–100% da so'nib, bir ekran bo'm-bo'sh qorong'i zal qolardi)
    Telefon va tik ekranda (reklama.css dagi max-width: 899px / max-aspect-ratio: 11/10) bosh kadr height: auto bo'lib qoladi, shuning uchun bu qoidalar faqat keng ekranga. */
 @media (min-width: 900px) and (min-aspect-ratio: 11/10) {
-  .rk .rk-bosh { height: 760vh; }
+  .rk .rk-bosh { height: 480vh; }
 
-  /* Tugmalar. --kir: paydo bo'lish (0→1), --chiq: ketish (1→0) */
+  /* Tugmalar. --kir: paydo bo'lish (0→1); ketmaydi */
   .rk-bayonot .rk-amallar {
-    --kir: clamp(0, calc((var(--p, 0) - .40) * 12), 1);
-    --chiq: clamp(0, calc((.66 - var(--p, 0)) * 14), 1);
-    opacity: min(var(--kir), var(--chiq));
-    filter: blur(calc((1 - var(--chiq)) * 10px));
-    transform: translateY(calc((1 - var(--kir)) * 24px)) scale(calc(.94 + var(--chiq) * .06));
+    --kir: clamp(0, calc((var(--p, 0) - .30) * 12), 1);
+    opacity: var(--kir);
+    transform: translateY(calc((1 - var(--kir)) * 24px));
   }
 
   /* Sarlavhalar: har bir qator (rk-qator, --j — qator raqami) pastdan ko'tarilib chiqadi */
-  .rk-bayonot h1 .rk-qator > span { --s: clamp(0, calc((var(--p, 0) - .70 - var(--j) * .03) / .07), 1); }
-  .rk-bayonot-ong .rk-qator > span { --s: clamp(0, calc((var(--p, 0) - .76 - var(--j) * .03) / .07), 1); }
-  .rk-bayonot h1, .rk-bayonot-ong { opacity: clamp(0, calc((1 - var(--p, 0)) / .05), 1); }
+  .rk-bayonot h1 .rk-qator > span { --s: clamp(0, calc((var(--p, 0) - .50 - var(--j) * .03) / .07), 1); }
+  /* o'ng sarlavha qatorlari --j: 3, 4 (telefonda chap sarlavhadan keyin navbat bilan chiqadi) — bu yerda o'z boshidan sanaladi,
+     aks holda ikkinchi qator faqat 95% da to'liq chiqib, darhol so'nib ketardi */
+  .rk-bayonot-ong .rk-qator > span { --s: clamp(0, calc((var(--p, 0) - .56 - (var(--j) - 3) * .03) / .07), 1); }
 
   /* Saroyni xiralashtiruvchi parda — QasrVideo ichida, video va gulbarglar ustida.
      U .rk-bosh dan tashqarida bo'lgani uchun --p emas, --bp ishlatiladi (Reklama.jsx uni shu elementning o'ziga yozadi). */
   .rk-qasr-xira {
     position: absolute; inset: 0; pointer-events: none;
-    --x: clamp(0, calc((var(--bp, 0) - .64) / .08), 1);
+    --x: clamp(0, calc((var(--bp, 0) - .44) / .08), 1);
     background: rgba(10, 14, 24, calc(var(--x) * .55));
-    backdrop-filter: blur(calc(var(--x) * 6px));
+    /* -webkit- oldin: aksincha bo'lsa build (lightningcss) prefikssiz qatorni tashlab yuboradi va Chrome'da blur yo'qoladi */
     -webkit-backdrop-filter: blur(calc(var(--x) * 6px));
+    backdrop-filter: blur(calc(var(--x) * 6px));
   }
 }
 

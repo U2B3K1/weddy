@@ -12,8 +12,10 @@
 // yopishqoq (.rk-tv) — aylantirganda slaydlar birin-ketin almashadi. Strelkalar va nuqtalar ham shu orqali ishlaydi:
 // ular sahifani kerakli slaydning joyiga aylantirib qo'yadi. Avtomatik almashish yo'q — slayd o'zi o'tmaydi.
 //
-// Kelin — aylanma video, bosish bilan boshqariladi: bir marta bosilsa to'liq bir aylanadi, bosib turib yonga
-// surilsa qo'lda aylantiriladi. Videolar har kadri kalit kadr qilib kodlangan, shuning uchun surishda sakramaydi.
+// Kelin — aylanma video: ko'rinib turgan kelin o'zi sekin aylanib turadi — chapdan o'ngga (egasi, 2026-12-11; videoning
+// oddiy ijro yo'nalishi shu). Bir marta bosilsa bir aylanish tez o'tadi, bosib turib yonga surilsa qo'lda aylantiriladi;
+// qo'yib yuborilgach yana sekin aylanishda davom etadi. Videolar 2026-12-11 da yengillashtirildi (17 → 9.6 MB): har 12-kadr
+// kalit kadr — surishda sakramaydi; ?v=2 — brauzer keshdagi eski nusxani ko'rsatmasin.
 import { useEffect, useRef, useState } from 'react'
 import { tutqichQoy } from './gildirakTutqich'
 import './tashvishlar.css'
@@ -32,6 +34,8 @@ const SONI = SLAYDLAR.length
 const OTISH = 1150     // ms — skaner nuri ekranni kesib o'tadigan vaqt (tashvishlar.css dagi --tv-vaqt bilan bir xil)
 const BOSH = 0.25      // s — videoning birinchi kadrlari (asl rasm) keyingilaridan farq qiladi, tashlab yuboriladi
 const TEZLIK = 1.7     // bir bosishdagi to'liq aylanish tezligi (5 s lik video ≈ 3 s da)
+const SEKIN = 0.4      // o'zi aylanib turish tezligi (egasi: «0.4»; 5 s lik video ≈ 12 s da bir aylanadi)
+const HARAKATSIZ = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 const ikki = (n) => String(n).padStart(2, '0')
 const aylana = (i) => (i % SONI + SONI) % SONI
 
@@ -44,6 +48,7 @@ export function Tashvishlar() {
   const [yon, setYon] = useState(1)               // 1 — keyingi (nur o'ngdan chapga), -1 — oldingi
   const [ochildi, setOchildi] = useState(false)   // bo'lim ekranga kirib, birinchi kadr ochilganmi
   const [jim, setJim] = useState(true)            // matn yashirin (o'tishning birinchi yarmida)
+  const [korinadi, setKorinadi] = useState(false) // bo'lim ekranda — kelin faqat shunda aylanadi (ekrandan tashqarida video to'xtaydi)
   const faolRef = useRef(0), band = useRef(true), vaqtlar = useRef([])
   // Strelka/nuqta yoki g'ildirak tanlagan slayd: sahifa uning joyiga silliq aylanguncha oraliq slaydlar ko'rsatilmaydi
   const nishon = useRef(null)
@@ -83,6 +88,12 @@ export function Tashvishlar() {
     }, { threshold: window.innerWidth / window.innerHeight < 0.8 ? 0.3 : 0.98 })
     kuzat.observe(bolim.current)
     return () => { kuzat.disconnect(); v.forEach(clearTimeout) }
+  }, [])
+
+  useEffect(() => {
+    const kuzat = new IntersectionObserver(([y]) => setKorinadi(y.isIntersecting))
+    kuzat.observe(bolim.current)
+    return () => kuzat.disconnect()
   }, [])
 
   // Kursor: faqat fon va kelinning yengil parallaksi (--mx, --my); aylanish bosish bilan
@@ -145,13 +156,30 @@ export function Tashvishlar() {
 
   // --- Kelinni bosish bilan boshqarish ---
   const oxiri = (v) => v.duration - 0.05
-  const aylantir = (v) => {                        // bir marta bosildi: to'liq bir aylanadi va old tomonida to'xtaydi
-    if (!v.duration || !v.paused) return
+  const sekinAylan = (v) => {                      // o'zi aylanib turish (harakat kamaytirilgan rejimda — yo'q)
+    if (!v || HARAKATSIZ) return
+    v.playbackRate = SEKIN
+    v.play().catch(() => {})
+  }
+  const aylantir = (v) => {                        // bir marta bosildi: bir aylanish tez o'tadi, keyin yana sekin
+    if (!v.duration) return
     if (v.currentTime >= oxiri(v) - .1) v.currentTime = BOSH
     v.playbackRate = TEZLIK
     v.play().catch(() => {})
   }
-  const tugadi = (e) => { const v = e.currentTarget; v.pause(); v.currentTime = BOSH }
+  // video oxiriga yetdi — boshidan (asl rasm kadrlarisiz) sekin davom etadi: uzluksiz aylanish
+  const tugadi = (e) => {
+    const v = e.currentTarget
+    v.currentTime = BOSH
+    if (HARAKATSIZ) { v.pause(); return }
+    sekinAylan(v)
+  }
+  // Ko'rinib turgan kelin o'zi aylanadi; bo'lim ekrandan chiqsa to'xtaydi
+  useEffect(() => {
+    const v = videolar.current[faol]
+    if (!v || !ochildi) return
+    if (korinadi) sekinAylan(v); else v.pause()
+  }, [faol, ochildi, korinadi])   // eslint-disable-line react-hooks/exhaustive-deps
   const bosildi = (e, i) => {
     const v = videolar.current[i]
     if (!v || !v.duration || band.current) return
@@ -174,7 +202,8 @@ export function Tashvishlar() {
   const qoyildi = (i) => {
     const u = ushlash.current, v = videolar.current[i]
     ushlash.current = null
-    if (u && v && !u.surildi) aylantir(v)
+    if (!v) return
+    if (u && !u.surildi) aylantir(v); else sekinAylan(v)
   }
 
   const s = SLAYDLAR[matn]
@@ -193,9 +222,9 @@ export function Tashvishlar() {
               <img className="rk-tv-fon" src={`/tashvish/fon-${i + 1}.jpg`} alt="" />
               <div className="rk-tv-kelin" role="button" tabIndex={i === matn ? 0 : -1} aria-label={`${k.obraz} — ${M.imkoniyat.aylanadi}`}
                 onPointerDown={(e) => bosildi(e, i)} onPointerMove={(e) => surildi(e, i)}
-                onPointerUp={() => qoyildi(i)} onPointerCancel={() => { ushlash.current = null }}
+                onPointerUp={() => qoyildi(i)} onPointerCancel={() => { ushlash.current = null; sekinAylan(videolar.current[i]) }}
                 onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const v = videolar.current[i]; if (v) aylantir(v) } }}>
-                <video ref={(el) => { videolar.current[i] = el }} src={`/tashvish/kelin-${i + 1}.mp4`} poster={`/tashvish/kelin-${i + 1}.jpg`}
+                <video ref={(el) => { videolar.current[i] = el }} src={`/tashvish/kelin-${i + 1}.mp4?v=2`} poster={`/tashvish/kelin-${i + 1}.jpg`}
                   muted playsInline preload="auto" onLoadedMetadata={(e) => { e.currentTarget.currentTime = BOSH }} onEnded={tugadi} />
               </div>
             </div>

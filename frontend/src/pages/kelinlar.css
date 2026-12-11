@@ -1,7 +1,7 @@
 /* ===== "Kelinlar" bo'limi — Lusion TEAM uslubidagi gologramma (EZAZ ranglari va shriftlari) ===== */
 
 /* Bo'lim balandligi: har obrazga ~100vh aylantirish yo'li */
-.rk-kelinlar { position: relative; z-index: 2; height: 520vh; }
+.rk-kelinlar { position: relative; z-index: 2; height: 440vh; }   /* 2026-12-11: 520vh → 440vh — sahifa qisqaroq */
 .rk-kel-yopishqoq {
   position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden;
   background: #1c2433; color: var(--oq);
@@ -63,7 +63,9 @@
 
 /* Izoh matni (o'ng past) */
 .rk-kel-matn { position: absolute; right: var(--chet); bottom: clamp(56px, 10vh, 96px); margin: 0; max-width: 34ch;
-  font-size: clamp(14px, 1.1vw, 17px); line-height: 1.5; color: var(--oq); opacity: .9; }
+  font-size: clamp(14px, 1.1vw, 17px); line-height: 1.5; color: var(--oq); opacity: .9;
+  /* yorug' marmar ustida ham o'qilsin */
+  text-shadow: 0 1px 2px rgba(16, 12, 5, .8), 0 0 18px rgba(16, 12, 5, .75); }
 
 /* Telefon va tik ekran: hammasi ixchamroq, harf va shkala yashiriladi */
 @media (max-width: 899px), (max-aspect-ratio: 11/10) {

@@ -23,7 +23,7 @@ void main(){
   vBur = aBur; vShaf = aShaf; vRang = aRang;
 }`
 
-// Har bir nuqta — gulbarg: burilgan, bir uchi ingichka tomchi shakli, chetlari yumshoq
+// Har bir nuqta — gulbarg: burilgan, bir uchi ingichka tomchi shakli, chetlari ingichka yumshatilgan (tiniq)
 const FS = `
 precision mediump float;
 varying float vBur, vShaf; varying vec3 vRang;
@@ -33,7 +33,7 @@ void main(){
   q = vec2(c * q.x - s * q.y, s * q.x + c * q.y);
   q.x *= 1. + q.y * .35;                       // tomchi: pastga torayadi
   float d = length(q * vec2(1.65, 1.));
-  float a = smoothstep(1., .55, d) * vShaf;
+  float a = smoothstep(1., .82, d) * vShaf;     // chet: .55 edi — katta gulbarglar loyqa dog'dek ko'rinardi (egasi, 2026-12-11: «loyqalik bor»)
   if (a < .01) discard;
   vec3 col = vRang * (.82 + .18 * (1. - d));   // o'rtasi sal yorqinroq
   gl_FragColor = vec4(col * a, a);             // premultiplied alpha

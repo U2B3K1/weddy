@@ -20,6 +20,9 @@ import { girdobYarat } from './qasrGirdob'
 // Sahifa ochilganda LIBOSA yozuvi shu kadr ustida; aylantirish 4.3 s dan davom etadi (undan oldingi girdob ichi
 // ishlatilmaydi). Avval bosh kadr 4.3 s da qotib turardi.
 const AYLANISH = [4.3, 5.5]
+// Takror (2026-12-11): egasi bir marta o'chirtirib ko'rdi, keyin «aylanish effekti yaxshi edi» — qaytarildi.
+// false qilinsa sahifa tepasida video 4.3 s kadrida qimirlamay turadi (faqat jonli gulbarglar qimirlaydi).
+const TAKROR = true
 const BOSHLANISH = AYLANISH[0]
 // Kamera chekinishi: video vaqti -> 3.5 s ga nisbatan kichrayish (kadrlarni solishtirib o'lchangan, 0.5 s qadam)
 const CHEKINISH = [[3.5, 1], [4, 1.010], [4.5, 1.024], [5, 1.041], [5.5, 1.066], [6, 1.098]]
@@ -31,6 +34,11 @@ const chekinish = (t) => {
   return CHEKINISH[CHEKINISH.length - 1][1]
 }
 const KATTALIK = (t) => chekinish(t) / chekinish(AYLANISH[0])
+
+// Tiniq nusxa (2026-12-11, egasi: «videoni tiniqlashtirish», «loyqalik bor»): Kie Video Upscaler 1080p dan 1440 px ga
+// siqilgan, 7.9 MB — HAMMA ekranda. Avval telefonga eski 856 px li fayl (3.4 MB) berilardi, lekin tik ekranda kadrning
+// o'rtasi ~2.5 baravar cho'ziladi — aynan telefonda eng loyqa chiqardi. Eski fayl (qasr.mp4) zaxira sifatida turibdi.
+const VIDEO_SRC = '/video/qasr-hd.mp4?v=1'
 
 // faol — yuklanish ekrani yopila boshlagach true (Reklama.jsx dagi `uygon`). Ungacha faqat video fayli yuklanib turadi:
 // gulbarg WebGL'i va har kadrda ishlaydigan sikl ko'rinmaydigan sahna uchun telefonni band qilmaydi.
@@ -55,7 +63,7 @@ export function QasrVideo({ faol = true }) {
       tayyor: () => w.classList.add('rk-qasr-girdobli'),
     })
     // ikkinchi nusxa faqat takror qatlami ishlasa yuklanadi (o'sha fayl — brauzer keshidan)
-    if (q && video2.current && !video2.current.src) video2.current.src = v.currentSrc || v.src
+    if (TAKROR && q && video2.current && !video2.current.src) video2.current.src = v.currentSrc || v.src
 
     // Video fayli topilmasa (yoki brauzer o'qiy olmasa) qatlam yashiriladi — sayt eski WebGL bosh kadri bilan qoladi
     const xato = () => { w.style.display = 'none'; g?.yop(); q?.yop() }
@@ -84,7 +92,7 @@ export function QasrVideo({ faol = true }) {
     // aylantirganda video ulardan orqada qolib, to'xtagandan keyin ham yurib turardi.
     const sil = () => {
       const [A, B] = AYLANISH
-      const takrorda = maqsad < 0.002 && !ijroYoq && !(q && q.ijroYoq())
+      const takrorda = TAKROR && maqsad < 0.002 && !ijroYoq && !(q && q.ijroYoq())
       if (q) {
         // takrorni (ikki nusxa, uzilishsiz) qasrGirdob.js boshqaradi; aylantirilganda asosiy video bu yerda suriladi
         q.rejim(takrorda ? 'takror' : 'sur')
@@ -120,7 +128,7 @@ export function QasrVideo({ faol = true }) {
 
   return (
     <div ref={qobiq} className="rk-qasr" aria-hidden="true">
-      <video ref={video} src="/video/qasr.mp4?v=2" poster="/video/qasr-poster.jpg" muted playsInline preload="auto" />
+      <video ref={video} src={VIDEO_SRC} poster="/video/qasr-poster.jpg" muted playsInline preload="auto" />
       <video ref={video2} className="rk-qasr-ikkinchi" muted playsInline preload="auto" />
       <canvas ref={girdob} className="rk-qasr-girdob" />
       <i className="rk-qasr-vinyetka" />

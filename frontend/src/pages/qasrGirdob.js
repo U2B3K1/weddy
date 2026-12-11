@@ -53,7 +53,9 @@ void main(){
 // «yarmi ko'rinmay qolgan», «nega hali ham fon ko'rinmaydi»); endi bo'yiga to'liq, eniga 10% kengroq (gulbarg dog'larida sezilmaydi)
 export const kengKoef = (eni, boyi) => (eni / boyi < 0.8 ? 1.1 : 1)
 
-const OTISH = 0.5   // ikki nusxa bir-biriga eriydigan vaqt (s)
+// ikki nusxa bir-biriga eriydigan vaqt (s). 0.5 edi: 1.2 s lik takrorning ~40% ida ikki xil kadr ustma-ust turib,
+// gulbarglar qo'shaloq ko'rinib loyqalanardi (egasi, 2026-12-11: «loyqalik bor»). 0.2 s — ulanish baribir silliq, ustma-ust holat ~17%.
+const OTISH = 0.2
 
 export function girdobYarat(canvas, videolar, { takror, kattalik, chek, tayyor }) {
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false, preserveDrawingBuffer: false })
@@ -96,8 +98,11 @@ export function girdobYarat(canvas, videolar, { takror, kattalik, chek, tayyor }
   // Tik ekranda (telefon) cover kadrning faqat o'rtadagi ~chorak enini ko'rsatib, uni ~2 baravar cho'zardi — bulut loyqa
   // oq dog'larga aylanardi (egasi, 2026-12-07). Shuning uchun telefonda kadr 22% kamroq kattalashtiriladi: zal kengroq
   // ko'rinadi, tasvir tiniqroq; kadr tepaga taqaladi, pastdagi bo'sh joy fonga eriydi.
+  // Tuval ekranning haqiqiy piksellarida (devicePixelRatio, ko'pi bilan 2): oldin CSS o'lchamida edi — 1.5–2 zichlikli
+  // ekranlarda (noutbuk, telefon) butun bosh kadr videosi ikki baravar past aniqlikda chizilib, xira ko'rinardi (2026-12-11).
   const olcham = () => {
-    canvas.width = window.innerWidth; canvas.height = window.innerHeight
+    const zich = Math.min(window.devicePixelRatio || 1, 2)
+    canvas.width = Math.round(window.innerWidth * zich); canvas.height = Math.round(window.innerHeight * zich)
     gl.viewport(0, 0, canvas.width, canvas.height)
     gl.uniform2f(uEkran, canvas.width, canvas.height)
     gl.uniform1f(uKeng, kengKoef(canvas.width, canvas.height))

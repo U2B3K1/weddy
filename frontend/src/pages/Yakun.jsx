@@ -28,7 +28,7 @@ const IZOH = M.yakun.izoh.split(' ')
 
 // --- Raqamlar ---
 const RAQAMLAR = M.yakun.raqamlar
-const GULLAR = ['/gullar/1.png', '/gullar/2.png', '/gullar/3.png', '/gullar/4.png']
+const GULLAR = ['/gullar/1.webp', '/gullar/2.webp', '/gullar/3.webp', '/gullar/4.webp']   // webp (alfa bilan): png'dan ~6 barobar yengil
 const LENTA = M.yakun.lenta
 
 export function Yakun({ onAzo }) {
