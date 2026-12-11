@@ -179,7 +179,10 @@
 
 /* 1-sahna: bosh kadr (baland, ichida yopishqoq ekran). --p: 0 — faqat so'z-belgi; ~.45 — harflar qayrilib ketgan; keyin bayonot. */
 .rk-bosh { height: 260vh; }
-.rk-bosh-sahna { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+/* Qotib turadigan sahnalar (bosh kadr, Obrazlar, Kartalar, Tashvishlar, Yakun) balandligi 100dvh — brauzerning KO'RINIB
+   turgan qismi. 100svh edi: telefonda pastga surilganda manzil/pastki panellar yashirinib ekran kattalashadi, sahna esa
+   eski (kichik) bo'yida qolib, pastida ~110 px keyingi bo'lim yoki qora tasma ko'rinardi (egasi, 2026-12-11, Samsung skrinshotlari). */
+.rk-bosh-sahna { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; }
 /* shior: logo ostida, unga yaqin — brend shiori bo'lib o'qiladi (egasi, 2026-12-07); «Imkoniyatlar» yorlig'idagidek chapda tilla chiziq; yozuv krem rangda va yumshoq to'q soyada — ortidagi yorug' nur va
    gulbarglar ustida ham o'qiladi (avval tilla yozuv yorug' fonda ko'rinmay qolardi, egasi: «yarashmayabdi», 2026-12-06) */
 .rk-bosh-ustki { position: absolute; left: var(--chet); top: 96px; padding-left: 14px; border-left: 3px solid var(--tilla);
@@ -445,5 +448,5 @@
    keyin futer uning ustiga ko'tarilib chiqadi. Faqat keng va yetarlicha baland ekranda (forma sig'adigan) — tor ekranda oddiy oqim. */
 @media (min-width: 900px) and (min-height: 680px) and (min-aspect-ratio: 11/10) {
   .rk-azo-yol { position: relative; z-index: 2; height: calc(100svh + 60vh); }
-  .rk-azo-yol > .rk-azo { position: sticky; top: 0; height: 100svh; }
+  .rk-azo-yol > .rk-azo { position: sticky; top: 0; height: 100dvh; }
 }

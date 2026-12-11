@@ -10,7 +10,7 @@
 
 .rk-kartalar { position: relative; z-index: 2; height: 460vh; }
 .rk-kar-yopishqoq {
-  position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden;
+  position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden;
   perspective: 1700px; perspective-origin: 50% 45%;
   opacity: calc(1 - var(--ket, 0)); filter: blur(calc(var(--ket, 0) * 12px));
 }

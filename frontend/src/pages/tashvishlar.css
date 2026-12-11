@@ -16,7 +16,7 @@
 .rk-tv-yol { background: linear-gradient(transparent, #100c05 60vh, #100c05 calc(100% - 60vh), transparent); }
 .rk-tv {
   --tv-fon: #100c05; --tv-vaqt: 1.15s; --tv-egri: cubic-bezier(.65, 0, .25, 1);
-  position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden;
+  position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden;
   background: var(--tv-fon); color: var(--oq);
   /* tepa va pastda sahifaning umumiy foniga yumshoq qo'shiladi */
   -webkit-mask-image: linear-gradient(transparent, #000 9%, #000 91%, transparent);
@@ -182,7 +182,7 @@
       linear-gradient(0deg, rgba(16, 12, 5, .9) 9%, transparent 22%),
       radial-gradient(95% 48% at 0% 70%, rgba(16, 12, 5, .94) 50%, transparent);
   }
-  .rk-tv-kelin { left: 77%; top: calc(100svh - 124px); height: min(52svh, 116vw); }
+  .rk-tv-kelin { left: 77%; top: calc(100dvh - 124px); height: min(52svh, 116vw); }
   .rk-tv-matn > :not(h2) { max-width: 58%; }
   .rk-tv-matn h2 { text-shadow: 0 2px 18px rgba(16, 12, 5, .9); }
   .rk-tv-matn li { padding: 6px 0; }

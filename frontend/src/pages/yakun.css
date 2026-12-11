@@ -8,7 +8,7 @@
 
 .rk-yk { position: relative; z-index: 2; --yk-fon: #100c05; }
 .rk-yk-yol { position: relative; }
-.rk-yk-pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+.rk-yk-pin { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; }
 .rk-yk-raqam { background: var(--yk-fon); }
 
 /* ---------- 1) Chaqiriq: atlasmotion.com uslubida ----------

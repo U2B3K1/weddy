@@ -3,7 +3,7 @@
 /* Bo'lim balandligi: har obrazga ~100vh aylantirish yo'li */
 .rk-kelinlar { position: relative; z-index: 2; height: 440vh; }   /* 2026-12-11: 520vh → 440vh — sahifa qisqaroq */
 .rk-kel-yopishqoq {
-  position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden;
+  position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden;
   background: #1c2433; color: var(--oq);
 }
 /* Bo'lim ekranni to'liq egallamaguncha — faqat qorong'ilik va sarlavhaning o'zi; keyin kontent yorishib ochiladi (--p: Reklama.jsx) */
