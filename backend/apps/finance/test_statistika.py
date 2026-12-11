@@ -176,9 +176,9 @@ class StatistikaTests(TestCase):
     def test_api_hammasi_ishlaydi_va_faqat_rahbarga(self):
         c = APIClient(); c.credentials(HTTP_AUTHORIZATION='Bearer ' + make_staff_token(self.rahbar))
         royxat = c.get('/api/hisobotlar/royxat/').json()
-        self.assertEqual(len(royxat), 16)  # P&L + 15 («Xarajatlar» — alohida bo'lim; ikki garov hisoboti bitta)
+        self.assertEqual(len(royxat), 17)  # P&L + 16 («Xarajatlar» — alohida bo'lim; ikki garov hisoboti bitta; (316) xaridlar)
         self.assertNotIn('xarajat', [h['kalit'] for h in royxat])
-        self.assertEqual({h['kalit'] for h in royxat if h.get('davrsiz')}, {'kelgusi', 'bosh-liboslar'})
+        self.assertEqual({h['kalit'] for h in royxat if h.get('davrsiz')}, {'kelgusi', 'bosh-liboslar', 'xarid'})
         self.assertEqual(c.get('/api/hisobotlar/h/xarajat/').status_code, 200)  # API saqlanadi (Xarajatlar jamlanmasi)
         # B-01: «Tushum» nomli ustun hisobotlarda yo'q — rasmiy tushum faqat Foyda va zararda
         for h in royxat[1:]:

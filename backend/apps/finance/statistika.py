@@ -509,11 +509,32 @@ def xodimlar_nazorati(salon, dan, gacha, **_):
             'jami': ['Jami', ''] + [sum(q[i] for q in qatorlar) for i in range(2, 10)]}
 
 
+
+def xaridlar(salon, dan=None, gacha=None, **_):
+    """Xaridlar o'zini oqladimi (egasi, 2026-12-11): har to'plam bo'yicha — xarid summasi va qaytgan pul (butun vaqt)."""
+    from apps.catalog.xaridlar import xaridlar_holati
+    r = xaridlar_holati(salon)
+    qatorlar = [[x['nomi'], x['sana'], x['yetkazib_beruvchi'] or '—', x['soni'], x['xarid'], x['ijara'], x['sotuv'],
+                 x['foiz'], x['qoldi'], x['oy_qoldi'], x['berilmagan']] for x in r]
+    jami_xarid, jami_qaytdi = sum(x['xarid'] for x in r), sum(x['qaytdi'] for x in r)
+    return {'kalitlar': [x['id'] for x in r], 'sarlavha': "Xaridlar o'zini oqladimi",
+            'izoh': ("Har xarid (ko'plab qo'shilgan to'plam) bo'yicha butun vaqt: liboslarning ijara tushumi (to'langan zakazlardagi "
+                     "libos ijara narxi) va sotilgan liboslar puli, xarid summasiga nisbatan. «Yana oy» — shu sur'atda "
+                     "qolgani necha oyda qaytadi."),
+            'ustunlar': _u(('Xarid', 'matn'), ('Sana', 'sana'), ('Yetkazib beruvchi', 'matn'), ('Liboslar', 'son'),
+                           ('Xarid summasi', 'pul'), ('Ijaradan', 'pul'), ('Sotuvdan', 'pul'), ('Qoplash', 'foiz'),
+                           ('Qoldi', 'pul'), ('Yana oy', 'son'), ('Hech berilmagan', 'son')),
+            'qatorlar': qatorlar,
+            'jami': ['Jami', None, '', sum(q[3] for q in qatorlar), jami_xarid, sum(q[5] for q in qatorlar),
+                     sum(q[6] for q in qatorlar), round(jami_qaytdi / jami_xarid * 100, 1) if jami_xarid else None,
+                     sum(q[8] for q in qatorlar), None, sum(q[10] for q in qatorlar)]}
+
 HISOBOTLAR = {
     'libos': libos_samaradorligi, 'kategoriya': kategoriyalar, 'sotuvchi': sotuvchilar, 'salonchi': salonchilar,
     'manba': mijoz_manbalari, 'zalog': zaloglar, 'bosh-liboslar': bosh_liboslar,
     'bekor': bekor_qilinganlar, 'kechikish': kechikish_va_jarimalar, 'xarajat': xarajatlar, 'pul-oqimi': pul_oqimi,
     'kassa': kassa, 'nazorat': xodimlar_nazorati, 'bandlik': bandlik, 'kelgusi': kelgusi_bronlar, 'chegirma': chegirmalar,
+    'xarid': xaridlar,
 }
 
 # Ro'yxat uchun sarlavhalar — hisobotni hisoblamasdan (har bir funksiya javobidagi 'sarlavha' bilan bir xil)
@@ -523,11 +544,11 @@ SARLAVHALAR = {
     'bosh-liboslar': "O'zini oqlamagan bo'sh liboslar", 'bekor': 'Bekor qilingan zakazlar', 'kechikish': 'Kechikish va jarimalar',
     'xarajat': 'Xarajatlar', 'pul-oqimi': 'Pul oqimi', 'kassa': 'Kunlik kassa', 'nazorat': 'Xodimlar nazorati',
     'bandlik': 'Bandlik',
-    'kelgusi': 'Kelgusi bronlar', 'chegirma': 'Chegirmalar',
+    'kelgusi': 'Kelgusi bronlar', 'chegirma': 'Chegirmalar', 'xarid': "Xaridlar o'zini oqladimi",
 }
 
 # Davrga bog'liq bo'lmagan hisobotlar: sahifada davr satri ko'rsatilmaydi (natijaga ta'sir qilmaydi)
-DAVRSIZ = {'kelgusi', 'bosh-liboslar'}
+DAVRSIZ = {'kelgusi', 'bosh-liboslar', 'xarid'}
 
 # Hisobot ro'yxatidan olib tashlanganlar: «Xarajatlar» — Hisobot → Xarajatlar bo'limi bilan bir xil (API saqlanadi)
 ROYXATDA_YOQ = {'xarajat'}
@@ -548,6 +569,7 @@ TAFSILOT_FILTRI = {
     'sotuvchi': lambda k: {'sotuvchi_id': int(k)},
     'salonchi': lambda k: {'salonchi_id': int(k)},
     'manba': lambda k: {'mijoz__manba': k},
+    'xarid': lambda k: {'pozitsiyalar__libos__toplam_id': int(k)},
 }
 
 

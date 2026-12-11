@@ -9,8 +9,12 @@ import TamirBlok from '../components/TamirBlok'
 import AksessuarBolimi from './AksessuarBolimi'
 import LibosSanogi from './LibosSanogi'
 import YetkazibBeruvchilar from './YetkazibBeruvchilar'
+import ToplamTasdiq, { jamiBolinadi } from '../components/ToplamTasdiq'
+import LibosKopAmal from '../components/LibosKopAmal'
+import Xaridlar from '../components/Xaridlar'
+import XaridTolovi, { TOLOV_BOSH, tolovQiymati } from '../components/XaridTolovi'
 import {
-  filiallar, kategoriyalar, kategoriyaOchir, kategoriyaOzgartir, kategoriyaYarat, keyingiArtikul, libosOzgartir, libosPasport, libosRad, libosTasdiq, libosYarat, liboslar, liboslarOmmaviy, rasmYukla, som, xatoMatni, yetkazibBeruvchilar, guruhla,
+  filiallar, kategoriyalar, kategoriyaOchir, kategoriyaOzgartir, kategoriyaYarat, keyingiArtikul, libosOzgartir, libosPasport, libosRad, libosTasdiq, libosYarat, liboslar, liboslarOmmaviy, libosToplamlari, rasmYukla, som, xatoMatni, yetkazibBeruvchilar, guruhla,
 } from '../api'
 import { bugunIso, kunlarSoni, oyKunliToliq } from '../components/kalendar/sana'
 import { belgili, t, tn } from '../lugat'
@@ -88,7 +92,7 @@ export default function Katalog({ rahbar, bolim, onZakaz, yangiOch, onYangiYopil
   return (
     <div className="stack">
       {bolim === 'liboslar' ? <Liboslar rahbar={rahbar} boshHolat={boshHolat} onZakaz={onZakaz} yangiOch={yangiOch} onYangiYopildi={onYangiYopildi} /> : bolim === 'sanoq' ? <LibosSanogi />
-        : bolim === 'yetkazib' && rahbar ? <YetkazibBeruvchilar /> : <AksessuarBolimi rahbar={rahbar} />}
+        : bolim === 'yetkazib' && rahbar ? <YetkazibBeruvchilar /> : bolim === 'xaridlar' && rahbar ? <Xaridlar /> : <AksessuarBolimi rahbar={rahbar} />}
     </div>
   )
 }
@@ -155,23 +159,31 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
   const [qoshishRejimi, setQoshishRejimi] = useState('bitta') // «Libos qo'shish» oynasida: 'bitta' | 'kop' (oraliq)
   const [kutayotganHammasi, setKutayotganHammasi] = useState(false) // «Tasdiq kutmoqda» to'liq ochilganmi
   const [kutayotganOchiq, setKutayotganOchiq] = useState(false) // sotuvchida «Rahbar tasdig'ini kutmoqda» ro'yxati ochiqmi
+  // Belgilash rejimi (rahbar): kartalarni belgilab, ularga bitta amal — narx, garov, kategoriya, holat, filial, yetkazib beruvchi
+  const [belgiRejim, setBelgiRejim] = useState(false)
+  const [belgi, setBelgi] = useState(() => new Set())
+  const [amalOyna, setAmalOyna] = useState(false)
+  const belgiAlmashtir = (id) => setBelgi((b) => { const n = new Set(b); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const belgidanChiq = () => { setBelgiRejim(false); setBelgi(new Set()) }
   useEffect(() => { if (yangiOch && oyna !== 'yangi') onYangiYopildi?.(false) }, [yangiOch, oyna, onYangiYopildi])
   useEffect(() => { filiallar().then((r) => setFil(r.filiallar)).catch(() => {}) }, [])
   const [ybs, setYbs] = useState([])  // yetkazib beruvchilar (faqat rahbar)
   useEffect(() => { if (rahbar) yetkazibBeruvchilar().then(setYbs).catch(() => {}) }, [rahbar])
   const [xabar, setXabar] = useState({ turi: '', matn: '' })
 
+  const [toplamlar, setToplamlar] = useState([])  // tasdiq kutayotgan to'plamlar (ko'plab qo'shilganlar) — rahbarda guruhlanadi
   const yukla = useCallback(async () => {
-    const [l, k] = await Promise.all([liboslar({ q: q || undefined, filial: filial || undefined }), kategoriyalar()])
-    setRoyxat(l); setKats(k)
-  }, [q, filial])
+    const [l, k, tp] = await Promise.all([liboslar({ q: q || undefined, filial: filial || undefined }), kategoriyalar(),
+      rahbar ? libosToplamlari().catch(() => []) : []])
+    setRoyxat(l); setKats(k); setToplamlar(tp)
+  }, [q, filial, rahbar])
   useEffect(() => { yukla().catch((e) => setXabar({ turi: 'xato', matn: xatoMatni(e) })) }, [yukla])
 
   const bajar = async (fn, ok) => {
     setXabar({ turi: '', matn: '' })
     try {
       await fn()
-      setXabar({ turi: 'ok', matn: ok })
+      setXabar({ turi: 'ok', matn: typeof ok === 'function' ? ok() : ok })
       await yukla()
       return true
     } catch (e) {
@@ -182,10 +194,15 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
 
   useEkrangaSigdir(filtrRef, [royxat.length, xabar.matn])
   const kutayotgan = royxat.filter((l) => l.holat === 'tasdiq_kutilmoqda').sort(artikulTartib)
-  const korinadiganKutayotgan = kutayotganHammasi ? kutayotgan : kutayotgan.slice(0, KUTAYOTGAN_KORSAT)
-  const kutayotganTugma = kutayotgan.length > KUTAYOTGAN_KORSAT && (
+  // rahbarda ko'plab qo'shilganlar to'plam bo'yicha guruhlanadi (birdan tasdiqlanadi); qolgani — bittalab formalar
+  const toplamGuruhlari = rahbar ? toplamlar.map((tp) => ({ tp, l: kutayotgan.filter((x) => x.toplam === tp.id) })).filter((g) => g.l.length) : []
+  const guruhdagi = new Set(toplamGuruhlari.flatMap((g) => g.l.map((x) => x.id)))
+  const bittalab = kutayotgan.filter((l) => !guruhdagi.has(l.id))
+  const sahifali = rahbar ? bittalab : kutayotgan
+  const korinadiganKutayotgan = kutayotganHammasi ? sahifali : sahifali.slice(0, KUTAYOTGAN_KORSAT)
+  const kutayotganTugma = sahifali.length > KUTAYOTGAN_KORSAT && (
     <button type="button" className="havola" aria-expanded={kutayotganHammasi} onClick={() => setKutayotganHammasi(!kutayotganHammasi)}>
-      {kutayotganHammasi ? t("Kamroq ko'rsatish") : tn(kutayotgan.length - KUTAYOTGAN_KORSAT, "Yana {n} ta libos — ko'rsatish")}
+      {kutayotganHammasi ? t("Kamroq ko'rsatish") : tn(sahifali.length - KUTAYOTGAN_KORSAT, "Yana {n} ta libos — ko'rsatish")}
     </button>
   )
   const libosKats = kats.filter((k) => k.turi === 'libos')
@@ -244,6 +261,9 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
               {t("Har bir libos uchun 3–5 ta rasm yuklang (old, yon, orqa, tafsilot). Tik (2:3) rasm eng yaxshi ko'rinadi.")}{' '}
               {t("Kamera yoki telefon rasmini to'g'ridan-to'g'ri yuklang — tizim uni o'zi 2:3 ga keltiradi va kichraytiradi.")}
             </p>
+            {toplamGuruhlari.map(({ tp, l: ls }) => (
+              <ToplamTasdiq key={tp.id} toplam={tp} liboslar={ls} ybs={ybs} onRasm={yukla} onBajar={bajar} />
+            ))}
             {korinadiganKutayotgan.map((l) => (
               <TasdiqForma key={l.id} libos={l} rahbar={rahbar} onRasm={yukla}
                 onYuborish={(b) => bajar(() => libosTasdiq(l.id, b), t('{a} katalogga chiqdi.', { a: l.artikul }))}
@@ -286,12 +306,13 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
             ))}
           </div>
           {qoshishRejimi === 'kop' ? (
-            <OmmaviyForma kats={libosKats} rahbar={rahbar} onBekor={() => setOyna(null)} serverXato={xabar.turi === 'xato' ? xabar.matn : ''}
+            <OmmaviyForma kats={libosKats} rahbar={rahbar} ybs={ybs} onBekor={() => setOyna(null)} serverXato={xabar.turi === 'xato' ? xabar.matn : ''}
               onYuborish={async (b) => {
                 let n = null
                 const ok = await bajar(async () => { n = await liboslarOmmaviy(b) }, '')
                 if (ok && n) {
                   const qayer = n.holat === 'bosh' ? t('katalogga tushdi')
+                    : n.holat === 'aralash' ? t("{a} tasi katalogga tushdi, {b} tasi «Tasdiq kutmoqda» ro'yxatida (narx yoki tannarx yo'q)", { a: n.katalogda, b: n.kutmoqda })
                     : rahbar ? t("«Tasdiq kutmoqda» ro'yxatiga tushdi — narx va tannarxni kiritib tasdiqlang") : t("rahbar tasdig'iga yuborildi")
                   setXabar({ turi: 'ok', matn: tn(n.qoshildi, "{n} ta libos ({a} — {b}) «{kat}» kategoriyasiga qo'shildi va {qayer}.", { a: n.birinchi, b: n.oxirgi, kat: n.kategoriya, qayer })
                     + (n.otkazildi.length ? ` ${tn(n.otkazildi.length, "{n} tasi salonda allaqachon bor edi, o'tkazib yuborildi: {r}.", { r: `${n.otkazildi.slice(0, 10).join(', ')}${n.otkazildi.length > 10 ? ' …' : ''}` })}` : '') })
@@ -401,6 +422,12 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
           </select>
           {/* (301) matnli tugma planshetda alohida qatorga tushib, ro'yxatni pastga surardi — endi ikonka */}
           {rahbar && <button type="button" className="ikkinchi kichik tor-filtr libos-kat-tugma" aria-label={t('Kategoriyalar')} title={t('Kategoriyalar')} onClick={() => setOyna('kategoriya')}><NavIkona nom="sozlamalar" className="tugma-ikon" /></button>}
+          {rahbar && (
+            <button type="button" className={`ikkinchi kichik libos-belgi-tugma${belgiRejim ? ' faol' : ''}`} aria-pressed={belgiRejim}
+              onClick={() => (belgiRejim ? belgidanChiq() : (setBelgiRejim(true), setTanlangan(null)))}>
+              <Belgi nom="bajarildi" className="tugma-ikon" />{belgiRejim ? t('Belgilashni tugatish') : t('Belgilash')}
+            </button>
+          )}
           {/* «Libos qo'shish» — kanvasdagidek bo'lim boshida, tablar qatorining o'ngida (BoshAmal) */}
           <BoshAmal><button type="button" className="bosh-tugma" onClick={() => { setQoshishRejimi('bitta'); setXabar({ turi: '', matn: '' }); setOyna('yangi') }}><NavIkona nom="qosh" className="tugma-ikon" />{t("Libos qo'shish")}</button></BoshAmal>
         </div>
@@ -417,11 +444,26 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
         {korinadi.length === 0 && <p className="malumot jadval-bosh">{q || kat || holat || olcham ? t("Bu filtr bo'yicha libos yo'q.") : t("Hali libos yo'q — birinchi libosni qo'shing.")}</p>}
       {/* Butik javoni: tanlangan libos tafsiloti o'z qatoridan keyin butun kenglikda.
           Foydalanuvchi so'rovi: sahifa joyida turadi — keng ekranda kartalar ro'yxat kabi o'z oynasi ichida yuqoriga suriladi (CSS) */}
+      {belgiRejim && (
+        <div className="libos-belgi-panel" role="toolbar" aria-label={t('Belgilangan liboslar')}>
+          <b>{tn(belgi.size, '{n} ta belgilandi')}</b>
+          <button type="button" className="havola" onClick={() => setBelgi(new Set(korinadi.map((l) => l.id)))}>{tn(korinadi.length, "Ko'rinayotganlarning hammasi ({n})")}</button>
+          {belgi.size > 0 && <button type="button" className="havola" onClick={() => setBelgi(new Set())}>{t('Belgini olib tashlash')}</button>}
+          <button type="button" className="pos-tugma kichik" disabled={!belgi.size} onClick={() => setAmalOyna(true)}>{t('Amal tanlash')}</button>
+        </div>
+      )}
+      {amalOyna && (
+        <LibosKopAmal liboslar={katalogda.filter((l) => belgi.has(l.id))} kats={libosKats} fil={fil} ybs={ybs} holatNomi={HOLAT}
+          onYop={() => setAmalOyna(false)}
+          onBajar={async (fn, ok) => { const r = await bajar(fn, ok); if (r) belgidanChiq(); return r }} />
+      )}
       <div className={`libos-tor panel-ichi${tanlangan !== null ? ' ochiq' : ''}`} ref={torRef}>
         {korinadi.map((l) => (
           <Fragment key={l.id}>
-            <button type="button" className={`libos-karta ${tanlangan === l.id ? 'tanlandi' : ''}`} aria-expanded={tanlangan === l.id}
-              onClick={() => { setTanlangan(tanlangan === l.id ? null : l.id); setXabar({ turi: '', matn: '' }) }}>
+            <button type="button" className={`libos-karta ${tanlangan === l.id ? 'tanlandi' : ''}${belgiRejim && belgi.has(l.id) ? ' belgilangan' : ''}`}
+              aria-expanded={belgiRejim ? undefined : tanlangan === l.id} aria-pressed={belgiRejim ? belgi.has(l.id) : undefined}
+              onClick={() => { if (belgiRejim) { belgiAlmashtir(l.id); return } setTanlangan(tanlangan === l.id ? null : l.id); setXabar({ turi: '', matn: '' }) }}>
+              {belgiRejim && <span className="libos-belgi" aria-hidden="true">{belgi.has(l.id) && <svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>}</span>}
               <span className="libos-foto">
                 {l.rasm ? <img src={l.rasm} alt="" loading="lazy" /> : <StandartRasm />}
               </span>
@@ -470,18 +512,20 @@ function Tafsilot({ l, rahbar, onSaqla, onRasm, onYashirildi, onZakaz, fil = [],
   const [f, setF] = useState({ ijara_narxi: l.ijara_narxi, zalog: l.zalog, tannarx: l.tannarx ?? '' })
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   // Joyi va holati — bitta «Saqlash» bilan (avval har select darhol saqlanardi, B-06)
-  const [j, setJ] = useState({ filial: l.filial || '', yetkazib_beruvchi: l.yetkazib_beruvchi || '', holat: l.holat })
+  const [j, setJ] = useState({ filial: l.filial || '', yetkazib_beruvchi: l.yetkazib_beruvchi || '', holat: l.holat, sotilgan: l.sotilgan_narx != null ? String(l.sotilgan_narx) : '' })
   // Saqlangach (yoki ta'mirdan keyin) server qiymati o'zgarsa — forma unga moslanadi. Tafsilotni qayta yaratmaymiz:
   // aks holda ichidagi ta'mir/rasm bloklarining xabari («Libos ta'mirga berildi.») o'chib ketardi
-  const jAsl = `${l.filial}|${l.yetkazib_beruvchi}|${l.holat}`
+  const jAsl = `${l.filial}|${l.yetkazib_beruvchi}|${l.holat}|${l.sotilgan_narx}`
   const [jOldin, setJOldin] = useState(jAsl)
-  if (jOldin !== jAsl) { setJOldin(jAsl); setJ({ filial: l.filial || '', yetkazib_beruvchi: l.yetkazib_beruvchi || '', holat: l.holat }) }
+  if (jOldin !== jAsl) { setJOldin(jAsl); setJ({ filial: l.filial || '', yetkazib_beruvchi: l.yetkazib_beruvchi || '', holat: l.holat, sotilgan: l.sotilgan_narx != null ? String(l.sotilgan_narx) : '' }) }
   const [holatSurov, setHolatSurov] = useState(false)
-  const jOzgardi = String(j.filial) !== String(l.filial || '') || String(j.yetkazib_beruvchi) !== String(l.yetkazib_beruvchi || '') || j.holat !== l.holat
+  const sotNarxOzgardi = j.holat === 'sotildi' && j.sotilgan !== '' && j.sotilgan !== String(l.sotilgan_narx ?? '')
+  const jOzgardi = String(j.filial) !== String(l.filial || '') || String(j.yetkazib_beruvchi) !== String(l.yetkazib_beruvchi || '') || j.holat !== l.holat || sotNarxOzgardi
   const jTana = () => ({
     ...(String(j.filial) !== String(l.filial || '') ? { filial: j.filial ? Number(j.filial) : null } : {}),
     ...(String(j.yetkazib_beruvchi) !== String(l.yetkazib_beruvchi || '') ? { yetkazib_beruvchi: j.yetkazib_beruvchi ? Number(j.yetkazib_beruvchi) : null } : {}),
     ...(j.holat !== l.holat ? { holat: j.holat } : {}),
+    ...(sotNarxOzgardi ? { sotilgan_narx: Number(j.sotilgan) } : {}),
   })
   const jSaqla = async () => {
     setHolatSurov(false)
@@ -539,11 +583,16 @@ function Tafsilot({ l, rahbar, onSaqla, onRasm, onYashirildi, onZakaz, fil = [],
                   )}
                 </select>
               </label>
+              {j.holat === 'sotildi' && (
+                <label>{t('Qanchaga sotildi')}<SummaInput value={j.sotilgan} onChange={(e) => setJ({ ...j, sotilgan: e.target.value })} />
+                  <small className="soz-mute">{t("Xarid o'zini oqladimi hisobotiga qo'shiladi")}</small>
+                </label>
+              )}
             </div>
             <div className="qator">
               <button className="ikkinchi" disabled={!jOzgardi}
                 onClick={() => (j.holat !== l.holat && NOFAOL.includes(j.holat) ? setHolatSurov(true) : jSaqla())}>{t('Saqlash')}</button>
-              {jOzgardi && <button type="button" className="havola" onClick={() => setJ({ filial: l.filial || '', yetkazib_beruvchi: l.yetkazib_beruvchi || '', holat: l.holat })}>{t('Bekor qilish')}</button>}
+              {jOzgardi && <button type="button" className="havola" onClick={() => setJ({ filial: l.filial || '', yetkazib_beruvchi: l.yetkazib_beruvchi || '', holat: l.holat, sotilgan: l.sotilgan_narx != null ? String(l.sotilgan_narx) : '' })}>{t('Bekor qilish')}</button>}
             </div>
           </fieldset>
           {holatSurov && (
@@ -795,8 +844,11 @@ function LibosForma({ kats, rahbar, ybs = [], onYuborish, onBekor, olchamlar = [
 // Raqam yozilganidek olinadi: «001» dan boshlansa — LB001, LB002 … (oldidagi nollar bilan). Narx hammasiga bir xil;
 // rahbar ijara narxi va tannarxni kiritmasa, liboslar «Tasdiq kutmoqda» ga tushadi (tannarxsiz libos katalogga chiqmaydi).
 const OMMAVIY_MAKS = 500
-function OmmaviyForma({ kats, rahbar, onYuborish, onBekor, serverXato = '' }) {
-  const [f, setF] = useState({ prefiks: '', dan: '', gacha: '', kategoriya: '', nomi: '' })
+function OmmaviyForma({ kats, rahbar, ybs = [], onYuborish, onBekor, serverXato = '' }) {
+  const [f, setF] = useState({ prefiks: '', dan: '', gacha: '', kategoriya: '', nomi: '', tnTur: 'bitta' })
+  const [qatorlar, setQatorlar] = useState({})  // {artikul: {olcham, rang, ijara_narxi, tannarx}} — bo'sh maydon = umumiy qiymat
+  const [jadval, setJadval] = useState(false)
+  const [tolov, setTolov] = useState(TOLOV_BOSH)
   const [band, setBand] = useState(false)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const raqam = (k) => (e) => setF({ ...f, [k]: e.target.value.replace(/\D/g, '').slice(0, 9) })
@@ -808,13 +860,21 @@ function OmmaviyForma({ kats, rahbar, onYuborish, onBekor, serverXato = '' }) {
   const soni = dan != null && gacha != null && gacha >= dan ? gacha - dan + 1 : 0
   const katId = String(f.kategoriya || kats[0]?.id || '')
   const katNomi = kats.find((k) => String(k.id) === katId)?.nomi
-  const tannarxBor = f.tannarx !== undefined && f.tannarx !== ''
+  const jamiTur = f.tnTur === 'jami'
+  const tannarxBor = jamiTur ? f.jami_tannarx !== undefined && f.jami_tannarx !== '' : f.tannarx !== undefined && f.tannarx !== ''
   const darhol = rahbar && Number(f.ijara_narxi) > 0 && tannarxBor
+  const narxXil = artikullar.some((a) => qatorlar[a]?.ijara_narxi && Number(qatorlar[a].ijara_narxi) !== Number(f.ijara_narxi || 0))
+  const birga = jamiTur && tannarxBor && soni && !narxXil ? jamiBolinadi(Number(f.jami_tannarx), soni)[0] : null
+  const artikullar = soni && soni <= OMMAVIY_MAKS && art(gacha).length <= 50 ? Array.from({ length: soni }, (_, i) => art(dan + i)) : []
+  const qatorOzgar = (a, k) => (e) => setQatorlar((q) => ({ ...q, [a]: { ...q[a], [k]: e.target.value } }))
   const xato = dan != null && gacha != null && gacha < dan ? "«Gacha» raqami «Dan» raqamidan kichik bo'lmasin."
     : soni > OMMAVIY_MAKS ? t("Bir safarda ko'pi bilan {m} ta libos qo'shiladi (hozir {n} ta).", { m: OMMAVIY_MAKS, n: soni })
       : soni && art(gacha).length > 50 ? t('Artikul juda uzun: 50 belgidan oshmasin.') : ''
   const yetishmaydi = [dan == null && t('Dan'), gacha == null && t('Gacha'), !katId && t('Kategoriya')].filter(Boolean)
-  const tayyor = !yetishmaydi.length && !xato && soni > 0 && !band
+  const xarid = !rahbar || !f.yetkazib_beruvchi ? 0 : jamiTur ? Number(f.jami_tannarx || 0)
+    : artikullar.reduce((s, a) => s + Number(qatorlar[a]?.tannarx || f.tannarx || 0), 0)
+  const tolovXato = xarid > 0 && tolov.tur === 'qisman' && Number(tolov.summa || 0) > xarid
+  const tayyor = !yetishmaydi.length && !xato && soni > 0 && !band && !tolovXato
   const misol = !soni || xato ? '' : soni <= 3 ? Array.from({ length: soni }, (_, i) => art(dan + i)).join(', ')
     : `${art(dan)}, ${art(dan + 1)} … ${art(gacha)}`
   const yubor = async () => {
@@ -822,7 +882,12 @@ function OmmaviyForma({ kats, rahbar, onYuborish, onBekor, serverXato = '' }) {
     try {
       await onYuborish({
         prefiks, dan, gacha, xona, kategoriya: Number(katId), nomi: f.nomi.trim(),
-        ijara_narxi: Number(f.ijara_narxi || 0), zalog: Number(f.zalog || 0), ...(rahbar && tannarxBor ? { tannarx: Number(f.tannarx) } : {}),
+        ijara_narxi: Number(f.ijara_narxi || 0), zalog: Number(f.zalog || 0),
+        ...(rahbar && tannarxBor ? (jamiTur ? { jami_tannarx: Number(f.jami_tannarx) } : { tannarx: Number(f.tannarx) }) : {}),
+        ...(rahbar ? { toplam_nomi: (f.toplam_nomi || '').trim(), izoh: (f.izoh || '').trim() } : {}),
+        ...(rahbar && f.yetkazib_beruvchi ? { yetkazib_beruvchi: Number(f.yetkazib_beruvchi), ...(xarid > 0 ? { tolandi: tolovQiymati(tolov, xarid) } : {}) } : {}),
+        qatorlar: Object.fromEntries(artikullar.filter((a) => qatorlar[a]).map((a) => [a, Object.fromEntries(Object.entries(qatorlar[a])
+          .filter(([k, v]) => v !== '' && v != null && !(k === 'tannarx' && (!rahbar || jamiTur))))]).filter(([, q]) => Object.keys(q).length)),
       })
     } finally {
       setBand(false)
@@ -871,12 +936,31 @@ function OmmaviyForma({ kats, rahbar, onYuborish, onBekor, serverXato = '' }) {
         <div className="libos-narxlar">
           <label>{t('Ijara narxi')}<SummaInput value={f.ijara_narxi || ''} onChange={set('ijara_narxi')} /></label>
           <label>{t('Tavsiya etilgan garov')}<SummaInput value={f.zalog || ''} onChange={set('zalog')} /><Info nom={t('Garov')}>{ZALOG_INFO}</Info></label>
-          {rahbar && (
-            <label className="lf-tannarx">{t('Tannarx')}<SummaInput value={f.tannarx ?? ''} onChange={set('tannarx')} /><Info nom={t('Tannarx')}>{TANNARX_INFO}</Info>
+          {rahbar && (jamiTur ? (
+            <label className="lf-tannarx">{t("Jami tannarx (to'plamga)")}<SummaInput value={f.jami_tannarx ?? ''} onChange={set('jami_tannarx')} /><Info nom={t('Tannarx')}>{t("Butun to'plamni sotib olishga ketgan pul. Liboslarga ijara narxiga qarab bo'linadi (qimmatrog'iga ko'proq; narxi bir xil bo'lsa — teng) — yig'indisi aynan shu summa bo'ladi.")}</Info>
+              <small className="soz-mute">{birga != null ? t('har biriga ≈ {s}', { s: som(birga) }) : narxXil && tannarxBor ? t("ijara narxiga qarab bo'linadi") : t("faqat rahbar ko'radi")}</small>
+            </label>
+          ) : (
+            <label className="lf-tannarx">{t('Tannarx (bittasiniki)')}<SummaInput value={f.tannarx ?? ''} onChange={set('tannarx')} /><Info nom={t('Tannarx')}>{TANNARX_INFO}</Info>
               <small className="soz-mute">{t("faqat rahbar ko'radi")}</small>
             </label>
-          )}
+          ))}
         </div>
+        {rahbar && (
+          <div className="hisobot-chiplar" role="radiogroup" aria-label={t('Tannarx qanday kiritiladi')}>
+            {[['bitta', t('Tannarx — har libosniki')], ['jami', t("Tannarx — to'plamga jami")]].map(([k, nom]) => (
+              <button key={k} type="button" role="radio" aria-checked={f.tnTur === k} className={f.tnTur === k ? 'faol' : ''} onClick={() => setF({ ...f, tnTur: k })}>{nom}</button>
+            ))}
+          </div>
+        )}
+        {rahbar && (
+          <div className="libos-narxlar">
+            <label>{t('Xarid nomi')}<input maxLength={120} value={f.toplam_nomi || ''} placeholder={t('masalan: Nodira salonining liboslari')} onChange={set('toplam_nomi')} />
+              <Info nom={t('Xarid nomi')}>{t("Yozsangiz, bu liboslar «Xaridlar» yorlig'ida shu nom bilan chiqadi: qancha to'langani va qanchasi qaytgani ko'rinadi. Xarid yopiq — keyin keltirilganlar yangi xarid bo'ladi.")}</Info>
+            </label>
+            <label>{t('Izoh')}<input maxLength={500} value={f.izoh || ''} onChange={set('izoh')} /></label>
+          </div>
+        )}
         <KichikNarx f={f} />
         <p className="malumot">
           {darhol ? t("Liboslar darhol katalogga chiqadi. Keyin har birining narxini alohida o'zgartirish mumkin.")
@@ -884,6 +968,48 @@ function OmmaviyForma({ kats, rahbar, onYuborish, onBekor, serverXato = '' }) {
               : t('Liboslar rahbar narx va tannarxni tasdiqlagach katalogga chiqadi.')}
         </p>
       </fieldset>
+      {rahbar && ybs.length > 0 && (
+        <fieldset className="lf-bolim">
+          <legend>{t('Qayerdan olingan')}</legend>
+          <label>{t('Yetkazib beruvchi')}
+            <select value={f.yetkazib_beruvchi || ''} onChange={set('yetkazib_beruvchi')}>
+              <option value="">{t("Ko'rsatilmagan")}</option>
+              {ybs.map((y) => <option key={y.id} value={y.id}>{y.nomi}</option>)}
+            </select>
+          </label>
+          {f.yetkazib_beruvchi && <XaridTolovi xarid={xarid} value={tolov} onChange={setTolov} />}
+        </fieldset>
+      )}
+      {artikullar.length > 0 && (
+        <fieldset className="lf-bolim">
+          <legend>{t('Har bir libos')}</legend>
+          <p className="malumot">{t("Liboslar har xil bo'lsa — o'lcham, rang va narxni shu yerda alohida yozing. Bo'sh qolgan maydonga umumiy qiymat qo'yiladi.")}</p>
+          <button type="button" className="havola" aria-expanded={jadval} onClick={() => setJadval(!jadval)}>
+            {jadval ? t('Jadvalni yopish') : tn(artikullar.length, "Jadvalni ochish ({n} ta qator)")}
+          </button>
+          {jadval && (
+            <div className="tt-jadval-ora">
+              <table className="jadval tt-jadval">
+                <thead><tr>
+                  <th>{t('Artikul')}</th><th>{t("O'lcham")}</th><th>{t('Rang')}</th><th>{t('Ijara narxi')}</th>
+                  {rahbar && !jamiTur && <th>{t('Tannarx')}</th>}
+                </tr></thead>
+                <tbody>
+                  {artikullar.map((a) => (
+                    <tr key={a}>
+                      <td><b>{a}</b></td>
+                      <td><input aria-label={t("{a} o'lchami", { a })} maxLength={20} value={qatorlar[a]?.olcham ?? ''} onChange={qatorOzgar(a, 'olcham')} /></td>
+                      <td><input aria-label={t('{a} rangi', { a })} maxLength={50} value={qatorlar[a]?.rang ?? ''} onChange={qatorOzgar(a, 'rang')} /></td>
+                      <td><SummaInput aria-label={t('{a} ijara narxi', { a })} placeholder={f.ijara_narxi ? guruhla(f.ijara_narxi) : ''} value={qatorlar[a]?.ijara_narxi ?? ''} onChange={qatorOzgar(a, 'ijara_narxi')} /></td>
+                      {rahbar && !jamiTur && <td><SummaInput aria-label={t('{a} tannarxi', { a })} placeholder={f.tannarx ? guruhla(f.tannarx) : ''} value={qatorlar[a]?.tannarx ?? ''} onChange={qatorOzgar(a, 'tannarx')} /></td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </fieldset>
+      )}
       <div className="lf-past">
         {xato ? <p className="xato r2-sabab">{xato}</p>
           : serverXato ? <p className="xato r2-sabab" role="alert">{serverXato}</p>

@@ -114,3 +114,258 @@ class OmmaviyQoshishTests(KatalogBase):
         self.assertEqual(set(Libos.objects.values_list('filial_id', flat=True)), {f.id})
         with self.assertRaises(KatalogXatosi):
             liboslarni_ommaviy_qoshish(salon=self.salon, xodim=self.rahbar, kategoriya=self.kat, prefiks='LB', dan=1, gacha=2)
+
+
+class ToplamTests(KatalogBase):
+    """(313) Egasi, 2026-12-11: to'plam (yetkazib beruvchi, har qator qiymati, jami tannarx), birdan tasdiqlash va rad etish."""
+
+    def yubor(self, xodim, **kw):
+        body = {'prefiks': 'LB', 'dan': 100, 'gacha': 104, 'kategoriya': self.kat.id, **kw}
+        return self.api(xodim).post(URL, body, format='json')
+
+    def test_jami_tannarx_teng_bolinadi_va_yetkazib_beruvchi_qarzi(self):
+        from .models import LibosToplami, YetkazibBeruvchi
+        from .yetkazib import holati
+        yb = YetkazibBeruvchi.objects.create(salon=self.salon, nomi='Ali aka')
+        r = self.yubor(self.rahbar, ijara_narxi=1_000_000, jami_tannarx=10_000_002, yetkazib_beruvchi=yb.id)
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(r.json()['holat'], 'bosh')
+        tannarxlar = list(Libos.objects.order_by('artikul').values_list('tannarx', flat=True))
+        self.assertEqual(tannarxlar, [2_000_001, 2_000_001, 2_000_000, 2_000_000, 2_000_000])
+        self.assertEqual(holati(self.salon)[yb.id]['qarz'], 10_000_002)           # aynan kiritilgan summa
+        t = LibosToplami.objects.get()
+        self.assertEqual((t.soni, t.birinchi, t.oxirgi, t.yetkazib_beruvchi_id), (5, 'LB100', 'LB104', yb.id))
+        self.assertEqual(set(Libos.objects.values_list('toplam_id', flat=True)), {t.id})
+        # ikkalasi birga — xato
+        r = self.yubor(self.rahbar, dan=200, gacha=201, tannarx=1, jami_tannarx=2)
+        self.assertEqual(r.status_code, 409)
+
+    def test_har_qator_qiymati_aralash_holat(self):
+        r = self.yubor(self.rahbar, ijara_narxi=1_000_000, qatorlar={
+            'LB100': {'olcham': '42', 'rang': 'oq', 'tannarx': 3_000_000},
+            'LB101': {'ijara_narxi': 2_000_000, 'tannarx': 5_000_000}, 'LB999': {'olcham': 'x'}})
+        d = r.json()
+        self.assertEqual((d['holat'], d['katalogda'], d['kutmoqda']), ('aralash', 2, 3), d)
+        a = Libos.objects.get(artikul='LB100')
+        self.assertEqual((a.olcham, a.rang, a.ijara_narxi, a.tannarx, a.holat), ('42', 'oq', 1_000_000, 3_000_000, 'bosh'))
+        b = Libos.objects.get(artikul='LB101')
+        self.assertEqual((b.ijara_narxi, b.holat), (2_000_000, 'bosh'))
+        self.assertEqual(Libos.objects.get(artikul='LB102').holat, 'tasdiq_kutilmoqda')
+
+    def test_sotuvchi_tannarx_va_yetkazib_beruvchi_yubora_olmaydi(self):
+        from .models import YetkazibBeruvchi
+        yb = YetkazibBeruvchi.objects.create(salon=self.salon, nomi='Ali aka')
+        r = self.yubor(self.malika, ijara_narxi=1, jami_tannarx=500, yetkazib_beruvchi=yb.id,
+                       qatorlar={'LB100': {'tannarx': 7, 'olcham': 'S'}})
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertFalse(Libos.objects.exclude(tannarx=None).exists())
+        self.assertFalse(Libos.objects.exclude(yetkazib_beruvchi=None).exists())
+        self.assertEqual(Libos.objects.get(artikul='LB100').olcham, 'S')
+
+    def test_birdan_tasdiqlash_jami_bilan_va_toplamlar_royxati(self):
+        from .models import YetkazibBeruvchi
+        from .yetkazib import holati
+        self.yubor(self.malika, ijara_narxi=1_000_000)
+        r = self.api(self.rahbar).get('/api/libos-toplamlari/')
+        self.assertEqual([(x['kutmoqda'], x['birinchi'], x['qoshgan']) for x in r.json()], [(5, 'LB100', self.malika.ism)])
+        ids = list(Libos.objects.order_by('artikul').values_list('id', flat=True))
+        yb = YetkazibBeruvchi.objects.create(salon=self.salon, nomi='Ali aka')
+        qatorlar = [{'id': i, 'ijara_narxi': 1_500_000} for i in ids[:3]]
+        r = self.api(self.malika).post('/api/liboslar/tasdiq-kop/', {'qatorlar': qatorlar, 'jami_tannarx': 9}, format='json')
+        self.assertEqual(r.status_code, 403)                                    # sotuvchi tasdiqlamaydi
+        r = self.api(self.rahbar).post('/api/liboslar/tasdiq-kop/', {'qatorlar': qatorlar}, format='json')
+        self.assertEqual(r.status_code, 409)
+        self.assertIn('Tannarx kiritilmagan', r.json()['detail'])
+        r = self.api(self.rahbar).post('/api/liboslar/tasdiq-kop/',
+                                       {'qatorlar': qatorlar, 'jami_tannarx': 9_000_000, 'yetkazib_beruvchi': yb.id}, format='json')
+        self.assertEqual(r.json(), {'tasdiqlandi': 3})
+        self.assertEqual(set(Libos.objects.filter(id__in=ids[:3]).values_list('holat', 'tannarx', 'ijara_narxi')),
+                         {('bosh', 3_000_000, 1_500_000)})
+        self.assertEqual(holati(self.salon)[yb.id]['qarz'], 9_000_000)
+        # qayta yuborilsa — endi tasdiq kutmayapti, hech narsa o'zgarmaydi
+        r = self.api(self.rahbar).post('/api/liboslar/tasdiq-kop/', {'qatorlar': qatorlar, 'jami_tannarx': 1}, format='json')
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(self.api(self.rahbar).get('/api/libos-toplamlari/').json()[0]['kutmoqda'], 2)
+
+    def test_birdan_tasdiqlash_har_qator_tannarxi_va_narxsiz_xato(self):
+        self.yubor(self.malika)
+        ids = list(Libos.objects.order_by('artikul').values_list('id', flat=True))
+        r = self.api(self.rahbar).post('/api/liboslar/tasdiq-kop/', {'qatorlar': [
+            {'id': ids[0], 'ijara_narxi': 0, 'tannarx': 1}]}, format='json')
+        self.assertEqual(r.status_code, 409)
+        self.assertIn('Ijara narxi kiritilmagan', r.json()['detail'])
+        r = self.api(self.rahbar).post('/api/liboslar/tasdiq-kop/', {'qatorlar': [
+            {'id': ids[0], 'ijara_narxi': 10, 'tannarx': 100}, {'id': ids[1], 'ijara_narxi': 20, 'tannarx': 200}]}, format='json')
+        self.assertEqual(r.json()['tasdiqlandi'], 2)
+        self.assertEqual(Libos.objects.get(id=ids[1]).tannarx, 200)
+        self.assertEqual(Jurnal.objects.filter(salon=self.salon, harakat='libos_tasdiqlandi').count(), 1)  # bitta yozuv
+
+    def test_birdan_rad_etish_qarzdan_chiqaradi(self):
+        from .models import YetkazibBeruvchi
+        from .yetkazib import holati
+        yb = YetkazibBeruvchi.objects.create(salon=self.salon, nomi='Ali aka')
+        # rahbar tannarx bilan, lekin ijara narxisiz qo'shdi — tasdiq kutadi, qarzga kirgan
+        self.yubor(self.rahbar, jami_tannarx=5_000_000, yetkazib_beruvchi=yb.id)
+        self.assertEqual(holati(self.salon)[yb.id]['qarz'], 5_000_000)
+        ids = list(Libos.objects.values_list('id', flat=True))
+        r = self.api(self.rahbar).post('/api/liboslar/rad-kop/', {'idlar': ids, 'sabab': 'oraliq xato'}, format='json')
+        self.assertEqual(r.json(), {'rad_etildi': 5})
+        self.assertEqual(set(Libos.objects.values_list('holat', flat=True)), {'arxiv'})
+        self.assertEqual(holati(self.salon).get(yb.id, {}).get('qarz', 0), 0)
+        self.assertEqual(Jurnal.objects.filter(salon=self.salon, harakat='libos_rad_etildi').count(), 1)
+        self.assertEqual(self.api(self.rahbar).get('/api/libos-toplamlari/').json(), [])
+
+
+class LiboslargaAmalTests(KatalogBase):
+    """(314) Egasi, 2026-12-11: belgilangan liboslarga bitta amal — hammasi yoki hech biri, jurnalga bitta yozuv."""
+    URL = '/api/liboslar/amal/'
+
+    def setUp(self):
+        super().setUp()
+        liboslarni_ommaviy_qoshish(salon=self.salon, xodim=self.rahbar, kategoriya=self.kat, prefiks='A', dan=1, gacha=3,
+                                   ijara_narxi=1_000_000, tannarx=1)
+        self.ids = list(Libos.objects.order_by('artikul').values_list('id', flat=True))
+
+    def amal(self, amal, qiymat, idlar=None, xodim=None, **kw):
+        return self.api(xodim or self.rahbar).post(self.URL, {'idlar': idlar or self.ids, 'amal': amal, 'qiymat': qiymat, **kw},
+                                                   format='json')
+
+    def test_narx_va_foiz(self):
+        Libos.objects.filter(id=self.ids[0]).update(ijara_narxi=1_234_000)
+        self.assertEqual(self.amal('ijara_foiz', 10).json(), {'belgilangan': 3, 'ozgardi': 3, 'tolandi': 0})
+        self.assertEqual(list(Libos.objects.order_by('artikul').values_list('ijara_narxi', flat=True)),
+                         [1_357_000, 1_100_000, 1_100_000])                    # 1 000 so'mga yaxlitlanadi
+        self.assertEqual(self.amal('ijara_narxi', 1_100_000).json()['ozgardi'], 1)
+        self.assertEqual(self.amal('ijara_foiz', 900).status_code, 409)
+        self.assertEqual(Jurnal.objects.filter(salon=self.salon, harakat='liboslar_ijara_foiz').count(), 1)
+
+    def test_kategoriya_filial_yetkazib_beruvchi(self):
+        from .models import YetkazibBeruvchi
+        from .yetkazib import holati
+        yangi = Kategoriya.objects.create(salon=self.salon, nomi='Kechki')
+        self.amal('kategoriya', yangi.id)
+        self.assertEqual(set(Libos.objects.values_list('kategoriya_id', flat=True)), {yangi.id})
+        f = Filial.objects.create(salon=self.salon, nomi='Chilonzor')
+        self.amal('filial', f.id)
+        self.assertEqual(set(Libos.objects.values_list('filial_id', flat=True)), {f.id})
+        self.amal('filial', None)
+        self.assertEqual(set(Libos.objects.values_list('filial_id', flat=True)), {None})
+        yb = YetkazibBeruvchi.objects.create(salon=self.salon, nomi='Ali aka')
+        self.amal('yetkazib_beruvchi', yb.id)
+        self.assertEqual(holati(self.salon)[yb.id]['liboslar_soni'], 3)
+        _, _, begona = salon_yarat('boshqa')
+        self.assertEqual(self.amal('kategoriya', begona.id).status_code, 400)
+
+    def test_holat_hammasi_yoki_hech_biri(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.bookings.models import Bron
+        from apps.bookings.services import bron_oraliq
+        r = self.amal('holat', 'arxiv', idlar=self.ids[:2])
+        self.assertEqual(r.json()['ozgardi'], 2)
+        self.amal('holat', 'bosh', idlar=self.ids[:2])
+        # bittasida kelgusi bron — hech biri arxivga o'tmaydi, xato qaysi libosda ekanini aytadi
+        bugun = timezone.localdate()
+        l3 = Libos.objects.get(id=self.ids[2])
+        Bron.objects.create(salon=self.salon, libos=l3, oraliq=bron_oraliq(l3, bugun + timedelta(days=5), bugun + timedelta(days=7)))
+        r = self.amal('holat', 'arxiv')
+        self.assertEqual(r.status_code, 409)
+        self.assertIn('A3', r.json()['detail'])
+        self.assertEqual(set(Libos.objects.values_list('holat', flat=True)), {'bosh'})
+        self.assertEqual(self.amal('holat', 'tozalashda').status_code, 400)  # qo'lda o'tkazilmaydigan holat
+
+    def test_sotuvchi_va_tasdiq_kutayotgan(self):
+        self.assertEqual(self.amal('ijara_narxi', 5, xodim=self.malika).status_code, 403)
+        liboslarni_ommaviy_qoshish(salon=self.salon, xodim=self.malika, kategoriya=self.kat, prefiks='K', dan=1, gacha=1)
+        k = Libos.objects.get(artikul='K1')
+        r = self.amal('ijara_narxi', 5, idlar=self.ids + [k.id])
+        self.assertEqual(r.status_code, 409)
+        self.assertIn('Tasdiq kutayotgan', r.json()['detail'])
+        self.assertFalse(Libos.objects.filter(ijara_narxi=5).exists())
+
+    def test_yetkazib_beruvchi_tolovi_naqd_qarz_qisman(self):
+        """(315) Egasi: «qarzsiz naqdga olinishi ham mumkin» — to'liq, qarzga yoki qisman."""
+        from .models import YetkazibBeruvchi
+        from .yetkazib import holati
+        yb = YetkazibBeruvchi.objects.create(salon=self.salon, nomi='Vali aka')
+        Libos.objects.filter(id__in=self.ids).update(tannarx=2_000_000)
+        self.assertEqual(self.amal('yetkazib_beruvchi', yb.id, tolandi=6_000_000).json()['tolandi'], 6_000_000)
+        self.assertEqual(holati(self.salon)[yb.id]['qarz'], 0)                    # naqd — qarz yo'q
+        yb3 = YetkazibBeruvchi.objects.create(salon=self.salon, nomi='Sobir')
+        self.amal('yetkazib_beruvchi', yb3.id, tolandi=1_000_000)                 # qisman — qolgani qarz
+        self.assertEqual(holati(self.salon)[yb3.id]['qarz'], 5_000_000)
+        self.amal('yetkazib_beruvchi', yb.id, idlar=self.ids[:1], tolandi=0)       # qarzga
+        self.assertEqual(holati(self.salon)[yb.id]['qarz'], 2_000_000 - 6_000_000)  # yangi to'lov yozilmadi
+        # ommaviy qo'shishda: to'liq to'langan — qarz qo'shilmaydi; ortig'i yozilmaydi
+        yb2 = YetkazibBeruvchi.objects.create(salon=self.salon, nomi='Ali')
+        r = self.api(self.rahbar).post('/api/liboslar/ommaviy/', {'prefiks': 'N', 'dan': 1, 'gacha': 2, 'kategoriya': self.kat.id,
+                                                                  'ijara_narxi': 1, 'jami_tannarx': 3_000_000,
+                                                                  'yetkazib_beruvchi': yb2.id, 'tolandi': 9_000_000}, format='json')
+        self.assertEqual(r.json()['tolandi'], 3_000_000)
+        self.assertEqual(holati(self.salon)[yb2.id]['qarz'], 0)
+
+
+
+class XaridTests(KatalogBase):
+    """(316) Egasi, 2026-12-11: liboslar bitta narxga olinadi — summa ijara narxiga qarab bo'linadi; «xarid o'zini oqladimi»."""
+
+    def setUp(self):
+        super().setUp()
+        liboslarni_ommaviy_qoshish(salon=self.salon, xodim=self.rahbar, kategoriya=self.kat, prefiks='X', dan=1, gacha=3,
+                                   ijara_narxi=1_000_000, tannarx=1)
+        Libos.objects.filter(artikul='X1').update(ijara_narxi=2_000_000)
+        self.ids = list(Libos.objects.order_by('artikul').values_list('id', flat=True))
+
+    def test_narxga_bolish(self):
+        from .services import narxga_bolish
+        self.assertEqual(narxga_bolish(30_000_000, [3_000_000, 1_500_000, 1_500_000]), [15_000_000, 7_500_000, 7_500_000])
+        r = narxga_bolish(1_000_001, [3, 3, 1])
+        self.assertEqual(sum(r), 1_000_001)
+        self.assertEqual(narxga_bolish(10, [0, 5]), [5, 5])                      # narxsiz bor — teng
+
+    def test_belgilanganlardan_xarid_va_hisobot(self):
+        from .models import YetkazibBeruvchi
+        from .yetkazib import holati
+        yb = YetkazibBeruvchi.objects.create(salon=self.salon, nomi='Nodira salon')
+        r = self.api(self.rahbar).post('/api/xaridlar/', {'idlar': self.ids, 'nomi': 'Nodira salonining liboslari',
+                                                          'jami_summa': 8_000_000, 'yetkazib_beruvchi': yb.id,
+                                                          'tolandi': 5_000_000}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(list(Libos.objects.order_by('artikul').values_list('tannarx', flat=True)),
+                         [4_000_000, 2_000_000, 2_000_000])                       # 2:1:1
+        self.assertEqual(holati(self.salon)[yb.id]['qarz'], 3_000_000)
+        # yopiq: shu liboslar boshqa xaridga olinmaydi
+        r2 = self.api(self.rahbar).post('/api/xaridlar/', {'idlar': self.ids[:1], 'nomi': 'Boshqa', 'jami_summa': 1},
+                                        format='json')
+        self.assertEqual(r2.status_code, 409)
+        self.assertIn('eski xarid', r2.json()['detail'])
+        # sotilgan libos puli qaytgan pulga qo'shiladi
+        self.api(self.rahbar).patch(f'/api/liboslar/{self.ids[2]}/', {'holat': 'sotildi', 'sotilgan_narx': 2_500_000},
+                                    format='json')
+        x = self.api(self.rahbar).get('/api/xaridlar/').json()
+        self.assertEqual(len(x), 1)
+        self.assertEqual((x[0]['xarid'], x[0]['sotuv'], x[0]['qaytdi'], x[0]['foiz']), (8_000_000, 2_500_000, 2_500_000, 31.2))
+        d = self.api(self.rahbar).get(f"/api/xaridlar/{x[0]['id']}/").json()
+        self.assertEqual(len(d['liboslar']), 3)
+        self.assertEqual(self.api(self.malika).get('/api/xaridlar/').status_code, 403)
+
+    def test_qayta_bolish_va_nom(self):
+        from .xaridlar import xarid_qilish
+        tp = xarid_qilish(salon=self.salon, rahbar=self.rahbar, idlar=self.ids, nomi='A', jami_summa=900, bolish='teng')
+        self.assertEqual(set(Libos.objects.values_list('tannarx', flat=True)), {300})
+        self.assertEqual(self.api(self.rahbar).post(f'/api/xaridlar/{tp.id}/', {}, format='json').json()['soni'], 3)
+        self.assertEqual(list(Libos.objects.order_by('artikul').values_list('tannarx', flat=True)), [450, 225, 225])
+        self.api(self.rahbar).patch(f'/api/xaridlar/{tp.id}/', {'nomi': 'Yangi nom', 'izoh': 'izoh'}, format='json')
+        tp.refresh_from_db()
+        self.assertEqual((tp.nomi, tp.izoh), ('Yangi nom', 'izoh'))
+
+    def test_ommaviy_qoshishda_xarid_nomi(self):
+        r = self.api(self.rahbar).post('/api/liboslar/ommaviy/', {
+            'prefiks': 'Y', 'dan': 1, 'gacha': 2, 'kategoriya': self.kat.id, 'ijara_narxi': 1_000_000, 'jami_tannarx': 3_000_000,
+            'toplam_nomi': 'Bahor xaridi', 'izoh': 'Toshkentdan', 'qatorlar': {'Y1': {'ijara_narxi': 2_000_000}}}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(list(Libos.objects.filter(artikul__startswith='Y').order_by('artikul').values_list('tannarx', flat=True)),
+                         [2_000_000, 1_000_000])
+        from apps.finance.statistika import xaridlar
+        h = xaridlar(self.salon)
+        self.assertIn('Bahor xaridi', [q[0] for q in h['qatorlar']])

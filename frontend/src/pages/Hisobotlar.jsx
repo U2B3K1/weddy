@@ -117,7 +117,7 @@ function HisobotKorsatkichlari({ h, oldingi, kunlar }) {
 const GURUHLAR = [
   [t('Pul va foyda'), ['pul-oqimi', 'kelgusi', 'bekor', 'kechikish']],
   [t('Kassa va xodimlar'), ['kassa', 'nazorat', 'sotuvchi', 'chegirma', 'zalog']],
-  [t('Liboslar va mijozlar'), ['libos', 'kategoriya', 'bandlik', 'bosh-liboslar', 'manba', 'salonchi']],
+  [t('Liboslar va mijozlar'), ['libos', 'xarid', 'kategoriya', 'bandlik', 'bosh-liboslar', 'manba', 'salonchi']],
 ]
 // Kanvas «Nima bo'yicha»: eng ko'p ochiladigan uch hisobot tugmada (qolganlari — yonidagi ro'yxatda)
 const TEZKOR = [['libos', t('Liboslar')], ['nazorat', t('Xodimlar')], ['pul-oqimi', t('Pul oqimi')]]
@@ -125,7 +125,7 @@ const TEZKOR = [['libos', t('Liboslar')], ['nazorat', t('Xodimlar')], ['pul-oqim
 // C-11: seyf farqi ham asosiy — smenalar orasida seyfdan kamaygan pul
 const ASOSIY_USTUNLAR = { kassa: ['Sana', 'Xodim', "Kassada bo'lishi kerak", 'Sanaldi', 'Farq', 'Seyf farqi'] }
 // Jadvaldagi summa zakaz/ijara narxi bo'yicha — salonning rasmiy tushumi emas (u faqat «Oylik foyda»da)
-const TUSHUM_EMAS = new Set(['libos', 'kategoriya', 'sotuvchi', 'salonchi', 'manba', 'bosh-liboslar', 'pul-oqimi', 'nazorat'])
+const TUSHUM_EMAS = new Set(['libos', 'xarid', 'kategoriya', 'sotuvchi', 'salonchi', 'manba', 'bosh-liboslar', 'pul-oqimi', 'nazorat'])
 
 // 6.6: hisobotlar faqat rahbarga va faqat sahifada ko'rsatiladi — fayl sifatida yuklab olinmaydi (FT-18.3, FT-20.2).
 // Bo'limlar: umumiy hisobot, oylik foyda (12 oylik grafik bilan), xarajatlar, sotuvchi bonusi, bank solishtirish.

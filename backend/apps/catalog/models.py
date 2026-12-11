@@ -86,6 +86,9 @@ class Libos(SalonModel):
     manekin_x = models.FloatField(default=0)
     manekin_y = models.FloatField(default=0.08)
     manekin_kattalik = models.FloatField(default=0.8)
+    # ko'plab qo'shilganda — qaysi to'plamdan (tasdiq ro'yxatida to'plam bo'yicha guruhlanadi, birdan tasdiqlanadi)
+    toplam = models.ForeignKey('LibosToplami', null=True, blank=True, on_delete=models.SET_NULL, related_name='liboslar')
+    sotilgan_narx = models.PositiveIntegerField(null=True, blank=True)  # «Sotildi» holatida — qanchaga (xarid hisobotiga)
 
     class Meta:
         ordering = ['artikul']
@@ -103,6 +106,33 @@ class Libos(SalonModel):
 
     def __str__(self):
         return f'{self.artikul} {self.nomi}'
+
+
+class LibosToplami(SalonModel):
+    """Bir safarda ko'plab qo'shilgan liboslar (egasi, 2026-12-11): kim, qachon, qaysi oraliq, qaysi yetkazib beruvchidan.
+    Tasdiq ro'yxatida to'plam bitta qator bo'ladi — butun to'plam (yoki belgilangan qatorlar) birdan tasdiqlanadi yoki
+    rad etiladi."""
+    qoshgan = models.ForeignKey('tenants.Xodim', null=True, on_delete=models.SET_NULL, related_name='+')
+    yaratilgan = models.DateTimeField(auto_now_add=True)
+    kategoriya = models.ForeignKey(Kategoriya, null=True, on_delete=models.SET_NULL, related_name='+')
+    yetkazib_beruvchi = models.ForeignKey(YetkazibBeruvchi, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    birinchi = models.CharField(max_length=50, blank=True)
+    oxirgi = models.CharField(max_length=50, blank=True)
+    soni = models.PositiveIntegerField(default=0)
+    # Xarid (egasi, 2026-12-11): «bir salondagi barcha liboslarni belgilangan narxga sotib olish» — qaysi libos qanchaligi
+    # noma'lum, jami summa liboslarga ijara narxiga qarab bo'linadi; keyin «xarid o'zini oqladimi» hisoboti.
+    # Xarid yopiq: keyin keltirilgan liboslar yangi xarid yoki bittalab qo'shiladi (eski xaridga tegilmaydi).
+    nomi = models.CharField(max_length=120, blank=True)
+    izoh = models.CharField(max_length=500, blank=True)
+    sana = models.DateField(null=True, blank=True)
+    jami_summa = models.PositiveBigIntegerField(null=True, blank=True)  # butun xarid uchun to'langan/kelishilgan summa
+    tolandi = models.PositiveBigIntegerField(default=0)                 # xarid paytida yetkazib beruvchiga berilgani
+
+    class Meta:
+        ordering = ['-yaratilgan']
+
+    def korinadigan_nom(self):
+        return self.nomi or (f'{self.birinchi}–{self.oxirgi}' if self.birinchi and self.oxirgi != self.birinchi else self.birinchi) or f'#{self.id}'
 
 
 def rasm_yoli(instance, filename):

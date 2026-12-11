@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.parsers import FormParser, MultiPartParser
@@ -12,14 +13,15 @@ from apps.tenants.permissions import IsRahbar, IsStaff, SalonYozishRuxsati, yozi
 from apps.cash.services import KassaXatosi, xato_tanasi
 from apps.finance.services import XarajatXatosi
 
-from .models import AksessuarDona, Kategoriya, Libos, Rasm, Sanoq, TamirYozuvi, YetkazibBeruvchi
+from .models import AksessuarDona, Kategoriya, Libos, LibosToplami, Rasm, Sanoq, TamirYozuvi, YetkazibBeruvchi
 from .manekin import joylashuvni_saqlash, manekin_json, qatlam_yaratish
 from .rasm import rasm_yuklash, rasmni_ochirish
 from .sanoq import belgilash, ochiq_sanoq, qator_json, sanoq_bekor, sanoq_boshlash, sanoq_json, sanoq_yakunlash
 from .tamir import tamirga_berish, tamirni_tugatish
 from .yetkazib import YetkazibXatosi, libos_xaridi_yoz
 from .services import (KatalogXatosi, OMMAVIY_MAKS, QOLDA_HOLATLAR, keyingi_artikul, tozalashni_yakunla, libos_qoshish,
-                       liboslarni_ommaviy_qoshish, libosni_ozgartirish, libosni_rad_etish, libosni_tasdiqlash)
+                       liboslarga_amal, liboslarni_kop_rad_etish, liboslarni_kop_tasdiqlash, liboslarni_ommaviy_qoshish,
+                       libosni_ozgartirish, libosni_rad_etish, libosni_tasdiqlash)
 
 
 def rasm_json(r, request):
@@ -67,7 +69,7 @@ def libos_json(l, rahbar, request=None, rasmlar=False, mijozda=None):
         mijozda = mijozdagi_liboslar(l.salon_id, [l.id])
     d = {'id': l.id, 'artikul': l.artikul, 'nomi': l.nomi, 'kategoriya': l.kategoriya.nomi,
          'kategoriya_id': l.kategoriya_id, 'olcham': l.olcham, 'rang': l.rang, 'holat': l.holat,
-         'ijara_narxi': l.ijara_narxi, 'zalog': l.zalog, 'filial': l.filial_id,
+         'ijara_narxi': l.ijara_narxi, 'zalog': l.zalog, 'filial': l.filial_id, 'toplam': l.toplam_id,
          'qoshgan': l.qoshgan.ism if l.qoshgan else None,
          'mijozda': l.id in mijozda, 'qaytish': mijozda.get(l.id)}
     if request is not None:
@@ -80,7 +82,7 @@ def libos_json(l, rahbar, request=None, rasmlar=False, mijozda=None):
         if rahbar:
             d['standart_emas'] = sum(1 for x in r if not x.standart)
     if rahbar:
-        d.update(tannarx=l.tannarx, bufer_kun=l.bufer_kun, yetkazib_beruvchi=l.yetkazib_beruvchi_id)
+        d.update(tannarx=l.tannarx, bufer_kun=l.bufer_kun, yetkazib_beruvchi=l.yetkazib_beruvchi_id, sotilgan_narx=l.sotilgan_narx)
     return d
 
 
@@ -204,6 +206,43 @@ class LiboslarOmmaviySerializer(serializers.Serializer):
     ijara_narxi = serializers.IntegerField(min_value=0, default=0)
     zalog = serializers.IntegerField(min_value=0, default=0)
     tannarx = serializers.IntegerField(min_value=0, required=False)
+    jami_tannarx = serializers.IntegerField(min_value=0, required=False)   # butun to'plamniki — teng bo'linadi
+    yetkazib_beruvchi = serializers.IntegerField(required=False, allow_null=True)
+    tolandi = serializers.IntegerField(min_value=0, required=False, allow_null=True)  # hozir to'langani; bo'sh — hammasi qarz
+    toplam_nomi = serializers.CharField(max_length=120, required=False, allow_blank=True, default='')  # xarid nomi
+    izoh = serializers.CharField(max_length=500, required=False, allow_blank=True, default='')
+    bolish = serializers.ChoiceField(choices=['narx', 'teng'], default='narx')  # jami tannarx: ijara narxiga qarab yoki teng
+    # {artikul: {olcham, rang, ijara_narxi, tannarx}} — shu libosga alohida qiymat (bo'sh — umumiy)
+    qatorlar = serializers.DictField(child=serializers.DictField(), required=False, default=dict)
+
+    def validate_qatorlar(self, v):
+        toza = {}
+        for a, q in v.items():
+            r = {}
+            for k in ('olcham', 'rang'):
+                if q.get(k) not in (None, ''):
+                    r[k] = str(q[k])
+            for k in ('ijara_narxi', 'tannarx'):
+                if q.get(k) not in (None, ''):
+                    try:
+                        n = int(q[k])
+                    except (TypeError, ValueError):
+                        raise ValidationError(f'{a}: {k} son bo\'lsin.')
+                    if n < 0:
+                        raise ValidationError(f'{a}: {k} manfiy bo\'lmasin.')
+                    r[k] = n
+            if r:
+                toza[str(a)] = r
+        return toza
+
+
+def _yb(request, yid):
+    if yid is None:
+        return None
+    yb = YetkazibBeruvchi.objects.filter(salon=request.salon, id=yid).first()
+    if not yb:
+        raise ValidationError({'yetkazib_beruvchi': ['Topilmadi.']})
+    return yb
 
 
 class LiboslarOmmaviyView(APIView):
@@ -219,9 +258,181 @@ class LiboslarOmmaviyView(APIView):
         if not kat:
             return Response({'kategoriya': ['Topilmadi.']}, status=400)
         from apps.tenants.views_filial import joriy_filial
+        d['yetkazib_beruvchi'] = _yb(request, d.get('yetkazib_beruvchi')) if _rahbar(request) else None
         natija, err = _bajar(liboslarni_ommaviy_qoshish, salon=request.salon, xodim=request.user, kategoriya=kat,
                              filial=joriy_filial(request), **d)
         return err or Response({**natija, 'maks': OMMAVIY_MAKS}, status=201)
+
+
+class LiboslarAmalView(APIView):
+    """POST {idlar: [...], amal, qiymat} — belgilangan liboslarga bitta amal (rahbar): ijara narxi, narxni foizga,
+    garov, kategoriya, holat, filial, yetkazib beruvchi. Hammasi yoki hech biri."""
+    permission_classes = [IsRahbar, SalonYozishRuxsati]
+
+    def post(self, request):
+        class S(serializers.Serializer):
+            idlar = serializers.ListField(child=serializers.IntegerField(), allow_empty=False)
+            amal = serializers.ChoiceField(choices=['ijara_narxi', 'ijara_foiz', 'zalog', 'kategoriya', 'holat', 'filial',
+                                                    'yetkazib_beruvchi'])
+            qiymat = serializers.JSONField(allow_null=True)
+            tolandi = serializers.IntegerField(min_value=0, required=False, allow_null=True)  # faqat yetkazib beruvchida
+
+        ser = S(data=request.data)
+        ser.is_valid(raise_exception=True)
+        d = ser.validated_data
+        amal, q = d['amal'], d['qiymat']
+        if amal in ('ijara_narxi', 'zalog', 'ijara_foiz'):
+            try:
+                q = int(q)
+            except (TypeError, ValueError):
+                raise ValidationError({'qiymat': ['Son kiriting.']})
+            if amal != 'ijara_foiz' and q < 0:
+                raise ValidationError({'qiymat': ["Manfiy bo'lmasin."]})
+        elif amal == 'kategoriya':
+            q = Kategoriya.objects.filter(salon=request.salon, id=id_yoki_yoq(q), turi=Kategoriya.Turi.LIBOS).first()
+            if not q:
+                raise ValidationError({'qiymat': ['Kategoriya topilmadi.']})
+        elif amal == 'holat':
+            if q not in [h.value for h in QOLDA_HOLATLAR]:
+                raise ValidationError({'qiymat': ["Bu holatga o'tkazib bo'lmaydi."]})
+        elif amal == 'filial':
+            from apps.tenants.models import Filial
+            if q not in (None, ''):
+                q = Filial.objects.filter(salon=request.salon, id=id_yoki_yoq(q)).first()
+                if not q:
+                    raise ValidationError({'qiymat': ['Filial topilmadi.']})
+            else:
+                q = None
+        elif amal == 'yetkazib_beruvchi':
+            q = _yb(request, id_yoki_yoq(q)) if q not in (None, '') else None
+        natija, err = _bajar(liboslarga_amal, salon=request.salon, rahbar=request.user, idlar=d['idlar'], amal=amal, qiymat=q,
+                             tolandi=d.get('tolandi'))
+        return err or Response(natija)
+
+
+class XaridlarView(APIView):
+    """GET — xaridlar va har birining holati (summa, qaytgan pul, foiz). POST {idlar, nomi, jami_summa, sana?, izoh?,
+    yetkazib_beruvchi?, tolandi?} — katalogdagi belgilangan liboslarni bitta xarid qilib yozish (rahbar)."""
+    permission_classes = [IsRahbar]
+
+    def get(self, request):
+        from .xaridlar import xaridlar_holati
+        return Response(xaridlar_holati(request.salon))
+
+    def post(self, request):
+        if (rad := yozish_taqiqi(request, self)):
+            return rad
+        from .xaridlar import xarid_qilish
+
+        class S(serializers.Serializer):
+            idlar = serializers.ListField(child=serializers.IntegerField(), allow_empty=False)
+            nomi = serializers.CharField(max_length=120)
+            jami_summa = serializers.IntegerField(min_value=0)
+            sana = serializers.DateField(required=False, allow_null=True)
+            izoh = serializers.CharField(max_length=500, required=False, allow_blank=True, default='')
+            yetkazib_beruvchi = serializers.IntegerField(required=False, allow_null=True)
+            tolandi = serializers.IntegerField(min_value=0, required=False, allow_null=True)
+            bolish = serializers.ChoiceField(choices=['narx', 'teng'], default='narx')
+
+        ser = S(data=request.data)
+        ser.is_valid(raise_exception=True)
+        d = dict(ser.validated_data)
+        d['yetkazib_beruvchi'] = _yb(request, d.get('yetkazib_beruvchi'))
+        tp, err = _bajar(xarid_qilish, salon=request.salon, rahbar=request.user, **d)
+        return err or Response({'id': tp.id, 'nomi': tp.nomi, 'soni': tp.soni, 'tolandi': tp.tolandi}, status=201)
+
+
+class XaridView(APIView):
+    """GET — bitta xarid liboslari bilan; PATCH {nomi?, izoh?, sana?}; POST — summani hozirgi narxlarga qarab qayta bo'lish."""
+    permission_classes = [IsRahbar]
+
+    def _tp(self, request, pk):
+        return get_object_or_404(LibosToplami, salon=request.salon, pk=pk)
+
+    def get(self, request, pk):
+        from .xaridlar import xaridlar_holati
+        r = xaridlar_holati(request.salon, self._tp(request, pk).id)
+        return Response(r[0] if r else {'detail': 'Xaridda libos yo\'q.'}, status=200 if r else 404)
+
+    def patch(self, request, pk):
+        if (rad := yozish_taqiqi(request, self)):
+            return rad
+        from .xaridlar import xaridni_ozgartirish
+
+        class S(serializers.Serializer):
+            nomi = serializers.CharField(max_length=120, required=False, allow_blank=True)
+            izoh = serializers.CharField(max_length=500, required=False, allow_blank=True)
+            sana = serializers.DateField(required=False)
+
+        ser = S(data=request.data)
+        ser.is_valid(raise_exception=True)
+        tp, err = _bajar(xaridni_ozgartirish, salon=request.salon, rahbar=request.user, toplam=self._tp(request, pk),
+                         **ser.validated_data)
+        return err or Response({'id': tp.id, 'nomi': tp.korinadigan_nom()})
+
+    def post(self, request, pk):
+        if (rad := yozish_taqiqi(request, self)):
+            return rad
+        from .xaridlar import ulushni_qayta_bolish
+        n, err = _bajar(ulushni_qayta_bolish, salon=request.salon, rahbar=request.user, toplam=self._tp(request, pk))
+        return err or Response({'soni': n})
+
+
+class LibosToplamlariView(APIView):
+    """GET — tasdiq kutayotgan liboslari bor to'plamlar: kim, qachon, oraliq, nechta kutmoqda (rahbarga — yetkazib beruvchi)."""
+    permission_classes = [IsStaff]
+
+    def get(self, request):
+        from django.db.models import Count, Q
+        qs = (LibosToplami.objects.filter(salon=request.salon)
+              .annotate(kutmoqda=Count('liboslar', filter=Q(liboslar__holat=Libos.Holat.TASDIQ_KUTILMOQDA)))
+              .filter(kutmoqda__gt=0).select_related('qoshgan', 'kategoriya', 'yetkazib_beruvchi'))
+        rahbar = _rahbar(request)
+        return Response([{'id': t.id, 'qoshgan': t.qoshgan.ism if t.qoshgan else None, 'yaratilgan': t.yaratilgan,
+                          'birinchi': t.birinchi, 'oxirgi': t.oxirgi, 'soni': t.soni, 'kutmoqda': t.kutmoqda,
+                          'kategoriya': t.kategoriya.nomi if t.kategoriya else None,
+                          **({'yetkazib_beruvchi': t.yetkazib_beruvchi_id} if rahbar else {})} for t in qs])
+
+
+class LiboslarKopTasdiqView(APIView):
+    """POST {qatorlar: [{id, ijara_narxi, tannarx?}], jami_tannarx?, yetkazib_beruvchi?} — belgilanganlarni birdan tasdiqlash."""
+    permission_classes = [IsRahbar, SalonYozishRuxsati]
+
+    def post(self, request):
+        class Q(serializers.Serializer):
+            id = serializers.IntegerField()
+            ijara_narxi = serializers.IntegerField(min_value=0)
+            tannarx = serializers.IntegerField(min_value=0, required=False, allow_null=True)
+
+        class S(serializers.Serializer):
+            qatorlar = Q(many=True)
+            jami_tannarx = serializers.IntegerField(min_value=0, required=False, allow_null=True)
+            yetkazib_beruvchi = serializers.IntegerField(required=False, allow_null=True)
+            tolandi = serializers.IntegerField(min_value=0, required=False, allow_null=True)
+            bolish = serializers.ChoiceField(choices=['narx', 'teng'], default='narx')
+
+        ser = S(data=request.data)
+        ser.is_valid(raise_exception=True)
+        d = ser.validated_data
+        n, err = _bajar(liboslarni_kop_tasdiqlash, salon=request.salon, rahbar=request.user, qatorlar=d['qatorlar'],
+                        jami_tannarx=d.get('jami_tannarx'), yetkazib_beruvchi=_yb(request, d.get('yetkazib_beruvchi')),
+                        tolandi=d.get('tolandi'), bolish=d['bolish'])
+        return err or Response({'tasdiqlandi': n})
+
+
+class LiboslarKopRadView(APIView):
+    """POST {idlar: [...], sabab?} — belgilangan tasdiq kutayotgan liboslarni birdan rad etish (arxivga)."""
+    permission_classes = [IsRahbar, SalonYozishRuxsati]
+
+    def post(self, request):
+        class S(serializers.Serializer):
+            idlar = serializers.ListField(child=serializers.IntegerField(), allow_empty=False)
+            sabab = serializers.CharField(max_length=300, required=False, allow_blank=True, default='')
+
+        ser = S(data=request.data)
+        ser.is_valid(raise_exception=True)
+        n, err = _bajar(liboslarni_kop_rad_etish, salon=request.salon, rahbar=request.user, **ser.validated_data)
+        return err or Response({'rad_etildi': n})
 
 
 class LibosTafsilotView(APIView):
@@ -248,6 +459,7 @@ class LibosTafsilotView(APIView):
             kategoriya = serializers.IntegerField(required=False)
             olcham = serializers.CharField(max_length=20, required=False, allow_blank=True)
             rang = serializers.CharField(max_length=50, required=False, allow_blank=True)
+            sotilgan_narx = serializers.IntegerField(min_value=0, required=False)  # «Sotildi» — qanchaga (xarid hisobotiga)
 
         ser = S(data=request.data)
         ser.is_valid(raise_exception=True)
