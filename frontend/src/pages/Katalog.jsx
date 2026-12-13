@@ -78,6 +78,8 @@ function KichikNarx({ f }) {
 }
 
 const TOLANDI_INFO = t("Yetkazib beruvchiga hozir berilgan pul. Bo'sh qoldirsangiz — tannarx to'liq to'langan deb yoziladi; kamroq yozsangiz, qolgani unga qarz bo'lib turadi. Bu pul kassadan chiqmaydi.")
+const bugunIsoK = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+const kunFarqi = (s) => Math.round((new Date(`${bugunIsoK()}T00:00:00`) - new Date(`${s}T00:00:00`)) / 864e5)
 const holatSinfi = (h) => ({ bosh: 'bron', tamirda: 'qarz', tozalashda: 'vaqtinchalik', tasdiq_kutilmoqda: 'vaqtinchalik' }[h] || 'qaytarildi')
 const HOLAT = {
   bosh: t("Bo'sh"), tasdiq_kutilmoqda: t('Tasdiq kutilmoqda'), tozalashda: t('Tozalashda'), tamirda: t("Ta'mirda"),
@@ -482,7 +484,10 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
                     Mijozdagi libos holati «bo'sh» qoladi — shuning uchun alohida belgi (sotuvchi va'da berib qo'ymasin) */}
                 {l.holat !== 'bosh'
                   ? <span className={`holat ${holatSinfi(l.holat)} libos-holat`}>{HOLAT[l.holat]}</span>
-                  : l.mijozda ? <span className="holat berildi libos-holat">{t('Mijozda')}{l.qaytish ? ` · ${t('{sana} gacha', { sana: kunOy(l.qaytish) })}` : ''}</span>
+                  : l.mijozda ? (l.qaytish && String(l.qaytish) < bugunIsoK()
+                    // qaytish kuni o'tgan — qizil «kechikdi» (avval bir oy kechikkan libos ham oddiy «Mijozda · 9-noyabr gacha» edi)
+                    ? <span className="holat qarz libos-holat">{tn(kunFarqi(l.qaytish), '{n} kun kechikdi')}</span>
+                    : <span className="holat berildi libos-holat">{t('Mijozda')}{l.qaytish ? ` · ${t('{sana} gacha', { sana: kunOy(l.qaytish) })}` : ''}</span>)
                     : yaqinBron(l.keyingi_bron) && <span className="holat bron libos-holat">{t('Bron')} · {kunMatni(l.keyingi_bron)}</span>}
               </span>
             </button>
@@ -1111,7 +1116,7 @@ function Pasport({ l, rahbar, onZakaz }) {
       {rahbar && s && (
         <div className="r2p-band">
           <h4>{t("O'zini oqlashi")}</h4>
-          <p>{s.berilgan > 0 ? tn(s.berilgan, '{n} marta berilgan') : t('Hali berilmagan')}
+          <p>{s.berilgan > 0 ? tn(s.berilgan, "{n} ta ijara (to'langan zakaz)") : t('Hali ijaraga berilmagan')}
             {s.oxirgi_berilgan && <small>{t('oxirgi marta {sana}', { sana: sanaMatniQisqa(s.oxirgi_berilgan) })}</small>}</p>
           <p>{belgili(t("Ijara narxi bo'yicha jami: *{s}*", { s: som(s.ijara_jami) }), 'b')}
             <small>{s.qoplash_foiz == null ? t('tannarx kiritilmagan — qoplash hisoblanmaydi') : t('tannarxning {p} foizi qoplangan', { p: s.qoplash_foiz })}</small></p>

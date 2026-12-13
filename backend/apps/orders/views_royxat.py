@@ -46,17 +46,19 @@ QARZ_HOLATLARI = (Zakaz.Holat.BERILDI, Zakaz.Holat.QAYTARILDI)  # libos mijozga 
 
 
 def qarz_jami(salon, zf=None):
-    """Dashbord: (qarzdor zakazlar soni, jami qarz, eng eski qarz sanasi) — `QarzdorlarView` bilan bir xil ta'rif."""
-    soni, jami, eng_eski = 0, 0, None
+    """Dashbord va Mijozlar: qarzdor mijozlar soni, jami qarz, eng eski qarz sanasi — `QarzdorlarView` bilan bir xil ta'rif:
+    libos mijozga chiqqan zakazdagi to'lanmagan ijara va qaytarishdagi jarima/zarar qarzi."""
+    mijozlar, jami, eng_eski = set(), 0, None
     for z in (Zakaz.objects.filter(salon=salon, holat__in=QARZ_HOLATLARI, **(zf or {})).annotate(tolangan_s=TOLANGAN)
               .select_related('qaytarish_akti')):
         akt = getattr(z, 'qaytarish_akti', None)
         qarz = (akt.qarz if akt else 0) + max(0, z.jami - z.tolangan_s)
         if qarz > 0:
-            soni, jami = soni + 1, jami + qarz
+            mijozlar.add(z.mijoz_id)
+            jami += qarz
             sana = akt.sana if akt else z.qaytarish
             eng_eski = sana if eng_eski is None else min(eng_eski, sana)
-    return {'soni': soni, 'jami': jami, 'eng_eski': eng_eski}
+    return {'soni': len(mijozlar), 'jami': jami, 'eng_eski': eng_eski, 'mijozlar': mijozlar}
 
 
 def _bron_muddati_sq():
@@ -484,9 +486,7 @@ class RahbarDashbordView(APIView):
         # Ochiq smenalar: filial bo'yicha yoki butun salon (filial kassalari yoqilgan bo'lsa bir nechta bo'ladi)
         ochiq_smenalar = list(Smena.objects.filter(salon=salon, yopilgan__isnull=True, **({'filial_id': filial} if filial else {})))
         smena = ochiq_smenalar[0] if ochiq_smenalar else None
-        bugungi = Tolov.objects.filter(reports.tolov_filiali(filial), Tolov.HAQIQIY, salon=salon, vaqt__date=bugun,
-                                       tur__in=[Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ, Tolov.Tur.JARIMA])
-        by_usul = {r['usul']: r['s'] for r in bugungi.values('usul').annotate(s=Sum('summa'))}
+        by_usul = reports.kirim_boyicha(salon, bugun, bugun, 'usul', filial)
         kutilayotgan = reports.kutilayotgan_daromad(salon, bugun, filial)
         berilgan = Zakaz.objects.filter(salon=salon, holat=Zakaz.Holat.BERILDI, **zf)
         # FT-15.3: qoplamagan va uzoq bo'sh turgan liboslar dashbordda (sozlamada yoq-o'ch + kun)
@@ -520,9 +520,13 @@ class RahbarDashbordView(APIView):
             oldingi_oy_foyda = _davr_bloki(salon, o_boshi, o_boshi.replace(day=min(bugun.day, o_oxiri.day)), filial)['taxminiy_sof_foyda']
         from django.db.models import Min
         qz = qarz_jami(salon, zf)
-        xodimlar_kassasi = [{'ism': r['xodim__ism'], 'summa': r['s'], 'soni': r['n']} for r in Tolov.objects.filter(
+        # hamma xodim (avval birinchi 5 tasi kelib, kartadagi «Jami kassaga» kam chiqardi), ismdoshlar alohida
+        kassaga = reports.kirim_boyicha(salon, davr_dan, bugun, 'xodim_id', filial)
+        tolov_soni = dict(Tolov.objects.filter(
             reports.tolov_filiali(filial), Tolov.HAQIQIY, salon=salon, vaqt__date__range=(davr_dan, bugun),
-            tur__in=[Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ, Tolov.Tur.JARIMA]).values('xodim__ism').annotate(s=Sum('summa'), n=Count('id')).order_by('-s')[:5]]
+            tur__in=[Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ, Tolov.Tur.JARIMA]).values_list('xodim_id').annotate(n=Count('id')))
+        xodimlar_kassasi = sorted(({'id': x.id, 'ism': x.ism, 'summa': kassaga[x.id], 'soni': tolov_soni.get(x.id, 0)}
+                                   for x in Xodim.objects.filter(id__in=kassaga)), key=lambda r: -r['summa'])
         # FT-19.5: o'chirilgan funksiya ko'rsatkichi chiqmaydi
         tugayotgan = (Promokod.objects.filter(salon=salon, holat=Promokod.Holat.FAOL, tugash__gte=bugun,
                                               tugash__lte=bugun + timedelta(days=7)).count()
@@ -685,13 +689,14 @@ class QarzdorlarView(APIView):
         # Jadval qatori bosh ekrandagi boshqa tablar bilan bir xil (A-28): rasm, to'langan, qoldiq
         # Qarz = jarima qarzi + to'lanmagan ijara qoldig'i (o'tkazma «kelmadi» bo'lgan): libos berilgan yoki qaytarilgan,
         # pul esa olinmagan. Avval faqat jarima qarzi chiqardi — «kelmadi» qoldig'i hech bir ro'yxatda ko'rinmasdi.
-        qarzdorlar = []
+        qarzdorlar, mijozlar = [], set()
         for zk in (_jadval_qs(_zakazlar(request.salon).filter(holat__in=QARZ_HOLATLARI)).select_related('qaytarish_akti')
                    .order_by('qaytarish', 'raqam')):
             akt = getattr(zk, 'qaytarish_akti', None)
             qator = _jadval_qatori(request, zk)
             qarz = (akt.qarz if akt else 0) + qator['qoldiq']
             if qarz > 0:
+                mijozlar.add(zk.mijoz_id)
                 qarzdorlar.append({**qator, 'qarz': qarz, 'jarima_qarzi': akt.qarz if akt else 0,
                                    'qaytarilgan': akt.sana if akt else None})
         kutilmoqda = []
@@ -700,7 +705,8 @@ class QarzdorlarView(APIView):
             if qator['qoldiq'] > 0:
                 kutilmoqda.append({**qator, 'avans': qator['tolangan']})
         return Response({
-            'qarzdorlar': qarzdorlar, 'qarz_jami': sum(q['qarz'] for q in qarzdorlar),
+            # ro'yxat zakazlar bo'yicha, `soni` — mijozlar (Dashboard, Mijozlar va qo'ng'iroqcha bilan bir xil)
+            'qarzdorlar': qarzdorlar, 'soni': len(mijozlar), 'qarz_jami': sum(q['qarz'] for q in qarzdorlar),
             'qoldiq_kutilmoqda': kutilmoqda, 'qoldiq_jami': sum(k['qoldiq'] for k in kutilmoqda),
         })
 

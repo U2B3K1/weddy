@@ -11,6 +11,10 @@ RU = {
         '📈 Итоги недели · {dan:%d.%m}–{gacha:%d.%m.%Y}',
     'Tushum: {som(tushum)} — {solishtirish}':
         'Выручка: {som(tushum)} — {solishtirish}',
+    'Mijozlarga qaytarilgan pul: {som(qaytarilgan)}':
+        'Возвращено клиентам: {som(qaytarilgan)}',
+    'Qaytarilgani ayirilganda: {som(tushum - qaytarilgan)}':
+        'За вычетом возвратов: {som(tushum - qaytarilgan)}',
     'Yangi zakazlar: {yangi}':
         'Новые заказы: {yangi}',
     'Olib ketilgan liboslar: {hafta_poz.count()}':

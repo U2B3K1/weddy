@@ -39,6 +39,8 @@ api.interceptors.request.use((cfg) => {
 // Tarmoq holati: javob kelmasa (server yoki internet yo'q) ilova oflayn rejimga o'tadi (7-bo'lim).
 // C-14: bitta uzilish ilovani almashtirmaydi — faqat brauzer «aloqa yo'q» desa yoki ketma-ket 2+ so'rov javobsiz qolsa.
 export const tarmoqXatosi = (e) => !e.response
+// Server bergan nisbiy media manzili (`/media/...`) — API serveriga nisbatan (lokal ishlashda boshqa port)
+export const mediaManzil = (u) => (!u || /^(https?:|data:)/.test(u) ? u : api.defaults.baseURL.replace(/\/api\/?$/, '') + u)
 let ketmaKetXato = 0
 api.interceptors.response.use(
   (r) => { ketmaKetXato = 0; window.dispatchEvent(new Event('weddy-onlayn')); return r },
@@ -432,7 +434,13 @@ export const xatoMatni = (e, standart = t("Serverda xatolik yuz berdi. Sahifani 
 }
 
 // ISO sana (2026-10-22 yoki to'liq vaqt) → 22.10.2026; bo'sh qiymat — bo'sh satr
-export const sanaMatni = (s) => (s ? String(s).slice(0, 10).split('-').reverse().join('.') : '')
+// To'liq vaqt serverdan UTC da keladi: kesib olinsa, 00:00–05:00 dagi amal oldingi kun bo'lib ko'rinardi
+export const sanaMatni = (s) => {
+  if (!s) return ''
+  const kun = String(s).includes('T') ? new Date(s).toLocaleDateString('sv-SE') : String(s).slice(0, 10)
+  return kun.split('-').reverse().join('.')
+}
+export const sanaSoat = (s) => (s ? `${sanaMatni(s)} ${new Date(s).toTimeString().slice(0, 5)}` : '')
 // Brauzerdan qat'i nazar bir xil ko'rinish: 2 400 000 so'm (hujjatlardagi matn bilan mos)
 export const guruhla = (n) => String(Math.round(Number(n || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
 // Telefon bir xil ko'rinishda: +998 90 555 12 34 (kvitansiya, kassa, zakaz kartasi); yashirilgan raqam o'zgarmaydi

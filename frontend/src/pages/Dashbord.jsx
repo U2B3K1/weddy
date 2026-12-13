@@ -101,7 +101,8 @@ function EgasiSavollari({ d }) {
     <section className="dash-kpi" aria-label={t('Egasining savollari')}>
       <Kpi ikon="tushum" rang="tilla" nom={t('Bu oy qancha ishladim')} qiymat={<SanabChiq n={foyda} f={qisqaSummaQiymat} />}
         trend={foyz != null ? <Trend foiz={foyz} oldingi={oldF} /> : null}
-        izoh={oldF != null ? t("o'tgan oy: {s}", { s: qisqaSumma(oldF) }) : t('sof foyda, kassa usulida')}
+        // o'tgan oyning faqat shu kunlarigacha (butun oy emas) — yozuvda ham shunday, aks holda butun oy foydasi deb o'qilardi
+        izoh={oldF != null ? t("o'tgan oy, 1–{kun}: {s}", { kun: Number(String(d.davr.gacha).slice(8, 10)), s: qisqaSumma(oldF) }) : t('sof foyda, kassa usulida')}
         title={oldF != null
           ? t("Shu oydagi sof foyda: {s}; o'tgan oyning shu kunlarigacha: {o}. Kassa usuli: kirgan pul minus xarajat va bonus — batafsili Hisobotlar → «Oylik foyda».", { s: som(foyda), o: som(oldF) })
           : t('Shu oydagi sof foyda: {s}. Kassa usuli: kirgan pul minus xarajat va bonus — batafsili Hisobotlar → «Oylik foyda».', { s: som(foyda) })} />
@@ -117,7 +118,7 @@ function EgasiSavollari({ d }) {
         title={t("Rahbar qarori kerak: chegirma so'rovlari, xarajatlar, yangi liboslar, o'tkazmalar — qo'ng'iroqcha menyusida hal qilinadi.")} />
       <Kpi ikon="mijoz" rang="qizil" nom={t('Qarzdorlar')} qiymat={d.qarz.jami ? qisqaSummaQiymat(d.qarz.jami) : t("Yo'q")}
         izoh={d.qarz.soni ? `${tn(d.qarz.soni, '{n} mijoz')} · ${tn(d.qarz.eng_eski_kun, '{n} kun')}` : t("qarz yo'q")}
-        title={t("Libos qaytarilgandan keyin to'lanmagan jarima va zarar (Umumiy hisobot → qarzdorlar).")} />
+        title={t("Libosi berilgan zakazlardagi to'lanmagan qoldiq, qaytarishdagi jarima va zarar (Umumiy hisobot → qarzdorlar).")} />
     </section>
   )
 }
@@ -225,6 +226,7 @@ function Sanoq({ s }) {
 // Kanvas «Xodimlar»: davrda kim kassaga qancha pul qabul qildi (eng ko'pi — to'liq chiziq)
 function XodimlarKassasi({ royxat, davr }) {
   const eng = Math.max(1, ...royxat.map((x) => x.summa))
+  const qolgan = royxat.slice(5)  // karta cho'zilmasin: beshtasi alohida, qolgani bitta qatorda — jami to'liq
   return (
     <section className="blok dash-karta dash-xodimlar" aria-label={t('Xodimlar')}>
       <KartaBosh nom={t('Xodimlar')} ikon="mijoz"><span className="malumot">{t('kassaga')} · {davr}</span></KartaBosh>
@@ -235,12 +237,13 @@ function XodimlarKassasi({ royxat, davr }) {
         </div>
       ) : (
         <ul className="dash-xodim-royxat">
-          {royxat.map((x) => (
-            <li key={x.ism}>
+          {royxat.slice(0, 5).map((x) => (
+            <li key={x.id}>
               <span>{x.ism}{x.soni ? <small> · {tn(x.soni, "{n} ta to'lov")}</small> : null}</span><b>{som(x.summa)}</b>
-              <span className="dash-xodim-chiziq" aria-hidden="true"><span style={{ width: `${Math.round((x.summa * 100) / eng)}%` }} /></span>
+              <span className="dash-xodim-chiziq" aria-hidden="true"><span style={{ width: `${Math.round((Math.max(x.summa, 0) * 100) / eng)}%` }} /></span>
             </li>
           ))}
+          {qolgan.length > 0 && <li><span>{t('Yana {n} xodim', { n: qolgan.length })}</span><b>{som(qolgan.reduce((a, x) => a + x.summa, 0))}</b></li>}
         </ul>
       )}
       {/* jami — kartaning pastida: xodim bitta bo'lsa ham karta tepadan pastgacha to'ladi */}

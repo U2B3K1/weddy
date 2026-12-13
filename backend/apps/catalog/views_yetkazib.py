@@ -1,4 +1,5 @@
 """Yetkazib beruvchilar API (faqat rahbar — tannarx va qarz rahbarga ko'rinadi)."""
+from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
@@ -51,7 +52,7 @@ class YetkazibBeruvchiView(_Ruxsat, APIView):
         d = yetkazib_beruvchi_json(yb, holati(request.salon, [yb.id]).get(yb.id))
         from apps.bookings.views import _birinchi_rasm  # kanvas: libos eskizi bilan
         d['liboslar'] = [{'id': l.id, 'artikul': l.artikul, 'nomi': l.nomi, 'tannarx': l.tannarx, 'holat': l.holat,
-                          'holat_nomi': l.get_holat_display(), 'sana': l.yaratilgan.date(), 'rasm': _birinchi_rasm(request, l)}
+                          'holat_nomi': l.get_holat_display(), 'sana': timezone.localtime(l.yaratilgan).date(), 'rasm': _birinchi_rasm(request, l)}
                          for l in Libos.objects.filter(salon=request.salon, yetkazib_beruvchi=yb)
                          .prefetch_related('rasmlar').order_by('-yaratilgan')]
         d['aksessuarlar'] = [{**partiya_json(p), 'aksessuar_id': p.aksessuar_id, 'kod': p.aksessuar.kod,

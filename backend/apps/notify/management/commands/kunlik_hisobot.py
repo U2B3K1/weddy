@@ -3,47 +3,59 @@ from django.db.models import Sum
 from django.utils import timezone
 
 from apps.cash.models import Smena, Tolov
-from apps.finance.reports import reja_holati
+from apps.finance.reports import kirim_boyicha, reja_holati, yangi_zakazlar
 from apps.notify.services import kutayotganlarni_yubor, rahbarlarga, som
-from apps.orders.models import QaytarishAkti, Zakaz, ZakazTarixi
+from apps.orders.models import ZakazPozitsiya, ZakazTarixi
+from apps.orders.rental import berilgan_liboslar
 from apps.tenants.models import Salon, sozlama
 
 
-def filial_tushumi(tushum_q, salon):
+def filial_tushumi(salon, dan, gacha):
     """Ko'p filialli salonda tushum filiallar bo'yicha: [(filial nomi, summa)], kattasi birinchi. Bitta filial — bo'sh."""
     from apps.tenants.models import Filial
     if Filial.objects.filter(salon=salon, faol=True).count() < 2:
         return []
-    q = tushum_q.order_by().values('zakaz__filial__nomi').annotate(s=Sum('summa'))
-    return sorted(((r['zakaz__filial__nomi'] or 'Filial belgilanmagan', r['s']) for r in q if r['s']), key=lambda p: -p[1])
+    q = kirim_boyicha(salon, dan, gacha, 'zakaz__filial__nomi')
+    return sorted(((nom or 'Filial belgilanmagan', s) for nom, s in q.items()), key=lambda p: -p[1])
 
 
 def filial_qatorlari(filiallar):
     return ''.join(f'  • {nom} — {som(s)}\n' for nom, s in filiallar)
 
 
+def _kun_farqi(salon, bugun):
+    """Bugungi kassa farqi — «Kunlik kassa» hisobotidagidek: bugun yopilgan smenalar farqi va bugun pulini topshirib
+    chiqqanlar farqi birga (avval faqat yopgan xodimniki olinib, chiqib ketgan xodim kamomadi hisobotda yo'qolardi).
+    Bugun smena yopilmagan va chiqqanlarda farq bo'lmasa — None."""
+    from apps.cash.services import topshirish_farqlari
+    smenalar = list(Smena.objects.filter(salon=salon, yopilgan__date=bugun).values_list('farq', flat=True))
+    chiqqanlar = sum(i.farq for i in topshirish_farqlari(salon, bugun, bugun) if i.farq)
+    if not smenalar and not chiqqanlar:
+        return None
+    return sum(f or 0 for f in smenalar) + chiqqanlar
+
+
 def kunlik_raqamlar(salon, bugun):
     """Kun raqamlari lug'at ko'rinishida — matnli hisobot va ilovadagi «Bugun» ekrani bir manbadan oladi."""
-    tushum_q = Tolov.objects.filter(Tolov.HAQIQIY, salon=salon, vaqt__date=bugun,
-                                    tur__in=[Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ, Tolov.Tur.JARIMA])
-    usullar = {r['usul']: r['s'] for r in tushum_q.values('usul').annotate(s=Sum('summa'))}
+    usullar = kirim_boyicha(salon, bugun, bugun, 'usul')
     nomlar = dict(Tolov.Usul.choices)
     return {
         'tushum': sum(usullar.values()), 'naqd': usullar.get(Tolov.Usul.NAQD) or 0,
-        'filiallar': filial_tushumi(tushum_q, salon),
+        'filiallar': filial_tushumi(salon, bugun, bugun),
         'naqdsiz': [(str(nomlar.get(u, u)), s) for u, s in usullar.items() if u != Tolov.Usul.NAQD and s],
-        'yangi': Zakaz.objects.filter(salon=salon, yaratilgan__date=bugun).exclude(holat=Zakaz.Holat.BEKOR).count(),
-        # haqiqatda bugun berilganlar (tarixdagi «berildi»): reja sanasidan oldin yoki kech berilgan zakaz ham o'z kunida
-        'berilgan': ZakazTarixi.objects.filter(salon=salon, harakat='berildi', vaqt__date=bugun)
-                                .values('zakaz').distinct().count(),
+        # birinchi to'lovi bugun olingan zakazlar — Dashboard, hisobotlar va haftalik xabar bilan bir ta'rif (avval bugun
+        # yaratilgani sanalardi: avanssiz bron ham kirar, yetti kun yig'indisi haftalikdagidan boshqa chiqardi)
+        'yangi': yangi_zakazlar(salon, bugun, bugun).count(),
+        # liboslar soni (zakazlar emas): ikki libosli zakaz — 2 ta
+        'berilgan': berilgan_liboslar(salon, bugun, bugun).count(),
         # bugun mijozlarga qaytarilgan pul (bekor qilingan zakaz avansi, narx kamaygandagi farq) — «tushum» ichida emas
         'qaytarilgan_pul': Tolov.objects.filter(salon=salon, vaqt__date=bugun, tur=Tolov.Tur.VOZVRAT
                                                 ).aggregate(s=Sum('summa'))['s'] or 0,
-        'qaytgan': QaytarishAkti.objects.filter(salon=salon, sana=bugun).count(),
+        'qaytgan': ZakazPozitsiya.objects.filter(salon=salon, zakaz__qaytarish_akti__sana=bugun).count(),
         # zakaz o'zgarishi rahbarga ovozsiz keladi — bekor qilinganlar soni hisobotda ko'rinsin
         'bekor': ZakazTarixi.objects.filter(salon=salon, vaqt__date=bugun,
                                             harakat__in=['bekor_qilindi', 'avtomatik_bekor']).count(),
-        'farq': Smena.objects.filter(salon=salon, yopilgan__date=bugun).aggregate(s=Sum('farq'))['s'],
+        'farq': _kun_farqi(salon, bugun),
         'ochiq': Smena.objects.filter(salon=salon, yopilgan__isnull=True).exists(),
     }
 
@@ -77,9 +89,11 @@ def kunlik_matn(salon, bugun, sarlavha='Kunlik hisobot'):
     # har qator alohida f-satr — rahbar ruscha tanlagan bo'lsa navbatda qatorma-qator o'giriladi (notify/til.py)
     qatorlar = [f"{sarlavha} · {bugun:%d.%m.%Y}", f"Tushum: {som(tushum)}"]
     if r['qaytarilgan_pul']:
-        qatorlar.append(f"Mijozlarga qaytarilgan pul: {som(r['qaytarilgan_pul'])}")
+        # ikkinchi qator — Dashboard'dagi «Kirgan pul» (u yerda qaytarilgani ayirilgan)
+        qatorlar += [f"Mijozlarga qaytarilgan pul: {som(r['qaytarilgan_pul'])}",
+                     f"Qaytarilgani ayirilganda: {som(tushum - r['qaytarilgan_pul'])}"]
     qatorlar.append(filial_qatorlari(r['filiallar']) + reja_qatori(salon, bugun)
-                    + (f"Shundan naqdsiz: {naqdsiz}\n" if naqdsiz else '') + f"Yangi bronlar: {yangi}")
+                    + (f"Shundan naqdsiz: {naqdsiz}\n" if naqdsiz else '') + f"Yangi zakazlar: {yangi}")
     qatorlar += [f"Berilgan liboslar: {berilgan}", f"Qaytarilgan: {qaytgan}"]
     if r['bekor']:
         qatorlar.append(f"Bekor qilingan zakazlar: {r['bekor']}")

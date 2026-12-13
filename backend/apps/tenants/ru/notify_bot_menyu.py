@@ -43,7 +43,7 @@ RU = {
         "💰 Касса{' · ' + s.filial.nomi if s.filial_id else ''} — смена открыта{ochgan}",
     "Kassadagi naqd (hisob bo'yicha): {som(h['hisobdagi_qoldiq'])}":
         "Наличные в кассе (по учёту): {som(h['hisobdagi_qoldiq'])}",
-    "Bugungi naqd tushum: {som(h['tushum'])}":
+    "Smenadagi naqd tushum: {som(h['tushum'])}":
         "Наличная выручка за сегодня: {som(h['tushum'])}",
     'Naqdsiz — {naqdsiz}':
         'Безналичные — {naqdsiz}',

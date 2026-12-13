@@ -500,6 +500,7 @@ class PlatformaElon(models.Model):
     salon = models.ForeignKey(Salon, null=True, blank=True, on_delete=models.CASCADE, related_name='+')
     telegram = models.BooleanField(default=True)
     telegram_soni = models.PositiveIntegerField(default=0)  # navbatga qo'yilgan Telegram xabarlari (bot ulangan xodimlar)
+    rasm = models.ImageField(upload_to='elon/', blank=True)  # ixtiyoriy: Telegramda matn rasm ostida keladi (egasi, 2026-12-11)
     yaratilgan = models.DateTimeField(auto_now_add=True)
     kim = models.CharField(max_length=64, blank=True)
 

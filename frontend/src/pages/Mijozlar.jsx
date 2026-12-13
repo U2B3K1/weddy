@@ -351,6 +351,8 @@ function Karta({ id, rahbar, onOrqaga, onZakaz, onYangiZakaz }) {
   // kanvas: to'lanmagan qoldiq (faol zakazlar) va eng yaqin ish (kelgusi yoki mijozdagi zakaz)
   const qoldiqlilar = faol.filter((z) => z.qoldiq > 0)
   const qoldiqJami = qoldiqlilar.reduce((sum, z) => sum + z.qoldiq, 0)
+  // jami qoldiq bir nechta zakazdan yig'ilsa, yonida hamma raqamlar: faqat birinchisi yozilsa, hammasi o'shaniki bo'lib ko'rinardi
+  const qoldiqRaqamlar = qoldiqlilar.slice(0, 4).map((z) => `#${z.raqam}`).join(', ') + (qoldiqlilar.length > 4 ? ' …' : '')
   const keyingi = [...faol].filter((z) => ['vaqtinchalik', 'chegirma_kutilmoqda', 'bron', 'berildi'].includes(z.holat))
     .sort((a, b) => String(a.olib_ketish).localeCompare(String(b.olib_ketish)))[0]
   return (
@@ -380,7 +382,7 @@ function Karta({ id, rahbar, onOrqaga, onZakaz, onYangiZakaz }) {
       {/* kanvas: to'lanmagan qoldiq haqida ogohlantirish qatori */}
       {qoldiqlilar.length > 0 && (
         <p className="ogohlantirish mijoz-ogoh" role="status">
-          <span><b>{t("Qoldiq {s} to'lanmagan", { s: som(qoldiqJami) })}</b> — #{qoldiqlilar[0].raqam} {qoldiqlilar[0].liboslar[0] || ''}, {sanaMatni(qoldiqlilar[0].olib_ketish)}</span>
+          <span><b>{t("Qoldiq {s} to'lanmagan", { s: som(qoldiqJami) })}</b> — {qoldiqlilar.length > 1 ? qoldiqRaqamlar : `#${qoldiqlilar[0].raqam} ${qoldiqlilar[0].liboslar[0] || ''}, ${sanaMatni(qoldiqlilar[0].olib_ketish)}`}</span>
           <button type="button" className="ikkinchi kichik" onClick={() => onZakaz(qoldiqlilar[0].id)}>{t('Zakazni ochish')}</button>
         </p>
       )}
@@ -398,7 +400,7 @@ function Karta({ id, rahbar, onOrqaga, onZakaz, onYangiZakaz }) {
         <div className={`dash-kpi-karta${qoldiqJami ? ' xavf' : ''}`}>
           <span className="kpi-plitka pushti"><NavIkona nom="kassa" className="kpi-ikon" /></span>
           <div className="kpi-matn"><span className="kpi-nom">{t('Qoldiq')}</span><b className={qoldiqJami ? 'mijoz-qoldiq' : undefined}>{som(qoldiqJami)}</b>
-            <small>{qoldiqlilar.length ? `#${qoldiqlilar[0].raqam} · ${qoldiqlilar[0].liboslar[0] || t('libos')}` : t("qarz yo'q")}</small></div>
+            <small>{qoldiqlilar.length > 1 ? qoldiqRaqamlar : qoldiqlilar.length ? `#${qoldiqlilar[0].raqam} · ${qoldiqlilar[0].liboslar[0] || t('libos')}` : t("qarz yo'q")}</small></div>
         </div>
       </section>
 
@@ -416,7 +418,14 @@ function Karta({ id, rahbar, onOrqaga, onZakaz, onYangiZakaz }) {
             <button type="button" className="mk-zakaz" onClick={() => onZakaz(keyingi.id)}>
               <span className="mk-rasm" aria-hidden="true">{keyingi.rasm ? <img src={keyingi.rasm} alt="" /> : <StandartRasm />}</span>
               <span className="mk-matn"><b>{keyingi.liboslar[0] || t('Zakaz')} {keyingi.holat === 'berildi' ? t('mijozda') : t('beriladi')}</b>
-                <small>#{keyingi.raqam} · {sanaMatni(keyingi.olib_ketish)} – {sanaMatni(keyingi.qaytarish)}</small></span>
+                <small>#{keyingi.raqam} · {sanaMatni(keyingi.olib_ketish)} – {sanaMatni(keyingi.qaytarish)}</small>
+                {/* sana o'tib ketgan bo'lsa — «keyingi» emas, kechikkan ish (avval 24-noyabr broni dekabrda oddiy «beriladi» edi) */}
+                {(() => {
+                  const b = new Date(); const bugunS = `${b.getFullYear()}-${String(b.getMonth() + 1).padStart(2, '0')}-${String(b.getDate()).padStart(2, '0')}`
+                  if (keyingi.holat === 'berildi' && String(keyingi.qaytarish) < bugunS) return <span className="holat qarz">{t('qaytarish kuni o\'tgan')}</span>
+                  if (keyingi.holat !== 'berildi' && String(keyingi.olib_ketish) < bugunS) return <span className="holat qarz">{t("Olib ketish kuni o'tgan")}</span>
+                  return null
+                })()}</span>
             </button>
             <div className="mijoz-qator"><span>{t('Olinadigan qoldiq')}</span><b className={keyingi.qoldiq ? 'mijoz-qoldiq' : undefined}>{som(keyingi.qoldiq)}</b></div>
             <div className="mijoz-qator"><span>{t("To'langan")}</span><b>{som(keyingi.tolangan)}</b></div>
@@ -427,7 +436,7 @@ function Karta({ id, rahbar, onOrqaga, onZakaz, onYangiZakaz }) {
           <h3>{t('Profil haqida')}</h3>
           <ToyKuni sana={m.toy_sanasi} />
           <div className="mijoz-qator"><span>{t('Qayerdan keldi')}</span><b>{MANBA[m.manba] || m.manba || '—'}</b></div>
-          {m.qoshilgan && <div className="mijoz-qator"><span>{t("Qo'shilgan")}</span><b>{sanaMatni(String(m.qoshilgan).slice(0, 10))}</b></div>}
+          {m.qoshilgan && <div className="mijoz-qator"><span>{t("Qo'shilgan")}</span><b>{sanaMatni(m.qoshilgan)}</b></div>}
           {m.qoshgan && <div className="mijoz-qator"><span>{t("Qo'shgan xodim")}</span><b>{m.qoshgan}</b></div>}
           {olchamlar.length > 0 && (
             <dl className="mijoz-olchamlar">

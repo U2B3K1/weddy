@@ -89,6 +89,16 @@ def _bekor_qilinmagan(qs, oxiri):
 
 
 # Har uch funksiya zakazlarni `tushum` annotatsiyasi bilan qaytaradi — davr tushumiga kiradigan (yoki storno) summa.
+def yangi_zakazlar(salon, boshi, oxiri, f=None):
+    """Yangi zakazlar — birinchi to'lovi (avans yoki qoldiq) shu davrda olingan zakazlar. Hamma joyda shu ta'rif: Dashboard,
+    Oylik foyda, Sotuvchilar, Xodimlar nazorati, haftalik xabar (avval hisobotlarda yaratilgan sana bo'yicha sanalib,
+    noyabrda Dashboard 25, hisobot 21 chiqardi, 2026-12-12). To'lovlar o'zgarmaydi — soni keyin ham o'zgarmaydi."""
+    birinchi = (Tolov.objects.filter(zakaz=OuterRef('pk'), tur__in=[Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ])
+                .order_by('vaqt').values('vaqt')[:1])
+    return (Zakaz.objects.filter(salon=salon, **(f or {})).annotate(birinchi=Subquery(birinchi))
+            .filter(birinchi__date__range=(boshi, oxiri)))
+
+
 def tushum_zakazlari(salon, boshi, oxiri, f):
     """Oyda to'liq to'langan va shu oy oxirigacha bekor qilinmagan zakazlar. `tushum` — shu kuni tan olingan summa:
     keyin yopilgan oy ustidan narx oshgan bo'lsa, farq bu yerga emas, `farq_zakazlari` ga kiradi."""
@@ -126,6 +136,20 @@ def pul_harakati(salon, boshi, oxiri, filial=None):
     return {k: v or 0 for k, v in r.items()}
 
 
+def kirim_boyicha(salon, boshi, oxiri, kalit, filial=None):
+    """Davrda kirgan pul (avans + qoldiq + jarima − shu davrda «kelmadi» deb belgilangan o'tkazmalar) `kalit` maydoni bo'yicha:
+    {'naqd': ..., 'karta': ...}. Jami `pul_harakati` dagi kirim + jarimalar − kelmadi ga teng: kunlik va haftalik xabar, «Bugun»,
+    Pul oqimi va xodimlar kassasi Dashboard bilan bir xil chiqadi. Mijozga qaytarilgan pul bu yerda ayirilmaydi."""
+    T = Tolov.Tur
+    q = Tolov.objects.filter(tolov_filiali(filial), salon=salon).order_by()
+    natija = dict(q.filter(vaqt__date__range=(boshi, oxiri), tur__in=[T.AVANS, T.QOLDIQ, T.JARIMA])
+                  .values_list(kalit).annotate(s=Sum('summa')))
+    for k, s in (q.filter(tasdiq=Tolov.Tasdiq.KELMADI, tur__in=[T.AVANS, T.QOLDIQ], tasdiq_vaqti__date__range=(boshi, oxiri))
+                 .values_list(kalit).annotate(s=Sum('summa'))):
+        natija[k] = natija.get(k, 0) - s
+    return {k: s for k, s in natija.items() if s}
+
+
 def foyda(salon, boshi, oxiri, filial=None):
     """Davr foydasi (kassa usuli) — P&L, dashbord va grafiklar uchun yagona ta'rif.
 
@@ -155,12 +179,7 @@ def foyda(salon, boshi, oxiri, filial=None):
     operatsion_foyda = yalpi - operatsion_jami - bonus
     sof = operatsion_foyda + pul['jarimalar']  # soliq hisoblanmaydi: salon to'lagan soliq oddiy xarajat sifatida kiritiladi
 
-    # Yangi zakazlar — birinchi to'lovi shu davrda olingan zakazlar. To'lovlar o'zgarmaydi, shuning uchun soni keyin
-    # (bekor qilish yoki vaqtinchalik bronning keyingi oyda to'lanishi bilan) o'zgarmaydi
-    birinchi = (Tolov.objects.filter(zakaz=OuterRef('pk'), tur__in=[Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ])
-                .order_by('vaqt').values('vaqt')[:1])
-    yangi = (Zakaz.objects.filter(salon=salon, **f).annotate(birinchi=Subquery(birinchi))
-             .filter(birinchi__date__range=(boshi, oxiri)).aggregate(n=Count('id'), s=Sum('jami')))
+    yangi = yangi_zakazlar(salon, boshi, oxiri, f).aggregate(n=Count('id'), s=Sum('jami'))
     return {
         'tushum': tushum, 'kirim': pul['kirim'], 'qaytarilgan': pul['qaytarilgan'], 'kelmadi': pul['kelmadi'],
         'togridan_togri_xarajat': togridan_jami, 'togridan_togri_moddalar': modda_boyicha(togridan),
@@ -248,11 +267,17 @@ def libos_xaridi(salon, boshi, oxiri, filial=None):
     """
     from apps.catalog.models import AksessuarPartiya, YetkazibBeruvchiTolov
     dan = max(boshi, timezone.localdate(salon.yaratilgan) + timedelta(days=BOSHLANGICH_KATALOG_KUN))
-    q = Libos.objects.filter(salon=salon, tannarx__isnull=False, yaratilgan__date__range=(dan, oxiri))
+    # Yetkazib beruvchisiz xarid summasi (Xaridlar, ommaviy qo'shishdagi jami tannarx) — xarid sanasida: xaridga
+    # avval qo'shilgan liboslar ham kiradi, ularning qo'shilgan kuni boshqa oyda bo'lishi mumkin
+    xariddagi = Q(toplam__jami_summa__isnull=False, toplam__yetkazib_beruvchi__isnull=True, yetkazib_beruvchi__isnull=True)
+    hammasi = Libos.objects.filter(salon=salon, tannarx__isnull=False)
     if filial:
-        q = q.filter(filial_id=filial)
-    soni = q.count()
-    ozi = q.filter(yetkazib_beruvchi__isnull=True).aggregate(s=Sum('tannarx'))['s'] or 0
+        hammasi = hammasi.filter(filial_id=filial)
+    q = hammasi.filter(yaratilgan__date__range=(dan, oxiri)).exclude(xariddagi)
+    x = hammasi.filter(xariddagi, toplam__sana__range=(dan, oxiri))
+    soni = q.count() + x.count()
+    ozi = ((q.filter(yetkazib_beruvchi__isnull=True).aggregate(s=Sum('tannarx'))['s'] or 0)
+           + (x.aggregate(s=Sum('tannarx'))['s'] or 0))
     # yetkazib beruvchi to'lovlari va aksessuar partiyalari filialga bog'lanmagan — filial ko'rinishida faqat liboslar
     if filial:
         return {'libos_xaridi': ozi, 'libos_xaridi_soni': soni}
@@ -362,13 +387,14 @@ def taqqoslash(salon, yil, oy, filial=None, bugun=None):
 
 
 def oylik_qator(salon, yil, oy, soni=12, filial=None):
-    """Oxirgi `soni` oy: tushum va sof foyda (dashborddagi 12 oylik grafik, 6.5); `kirdi` — kirgan pul va jarimalar,
-    `chiqdi` — qaytarilgan, kelmagan, xarajat va bonus (kirdi − chiqdi = sof foyda; «Oylik foyda» jadvali)."""
+    """Oxirgi `soni` oy: tushum va sof foyda (dashborddagi 12 oylik grafik, 6.5); `kirdi` — haqiqatan kirgan pul
+    (avans, qoldiq, jarima; rahbar «kelmadi» degan o'tkazma ayirilgan — u pul kelmagan, «chiqdi» ga ham yozilmaydi),
+    `chiqdi` — qaytarilgan, xarajat va bonus (kirdi − chiqdi = sof foyda; «Oylik foyda» jadvali, Pul oqimi bilan bir xil)."""
     natija = []
     for n in range(-(soni - 1), 1):
         y, m = _oy_siljit(yil, oy, n)
         r = foyda(salon, *oy_chegaralari(y, m), filial)
-        kirdi = r['kirim'] + r['jarimalar']
+        kirdi = r['kirim'] + r['jarimalar'] - r['kelmadi']
         natija.append({'oy': f'{y}-{m:02d}', 'tushum': r['tushum'], 'sof_foyda': r['sof_foyda'],
                        'kirdi': kirdi, 'chiqdi': kirdi - r['sof_foyda']})
     return natija

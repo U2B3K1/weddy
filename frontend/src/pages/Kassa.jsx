@@ -47,7 +47,8 @@ const USUL_IKON = {
   otkazma: 'M4 8h14l-3-3M20 16H6l3 3',
 }
 // To'lov kutayotganlar guruhlari: bugun (olib ketish kuni kelgan yoki o'tgan bron), oldindan to'lov, qarzi bor (berilgan/qaytarilgan)
-const POS_GURUHLAR = [['bugun', t('Bugun')], ['oldin', t("Oldindan to'lov")], ['qarz', t('Qarzi bor')]]
+// «Bugun» — faqat bugun olib ketiladiganlar; kuni o'tib ketgan bronlar alohida (avval bir oy oldingi bron ham «Bugun» ostida edi)
+const POS_GURUHLAR = [['bugun', t('Bugun')], ['otgan', t("Olib ketish kuni o'tgan")], ['oldin', t("Oldindan to'lov")], ['qarz', t('Qarzi bor')]]
 const POS_HOLAT = { vaqtinchalik: t('avanssiz'), chegirma_kutilmoqda: t('chegirma kutilmoqda'), bron: t('bron'), berildi: t('mijozda'), qaytarildi: t('qaytarilgan') }
 const sanaQisqa = (iso) => { const [, m, d] = String(iso).split('-').map(Number); return `${d} ${oyKunli(m - 1)}` }
 // Maket: telefon kassa ekranida qisman yashirin (+998 90 *** ** 67) — mijoz yonida turgan bo'lishi mumkin
@@ -69,7 +70,7 @@ function posIzoh(x, g, bugun, hozir) {
   }
   return { bugun: String(x.olib_ketish) === bugun }
 }
-const posGuruhi = (x, bugun) => (!['vaqtinchalik', 'bron'].includes(x.holat) ? 'qarz' : String(x.olib_ketish) <= bugun ? 'bugun' : 'oldin')
+const posGuruhi = (x, bugun) => (!['vaqtinchalik', 'bron'].includes(x.holat) ? 'qarz' : String(x.olib_ketish) === bugun ? 'bugun' : String(x.olib_ketish) < bugun ? 'otgan' : 'oldin')
 // Smena ochiq bo'lishini talab qiladigan bo'limlar (yangi zakaz va tarix — talab qilmaydi)
 const SMENA_KERAK = ['tolov', 'xarajat', 'inkassatsiya', 'zalog', 'hisobot']
 // planshet va kompyuterda «dastur kabi» bitta ekranga sig'adigan bo'limlar (egasi, 2026-12-08: «Bir sahifaga sig'ishi kerak. Dastur kabi statik tursin»)
@@ -151,10 +152,10 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
           )}
         </section>
         {s.ochiq && (
-          <section className="blok tb-karta ku-kirim" aria-label={t('Bugungi kirim')}>
-            <h3><NavIkona nom="pastga" />{t('Bugungi kirim')}</h3>
+          <section className="blok tb-karta ku-kirim" aria-label={t('Smenadagi kirim')}>
+            <h3><NavIkona nom="pastga" />{t('Smenadagi kirim')}</h3>
             <b>{som(kirim)}</b>
-            <small>{usullar.length ? usullar.map(([u, v]) => `${USUL_NOMI[u] || u} ${som(v)}`).join(' · ') : t("Bugun to'lov olinmagan")}</small>
+            <small>{usullar.length ? usullar.map(([u, v]) => `${USUL_NOMI[u] || u} ${som(v)}`).join(' · ') : t("Bu smenada to'lov olinmagan")}</small>
           </section>
         )}
         <div className="tb-juft">
@@ -676,7 +677,9 @@ function TolovPOS({ boshZakaz, onTolandi, onSmenaOchish, onZakaz }) {
   // Maket: zakaz tanlanganda summa qoldiq bilan to'ldirilgan turadi (`avto`); klaviaturadagi birinchi raqam uni almashtiradi
   const [avto, setAvto] = useState(true)
   const kiritilgan = avto ? (qoldiq > 0 ? String(qoldiq) : '') : summa
-  const yoz = (v) => { setAvto(false); setSumma(v) }
+  // Summa yozilishi bilan zakaz qotiriladi: o'zi tanlangan birinchi zakaz qidiruvda almashsa, yozilgan summa (va o'tkazma cheki)
+  // boshqa mijozning zakaziga o'tib qolardi (2026-12-13)
+  const yoz = (v) => { setTanlangan(joriyId); setAvto(false); setSumma(v) }
   const tanla = (id) => { setTanlangan(id); setSumma(''); setAvto(true); setXato(''); setXatoKod(''); setQoshildi(false); setTolandi(null); setOtkazmaCheki(null) }
   // Bir ustunli ekranda (telefon, planshet) chek ro'yxat ostida: zakaz tanlansa yoki to'lov o'tsa ro'yxat yig'iladi
   // (faqat tanlangan qator qoladi) va chek ko'rinadigan joyga suriladi
@@ -821,7 +824,7 @@ function TolovPOS({ boshZakaz, onTolandi, onSmenaOchish, onZakaz }) {
                 </button>
               ))}
             </div>
-            {usul === 'otkazma' && <ChekMaydoni chek={otkazmaCheki} onChek={setOtkazmaCheki} />}
+            {usul === 'otkazma' && <ChekMaydoni chek={otkazmaCheki} onChek={(c) => { setTanlangan(joriyId); setOtkazmaCheki(c) }} />}
             {xato && (
               <p className="xato">
                 {xato}{' '}
@@ -869,6 +872,9 @@ function Hisobot({ h, ochilgan }) {
     ...(h.kassaga_qoshilgan ? [[t("+ Kassaga qo'shilgan pul"), h.kassaga_qoshilgan, '+']] : []),
     [t('− Qaytarilgan garovlar'), h.qaytarilgan_zaloglar, '−'], [t('− Xarajatlar'), h.xarajatlar, '−'],
     [t('− Pulni qaytarish va topshirish'), h.vozvrat_va_inkassatsiya, '−'],
+    // kun o'rtasida pulini topshirgan xodimda kam (yoki ortiq) chiqqani — u pul kassada yo'q
+    ...(h.topshirish_farqi ? [[h.topshirish_farqi < 0 ? t('− Topshirishda kam chiqqani') : t('+ Topshirishda ortiq chiqqani'),
+      Math.abs(h.topshirish_farqi), h.topshirish_farqi < 0 ? '−' : '+']] : []),
   ]
   return (
     <section className="blok kassa-panel kassa-daftar" aria-label={t('Naqd pul hisobi')}>
@@ -997,6 +1003,9 @@ function XarajatPOS({ s, rahbar, onYuborish, onBarchasi }) {
   const naqd = s.mening_hisobim ?? s.hisobot.hisobdagi_qoldiq
   const n = Number(summa) || 0
   const kop = kassadan && n > naqd
+  // 5 so'm kabi summa — deyarli doim nollar tushib qolgani (jonli salonda «ximchistka 5 so'm» yozilgan; kassadan chiqqan
+  // xarajatni keyin bekor qilib bo'lmaydi). So'mda 1 000 dan kam xarajat amalda bo'lmaydi.
+  const kichik = n > 0 && n < 1000
   const yetishmaydi = [!modda && t('modda'), !(n > 0) && t('summa')].filter(Boolean)
   const [band, ishla] = useBand()
   const saqla = () => ishla(() => onYuborish({ modda, summa: n, izoh, kassadan, usul: kassadan ? 'naqd' : 'karta' }))
@@ -1054,7 +1063,8 @@ function XarajatPOS({ s, rahbar, onYuborish, onBarchasi }) {
           </div>
         </div>
         {kop && <p className="xato">{t("Kassadagi naqddan ko'p bo'lishi mumkin emas.")} {t('Kassada: {s}', { s: som(naqd) })}</p>}
-        <button className="pos-tugma xr-saqla" disabled={band || yetishmaydi.length > 0 || kop} onClick={saqla}>
+        {kichik && <p className="xato">{t("Summa juda kichik — kamida 1 000 so'm. Nol tushib qolmadimi?")}</p>}
+        <button className="pos-tugma xr-saqla" disabled={band || yetishmaydi.length > 0 || kop || kichik} onClick={saqla}>
           <Chiz d={BELGI} />{t('Xarajatni saqlash')}
         </button>
         {!kop && yetishmaydi.length > 0 && <p className="malumot r2-sabab xr-sabab">{t('Tanlang: {nima}', { nima: yetishmaydi.join(', ') })}</p>}
@@ -1357,7 +1367,7 @@ function YopilganSmenalar() {
                   <thead><tr><th>{t('Sana')}</th><th>{t('Xodim')}</th><th>{t('Vaqt')}</th><th className="ong">{t('Hisobda')}</th><th className="ong">{t('Sanaldi')}</th><th>{t('Farq')}</th><th>{t('Holat')}</th></tr></thead>
                   <tbody>
                     {qism.map((s) => {
-                      const [fm, fc] = farqBelgi(s.yopilgan ? s.farq : null)
+                      const [fm, fc] = farqBelgi(s.yopilgan || s.jami_farq ? s.jami_farq : null)
                       return (
                         <tr key={s.id} className={`bosiladi${sm?.id === s.id ? ' tanlandi' : ''}`} onClick={() => setTanlangan(s.id)}>
                           <td><button type="button" className="tarix-sana" aria-pressed={sm?.id === s.id}>{kunOyMatni(s.sana)}</button></td>
@@ -1387,6 +1397,9 @@ function YopilganSmenalar() {
               <div className="kassa-satr"><span>{t('Sanaldi')}</span><b>{som(sm.fakt_qoldiq)}</b></div>
               <div className="kassa-satr"><span>{t('Farq')}</span><b className={sm.farq < 0 ? 'kassa-chiqim' : sm.farq > 0 ? 'kassa-ogoh' : 'kassa-kirim'}>{sm.farq ? som(sm.farq) : t("farq yo'q")}</b></div>
             </>}
+            {(sm.chiqqanlar || []).map((c, i) => (
+              <div key={i} className="kassa-satr"><span>{t('{ism} topshirishda', { ism: c.xodim })}</span><b className={c.farq < 0 ? 'kassa-chiqim' : 'kassa-ogoh'}>{som(c.farq)}</b></div>
+            ))}
             {!!sm.terminal_farq && <div className="kassa-satr"><span>{t('Terminal farqi')}</span><b className="kassa-chiqim">{som(sm.terminal_farq)}</b></div>}
             {!!sm.seyf_farq && <div className="kassa-satr"><span>{t('Seyf farqi (ochishda)')}</span><b className="kassa-chiqim">{som(sm.seyf_farq)}</b></div>}
             {sm.zalog_tekshirilmagan > 0 && <div className="kassa-satr"><span>{t('Garov tekshirilmagan')}</span><b className="kassa-ogoh">{tn(sm.zalog_tekshirilmagan, '{n} ta')}</b></div>}

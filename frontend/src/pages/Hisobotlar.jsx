@@ -20,6 +20,7 @@ import { belgili, t, tn } from '../lugat'
 import { serverNomi } from '../nomlar'
 import Yorliqlar, { useKeng, useMedia } from '../components/Yorliqlar'
 import { qisqa as kpiPul } from '../components/DashMaket'
+import ulushlar from '../ulushlar'
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
@@ -83,20 +84,45 @@ const DAVRLAR = [
   [t('Shu yil'), (d) => [new Date(d.getFullYear(), 0, 1), d]],
 ]
 
-// Oldingi teng davr bilan taqqoslash belgisi (rangsiz: xarajat o'sishi yaxshi emas, tushum o'sishi — yaxshi; hukm — o'quvchida)
+// Oldingi davr bilan taqqoslash belgisi (rangsiz: xarajat o'sishi yaxshi emas, tushum o'sishi — yaxshi; hukm — o'quvchida).
+// Manfiy qiymatda (kassa farqi, zarar) foiz ma'nosiz: −150 000 → 0 «↑ 100%» chiqardi — ko'rsatilmaydi, raqamning o'zi izohda
 function Taqqos({ hozir, oldin, nomi }) {
-  if (typeof hozir !== 'number' || typeof oldin !== 'number') return null
+  if (typeof hozir !== 'number' || typeof oldin !== 'number' || hozir < 0 || oldin < 0) return null
   if (!oldin) return hozir > 0 ? <span className="trend-pill" title={nomi}>{t('yangi')}</span> : null  // manfiy (farq, zarar) — «yangi» emas
   const f = Math.round(((hozir - oldin) / Math.abs(oldin)) * 100)
-  return <span className="trend-pill" title={nomi}>{f > 0 ? '↑' : f < 0 ? '↓' : '='} {Math.abs(f)}%</span>
+  // 10 barobardan ortiq o'sish foizda o'qilmaydi (+12350%) — «125 barobar»
+  const matn = f >= 900 ? t('{n} barobar', { n: Math.round(f / 100 + 1) }) : `${Math.abs(f)}%`
+  return <span className="trend-pill" title={nomi}>{f > 0 ? '↑' : f < 0 ? '↓' : '='} {matn}</span>
 }
 const kunQosh = (s, n) => { const d = new Date(`${s}T00:00:00`); d.setDate(d.getDate() + n); return iso(d) }
 
+// Taqqoslanadigan oldingi davr. Davr oy boshidan boshlansa — oldingi oy(lar)ning xuddi shu kunlari: «Shu oy» (1–12 dekabr) —
+// 1–12 noyabr bilan, «O'tgan oy» — butun oktabr bilan (Oylik foyda kabi). Avval doim oldingi N kun olinardi: 1–12 dekabr
+// 19–30 noyabr bilan solishtirilib, «↓ 100%», «yangi» kabi ma'nosiz belgilar chiqardi (2026-12-12). Boshqa oraliq — oldingi N kun.
+export function oldingiDavr(dan, gacha) {
+  const d = new Date(`${dan}T00:00:00`), g = new Date(`${gacha}T00:00:00`)
+  const kunlar = Math.round((g - d) / 864e5) + 1
+  if (d.getDate() !== 1) return { dan: kunQosh(dan, -kunlar), gacha: kunQosh(dan, -1), nomi: tn(kunlar, 'oldingi {n} kun') }
+  const oylar = (g.getFullYear() - d.getFullYear()) * 12 + g.getMonth() - d.getMonth() + 1
+  const oyOxiri = (y, m) => new Date(y, m + 1, 0).getDate()
+  const toliq = g.getDate() === oyOxiri(g.getFullYear(), g.getMonth())
+  const pd = new Date(d.getFullYear(), d.getMonth() - oylar, 1)
+  const gy = g.getFullYear(), gm = g.getMonth() - oylar
+  const pg = new Date(gy, gm, Math.min(g.getDate(), oyOxiri(gy, gm)))
+  if (toliq) pg.setDate(oyOxiri(pg.getFullYear(), pg.getMonth()))
+  const oyKalit = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`
+  const nom = oylar === 1 ? OyTanlash.nomi(oyKalit(pd)) : `${OyTanlash.nomi(oyKalit(pd))} – ${OyTanlash.nomi(oyKalit(pg))}`
+  return { dan: iso(pd), gacha: iso(pg), nomi: toliq ? nom : `${nom}, 1–${pg.getDate()}` }
+}
+
 // Hisobot tepasida (maket uslubi) — jami qatoridagi pul va son ustunlari, ko'pi bilan 4; oldingi teng davr bilan taqqoslanadi
 const KPI_RANG = ['tilla', 'yashil', 'kok', 'pushti']
-function HisobotKorsatkichlari({ h, oldingi, kunlar }) {
+function HisobotKorsatkichlari({ h, oldingi, oldNomi, kalit, davrsiz }) {
+  const tanlangan = KPI_USTUNLAR[kalit]
   const ustunlar = h.ustunlar.map((u, j) => ({ ...u, j }))
-    .filter((u) => ['pul', 'son'].includes(u.tur) && typeof h.jami?.[u.j] === 'number').slice(0, 4)
+    .filter((u) => ['pul', 'son'].includes(u.tur) && typeof h.jami?.[u.j] === 'number')
+    .sort((a, b) => (tanlangan ? (tanlangan.indexOf(a.nom) + 99) % 99 - (tanlangan.indexOf(b.nom) + 99) % 99 : 0))
+    .slice(0, 4)
   if (ustunlar.length < 2) return null  // bitta raqam — jadval jami qatorining o'zi yetadi
   return (
     <section className="dash-kpi kpi-filtrlar hisobot-kpi" aria-label={t("Hisobot ko'rsatkichlari")}>
@@ -104,8 +130,9 @@ function HisobotKorsatkichlari({ h, oldingi, kunlar }) {
         const oldin = oldingi?.jami?.[u.j]
         return (
           <KpiFiltr key={u.nom} nom={hMatn(u.nom)} son={kpiQiymat(h.jami[u.j], u.tur)} ikon={u.tur === 'pul' ? 'kassa' : 'son'} rang={KPI_RANG[i]}
-            izoh={typeof oldin === 'number' ? t('oldingi {n} kunda {s}', { n: kunlar, s: korsat(oldin, u.tur) }) : t("davr bo'yicha jami")}
-            trend={<Taqqos hozir={h.jami[u.j]} oldin={oldin} nomi={t('Oldingi {n} kunga nisbatan', { n: kunlar })} />} />
+            // davrsiz hisobotda (kelgusi bronlar, xaridlar) «davr bo'yicha» yozuvi sarlavhadagi «davrga bog'liq emas» ga zid edi
+            izoh={typeof oldin === 'number' ? `${oldNomi}: ${korsat(oldin, u.tur)}` : davrsiz ? t('hozirgi holat') : t("davr bo'yicha jami")}
+            trend={<Taqqos hozir={h.jami[u.j]} oldin={oldin} nomi={t('{s} bilan', { s: oldNomi })} />} />
         )
       })}
     </section>
@@ -123,7 +150,11 @@ const GURUHLAR = [
 const TEZKOR = [['libos', t('Liboslar')], ['nazorat', t('Xodimlar')], ['pul-oqimi', t('Pul oqimi')]]
 // Keng hisobotlarda standart holatda asosiy ustunlar; qolganlari «Batafsil» bilan (ustun nomi bo'yicha, shu tartibda)
 // C-11: seyf farqi ham asosiy — smenalar orasida seyfdan kamaygan pul
-const ASOSIY_USTUNLAR = { kassa: ['Sana', 'Xodim', "Kassada bo'lishi kerak", 'Sanaldi', 'Farq', 'Seyf farqi'] }
+// Farq ustunlari Xodimdan keyin (backenddagi tartib): telefonda o'ng chet kesiladi — «Seyf farqi» sarlavhasi ko'rinmay,
+// qizil −6 849 000 qaysi ustunligi noma'lum qolardi (egasi, 2026-12-11)
+const ASOSIY_USTUNLAR = { kassa: ['Sana', 'Xodim', 'Farq', 'Seyf farqi', "Kassada bo'lishi kerak", 'Sanaldi'] }
+// Hisobot tepasidagi KPI kartalari: odatda jami qatoridagi birinchi 4 ta raqam; bu yerda — egasi birinchi qaraydiganlari
+const KPI_USTUNLAR = { kassa: ['Farq', 'Seyf farqi', 'Naqd kirdi', "Terminal va o'tkazma"] }
 // Jadvaldagi summa zakaz/ijara narxi bo'yicha — salonning rasmiy tushumi emas (u faqat «Oylik foyda»da)
 const TUSHUM_EMAS = new Set(['libos', 'xarid', 'kategoriya', 'sotuvchi', 'salonchi', 'manba', 'bosh-liboslar', 'pul-oqimi', 'nazorat'])
 
@@ -190,18 +221,18 @@ function HisobotBolim({ onZakaz, onBolim }) {
       .catch((e) => { if (!bekor) { setH(null); setXato(xatoMatni(e)) } })
     return () => { bekor = true }
   }, [kalit, dan, gacha, filtr])
-  // Oldingi teng davr: [dan − N, dan − 1] (N — tanlangan kunlar soni). Davrsiz hisobotda taqqoslash yo'q.
-  const kunlar = Math.round((Date.parse(gacha) - Date.parse(dan)) / 864e5) + 1
+  // Oldingi davr (`oldingiDavr`): oy boshidan — oldingi oyning shu kunlari, aks holda oldingi N kun. Davrsizda taqqoslash yo'q.
+  const old = oldingiDavr(dan, gacha)
   const davrsizTur = royxat.find((r) => r.kalit === kalit)?.davrsiz
   // natija qaysi so'rovniki ekani bilan saqlanadi — hisobot turi almashganda eski davr raqamlari boshqa ustunga tushmasin
   const oldingiKalit = `${kalit}|${dan}|${gacha}|${filtr.kategoriya}|${filtr.sotuvchi}|${filtr.filial}`
   useEffect(() => {
     if (davrsizTur) return undefined
     let bekor = false
-    hisobot(kalit, kunQosh(dan, -kunlar), kunQosh(dan, -1), { kategoriya: filtr.kategoriya || undefined, sotuvchi: filtr.sotuvchi || undefined, filial: filtr.filial || undefined })
+    hisobot(kalit, old.dan, old.gacha, { kategoriya: filtr.kategoriya || undefined, sotuvchi: filtr.sotuvchi || undefined, filial: filtr.filial || undefined })
       .then((d) => { if (!bekor) setOldingi({ kalit: oldingiKalit, d }) }).catch(() => {})
     return () => { bekor = true }
-  }, [kalit, dan, gacha, filtr, kunlar, davrsizTur, oldingiKalit])
+  }, [kalit, dan, gacha, filtr, old.dan, old.gacha, davrsizTur, oldingiKalit])
   const oldingiMos = oldingi?.kalit === oldingiKalit ? oldingi.d : null
 
   const guruhlar = GURUHLAR.map(([nom, kalitlar]) => [nom, kalitlar.map((k) => royxat.find((r) => r.kalit === k)).filter(Boolean)])
@@ -225,7 +256,9 @@ function HisobotBolim({ onZakaz, onBolim }) {
   const pastki = h && (
     <>
       {h.qoshimcha && <Qoshimcha q={h.qoshimcha} />}
-      {h.kalitlar && h.qatorlar.length > 0 && !taf && <p className="malumot hisobot-bosing">{t("Qatorni bosing — shu davrda to'liq to'langan zakazlari ochiladi.")}</p>}
+      {h.kalitlar && h.qatorlar.length > 0 && !taf && <p className="malumot hisobot-bosing">{davrsiz
+        ? t("Qatorni bosing — to'liq to'langan zakazlari ochiladi (butun vaqt).")
+        : t("Qatorni bosing — shu davrda to'liq to'langan zakazlari ochiladi.")}</p>}
       {taf && <Tafsilot taf={taf} kalit={kalit} onZakaz={onZakaz} />}
       {TUSHUM_EMAS.has(kalit) && h.qatorlar.length > 0 && <TushumEslatma onBolim={onBolim} />}
     </>
@@ -295,10 +328,10 @@ function HisobotBolim({ onZakaz, onBolim }) {
       {h && (
         <div className="hisobot-ich" role="region" aria-label={hMatn(h.sarlavha)}>
           {libosKorinish ? (
-            <LibosQoplash h={h} oldingi={davrsiz ? null : oldingiMos} kunlar={kunlar} taf={taf} och={och}>{pastki}</LibosQoplash>
+            <LibosQoplash h={h} oldingi={davrsiz ? null : oldingiMos} oldNomi={old.nomi} taf={taf} och={och}>{pastki}</LibosQoplash>
           ) : (
             <>
-              {h.qatorlar.length > 0 && <HisobotKorsatkichlari h={h} oldingi={davrsiz ? null : oldingiMos} kunlar={kunlar} />}
+              {h.qatorlar.length > 0 && <HisobotKorsatkichlari h={h} oldingi={davrsiz ? null : oldingiMos} oldNomi={old.nomi} kalit={kalit} davrsiz={davrsiz} />}
               <section className="blok jadval-panel hisobot-panel">
                 <div className="hisobot-panel-bosh">
                   <h3>{hMatn(h.sarlavha)}</h3>
@@ -361,23 +394,24 @@ function HisobotBolim({ onZakaz, onBolim }) {
 // Backend ustunlari: 0 Libos, 1 Kategoriya, 2 Berilgan, 3 Ijara narxi, 4 Tannarx, 5 Qoplash, 6 Oxirgi, 7 Bo'sh kun.
 const raqam = (n) => (n || 0).toLocaleString('ru-RU')
 const qisqaPul = kpiPul
-function LibosQoplash({ h, oldingi, kunlar, taf, och, children }) {
+function LibosQoplash({ h, oldingi, oldNomi, taf, och, children }) {
   const j = h.jami || []
   const old = oldingi?.jami
   const tartib = h.qatorlar.map((_, i) => i).sort((a, b) => (h.qatorlar[b][5] ?? -1) - (h.qatorlar[a][5] ?? -1))
   const oqlagan = h.qatorlar.filter((q) => q[5] >= 100).length
   const tannarxli = h.qatorlar.filter((q) => q[4]).length
-  const nomi = t('Oldingi {n} kunga nisbatan', { n: kunlar })
+  const nomi = t('{s} bilan', { s: oldNomi })
   return (
     <>
       <section className="dash-kpi kpi-filtrlar hisobot-kpi" aria-label={t("Hisobot ko'rsatkichlari")}>
         <KpiFiltr nom={t('Ijaralar')} son={raqam(j[2])} ikon="libos" rang="tilla" izoh={tn(h.qatorlar.length, '{n} ta libos')}
           trend={<Taqqos hozir={j[2]} oldin={old?.[2]} nomi={nomi} />} />
-        <KpiFiltr nom={t('Ijara tushumi')} son={qisqaPul(j[3] || 0)} ikon="tushum" rang="yashil" izoh={t('shu liboslardan')}
+        <KpiFiltr nom={t('Ijara tushumi')} son={qisqaPul(j[3] || 0)} ikon="tushum" rang="yashil" izoh={t("ijara narxi bo'yicha")}
           trend={<Taqqos hozir={j[3]} oldin={old?.[3]} nomi={nomi} />} />
         <KpiFiltr nom={t('Tannarx')} son={j[4] ? qisqaPul(j[4]) : '—'} ikon="hamyon" rang="kok"
           izoh={tannarxli < h.qatorlar.length ? t('{n} ta libosda kiritilgan', { n: tannarxli }) : t('sotib olingan narx')} />
-        <KpiFiltr nom={t("O'rtacha qoplash")} son={j[5] == null ? '—' : `${Math.round(j[5])}%`} ikon="foiz" rang="pushti"
+        {/* «O'rtacha» emas: hamma liboslar tushumi ÷ hamma tannarx (ro'yxatda 1200% lar turib, «o'rtacha 74%» qarama-qarshi ko'rinardi) */}
+        <KpiFiltr nom={t('Umumiy qoplash')} son={j[5] == null ? '—' : `${Math.round(j[5])}%`} ikon="foiz" rang="pushti"
           izoh={t("{n} tasi o'zini oqladi", { n: oqlagan })} />
       </section>
       <section className="blok jadval-panel hisobot-panel">
@@ -387,7 +421,9 @@ function LibosQoplash({ h, oldingi, kunlar, taf, och, children }) {
         <Tasma className="hisobot-ora" pastki={110}>
           <table className="hisobot libos-qoplash">
             <thead>
-              <tr><th>{t('Libos')}</th><th className="ong">{t('Ijaralar')}</th><th className="ong">{t('Tushum')}</th><th className="ong">{t('Tannarx')}</th><th>{t('Qoplash')}</th></tr>
+              <tr><th>{t('Libos')}</th><th className="ong">{t('Ijaralar')}</th><th className="ong">{t('Tushum')}</th><th className="ong">{t('Tannarx')}</th>
+                {/* butun vaqt bo'yicha — davr ustunlari yonida «0 ijara, 0 tushum, 1200%» xato ko'rinardi (2026-12-12) */}
+                <th>{t('Qoplash (jami)')}</th></tr>
             </thead>
             <tbody>
               {tartib.map((i) => {
@@ -400,7 +436,7 @@ function LibosQoplash({ h, oldingi, kunlar, taf, och, children }) {
                         <span className="mk-rasm" aria-hidden="true">{h.rasmlar?.[i] ? <img src={h.rasmlar[i]} alt="" loading="lazy" /> : <StandartRasm />}</span>
                         <span className="zakaz-nom">
                           <button type="button" className="havola" aria-expanded={taf?.i === i}>{nom.join(' ') || sku}</button>
-                          <small>{sku} · {q[1]}</small>
+                          <small>{sku} · {String(q[1]).split(' · ').map(hMatn).join(' · ')}</small>
                         </span>
                       </span>
                     </td>
@@ -501,16 +537,7 @@ const oyYorliq = (oy, joriy) => {
   if (oy === joriy) return `${oyToliq(m - 1)}, 1–${new Date().getDate()}`
   return y === Number(joriy.slice(0, 4)) ? oyToliq(m - 1) : `${oyToliq(m - 1)} ${y}`
 }
-const mlnQ = (n) => (n === 0 ? '0' : `${(Math.round((n / 1e6) * 10) / 10).toLocaleString('ru-RU')} ${t('mln')}`)
-// Ulushlar «eng katta qoldiq» usulida — guruh ichida jami doim 100%
-function ulushlar(qiymatlar, jami) {
-  if (!jami) return qiymatlar.map(() => 0)
-  const x = qiymatlar.map((v) => (v / jami) * 100)
-  const b = x.map((v) => Math.floor(v))
-  let qol = 100 - b.reduce((a, v) => a + v, 0)
-  x.map((v, i) => [v - Math.floor(v), i]).sort((a, c) => c[0] - a[0]).forEach(([, i]) => { if (qol > 0) { b[i] += 1; qol -= 1 } })
-  return b
-}
+const mlnQ = (n) => (n === 0 ? '0' : `${(Math.round((n / 1e6) * 10) / 10).toLocaleString('uz-UZ')} ${t('mln')}`)  // KPI (`qisqa`) bilan bir xil kasr belgisi
 // Yaxlit shkala qadami: 1, 2, 2.5, 5 × 10ⁿ (taxminan 4 bo'lak)
 const yaxlitQadam = (oraliq) => {
   const xom = oraliq / 4 || 1
@@ -590,23 +617,27 @@ function Pnl({ r, oyNom, filial, oylar, qoshimcha, boshYorliq = 'oy' }) {
   const [yorliq, setYorliqXom] = useState(boshYorliq)  // eski «Grafik» bo'limidan kelinsa — «Oylar bo'yicha»
   const setYorliq = setYorliqXom
   if (yorliq === 'grafik' && !ustma) setYorliqXom('oy')  // ekran kengaysa — ikki panel yana yonma-yon
-  // Kassa usuli: pul kirgan kun tushum. Kirdi − chiqdi = sof foyda (jarima kirdi, qaytarilgan/kelmagan/xarajat/bonus chiqdi)
+  // Kassa usuli: pul kirgan kun tushum. Kirdi − chiqdi = sof foyda (jarima kirdi, qaytarilgan/xarajat/bonus chiqdi).
+  // «Kelmagan o'tkazma» — kirdi ichida ayiriladi: u pul hech qachon kelmagan va chiqmagan ham. Avval chiqdiga yozilardi —
+  // «Kirgan pul» va «Chiqqan pul» ikkalasi shishib, Pul oqimidagi kirgan puldan farq qilardi (noyabr: 74 ↔ 71 mln, 2026-12-12)
   const kirdi = [
     { nom: t('Avans va qoldiq'), v: r.kirim, kalit: 'kirim' },
     { nom: t('Kechikish va boshqa jarimalar'), v: r.jarimalar, kalit: 'jarima' },
+    { nom: t("Kelmagan o'tkazmalar"), v: -r.kelmadi, kalit: 'kelmadi' },
   ].filter((x) => x.v)
   const moddalar = r.xarajat_moddalari ? r.xarajat_moddalari.map((m) => ({ nom: serverNomi(m.nomi), v: m.summa, kalit: 'xarajat' }))
     : [{ nom: t('Xarajatlar'), v: r.xarajatlar, kalit: 'xarajat' }]
   const chiqdi = [
     { nom: t('Mijozlarga qaytarilgan'), v: r.qaytarilgan, kalit: 'qaytarilgan' },
-    { nom: t("Kelmagan o'tkazmalar"), v: r.kelmadi, kalit: 'kelmadi' },
     ...moddalar,
     { nom: t('Sotuvchi bonusi'), v: r.sotuvchi_bonusi, kalit: 'bonus' },
   ].filter((x) => x.v)
   const K = kirdi.reduce((a, x) => a + x.v, 0)
   const C = chiqdi.reduce((a, x) => a + x.v, 0)
   const F = K - C
-  const kirU = ulushlar(kirdi.map((x) => x.v), K)
+  // ulush — yalpi kirimga nisbatan (kelmagan o'tkazma ham shu yalpining necha foizi ekani)
+  const yalpi = kirdi.reduce((a, x) => a + Math.max(x.v, 0), 0)
+  const kirU = ulushlar(kirdi.map((x) => x.v), yalpi).map((u, i) => (kirdi[i].v < 0 ? (yalpi ? Math.round((-kirdi[i].v * 100) / yalpi) : 0) : u))
   const chiU = ulushlar(chiqdi.map((x) => x.v), C)
   const [taf, setTaf] = useState(null)
   const [tafOy, setTafOy] = useState(`${r.oy}/${filial}`)
@@ -634,8 +665,8 @@ function Pnl({ r, oyNom, filial, oylar, qoshimcha, boshYorliq = 'oy' }) {
     <>
       {/* Egasining birinchi savoli bir qarashda: qancha kirdi, qancha chiqdi, nima qoldi — o'tgan oyning shu kunigacha bilan */}
       <section className="dash-kpi kpi-filtrlar pnl-kpi fy-kpi" aria-label={t("Oylik foyda ko'rsatkichlari")}>
-        <KpiFiltr nom={t('Kirgan pul')} son={kpiPul(K)} ikon="hamyon" rang="tilla" izoh={t('avans, qoldiq va jarimalar')} />
-        <KpiFiltr nom={t('Chiqqan pul')} son={kpiPul(C)} ikon="chiqdi" rang="qizil" izoh={K ? t('kirgan pulning {n}%', { n: Math.round((C / K) * 100) }) : t('xarajat, qaytarilgan va bonus')} />
+        <KpiFiltr nom={t('Kirgan pul')} son={kpiPul(K)} ikon="hamyon" rang="tilla" izoh={r.kelmadi ? t("kelmagan o'tkazma ayirilgan") : t('avans, qoldiq va jarimalar')} />
+        <KpiFiltr nom={t('Chiqqan pul')} son={kpiPul(C)} ikon="chiqdi" rang="qizil" izoh={K > 0 ? t('kirgan pulning {n}%', { n: Math.round((C / K) * 100) }) : t('xarajat, qaytarilgan va bonus')} />
         <KpiFiltr nom={F < 0 ? t('Zarar') : t('Sof foyda')} son={kpiPul(F)} ikon="tushum" rang="yashil" xavf={F < 0}
           izoh={otgan ? `${taqqosNomi(otgan)}: ${som(otgan.sof_foyda)}` : t('kirdi − chiqdi')}
           trend={otgan && <Taqqos hozir={r.sof_foyda} oldin={otgan.sof_foyda} nomi={t('{s} bilan', { s: taqqosNomi(otgan) })} />} />
@@ -653,7 +684,7 @@ function Pnl({ r, oyNom, filial, oylar, qoshimcha, boshYorliq = 'oy' }) {
           <div className="hisobot-panel-bosh"><h3>{t('Qayerdan keldi, qayerga ketdi')}</h3><span className="malumot">{oyNom}</span></div>
           <div className="fy-guruh">
             <p className="fy-guruh-bosh kirdi"><span>{t('Kirdi')}</span><span>{som(K)}</span></p>
-            {kirdi.length ? kirdi.map((x, i) => band(x, i, kirU[i], false)) : <p className="malumot fy-bosh-izoh">{t('Bu oyda pul kirmagan.')}</p>}
+            {kirdi.length ? kirdi.map((x, i) => (x.v < 0 ? band({ ...x, v: -x.v }, i, kirU[i], true) : band(x, i, kirU[i], false))) : <p className="malumot fy-bosh-izoh">{t('Bu oyda pul kirmagan.')}</p>}
           </div>
           <div className="fy-guruh">
             <p className="fy-guruh-bosh chiqdi"><span>{t('Chiqdi')}</span><span>− {som(C)}</span></p>
@@ -739,10 +770,10 @@ function Sharshara({ K, chiqdi, F, oyNom, jarima }) {
         </div>
       </figure>
       <div className="fy-xulosa">
-        <p><NavIkona nom="foiz" className="tugma-ikon" /><span>{belgili(F < 0
-          ? t("Har 100 so'm kirgan puldan *{n} so'm* ham qolmadi — oy zararda.", { n: Math.max(0, Math.round((F / K) * 100)) })
-          : t("Har 100 so'm kirgan puldan *{n} so'm* foyda bo'lib qoldi.", { n: Math.max(0, Math.round((F / K) * 100)) }), 'b')}</span></p>
-        {eng && <p><NavIkona nom="hamyon" className="tugma-ikon" /><span>{belgili(t('Eng katta chiqim — *{nom}*: kirgan pulning {n}%.', { nom: eng.nom.toLowerCase(), n: Math.round((eng.v / K) * 100) }), 'b')}</span></p>}
+        {K > 0 && <p><NavIkona nom="foiz" className="tugma-ikon" /><span>{belgili(F < 0
+          ? t("Har 100 so'm kirgan puldan *{n} so'm* ham qolmadi — oy zararda.", { n: 0 })
+          : t("Har 100 so'm kirgan puldan *{n} so'm* foyda bo'lib qoldi.", { n: Math.round((F / K) * 100) }), 'b')}</span></p>}
+        {eng && K > 0 && <p><NavIkona nom="hamyon" className="tugma-ikon" /><span>{belgili(t('Eng katta chiqim — *{nom}*: kirgan pulning {n}%.', { nom: eng.nom.toLowerCase(), n: Math.round((eng.v / K) * 100) }), 'b')}</span></p>}
         {jarima > 0 && <p><NavIkona nom="soat" className="tugma-ikon" /><span>{belgili(t("Jarimalar kirgan pulga *{s}* qo'shdi.", { s: som(jarima) }), 'b')}</span></p>}
       </div>
     </section>
@@ -889,7 +920,7 @@ function PnlQoshimcha({ r }) {
 // Tushumning taqqoslanayotgan davrga nisbatan o'zgarishi (FT-18.1); asos 0 bo'lsa foiz hisoblanmaydi
 const ozgarish = (hozir, oldin) => {
   if (!oldin) return hozir ? t('yangi') : '—'
-  const f = Math.round(((hozir - oldin) / oldin) * 100)
+  const f = Math.round(((hozir - oldin) / Math.abs(oldin)) * 100)  // oldingi davr manfiy bo'lsa ham o'sish musbat
   return `${f > 0 ? '+' : ''}${f}%`
 }
 

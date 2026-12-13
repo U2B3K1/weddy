@@ -243,7 +243,7 @@ def platforma_holati():
     """Ega ko'radigan hamma narsa: botdagi «🏢 Platforma» xabari va uning tugmalari ortidagi ma'lumot."""
     from datetime import timedelta
 
-    from django.db.models import Count, Sum
+    from django.db.models import Count, Q, Sum
 
     from apps.tenants.models import Ariza, ObunaTolovi, PlatformaElon, Tarif
 
@@ -260,9 +260,11 @@ def platforma_holati():
         'toxtagan': [sarlavha for _, sarlavha, _, _ in yurak.toxtaganlar()],
         'holat': _holat(),
         'salonlar': [salon_holati(s, bugun) for s in salonlar],
+        'salonlar_soni': bot_menyu._platforma_salonlari().count(),  # ro'yxat SALON_ROYXAT_MAKS bilan kesilgan
         'yaqin': len(bot_menyu.obuna_qatorlari(bugun, bugun, bugun + timedelta(days=7))),
         'tugagan': len(bot_menyu.obuna_qatorlari(bugun, None, bugun - timedelta(days=1))),
         'oy_soni': oy.count(), 'oy_summa': oy.aggregate(s=Sum('summa'))['s'] or 0,
+        'kutayotgan_soni': ObunaTolovi.objects.filter(holat=ObunaTolovi.Holat.KUTILMOQDA).count(),  # ro'yxat 10 ta bilan kesilgan
         'kutayotgan': [{'salon_id': t.salon_id, 'salon': t.salon.nomi, 'vaqt': _sana(t.yaratilgan),
                         'chek': bool(t.chek_fayl), 'xodim': t.xodim.ism if t.xodim_id else ''} for t in kutayotgan],
         'arizalar': [{'id': a.id, 'vaqt': _sana(a.yaratilgan), 'tur': a.get_tur_display(), 'ism': a.ism,
@@ -272,9 +274,10 @@ def platforma_holati():
         'tolov_malumoti': platforma_sozlama().tolov_malumoti,
         'tariflar': [{'id': t.id, 'nomi': t.nomi, 'narx': t.oylik_narx, 'premium': t.brending,
                       'xodim_limit': t.xodim_limit, 'filial_limit': t.filial_limit, 'salonlar': t.n}
-                     for t in Tarif.objects.filter(faol=True).annotate(n=Count('salonlar')).order_by('oylik_narx', 'nomi')],
+                     for t in Tarif.objects.filter(faol=True).annotate(n=Count('salonlar', filter=Q(salonlar__oquv=False, salonlar__chiqish_sanasi__isnull=True))).order_by('oylik_narx', 'nomi')],
         'elonlar': [{'id': e.id, 'matn': e.matn, 'matn_ru': e.matn_ru, 'kimga': e.kimga,
-                     'salon': e.salon.nomi if e.salon_id else '', 'telegram_soni': e.telegram_soni, 'vaqt': _sana(e.yaratilgan)}
+                     'salon': e.salon.nomi if e.salon_id else '', 'telegram_soni': e.telegram_soni, 'vaqt': _sana(e.yaratilgan),
+                     'rasm': e.rasm.url if e.rasm else ''}
                     for e in PlatformaElon.objects.select_related('salon')[:10]],
         'bilim': [{'id': m.id, 'savol': m.savol, 'javob': m.javob, 'faol': m.faol, 'manba': m.manba}
                   for m in BilimMaqola.objects.order_by('faol', 'savol')],
@@ -330,7 +333,7 @@ class TgEgaView(OchiqView):
         elif amal == 'elon_yubor':  # veb paneldagi «E'lonlar» bilan bir xil (apps/tenants/elon.py)
             from apps.tenants import elon
             from apps.tenants.views_platforma import ElonS
-            ser = ElonS(data={k: d[k] for k in ('matn', 'matn_ru', 'kimga', 'salon_id', 'telegram') if k in d})
+            ser = ElonS(data={k: d[k] for k in ('matn', 'matn_ru', 'kimga', 'salon_id', 'telegram', 'rasm') if k in d})
             if not ser.is_valid():
                 javob = "Matnni tekshiring: bo'sh bo'lmasin va 1500 belgidan oshmasin."
             else:

@@ -35,11 +35,13 @@ def libos_pasporti(salon, libos, rahbar=False):
     if rahbar:
         poz = ZakazPozitsiya.objects.filter(salon=salon, libos=libos)
         berilgan = poz.filter(zakaz__holat__in=BERILGAN)
-        jami = (poz.filter(zakaz__tolangan_sana__isnull=False).exclude(zakaz__holat=Zakaz.Holat.BEKOR)
-                .aggregate(s=Sum('narx'))['s'] or 0)
+        tolangan = poz.filter(zakaz__tolangan_sana__isnull=False).exclude(zakaz__holat=Zakaz.Holat.BEKOR)
+        jami = tolangan.aggregate(s=Sum('narx'))['s'] or 0
         oxirgi = berilgan.aggregate(s=Max('zakaz__olib_ketish'))['s']
         d['samaradorlik'] = {
-            'berilgan': berilgan.values('zakaz').distinct().count(),
+            # ijaralar soni — yonidagi jami summa bilan bir asosda (to'langan zakazlar). Avval qo'lga berilganlari sanalib,
+            # «3 marta berilgan» yonida 6 ta zakazning 9 mln jami turardi (2026-12-12)
+            'berilgan': tolangan.values('zakaz').distinct().count(),
             'oxirgi_berilgan': min(oxirgi, bugun) if oxirgi else None,
             'ijara_jami': jami, 'tannarx': libos.tannarx,
             'qoplash_foiz': round(jami / libos.tannarx * 100, 1) if libos.tannarx else None,

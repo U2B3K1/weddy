@@ -3,6 +3,7 @@ import { som } from '../api'
 import { t, tn } from '../lugat'
 import { oyQisqa } from './kalendar/sana'
 import StandartRasm from './StandartRasm'
+import ulushlar from '../ulushlar'
 
 // Rahbar Dashboard'ining maket (2026-12-02, egasi yuborgan uch rasm: kompyuter, planshet, telefon) bloklari.
 // Hamma raqam — haqiqiy ma'lumot (`/api/dashbord/panel/`): maketdagi tizimda yo'q ko'rsatkichlar (mijoz qoniqishi,
@@ -45,7 +46,11 @@ export function Ozgarish({ foiz, oldingi, birlik = '%', teskari = false, pill = 
   if (foiz == null) return oldingi === 0 ? <span className={`dm-oz${p}`}>{t('yangi')}</span> : null
   const yaxshi = teskari ? foiz < 0 : foiz > 0
   const tur = foiz === 0 ? '' : yaxshi ? ' osdi' : ' tushdi'
-  return <span className={`dm-oz${tur}${p}`}>{foiz > 0 ? '↑' : foiz < 0 ? '↓' : '='} {foiz > 0 ? '+' : ''}{foiz}{birlik}</span>
+  // Oldingi davr juda kichik bo'lsa (masalan 100 000 → 12,5 mln) «+12350%» o'qib bo'lmaydi — «125 barobar» deb ko'rsatiladi
+  const barobar = birlik === '%' && foiz >= 900
+  // yo'nalishni strelka ko'rsatadi — son ishorasiz (avval «↓ -90%», «↑ +10 p.p.» ikki marta aytardi)
+  const matn = barobar ? t('{n} barobar', { n: Math.round(foiz / 100 + 1) }) : `${Math.abs(foiz)}${birlik}`
+  return <span className={`dm-oz${tur}${p}`} title={barobar ? t('Oldingi davrda juda kam edi: +{f}%', { f: foiz }) : undefined}>{foiz > 0 ? '↑' : foiz < 0 ? '↓' : '='} {matn}</span>
 }
 
 // Kichik chiziq (KPI kartasi o'ngida): davr boshidan yig'ilib boruvchi qiymat, tilla nur bilan; `oldingi` — oldingi
@@ -147,8 +152,10 @@ const kategoriyaBelgisi = (nomi = '') => {
   return KATEGORIYA_BELGI.toy
 }
 
+
 export function Tuzilma({ t: tz, kun }) {
   const id = useId().replace(/:/g, '')
+  const ulush = ulushlar(tz.qator.map((x) => x.summa), tz.jami)
   const ol = 168, q = 26, r = (ol - q) / 2, C = 2 * Math.PI * r
   // har qism uzunligi va boshlanishi (oldingilari yig'indisi) — oldindan hisoblanadi, chizishda o'zgaruvchi qayta yozilmaydi
   const uzlar = tz.qator.map((x) => (x.summa / tz.jami) * C)
@@ -159,7 +166,7 @@ export function Tuzilma({ t: tz, kun }) {
       {tz.jami === 0 ? <p className="dm-bosh">{t("Bu davrda ijaraga berilgan libos yo'q.")}</p> : (
         <div className="dm-tuzilma-ichi">
           <svg className="dm-halqa" width={ol} height={ol} viewBox={`0 0 ${ol} ${ol}`} role="img"
-            aria-label={t('Ijara tuzilmasi, jami {s}: {qismlar}', { s: som(tz.jami), qismlar: tz.qator.map((x) => `${x.nomi} ${Math.round((x.summa * 100) / tz.jami)}%`).join(', ') })}>
+            aria-label={t('Ijara tuzilmasi, jami {s}: {qismlar}', { s: som(tz.jami), qismlar: tz.qator.map((x, i) => `${x.nomi} ${ulush[i]}%`).join(', ') })}>
             <defs><filter id={`tn${id}`} x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4" /></filter></defs>
             <circle cx={ol / 2} cy={ol / 2} r={r} fill="none" strokeWidth={q} className="dm-halqa-iz" />
             <circle cx={ol / 2} cy={ol / 2} r={r} fill="none" strokeWidth={q} stroke="var(--tilla)" opacity=".42" filter={`url(#tn${id})`} />
@@ -180,7 +187,7 @@ export function Tuzilma({ t: tz, kun }) {
                 </svg>
                 <span className="dm-leg-nom">{x.nomi}</span>
                 <b>{qisqa(x.summa)}</b>
-                <small>({Math.round((x.summa * 100) / tz.jami)}%)</small>
+                <small>({ulush[i]}%)</small>
               </li>
             ))}
           </ul>
@@ -202,7 +209,7 @@ export function LiboslarHolati({ l, children }) {
   const ol = 140, q = 20, r = (ol - q) / 2, C = 2 * Math.PI * r
   const qismlar = HOLATLAR.map(([k]) => (l.jami ? (l[k] / l.jami) * C : 0))
   const boshlar = qismlar.map((_, i) => qismlar.slice(0, i).reduce((a, b) => a + b, 0))
-  const foiz = (n) => (l.jami ? Math.round((n * 100) / l.jami) : 0)
+  const ul = ulushlar(HOLATLAR.map(([k]) => l[k]), l.jami)  // yig'indi 100%
   return (
     <section className="dm-k dm-holat" aria-label={t('Liboslar holati')}>
       <KartaSarlavha nom={t('Liboslar holati')} izoh={t("Faol liboslar hozir qayerda: bo'sh (ijaraga tayyor), mijozda, tozalashda, ta'mirda")} />
@@ -218,12 +225,12 @@ export function LiboslarHolati({ l, children }) {
           <text x="50%" y="63%" textAnchor="middle" className="dm-halqa-izoh">{tn(l.jami, 'faol libos')}</text>
         </svg>
         <ul className="dm-legenda">
-          {HOLATLAR.map(([k, n, rang]) => (
+          {HOLATLAR.map(([k, n, rang], i) => (
             <li key={k} className="dm-holat-qator">
               <i style={{ background: rang }} aria-hidden="true" />
               <span className="dm-leg-nom">{n}</span>
               <b>{tn(l[k], '{n} ta')}</b>
-              <small>({foiz(l[k])}%)</small>
+              <small>({ul[i]}%)</small>
             </li>
           ))}
         </ul>
@@ -235,7 +242,6 @@ export function LiboslarHolati({ l, children }) {
 
 export function Bosqichlar({ b, onBolim }) {
   const jami = b.bron + b.mijozda + b.kechikkan + b.qaytdi
-  const foiz = (n) => (jami ? `${Math.round((n * 100) / jami)}%` : '0%')
   // telefonda yorliq qisqa («Bron») — ikki qatorga bo'linib karta cho'zilmasin
   const qadamlar = [
     ['bron', <>{t('Bron')}<span className="dm-uzun">{t(' qilingan')}</span></>, b.bron, 'zakazlar:bron'],
@@ -243,6 +249,7 @@ export function Bosqichlar({ b, onBolim }) {
     ['qaytish', t('Qaytdi'), b.qaytdi, 'zakazlar:yopildi'],
     ['soat', t('Kechikkan'), b.kechikkan, 'zakazlar:kechikkan'],
   ]
+  const ul = ulushlar(qadamlar.map((q) => q[2]), jami)  // yig'indi 100% (alohida yaxlitlansa 99 yoki 101 chiqardi)
   return (
     <section className="dm-k dm-bosqich" aria-label={t('Zakazlar bosqichi')}>
       <KartaSarlavha nom={t('Zakazlar bosqichi')} izoh={t('Hozir bron qilingan va mijozdagi zakazlar; «Qaytdi» — shu davrda qaytarilganlar')}>
@@ -255,7 +262,7 @@ export function Bosqichlar({ b, onBolim }) {
               <Belgi nom={ikon} className="dm-bosqich-ikon" />
               <b>{son}</b>
               <span>{nom}</span>
-              <small>({foiz(son)})</small>
+              <small>({ul[i]}%)</small>
             </button>
             {i < 2 && <span className="dm-strelka" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg></span>}
           </li>
@@ -320,7 +327,7 @@ export function Filiallar({ royxat, kun }) {
           <li key={f.id ?? 'filialsiz'} className={f.id == null ? 'filialsiz' : undefined}
             title={f.id == null ? t("Filiali belgilanmagan zakazlar to'lovlari va filialsiz kassadagi to'lovlar") : undefined}>
             <Belgi nom="joy" className="dm-filial-ikon" />
-            <span className="dm-filial-nom"><b>{f.id == null ? t('Filialsiz') : f.nomi}</b><small>{qisqa(f.tushum)} · {tn(f.zakazlar, '{n} zakaz')}</small></span>
+            <span className="dm-filial-nom"><b>{f.id == null ? t('Filialsiz') : f.nomi}</b><small>{qisqa(f.tushum)} · {tn(f.zakazlar, '{n} yangi zakaz')}</small></span>
             <Ozgarish foiz={f.ozgarish_foiz} oldingi={null} />
             <span className="dm-chiziq" aria-hidden="true"><span style={{ width: `${Math.round((f.tushum * 100) / eng)}%` }} /></span>
           </li>
@@ -334,7 +341,8 @@ export function Filiallar({ royxat, kun }) {
 export function TopLiboslar({ royxat, onBolim }) {
   return (
     <section className="dm-k dm-top" aria-label={t("Eng ko'p ijaraga berilgan liboslar")}>
-      <KartaSarlavha nom={t("Eng ko'p ijaraga berilgan")}>
+      {/* butun vaqt bo'yicha — davr tanlovi bu kartaga ta'sir qilmaydi, izohsiz «30 kun» deb o'qilardi */}
+      <KartaSarlavha nom={t("Eng ko'p ijaraga berilgan")} izoh={t("Butun vaqt bo'yicha: libos nechta to'liq to'langan zakazda ijaraga berilgan (Hisobotlardagi «Ijaralar» bilan bir xil). Davr tanlovi bu kartaga ta'sir qilmaydi.")}>
         <button type="button" className="dm-havola" onClick={() => onBolim?.('katalog')}>{t('Barchasi')} →</button>
       </KartaSarlavha>
       {royxat.length === 0 ? <p className="dm-bosh">{t("Hali ijaraga berilgan libos yo'q.")}</p> : (

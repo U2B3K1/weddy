@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound, ValidationError
@@ -53,7 +53,12 @@ class XarajatlarView(APIView):
         if len(oy) == 7 and oy[:4].isdigit() and oy[5:].isdigit():
             qs = qs.filter(sana__year=int(oy[:4]), sana__month=int(oy[5:]))
         nomlar = modda_nomlari(request.salon)
-        return Response([xarajat_json(x, nomlar) for x in qs.order_by('-sana', '-id')[:200]])
+        qs = qs.order_by('-sana', '-id')
+        # oy yoki holat tanlangan bo'lsa — hammasi: sahifa jamini shu ro'yxatdan hisoblaydi (200 tadan ortig'i Foydadan kam chiqardi);
+        # aks holda oxirgi 200 ta, lekin Kassa «Bugungi xarajatlar» qo'shadigan oxirgi 7 kun doim to'liq
+        if len(oy) != 7 and not request.query_params.get('holat'):
+            qs = qs[:max(200, qs.filter(sana__gte=timezone.localdate() - timedelta(days=7)).count())]
+        return Response([xarajat_json(x, nomlar) for x in qs])
 
     def post(self, request):
         if (rad := yozish_taqiqi(request, self)):  # o'zbekcha sabab bilan (C-12)

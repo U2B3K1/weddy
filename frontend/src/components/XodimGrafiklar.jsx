@@ -10,7 +10,7 @@ import { t, tn } from '../lugat'
 // «Hodimning chiroyli dashboard bo'lsin. Grafiklari bilan»). Ma'lumot — /bosh-ekran/ (`liboslar`, `hafta`, `mening`);
 // pul summalari yo'q: sotuvchiga salon tushumi ko'rsatilmaydi. Rahbar Dashboard'ining kartalari (`dm-*`) ishlatiladi.
 
-const mlnQisqa = (n) => (n >= 1e6 ? `${(n / 1e6).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} ${t('mln')}` : som(n))
+const mlnQisqa = (n) => (n >= 1e6 ? `${(n / 1e6).toLocaleString('uz-UZ', { maximumFractionDigits: 1 })} ${t('mln')}` : som(n))
 const kunOy = (s) => (s ? String(s).slice(5, 10).split('-').reverse().join('.') : '')
 
 // «Bugun» paneli — kunning 4 ko'rsatkichi bitta kartada, ingichka ajratgichlar bilan (alohida 4 karta emas).
@@ -82,7 +82,7 @@ export function LiboslarVidjet({ l, onBolim }) {
   )
 }
 
-// Bugundan 7 kun: har kuni nechta libos beriladi (tilla) va qaytadi (krem) — ish yukini oldindan ko'rish uchun
+// Bugundan 7 kun: har kuni nechta zakaz beriladi (tilla) va qaytadi (krem) — ish yukini oldindan ko'rish uchun
 export function HaftalikIsh({ hafta }) {
   const maks = Math.max(1, ...hafta.flatMap((k) => [k.olib, k.qaytar]))
   const jamiOlib = hafta.reduce((s, k) => s + k.olib, 0)
@@ -93,7 +93,7 @@ export function HaftalikIsh({ hafta }) {
   const balandlik = (n) => ({ height: `calc((100% - 18px) * ${n / maks})` })
   return (
     <section className="dm-k xd-hafta" aria-label={t('7 kunlik ish')}>
-      <KartaSarlavha nom={t('7 kunlik ish')} izoh={t("Bugundan boshlab har kuni nechta libos beriladi va qaytariladi — tayyorgarlikni oldindan rejalang")}>
+      <KartaSarlavha nom={t('7 kunlik ish')} izoh={t("Bugundan boshlab har kuni nechta zakaz beriladi va qaytariladi — tayyorgarlikni oldindan rejalang")}>
         <span className="dm-jami">{t('Beriladi')}: <b>{jamiOlib}</b> · {t('Qaytadi')}: <b>{jamiQaytar}</b></span>
       </KartaSarlavha>
       <div className="xd-ustunlar" role="img"

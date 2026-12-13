@@ -789,6 +789,11 @@ label > input, label > select { color: var(--oq); }
 .nuqta.elon { background: var(--tilla); }
 /* Libosa e'loni — to'liq matn (oynada va egasi panelidagi ro'yxatda): qatorlar saqlanadi */
 .elon-matn { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; margin: 0 0 var(--o-3); }
+/* E'lon rasmi: oynada to'liq kenglikda; platforma panelida tanlangan rasm va ro'yxatda kichik nusxa */
+.elon-rasm { display: block; width: 100%; max-height: 60vh; object-fit: contain; border-radius: 12px; margin: 0 0 var(--o-3); background: rgba(255, 255, 255, .04); }
+.elon-rasm-tanla { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.elon-rasm-tanla img { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; }
+.elon-rasm-kichik { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; float: right; margin: 0 0 6px 10px; }
 .xabar-telegram { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--chegara); }
 /* «Qaroringiz kerak» — rahbar qarorlari menyuning o'zida (Tasdiqlash / Rad etish) */
 .xabar-menyu.keng { width: 440px; }

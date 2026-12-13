@@ -23,6 +23,7 @@ class Xabar(SalonModel):
     tur = models.CharField(max_length=40)
     matn = models.TextField()
     tugmalar = models.JSONField(null=True, blank=True)  # [[{text, callback_data}], ...]
+    rasm = models.CharField(max_length=200, blank=True)  # media fayl yo'li: bo'lsa rasm yuboriladi, matn — uning izohi
     kalit = models.CharField(max_length=80, blank=True)  # takror yubormaslik uchun (masalan, eslatma + sana)
     holat = models.CharField(max_length=12, choices=Holat.choices, default=Holat.KUTILMOQDA)
     xato_matni = models.CharField(max_length=300, blank=True)

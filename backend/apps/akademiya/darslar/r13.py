@@ -58,7 +58,7 @@ def topshiriq(h):
 def sahna(h):
     return [{'tur': 'bot', 'sarlavha': 'Libosa bot · «Libosa» tugmasi → Bugun',
              'matn': "Bugungi tushum · 14:20 holatiga\n1 250 000 so'm\nNaqd 450 000 · O'tkazma 800 000\n"
-                     "Yangi bron 2 · Berildi 1 · Qaytdi 1\nSmena ochiq",
+                     "Yangi zakaz 2 · Berildi 1 · Qaytdi 1\nSmena ochiq",
              'tugmalar': ['Yangilash']},
             {'tur': 'bot', 'sarlavha': 'Libosa bot · yangi xabar',
              'matn': "🧾 Madina xarajat kiritdi: Tozalash (ximchistka) — 40 000 so'm (kassadan) · «Zarbof ximchistkaga berildi».",

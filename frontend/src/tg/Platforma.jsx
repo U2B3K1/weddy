@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { mediaManzil } from '../api'
+import rasmKichrayt from '../rasmKichrayt'
 
 // Platforma egasi (Telegram ichidagi ilova): umumiy holat, salonlar (karta va obuna to'lovini kiritish), to'lov ma'lumoti.
 // Ma'lumot — backend/apps/notify/miniilova.py `platforma_holati`; amallar `TgEgaView` orqali.
@@ -10,8 +12,8 @@ const mos = (s, f) => (f === 'yaqin' ? s.qolgan != null && s.qolgan >= 0 && s.qo
 const kunYorliq = (s) => (s.qolgan == null ? '' : s.qolgan < 0 ? 'tugagan' : s.qolgan === 0 ? 'bugun' : `${s.qolgan} kun`)
 
 function Umumiy({ p, ochSalon, ochRoyxat, amal, band }) {
-  const plitalar = [['hammasi', 'Salonlar', p.salonlar.length], ['yaqin', 'Yaqin 7 kunda tugaydi', p.yaqin],
-    ['tugagan', 'Muddati tugagan', p.tugagan], ['tekshir', "To'lovi tekshirilishi kerak", p.kutayotgan.length]]
+  const plitalar = [['hammasi', 'Salonlar', p.salonlar_soni ?? p.salonlar.length], ['yaqin', 'Yaqin 7 kunda tugaydi', p.yaqin],
+    ['tugagan', 'Muddati tugagan', p.tugagan], ['tekshir', "To'lovi tekshirilishi kerak", p.kutayotgan_soni ?? p.kutayotgan.length]]
   return (
     <>
       <section className="tg-karta">
@@ -449,9 +451,19 @@ function TolovMalumoti({ p, amal, band }) {
 
 // E'lon (yangilik): salon xodimlarining qo'ng'iroqchasida 14 kun ko'rinadi va botni ulaganlarga Telegramda boradi.
 // Veb paneldagi «E'lonlar» bilan bir xil (apps/tenants/elon.py); egasi, 2026-12-07
-const BOSH_ELON = { matn: '', matn_ru: '', kimga: 'rahbar', salon_id: '', telegram: true }
+const BOSH_ELON = { matn: '', matn_ru: '', kimga: 'rahbar', salon_id: '', telegram: true, rasm: '' }
+const RASMLI_MATN = 900  // Telegram rasm izohi chegarasi (apps/tenants/elon.py RASMLI_MATN)
 function Elonlar({ p, amal, band }) {
   const [f, setF] = useState(BOSH_ELON)
+  const [rasmXato, setRasmXato] = useState('')
+  const faylRef = useRef(null)
+  const rasmTanla = async (e) => {
+    const fayl = e.target.files?.[0]; e.target.value = ''
+    if (!fayl) return
+    setRasmXato('')
+    try { const rasm = await rasmKichrayt(fayl); setF((x) => ({ ...x, rasm })) } catch (err) { setRasmXato(err.message) }
+  }
+  const matnMaks = f.rasm ? RASMLI_MATN : 1500
   const [ruscha, setRuscha] = useState(false)
   const [ochirish, setOchirish] = useState(null)
   const elonlar = p.elonlar || []
@@ -460,14 +472,22 @@ function Elonlar({ p, amal, band }) {
       <section className="tg-karta">
         <h2>Yangi e'lon</h2>
         <p className="tg-izoh">Salon xodimlarining ilovasida qo'ng'iroqchada (🔔) 14 kun ko'rinadi. Telegram belgilansa — botni ulaganlarga xabar ham boradi.</p>
+        {f.rasm && <img className="tg-elon-rasm" src={f.rasm} alt="Tanlangan rasm" />}
+        <div className="tg-amallar">
+          <button type="button" className="tg-tugma" onClick={() => faylRef.current?.click()}>{f.rasm ? 'Rasmni almashtirish' : "+ Rasm (ixtiyoriy)"}</button>
+          {f.rasm && <button type="button" className="tg-tugma" onClick={() => setF({ ...f, rasm: '' })}>Rasmni olib tashlash</button>}
+          <input ref={faylRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={rasmTanla} />
+        </div>
+        {rasmXato && <p className="tg-izoh" role="alert">{rasmXato}</p>}
+        {f.rasm && <p className="tg-izoh">Telegramda rasm keladi, matn uning ostida — matn {RASMLI_MATN} belgigacha.</p>}
         <label className="tg-yorliq" htmlFor="tg-elon-matn">Matn</label>
-        <textarea id="tg-elon-matn" className="tg-matn-maydon" rows={5} maxLength={1500} value={f.matn}
+        <textarea id="tg-elon-matn" className="tg-matn-maydon" rows={5} maxLength={matnMaks} value={f.matn}
           placeholder="Masalan: Endi salon logosini ilovaga qo'yish mumkin — Sozlama → Dastur ko'rinishi."
           onChange={(e) => setF({ ...f, matn: e.target.value })} />
         {ruscha ? (
           <>
             <label className="tg-yorliq" htmlFor="tg-elon-ru">Ruscha matn (ruscha ishlatadigan xodimlarga)</label>
-            <textarea id="tg-elon-ru" className="tg-matn-maydon" rows={4} maxLength={1500} value={f.matn_ru}
+            <textarea id="tg-elon-ru" className="tg-matn-maydon" rows={4} maxLength={matnMaks} value={f.matn_ru}
               onChange={(e) => setF({ ...f, matn_ru: e.target.value })} />
           </>
         ) : <button type="button" className="tg-tugma" onClick={() => setRuscha(true)}>+ Ruscha matn</button>}
@@ -485,7 +505,7 @@ function Elonlar({ p, amal, band }) {
         <label className="tg-belgi-qator"><input type="checkbox" checked={f.telegram} onChange={(e) => setF({ ...f, telegram: e.target.checked })} />
           Telegram botga ham yuborish</label>
         <div className="tg-amallar">
-          <button type="button" className="tg-asosiy" disabled={band || !f.matn.trim()}
+          <button type="button" className="tg-asosiy" disabled={band || !f.matn.trim() || f.matn.length > matnMaks || f.matn_ru.length > matnMaks}
             onClick={() => amal({ amal: 'elon_yubor', ...f, salon_id: f.salon_id ? Number(f.salon_id) : null },
               () => { setF(BOSH_ELON); setRuscha(false) })}>Yuborish</button>
         </div>
@@ -497,6 +517,7 @@ function Elonlar({ p, amal, band }) {
             {elonlar.map((e) => (
               <div key={e.id} className="tg-elon">
                 <small className="tg-izoh">{e.vaqt} · {e.kimga === 'hamma' ? 'hamma xodimlarga' : 'rahbarlarga'} · {e.salon || 'barcha salonlar'} · Telegram: {e.telegram_soni}</small>
+                {e.rasm && <img className="tg-elon-rasm kichik" src={mediaManzil(e.rasm)} alt="" />}
                 <p className="tg-elon-matn">{e.matn}</p>
                 {ochirish === e.id ? (
                   <div className="tg-amallar">

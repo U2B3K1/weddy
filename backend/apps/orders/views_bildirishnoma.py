@@ -81,7 +81,7 @@ def bildirishnomalar(salon, xodim, hozir=None):
         ('olib', 0 if rahbar else BUGUN_FILTRLARI['bugun_olib'](zakazlar).count(),
          lambda n: f"{n} ta mijoz bugun libos olib ketadi — qoldiq va garovni oling"),
         ('qaytar', 0 if rahbar else BUGUN_FILTRLARI['bugun_qaytar'](zakazlar).count(),
-         lambda n: f"{n} ta libos bugun qaytariladi"),
+         lambda n: f"{n} ta zakazning libosi bugun qaytariladi"),
         ('kechikkan', _kechikkan(zakazlar).count(), lambda n: f"{n} ta kechikkan qaytarish — mijozga qo'ng'iroq qiling"),
     ):
         if son:
@@ -91,10 +91,11 @@ def bildirishnomalar(salon, xodim, hozir=None):
         xabarlar.append({'kalit': f'qongiroq-{bugun}', 'tur': 'qongiroq', 'soni': qongiroq,
                          'matn': f"Bugun {qongiroq} ta mijozga qo'ng'iroq qilish kerak"})
     if rahbar:  # qarzdorlar ro'yxati faqat rahbarga ko'rinadi
-        qarzdor = zakazlar.filter(holat=Zakaz.Holat.QAYTARILDI, qaytarish_akti__qarz__gt=0).count()
+        from .views_royxat import qarz_jami
+        qarzdor = qarz_jami(salon)['soni']  # Dashboard, Mijozlar va Qarzdorlar ro'yxati bilan bir ta'rif
         if qarzdor:
             xabarlar.append({'kalit': f'qarzdor-{bugun}', 'tur': 'qarzdor', 'soni': qarzdor,
-                             'matn': f"{qarzdor} ta mijoz jarima yoki zarar summasini to'lamagan"})
+                             'matn': f"{qarzdor} ta mijozning qarzi bor: to'lanmagan qoldiq, jarima yoki zarar"})
     # Platforma egasining e'lonlari (yangiliklar) — ro'yxat boshida (apps/tenants/elon.py)
     from apps.tenants.elon import xodim_elonlari
     return xodim_elonlari(xodim, hozir) + xabarlar

@@ -385,8 +385,9 @@ class KartaKorsatkichlariTests(KatalogBase):
         kelgusi = bugun + timedelta(days=40)
         z1 = zakaz_yaratish(salon=self.salon, xodim=self.malika, telefon='+998901', olib_ketish=bugun + timedelta(days=60),
                             qaytarish=bugun + timedelta(days=61), libos_idlari=[libos.id])
+        # o'tgan sana va shu oyda to'liq to'langan — «Bu oy» Hisobotlardagi «Ijaralar» bilan bir ta'rif (to'langan zakazlar)
         Zakaz.objects.filter(id=z1.id).update(holat=Zakaz.Holat.QAYTARILDI, olib_ketish=bugun.replace(day=1),
-                                              qaytarish=bugun.replace(day=1))  # o'tgan sana — to'g'ridan bazada
+                                              qaytarish=bugun.replace(day=1), tolangan_sana=bugun)
         z2 = zakaz_yaratish(salon=self.salon, xodim=self.malika, telefon='+998902', olib_ketish=kelgusi,
                             qaytarish=kelgusi + timedelta(days=1), libos_idlari=[libos.id])
         Zakaz.objects.filter(id=z2.id).update(holat=Zakaz.Holat.BRON)

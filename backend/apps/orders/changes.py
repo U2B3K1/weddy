@@ -271,8 +271,9 @@ def _chegirmalarni_olib_tashla(zakaz, xodim):
     if zakaz.promokod_id:
         qismlar.append(f'promokod {zakaz.promokod.kod} −{zakaz.promokod_chegirma}')
     zakaz.promokod_ishlatilishlari.filter(bekor=False).update(bekor=True)  # kod qayta bo'shaydi
-    # qo'llangan tayyor chegirma hisobotlarda qo'llangan deb sanalmasin (chegirmani_olib_tashlash bilan bir xil)
-    zakaz.chegirma_sorovlari.filter(holat=Holat.TAYYOR).update(holat=Holat.RAD, rahbar_izohi=ALMASHTIRILDI_IZOH)
+    # qo'llangan chegirma (tayyor yoki rahbar tasdiqlagan) hisobotlarda berilgan deb sanalmasin (chegirmani_olib_tashlash
+    # bilan bir xil). Avval faqat tayyori yopilardi — rahbar bergani Chegirmalar hisobotida berilgan bo'lib qolardi
+    zakaz.chegirma_sorovlari.filter(holat__in=[Holat.TAYYOR, Holat.TASDIQLANDI]).update(holat=Holat.RAD, rahbar_izohi=ALMASHTIRILDI_IZOH)
     zakaz.chegirma, zakaz.promokod, zakaz.promokod_chegirma = 0, None, 0
     if qismlar:
         _log(zakaz, xodim, 'chegirma_olib_tashlandi', '; '.join(qismlar), "libos almashtirildi — kerak bo'lsa qayta kiritiladi")

@@ -1,6 +1,7 @@
 import axios from 'axios'
-import { Fragment, useCallback, useEffect, useState } from 'react'
-import { sanaMatni, som, xatoMatni } from '../api'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { mediaManzil, sanaMatni, sanaSoat, som, xatoMatni } from '../api'
+import rasmKichrayt from '../rasmKichrayt'
 import SummaInput from '../components/SummaInput'
 import Shapka from '../components/Shapka'
 import Logo from '../components/Logo'
@@ -25,6 +26,7 @@ const BOLIMLAR = [
   ['salonlar', 'Salonlar', 'bino'],
   ['tariflar', 'Tariflar', 'yorliq'],
   ['so\'rovlar', "So'rovlar", 'mijozlar'],
+  ['elonlar', "E'lonlar", 'xabar'],
   ['telegram', 'Telegram bot', 'telefon'],
 ]
 
@@ -239,7 +241,7 @@ function SalonTafsilot({ s, tariflar, bajar }) {
           <tr><td>Rahbar telefoni</td><td>{s.rahbar_telefon || '—'}</td></tr>
           <tr><td>Sinov / obuna tugaydi</td><td>{s.sinov_tugaydi || '—'} / {s.obuna_tugaydi || '—'}</td></tr>
           <tr><td>Faol xodimlar</td><td>{s.faol_xodimlar}</td></tr>
-          <tr><td>Oxirgi kirish</td><td>{s.oxirgi_kirish ? s.oxirgi_kirish.slice(0, 16).replace('T', ' ') : '—'}</td></tr>
+          <tr><td>Oxirgi kirish</td><td>{sanaSoat(s.oxirgi_kirish) || '—'}</td></tr>
         </tbody></table>
         <Chiqish s={s} bajar={bajar} />
       </div>
@@ -387,7 +389,7 @@ function ObunaTolovlari({ s, bajar }) {
           {qatorlar.map((q) => (
             <div key={q.id} className={`ot-qator${q.holat === 'bekor' || q.holat === 'rad' ? ' ot-yopiq' : ''}`}>
               <div className="ot-bosh">
-                <b>{sanaMatni((q.qaror_vaqt || q.yaratilgan).slice(0, 10))}</b>
+                <b>{sanaMatni(q.qaror_vaqt || q.yaratilgan)}</b>
                 <span className={`holat ${TOLOV_SINF[q.holat]}`}>{TOLOV_HOLAT[q.holat]}</span>
                 <small>{q.manba === 'bot' ? 'bot' : 'panel'}{q.chek ? ' · chek bor' : ''}{q.xodim ? ` · ${q.xodim}` : ''}{q.izoh ? ` · ${q.izoh}` : ''}</small>
               </div>
@@ -630,10 +632,19 @@ function TarifForma({ onYuborish }) {
 // E'lonlar (yangiliklar): salon xodimlarining qo'ng'iroqchasida 14 kun ko'rinadi va (belgilansa) Telegram botiga boradi.
 // Egasi, 2026-12-07: «shunga o'xshagan yangiliklarni salon bildirishnomalariga va telegram botlarga yuborish» (apps/tenants/elon.py)
 const KIMGA = { rahbar: 'Rahbarlarga', hamma: 'Hamma xodimlarga' }
+const RASMLI_MATN = 900  // Telegram rasm izohi chegarasi (apps/tenants/elon.py RASMLI_MATN)
 function ElonlarBolimi({ salonlar, onChiqish }) {
   const [elonlar, setElonlar] = useState([])
-  const [f, setF] = useState({ matn: '', matn_ru: '', kimga: 'rahbar', salon_id: '', telegram: true })
+  const [f, setF] = useState({ matn: '', matn_ru: '', kimga: 'rahbar', salon_id: '', telegram: true, rasm: '' })
   const [xabar, setXabar] = useState({ turi: '', matn: '' })
+  const faylRef = useRef(null)
+  const rasmTanla = async (e) => {
+    const fayl = e.target.files?.[0]; e.target.value = ''
+    if (!fayl) return
+    try { setF((x) => ({ ...x, rasm: '' })); const rasm = await rasmKichrayt(fayl); setF((x) => ({ ...x, rasm })) }
+    catch (err) { setXabar({ turi: 'xato', matn: err.message }) }
+  }
+  const matnMaks = f.rasm ? RASMLI_MATN : 1500
   const [band, setBand] = useState(false)
   const [ochirish, setOchirish] = useState(null)
   const yukla = useCallback(() => papi.get('/elonlar/').then((r) => setElonlar(r.data)).catch((e) => {
@@ -648,7 +659,7 @@ function ElonlarBolimi({ salonlar, onChiqish }) {
       const r = await papi.post('/elonlar/', { ...f, salon_id: f.salon_id ? Number(f.salon_id) : null })
       setXabar({ turi: 'ok', matn: `E'lon yuborildi: ${r.data.oluvchilar} xodimning qo'ng'iroqchasida ko'rinadi` +
         (r.data.telegram ? `, ${r.data.telegram_soni} tasiga Telegram orqali boradi.` : '.') })
-      setF({ ...f, matn: '', matn_ru: '' })
+      setF({ ...f, matn: '', matn_ru: '', rasm: '' })
       yukla()
     } catch (err) { setXabar({ turi: 'xato', matn: xatoMatni(err) }) } finally { setBand(false) }
   }
@@ -661,10 +672,18 @@ function ElonlarBolimi({ salonlar, onChiqish }) {
         <h3 className="panel-nom">Yangi e'lon</h3>
         <p className="malumot">Salon xodimlarining qo'ng'iroqchasida (🔔) 14 kun ko'rinadi. Telegram belgilansa — botni ulagan xodimlarga xabar ham boradi.</p>
         <form className="stack" onSubmit={yubor}>
-          <label>Matn (o'zbekcha)<textarea rows={5} maxLength={1500} value={f.matn} required
+          <div className="elon-rasm-tanla">
+            {f.rasm && <img src={f.rasm} alt="Tanlangan rasm" />}
+            <button type="button" className="ikkinchi kichik" onClick={() => faylRef.current?.click()}>
+              {f.rasm ? 'Rasmni almashtirish' : "+ Rasm qo'shish (ixtiyoriy)"}</button>
+            <input ref={faylRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={rasmTanla} />
+            {f.rasm && <button type="button" className="ikkinchi kichik" onClick={() => setF({ ...f, rasm: '' })}>Rasmni olib tashlash</button>}
+          </div>
+          {f.rasm && <small className="malumot">Telegramda rasm keladi, matn uning ostida — shuning uchun matn {RASMLI_MATN} belgigacha.</small>}
+          <label>Matn (o'zbekcha)<textarea rows={5} maxLength={matnMaks} value={f.matn} required
             placeholder="Masalan: Endi salon logosini ilovaga qo'yish mumkin — Sozlama → Dastur ko'rinishi."
             onChange={(e) => setF({ ...f, matn: e.target.value })} /></label>
-          <label>Matn (ruscha, ixtiyoriy)<textarea rows={3} maxLength={1500} value={f.matn_ru}
+          <label>Matn (ruscha, ixtiyoriy)<textarea rows={3} maxLength={matnMaks} value={f.matn_ru}
             onChange={(e) => setF({ ...f, matn_ru: e.target.value })} />
             <small className="malumot">Ilovani ruscha ishlatadigan xodimlarga shu boradi; bo'sh qolsa — o'zbekchasi.</small></label>
           <div className="qator">
@@ -679,7 +698,7 @@ function ElonlarBolimi({ salonlar, onChiqish }) {
           <label className="belgi-qator"><input type="checkbox" checked={f.telegram} onChange={(e) => setF({ ...f, telegram: e.target.checked })} />
             Telegram botga ham yuborish</label>
           {xabar.matn && <p role="status" className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`}>{xabar.matn}</p>}
-          <button type="submit" disabled={band || !f.matn.trim()}>{band ? 'Yuborilmoqda…' : 'Yuborish'}</button>
+          <button type="submit" disabled={band || !f.matn.trim() || f.matn.length > matnMaks || f.matn_ru.length > matnMaks}>{band ? 'Yuborilmoqda…' : 'Yuborish'}</button>
         </form>
       </section>
       <section className="blok">
@@ -688,8 +707,9 @@ function ElonlarBolimi({ salonlar, onChiqish }) {
           {elonlar.length === 0 && <p className="malumot">Hali e'lon yuborilmagan.</p>}
           {elonlar.map((e) => (
             <div key={e.id} className="tasdiq">
-              <span><b>{sanaMatni(e.yaratilgan.slice(0, 10))}</b> · {KIMGA[e.kimga]} · {e.salon_nomi || 'barcha salonlar'}
+              <span><b>{sanaMatni(e.yaratilgan)}</b> · {KIMGA[e.kimga]} · {e.salon_nomi || 'barcha salonlar'}
                 {e.telegram ? ` · Telegram: ${e.telegram_soni}` : ''}</span>
+              {e.rasm && <img className="elon-rasm-kichik" src={mediaManzil(e.rasm)} alt="" />}
               <p className="qator-matn elon-matn">{e.matn}</p>
               <div className="qator">
                 {ochirish === e.id ? (
@@ -720,7 +740,7 @@ function Arizalar({ arizalar, bajar }) {
           <div key={a.id} className={`tasdiq ${a.korilgan ? 'bajarilgan' : ''}`}>
             <span>
               <b>{a.tur === 'azo' ? "A'zo bo'lish" : "Bog'lanish"}</b> · {a.ism} · <a href={`tel:${a.telefon.replace(/[^+\d]/g, '')}`}>{a.telefon}</a>
-              {a.salon_nomi ? ` · ${a.salon_nomi}` : ''} · {a.yaratilgan.slice(0, 16).replace('T', ' ')}
+              {a.salon_nomi ? ` · ${a.salon_nomi}` : ''} · {sanaSoat(a.yaratilgan)}
             </span>
             {a.xabar && <p className="qator-matn">{a.xabar}</p>}
             <div className="qator">

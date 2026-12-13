@@ -1105,7 +1105,16 @@ class HaftalikTests(Base):
         bosh = libos_yarat(self.salon, self.kat, 'B77', ijara_narxi=1_000_000)
         otgan = self.dushanba - timedelta(days=5)
         z = self.zakaz()  # o'tgan sanaga zakaz ochilmaydi — ochib, sanasini o'tgan haftaga suramiz
-        type(z).objects.filter(id=z.id).update(olib_ketish=otgan, qaytarish=otgan + timedelta(days=2))
+        # haqiqatda berilgan zakaz — olib ketish kuni o'tgan, lekin berilmagan bron «olib ketilgan» sanalmaydi
+        type(z).objects.filter(id=z.id).update(olib_ketish=otgan, qaytarish=otgan + timedelta(days=2), holat=type(z).Holat.BERILDI)
+        from apps.catalog.models import Libos
+        from apps.orders.models import ZakazTarixi
+        berildi = ZakazTarixi.objects.create(salon=self.salon, zakaz=z, xodim=self.malika, harakat='berildi')
+        ZakazTarixi.objects.filter(id=berildi.id).update(vaqt=timezone.make_aware(timezone.datetime.combine(otgan, time(12, 0))))
+        # 30 kundan beri bor bo'sh liboslar; sotilgani va yaqinda qo'shilgani «bo'sh turgan» emas
+        libos_yarat(self.salon, self.kat, 'S1', ijara_narxi=1_000_000, holat=Libos.Holat.SOTILDI)
+        Libos.objects.filter(salon=self.salon).update(yaratilgan=timezone.now() - timedelta(days=90))
+        libos_yarat(self.salon, self.kat, 'YANGI', ijara_narxi=1_000_000)
         self.tolov(otgan, 1_500_000)
         self.tolov(self.dushanba - timedelta(days=10), 1_000_000)   # undan oldingi hafta
         self.tolov(self.dushanba, 9_000_000)                        # shu hafta — hisobga kirmaydi

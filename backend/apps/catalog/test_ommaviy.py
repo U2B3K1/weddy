@@ -369,3 +369,54 @@ class XaridTests(KatalogBase):
         from apps.finance.statistika import xaridlar
         h = xaridlar(self.salon)
         self.assertIn('Bahor xaridi', [q[0] for q in h['qatorlar']])
+
+    def test_boshqa_yetkazib_beruvchining_libosi_xaridga_kirmaydi(self):
+        """Hisob xatosi: xarid boshqa yetkazib beruvchidan olingan libos tannarxini almashtirsa, o'sha qarz jimgina
+        o'zgarardi; jami tannarx bilan qo'shilgan to'plamdan olinsa — eski to'plam summasi libossiz qolardi."""
+        from .models import YetkazibBeruvchi
+        from .yetkazib import holati
+        x = YetkazibBeruvchi.objects.create(salon=self.salon, nomi='X')
+        Libos.objects.filter(id=self.ids[0]).update(yetkazib_beruvchi=x, tannarx=1_500_000)
+        oldin = holati(self.salon)[x.id]['qarz']
+        r = self.api(self.rahbar).post('/api/xaridlar/', {'idlar': self.ids, 'nomi': 'Q', 'jami_summa': 3_000_000},
+                                       format='json')
+        self.assertEqual(r.status_code, 409)
+        self.assertIn('boshqa yetkazib beruvchidan', r.json()['detail'])
+        self.assertEqual(holati(self.salon)[x.id]['qarz'], oldin)
+        # o'sha yetkazib beruvchi bilan — mumkin
+        r = self.api(self.rahbar).post('/api/xaridlar/', {'idlar': self.ids, 'nomi': 'Q', 'jami_summa': 3_000_000,
+                                                          'yetkazib_beruvchi': x.id}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        # jami tannarx bilan qo'shilgan (nomsiz) to'plam liboslari ham boshqa xaridga olinmaydi
+        self.api(self.rahbar).post('/api/liboslar/ommaviy/', {'prefiks': 'Z', 'dan': 1, 'gacha': 2, 'kategoriya': self.kat.id,
+                                                             'ijara_narxi': 1_000_000, 'jami_tannarx': 2_000_000}, format='json')
+        z = list(Libos.objects.filter(artikul__startswith='Z').values_list('id', flat=True))
+        r = self.api(self.rahbar).post('/api/xaridlar/', {'idlar': z, 'nomi': 'Z', 'jami_summa': 5}, format='json')
+        self.assertEqual(r.status_code, 409)
+
+    def test_xarid_pul_hisobida_xarid_sanasida(self):
+        """P&L «liboslarga ketgan pul»: yetkazib beruvchisiz xarid — libos qo'shilgan kuni emas, xarid sanasida."""
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.finance.reports import libos_xaridi
+        from .xaridlar import xarid_qilish
+        bugun = timezone.localdate()
+        self.salon.yaratilgan = timezone.now() - timedelta(days=400)
+        self.salon.save(update_fields=['yaratilgan'])
+        Libos.objects.update(yaratilgan=timezone.now() - timedelta(days=200), tannarx=None)  # avval qo'shilgan
+        xarid_qilish(salon=self.salon, rahbar=self.rahbar, idlar=self.ids, nomi='Eski liboslar', jami_summa=9_000_000)
+        self.assertEqual(libos_xaridi(self.salon, bugun.replace(day=1), bugun)['libos_xaridi'], 9_000_000)
+        eski = bugun - timedelta(days=200)
+        self.assertEqual(libos_xaridi(self.salon, eski - timedelta(days=5), eski + timedelta(days=5))['libos_xaridi'], 0)
+
+    def test_xarid_tafsiloti_butun_vaqt(self):
+        """«Xaridlar» hisobot qatori butun vaqt bo'yicha — tafsilot ham (davr berilsa ham)."""
+        from datetime import date
+
+        from apps.finance.statistika import tafsilot
+        from .xaridlar import xarid_qilish
+        tp = xarid_qilish(salon=self.salon, rahbar=self.rahbar, idlar=self.ids, nomi='A', jami_summa=900)
+        t = tafsilot(self.salon, 'xarid', str(tp.id), date(2001, 1, 1), date(2001, 1, 31))
+        self.assertEqual(t['qatorlar'], [])  # zakaz yo'q — lekin xato bermaydi va davr cheklamaydi

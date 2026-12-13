@@ -381,10 +381,12 @@ class SmenalarView(APIView):
         """?farqli=1 — faqat kassa, terminal yoki seyf (ochishdagi) farqi bor smenalar (egasi kamomadni ko'radi)."""
         from django.db.models import Q
 
-        from .models import Smena
+        from .models import Smena, SmenaIshtirokchi
         qs = Smena.objects.filter(salon=request.salon)
         if request.query_params.get('farqli') == '1':
             qs = qs.filter(Q(farq__lt=0) | Q(farq__gt=0) | Q(terminal_farq__lt=0) | Q(terminal_farq__gt=0)
-                           | Q(seyf_farq__lt=0) | Q(seyf_farq__gt=0))
-        qs = qs.select_related('ochgan', 'filial').order_by('-id')[:40]
+                           | Q(seyf_farq__lt=0) | Q(seyf_farq__gt=0)
+                           | Q(id__in=SmenaIshtirokchi.objects.filter(salon=request.salon).exclude(farq=0)
+                               .filter(farq__isnull=False).values('smena')))
+        qs = qs.select_related('ochgan', 'filial').prefetch_related('ishtirokchilar__xodim').order_by('-id')[:400]  # bir yildan ortig'i (avval 40 ta: eski kamomad ko'rinmasdi)
         return Response([tekshiruv.smena_json(s) for s in qs])

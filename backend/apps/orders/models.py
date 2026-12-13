@@ -221,6 +221,17 @@ class ChegirmaSorovi(SalonModel):
     promokod_ishlatilishi = models.OneToOneField('PromokodIshlatilishi', null=True, blank=True,
                                                  on_delete=models.SET_NULL, related_name='sorov')
 
+    @property
+    def olib_tashlangan(self):
+        """Berilgan, keyin zakazdan olib tashlangan chegirma (rad etilganida summa yozilmaydi). Ikkinchi shart — libos
+        almashtirilganda rahbar bergani yopilmay qolgan eski yozuvlar: zakazda chegirma yo'q."""
+        if self.holat == self.Holat.RAD:
+            return self.tasdiqlangan_summa is not None
+        if self.holat not in (self.Holat.TAYYOR, self.Holat.TASDIQLANDI) or not self.tasdiqlangan_summa:
+            return False
+        z = self.zakaz
+        return (z.promokod_chegirma if self.promokod_ishlatilishi_id else z.chegirma - z.promokod_chegirma) <= 0
+
 
 class TushumFarqi(SalonModel):
     """Yopilgan oyda tan olingan zakaz narxi keyin oshganda — farq (6.1, FT-18.4).

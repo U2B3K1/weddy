@@ -87,7 +87,7 @@ class BildirishnomaTests(TestCase):
         QaytarishAkti.objects.create(salon=self.salon, zakaz=z, xodim=self.malika, sana=timezone.localdate(), qarz=150_000)
         self.assertNotIn('qarzdor', turlar(self.malika))
         x = [y for y in self.xabarlar(self.rahbar)['xabarlar'] if y['tur'] == 'qarzdor'][0]
-        self.assertEqual((x['soni'], x['matn']), (1, "1 ta mijoz jarima yoki zarar summasini to'lamagan"))
+        self.assertEqual((x['soni'], x['matn']), (1, "1 ta mijozning qarzi bor: to'lanmagan qoldiq, jarima yoki zarar"))
 
     def test_oflayn_toplamda_qoldiq(self):
         """C-22: oflayn to'plamda olinadigan qoldiq (jami va to'lov tafsiloti keshga tushmaydi)."""

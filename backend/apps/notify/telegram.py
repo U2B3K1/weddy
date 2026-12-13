@@ -221,9 +221,9 @@ def fayl_ol(file_id, maks, token=None):
     return mazmun
 
 
-def fayl_yubor(chat_id, nom, mazmun, izoh='', token=None, metod='sendDocument', maydon='document'):
+def fayl_yubor(chat_id, nom, mazmun, izoh='', token=None, metod='sendDocument', maydon='document', tugmalar=None):
     """Chatga fayl yuboradi (`sendDocument`, multipart). `mazmun` — bayt; `FAYL_MAKS_BAYT` dan oshmasligi kerak.
-    Rasm sifatida: `metod='sendPhoto', maydon='photo'`."""
+    Rasm sifatida: `metod='sendPhoto', maydon='photo'`. Tarmoq uzilsa — `TelegramTarmoqXatosi` (navbatdagi xabar qoladi)."""
     token = token or token_ol()
     if not token:
         raise TelegramXatosi('Telegram bot sozlanmagan.')
@@ -234,7 +234,8 @@ def fayl_yubor(chat_id, nom, mazmun, izoh='', token=None, metod='sendDocument', 
     chegara = '----libosa' + uuid.uuid4().hex
     xavfsiz_nom = ''.join(c for c in nom if c.isalnum() or c in '-_.') or 'fayl'
     qismlar = []
-    for kalit, qiymat in (('chat_id', str(chat_id)), ('caption', izoh[:1000])):
+    for kalit, qiymat in (('chat_id', str(chat_id)), ('caption', izoh[:1024]),
+                          ('reply_markup', json.dumps({'inline_keyboard': tugmalar}) if tugmalar else '')):
         if qiymat:
             qismlar.append(f'--{chegara}\r\nContent-Disposition: form-data; name="{kalit}"\r\n\r\n{qiymat}\r\n'.encode())
     qismlar.append((f'--{chegara}\r\nContent-Disposition: form-data; name="{maydon}"; filename="{xavfsiz_nom}"\r\n'
@@ -250,9 +251,40 @@ def fayl_yubor(chat_id, nom, mazmun, izoh='', token=None, metod='sendDocument', 
             tavsif = str(json.loads(e.read()).get('description', '')).strip()
         except Exception:  # noqa: BLE001 — javob JSON bo'lmasligi mumkin
             tavsif = ''
+        if e.code == 429:
+            raise TelegramLimitXatosi(f'HTTP 429 {tavsif}'.strip())
+        if e.code >= 500:
+            raise TelegramTarmoqXatosi(f'HTTP {e.code} {tavsif}'.strip())
         raise TelegramXatosi(f'HTTP {e.code} {tavsif}'.strip())
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
-        raise TelegramXatosi(type(e).__name__)  # token URL ichida — xato matniga chiqarilmaydi
+        raise TelegramTarmoqXatosi(type(e).__name__)  # token URL ichida — xato matniga chiqarilmaydi
     if not javob.get('ok'):
         raise TelegramXatosi(str(javob.get('description', 'xato'))[:200])
     return javob.get('result')
+
+
+# Bir xil rasm ko'p chatga ketadi (e'lon): birinchi marta fayl yuklanadi, keyin Telegram bergan `file_id` ishlatiladi.
+# Jarayon xotirasida — qayta ishga tushsa, bitta qayta yuklash bilan tiklanadi. Bot bitta, shuning uchun id umumiy.
+_rasm_idlari = {}
+
+
+def rasm_yubor(chat_id, yol, izoh='', tugmalar=None):
+    """Media fayl (`yol` — default_storage dagi nom) rasm sifatida, `izoh` uning ostida (1024 belgigacha)."""
+    from django.core.files.storage import default_storage
+    if (fid := _rasm_idlari.get(yol)):
+        params = {'chat_id': chat_id, 'photo': fid}
+        if izoh:
+            params['caption'] = izoh[:1024]
+        if tugmalar:
+            params['reply_markup'] = {'inline_keyboard': tugmalar}
+        return api('sendPhoto', **params)
+    try:
+        with default_storage.open(yol, 'rb') as f:
+            mazmun = f.read()
+    except OSError as e:
+        raise TelegramXatosi('Rasm fayli topilmadi.') from e
+    natija = fayl_yubor(chat_id, yol.rsplit('/', 1)[-1], mazmun, izoh, metod='sendPhoto', maydon='photo', tugmalar=tugmalar)
+    rasmlar = (natija or {}).get('photo') or []
+    if rasmlar:
+        _rasm_idlari[yol] = rasmlar[-1].get('file_id')
+    return natija

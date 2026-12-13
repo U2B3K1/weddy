@@ -124,7 +124,7 @@ class MijozSonlariTests(TestCase):
         r = self.api(self.rahbar).get('/api/mijozlar/sonlar/')
         self.assertEqual(r.status_code, 200)
         self.assertEqual({k: r.json()[k] for k in ('jami', 'yangi', 'toy', 'qarzdor', 'qarz_jami', 'qora')},
-                         {'jami': 2, 'yangi': 1, 'toy': 1, 'qarzdor': 1, 'qarz_jami': 150_000, 'qora': 0})
+                         {'jami': 2, 'yangi': 1, 'toy': 1, 'qarzdor': 1, 'qarz_jami': 1_150_000, 'qora': 0})  # to'lanmagan ijara 1 mln + jarima
         royxat = lambda tur: [m['fio'] for m in self.api(self.rahbar).get('/api/mijozlar/', {'tur': tur}).json()]  # noqa: E731
         self.assertEqual(royxat('yangi'), ['Dilnoza Karimova'])
         self.assertEqual(royxat('toy'), ['Nodira'])

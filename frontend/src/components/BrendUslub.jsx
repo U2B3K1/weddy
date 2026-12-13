@@ -38,8 +38,8 @@ export default function BrendUslub({ d, premium, band, bajar }) {
             const tanlangan = (rang || TILLA).toUpperCase() === h
             return (
               <button key={h} type="button" role="radio" aria-checked={tanlangan} className={`bu-rang${tanlangan ? ' tanlangan' : ''}`}
-                disabled={!premium || band} onClick={() => setRang(h === TILLA ? '' : h)} title={t(nom)}>
-                <span style={{ background: h }} aria-hidden="true" /><small>{t(nom)}</small>
+                disabled={!premium || band} onClick={() => setRang(h === TILLA ? '' : h)} title={t(nom) /* lugat: dinamik */}>
+                <span style={{ background: h }} aria-hidden="true" /><small>{t(nom) /* lugat: dinamik */}</small>
               </button>
             )
           })}

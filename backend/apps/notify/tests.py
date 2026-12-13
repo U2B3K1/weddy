@@ -484,7 +484,7 @@ class BuyruqlarTests(Base):
         self.assertEqual(kunlik_hisobotlarni_yoz(hozir=time(21, 0)), 1)
         self.assertEqual(kunlik_hisobotlarni_yoz(hozir=time(22, 0)), 0)  # kuniga bir marta
         matn = Xabar.objects.get(tur='kunlik_hisobot').matn
-        self.assertIn('Yangi bronlar: 1', matn)
+        self.assertIn('Yangi zakazlar: 0', matn)  # avanssiz bron hali yangi zakaz emas (Dashboard ta'rifi)
         self.assertIn('Kassa: bugun smena ochilmagan', matn)  # (228) smena umuman ochilmagan kun — «yopilmagan» emas
 
     def test_kunlik_hisobot_kassa_qatori_va_haqiqiy_kun(self):
@@ -503,7 +503,8 @@ class BuyruqlarTests(Base):
         tolov_qabul(salon=self.salon, xodim=self.malika, tur=Tolov.Tur.VOZVRAT, summa=100_000, zakaz=z)
         smena_yopish(salon=self.salon, xodim=self.malika, fakt_qoldiq=z.jami - 100_000)
         matn = kunlik_matn(self.salon, bugun)
-        self.assertIn("Mijozlarga qaytarilgan pul: 100 000 so'm", matn)
+        self.assertIn("Mijozlarga qaytarilgan pul: 100 000 so'm\nQaytarilgani ayirilganda: ", matn)
+        self.assertIn('Yangi zakazlar: 1', matn)
         self.assertIn("Kassa farqi: 0 so'm", matn)
         self.assertNotIn('Diqqat', matn)
 

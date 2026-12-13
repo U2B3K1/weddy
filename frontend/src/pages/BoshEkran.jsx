@@ -53,8 +53,8 @@ export default function BoshEkran({ onZakaz, onKassa, onBolim, rahbar, yuqori, t
   const kartalar = (!d ? [] : rahbar ? [
     // rahbar qarorlari («Qaroringiz kerak») — dashboardda emas, qo'ng'iroqchada (UstkiPanel) va Telegramda
     (qarz?.qarzdorlar.length || 0) > 0 && {
-      k: 'qarz', nom: t('Qarzdorlar'), ikon: 'hamyon', soni: qarz.qarzdorlar.length, xavf: true,
-      izoh: t("Libosni qaytargan, lekin jarima yoki zarar summasini to'lamagan mijozlar."),
+      k: 'qarz', nom: t('Qarzdorlar'), ikon: 'hamyon', soni: qarz.soni, xavf: true,
+      izoh: t("Libosi berilgan, lekin qoldiq, jarima yoki zarar summasi to'lanmagan zakazlar."),
       ichi: <Qatorlar royxat={qarz.qarzdorlar} onZakaz={onZakaz} ong={(z) => <b className="qizil">{som(z.qarz)}</b>} />,
     },
   ] : [

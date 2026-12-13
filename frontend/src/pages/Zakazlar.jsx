@@ -114,7 +114,7 @@ function muddat(z, bugun) {
 
 // Zakazlar jadvali — kanvas (ZakazlarShisha) ustunlari: Zakaz (surat, raqam, libos) │ Mijoz (ism, telefon) │
 // Ijara muddati (sana + «qachon?» belgisi) │ Holat (avanssiz bronda muddati) │ To'lov / jami (summa va chiziq).
-const mlnSon = (n) => (n / 1e6).toLocaleString('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const mlnSon = (n) => (n / 1e6).toLocaleString('uz-UZ', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 export function ZakazJadvali({ royxat, onOch }) {
   const bugun = bugunIso()
   return (
@@ -1243,21 +1243,24 @@ function BekorForma({ onYuborish, soz, z, rahbar }) {
   useEffect(() => {
     if (!pulBor) return undefined
     const foiz = rahbar && foizQolda !== '' ? Number(foizQolda) : undefined
+    let eskirgan = false  // kechikib kelgan eski javob yangi foiz hisobini bosib qo'ymasin
     const taymer = setTimeout(() => {
-      bekorHisobi(z.id, foiz).then((r) => { setH(r); setHXato('') }).catch((e) => setHXato(xatoMatni(e)))
+      bekorHisobi(z.id, foiz).then((r) => { if (!eskirgan) { setH({ ...r, uchun: foizQolda }); setHXato('') } })
+        .catch((e) => { if (!eskirgan) setHXato(xatoMatni(e)) })
     }, foiz === undefined ? 0 : 300)
-    return () => clearTimeout(taymer)
+    return () => { eskirgan = true; clearTimeout(taymer) }
   }, [z.id, z.tolangan, pulBor, rahbar, foizQolda])
   const avansNomi = soz?.qaytarish_asosi === 'tolangan' ? t("To'langan") : t('Avans')
   const hisob = !pulBor ? t("To'lov olinmagan — pul qaytarilmaydi.")
     : !h ? '' : t('{nom} {s}, olib ketishgacha {k} — {f}% qaytadi.', { nom: avansNomi, s: som(h.avans), k: tn(h.qolgan_kun, '{n} kun'), f: h.foiz })
       + (h.oldindan > 0 ? ` ${t("Avansdan ortiq {s} to'liq qaytadi.", { s: som(h.oldindan) })}` : '')
       + ` ${t('Mijozga {a} qaytariladi, {b} ushlab qolinadi.', { a: som(h.qaytariladi), b: som(h.ushlab_qolinadi) })}`
-  const tayyor = !pulBor || Boolean(h)
+  // Foiz yozilib, hisob hali kelmagan bo'lsa tugma kutadi: aks holda oynada eski summa turib, boshqasi qaytarilardi (2026-12-13)
+  const tayyor = !pulBor || h?.uchun === foizQolda
   return (
     <Amal sarlavha={t('Zakazni bekor qilish')}>
       <p className="malumot">{t('Qaytarish qoidasi: {q}.', { q: qoida })}</p>
-      {pulBor && (h ? <p className="bekor-hisob" aria-live="polite">{hisob}</p> : !hXato && <p className="malumot">{t('Hisoblanmoqda…')}</p>)}
+      {pulBor && (h && tayyor ? <p className="bekor-hisob" aria-live="polite">{hisob}</p> : !hXato && <p className="malumot">{t('Hisoblanmoqda…')}</p>)}
       {hXato && <p className="xato" role="alert">{hXato}</p>}
       {pulBor && rahbar && (
         <label>{t("Qaytariladigan foiz (qoidadan boshqa bo'lsa)")}

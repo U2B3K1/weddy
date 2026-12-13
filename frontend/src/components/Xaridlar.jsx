@@ -111,7 +111,11 @@ function Tafsilot({ id, bajar, xabar, onYop }) {
         <span className="aks-plitka katta" aria-hidden="true"><Belgi nom="libos" className="tugma-ikon" /></span>
         <div>
           <h3>{d.nomi}</h3>
-          <p>{[sanaQisqa(d.sana), d.yetkazib_beruvchi, d.izoh].filter(Boolean).join(' · ') || t("izoh yo'q")}</p>
+          <p>{[sanaQisqa(d.xarid_sanasi || d.sana), d.yetkazib_beruvchi, d.izoh].filter(Boolean).join(' · ') || t("izoh yo'q")}</p>
+          {/* eski liboslar keyin xarid qilib yozilgan: tushum ular salonga kelgan kundan — sana farqi aytiladi */}
+          {d.xarid_sanasi && d.sana && d.sana < d.xarid_sanasi && (
+            <p className="malumot">{t("Liboslar {s} dan beri salonda — tushum shu kundan hisoblangan.", { s: sanaQisqa(d.sana) })}</p>
+          )}
         </div>
         <button type="button" className="havola yb-tahrir-tugma" aria-expanded={tahrir} onClick={() => setTahrir(!tahrir)}>{t('Tahrirlash')}</button>
         {onYop && <button type="button" className="ikon-tugma" aria-label={t('Yopish')} onClick={onYop}><NavIkona nom="yop" className="tugma-ikon" /></button>}

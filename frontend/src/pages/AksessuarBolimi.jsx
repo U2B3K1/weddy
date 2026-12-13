@@ -226,7 +226,7 @@ function Tafsilot({ id, rahbar, bajar, ybs = [], xabar, onYop }) {
         {a.rasm_katta ? <img className="aks-rasm" src={a.rasm_katta} alt={a.nomi} /> : <StandartRasm className="aks-rasm" />}
         <div>
           <h3>{a.nomi}</h3>
-          <p>{a.kod} · {tn(a.donalar.length, '{n} dona')} · {a.kategoriya}{a.holat === 'arxiv' ? ` · ${t('arxivda')}` : ''}</p>
+          <p>{a.kod} · {tn(a.donalar_soni, '{n} dona')} · {a.kategoriya}{a.holat === 'arxiv' ? ` · ${t('arxivda')}` : ''}</p>
         </div>
         {onYop && <button type="button" className="ikon-tugma" aria-label={t('Yopish')} onClick={onYop}><NavIkona nom="yop" className="tugma-ikon" /></button>}
       </div>

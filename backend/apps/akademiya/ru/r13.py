@@ -61,8 +61,8 @@ RU = {
         'Вы не в салоне, в руках только телефон. Четыре ситуации — в каждой выберите, как воспользуетесь ботом.',
     'Libosa bot · «Libosa» tugmasi → Bugun':
         'Бот Libosa · кнопка «Libosa» → Сегодня',
-    "Bugungi tushum · 14:20 holatiga\n1 250 000 so'm\nNaqd 450 000 · O'tkazma 800 000\nYangi bron 2 · Berildi 1 · Qaytdi 1\nSmena ochiq":
-        'Выручка за сегодня · на 14:20\n1 250 000 сум\nНаличные 450 000 · Перевод 800 000\nНовые брони 2 · Выдано 1 · Вернулось 1\nСмена открыта',
+    "Bugungi tushum · 14:20 holatiga\n1 250 000 so'm\nNaqd 450 000 · O'tkazma 800 000\nYangi zakaz 2 · Berildi 1 · Qaytdi 1\nSmena ochiq":
+        'Выручка за сегодня · на 14:20\n1 250 000 сум\nНаличные 450 000 · Перевод 800 000\nНовые заказы 2 · Выдано 1 · Вернулось 1\nСмена открыта',
     'Yangilash':
         'Обновить',
     'Libosa bot · yangi xabar':

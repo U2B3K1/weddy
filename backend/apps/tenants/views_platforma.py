@@ -309,7 +309,7 @@ class PlatformaTariflarView(PlatformaView):
     def get(self, request):
         return Response([{'id': t.id, 'nomi': t.nomi, 'oylik_narx': t.oylik_narx, 'xodim_limit': t.xodim_limit,
                           'filial_limit': t.filial_limit, 'brending': t.brending}
-                         for t in Tarif.objects.filter(faol=True).annotate(n=Count('salonlar')).order_by('oylik_narx')])
+                         for t in Tarif.objects.filter(faol=True).annotate(n=Count('salonlar', filter=Q(salonlar__oquv=False, salonlar__chiqish_sanasi__isnull=True))).order_by('oylik_narx')])
 
     def post(self, request):
         ser = TarifYaratS(data=request.data)
@@ -343,7 +343,7 @@ class PlatformaArizalarView(PlatformaView):
     """Bosh sahifadan kelgan so'rovlar: avval ko'rilmaganlari."""
 
     def get(self, request):
-        return Response([ariza_json(a) for a in Ariza.objects.all()[:200]])
+        return Response([ariza_json(a) for a in Ariza.objects.all()])
 
 
 class PlatformaArizaView(PlatformaView):
@@ -452,6 +452,8 @@ class ElonS(serializers.Serializer):
     kimga = serializers.ChoiceField(choices=PlatformaElon.Kimga.choices, default=PlatformaElon.Kimga.RAHBAR)
     salon_id = serializers.IntegerField(required=False, allow_null=True, default=None)
     telegram = serializers.BooleanField(default=True)
+    # ixtiyoriy rasm: brauzerda kichraytirilgan `data:image/...;base64,...` (Mini App ham JSON yuboradi)
+    rasm = serializers.CharField(required=False, allow_blank=True, default='', max_length=3_000_000, trim_whitespace=False)
 
 
 class PlatformaElonlarView(PlatformaView):

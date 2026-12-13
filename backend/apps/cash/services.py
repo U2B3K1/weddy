@@ -379,7 +379,7 @@ def smena_usullari(smena):
     return {r['usul']: r['s'] for r in qs}
 
 
-def smena_harakatlari(smena, soni=60):
+def smena_harakatlari(smena, soni=1000):
     """Kanvas «Pul harakatlari»: smenadagi to'lovlar (hamma usul), yangisi yuqorida. `summa` — kassaga kirgani musbat,
     chiqqani manfiy; xarajatda modda nomi va tasdiq holati, inkassatsiyada kimga topshirilgani."""
     from apps.finance.moddalar import modda_nomlari
@@ -408,6 +408,20 @@ def smena_harakatlari(smena, soni=60):
     return natija
 
 
+def _topshirish_farqi(smena):
+    """Topshirishda sanalgan pul hisobdagidan qancha farq qilgan (manfiy — kam chiqqan). Kun o'rtasida chiqqan xodimning farqi uning
+    o'ziga yozilib bo'lgan, kassada esa u pul yo'q; qisman topshirishda rahbar kam sanagan qism topshiruvchi hisobiga qaytadi.
+    Shu tufayli kassadagi naqd doim xodimlar hisobidagi naqd (`xodim_qoldigi`) yig'indisiga teng."""
+    jami = 0
+    for t in smena.topshiriqlar.filter(smena_yopishda=False):
+        sanaldi = t.qabul_summa if t.holat == KassaTopshirish.Holat.QABUL else t.summa
+        if t.toliq:
+            jami += (t.summa if t.rahbarga else sanaldi) - t.hisobdagi
+        elif t.rahbarga:
+            jami += t.summa - sanaldi
+    return jami
+
+
 def kassa_hisobot(smena):
     """Kunlik kassa hisoboti, naqd pul bo'yicha (4.12 jadvali, Ilova C.2)."""
     q = smena.tolovlar.filter(usul=Tolov.Usul.NAQD)
@@ -421,17 +435,40 @@ def kassa_hisobot(smena):
     xarajat = jami(Tolov.Tur.XARAJAT)
     vozvrat = jami(Tolov.Tur.VOZVRAT, Tolov.Tur.INKASSATSIYA)
     qoshilgan = jami(Tolov.Tur.KIRITISH)
-    hisobdagi = smena.boshlangich_qoldiq + tushum + zalog_olingan + qoshilgan - zalog_qaytgan - xarajat - vozvrat
+    # (326) avval kun o'rtasida kamomad bilan chiqqan xodimning yetishmagan puli «Kassada naqd»da turaverardi
+    topshirish = _topshirish_farqi(smena)
+    hisobdagi = smena.boshlangich_qoldiq + tushum + zalog_olingan + qoshilgan - zalog_qaytgan - xarajat - vozvrat + topshirish
+    # kirim — avans, qoldiq, jarima (hamma usul): «Smenadagi kirim» va Dashboard «Xodimlar kassasi» bilan bir xil. Garov kirim emas —
+    # mijozga qaytadi (avval qo'shilib ketardi, 2026-12-13); rahbar «kelmadi» degan o'tkazma ham; ismdosh xodimlar puli bitta qatorga qo'shilib ketmasin
     sotuvchilar = {}
-    for t in smena.tolovlar.filter(tur__in=Tolov.KIRIM).exclude(tur=Tolov.Tur.KIRITISH).select_related('xodim'):
-        sotuvchilar[t.xodim.ism] = sotuvchilar.get(t.xodim.ism, 0) + t.summa
+    for r in (smena.tolovlar.filter(Tolov.HAQIQIY, tur__in=[Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ, Tolov.Tur.JARIMA])
+              .values('xodim_id', 'xodim__ism').annotate(s=Sum('summa')).order_by('xodim__ism', 'xodim_id')):
+        ism, n = r['xodim__ism'], 2
+        while ism in sotuvchilar:
+            ism, n = f"{r['xodim__ism']} ({n})", n + 1
+        sotuvchilar[ism] = r['s']
     return {
         'kun_boshidagi_qoldiq': smena.boshlangich_qoldiq, 'tushum': tushum,
         'olingan_zaloglar': zalog_olingan, 'kassaga_qoshilgan': qoshilgan, 'qaytarilgan_zaloglar': zalog_qaytgan,
-        'xarajatlar': xarajat, 'vozvrat_va_inkassatsiya': vozvrat,
+        'xarajatlar': xarajat, 'vozvrat_va_inkassatsiya': vozvrat, 'topshirish_farqi': topshirish,
         'hisobdagi_qoldiq': hisobdagi, 'fakt_qoldiq': smena.fakt_qoldiq,
         'farq': smena.farq, 'sotuvchilar': sotuvchilar,
     }
+
+
+def topshirish_farqlari(salon, dan, gacha):
+    """Davrda kassani topshirgan ishtirokchilar (smenadan chiqqan yoki smenani yopgan). Farq topshirilgan kunga tegishli: smena
+    bir necha kun yopilmasa ham bitta farq ikki davrda chiqmaydi. `i.farq` — kun o'rtasida chiqqan xodim farqi,
+    `i.xodim_farqi` — yopgan xodimda smena farqi ham. Kunlik kassa, Xodimlar nazorati, Dashboard va kunlik xabar shundan."""
+    from django.db.models.functions import Coalesce
+
+    from .models import SmenaIshtirokchi
+    royxat = list(SmenaIshtirokchi.objects.filter(salon=salon).annotate(topshirgan=Coalesce('chiqqan', 'smena__yopilgan'))
+                  .filter(topshirgan__date__range=(dan, gacha)).select_related('smena', 'xodim').order_by('topshirgan', 'id'))
+    for i in royxat:
+        yopgan = i.smena.yopilgan and i.chiqqan == i.smena.yopilgan
+        i.xodim_farqi = i.farq if i.farq is not None else (i.smena.farq if yopgan else None)
+    return royxat
 
 
 def xodim_qoldigi(smena, xodim):
@@ -668,6 +705,23 @@ def hamkasbga_berish(*, salon, xodim, kimga, summa, izoh=''):
                        hisobdagi=summa, toliq=False, izoh=izoh)
 
 
+def _kech_farq(t, kam):
+    """Qisman topshirilgan pul `kam` so'mga kam sanaldi, topshiruvchi esa smenadan chiqqan yoki uni yopgan: hisobida shuncha ko'p
+    pul bo'lishi kerak edi. Avval bu kamomad hech qaysi hisobotda ko'rinmasdi (326)."""
+    smena = Smena.objects.select_for_update(of=('self',)).get(id=t.smena_id)
+    ishlari = SmenaIshtirokchi.objects.filter(smena=smena, xodim=t.kimdan)
+    if ishlari.filter(chiqqan=None).exists():
+        return  # hali kassada: farq uning qoldig'ida turibdi
+    ish = ishlari.order_by('-chiqqan', '-id').first()
+    if not ish:
+        return
+    if ish.farq is None:  # smenani o'zi yopgan
+        Smena.objects.filter(id=smena.id).update(farq=F('farq') - kam, hisobdagi_qoldiq=F('hisobdagi_qoldiq') + kam)
+    else:
+        SmenaIshtirokchi.objects.filter(id=ish.id).update(farq=F('farq') - kam)
+    KassaTopshirish.objects.filter(ishtirokchi=ish, toliq=True).update(hisobdagi=F('hisobdagi') + kam)
+
+
 @transaction.atomic
 def topshiriqni_qabul(*, salon, xodim, topshirish, summa=None):
     """Qabul qiluvchi pulni sanab tasdiqlaydi (`summa` berilmasa — topshiruvchi aytgan summa).
@@ -692,7 +746,10 @@ def topshiriqni_qabul(*, salon, xodim, topshirish, summa=None):
             Smena.objects.filter(id=t.smena_id).update(farq=farq, fakt_qoldiq=qabul)
         elif t.ishtirokchi_id:
             SmenaIshtirokchi.objects.filter(id=t.ishtirokchi_id).update(farq=farq, sanalgan_summa=qabul)
-    # Qisman inkassatsiyada farq topshiruvchining hisobida qoladi (xodim_qoldigi) — smena yopishda kamomad bo'lib chiqadi
+    # Qisman topshirishda farq topshiruvchining hisobida qoladi (xodim_qoldigi) — smena yopishda kamomad bo'lib chiqadi;
+    # u hisobini allaqachon topshirib bo'lgan bo'lsa — o'sha farqiga qo'shiladi
+    elif qabul != t.summa:
+        _kech_farq(t, t.summa - qabul)
 
     from apps.notify.services import rahbarlarga, som, xabar_yoz
     xabar_yoz(t.kimdan, 'kassa_topshirish_qabul',

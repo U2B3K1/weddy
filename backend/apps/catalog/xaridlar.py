@@ -43,11 +43,21 @@ def xarid_qilish(*, salon, rahbar, idlar, nomi, jami_summa, sana=None, izoh='', 
               .order_by('artikul'))
     if len(qs) != len(set(idlar)):
         raise KatalogXatosi("Ba'zi liboslar topilmadi. Sahifani yangilang.")
-    band = [l for l in qs if l.toplam_id and l.toplam.jami_summa is not None and l.toplam.nomi]
+    # Xarid summasi yozilgan to'plamdagi libos (nomli xarid yoki jami tannarx bilan qo'shilgan to'plam) olinmaydi:
+    # olinsa eski to'plam summasi qoladi-yu, libosi kamayadi — «o'zini oqladimi» noto'g'ri chiqardi
+    band = [l for l in qs if l.toplam_id and l.toplam.jami_summa is not None]
     if band:
         l = band[0]
-        raise KatalogXatosi(f"{l.artikul} «{l.toplam.nomi}» xaridiga kirgan — eski xarid o'zgartirilmaydi. "
+        raise KatalogXatosi(f"{l.artikul} «{l.toplam.korinadigan_nom()}» xaridiga kirgan — eski xarid o'zgartirilmaydi. "
                             "Uni belgidan olib tashlang.")
+    # Boshqa yetkazib beruvchidan tannarxi bilan yozilgan libos: tannarxi uning qarzida — almashtirilsa, o'sha qarz
+    # jimgina o'zgarib ketardi
+    yid = yetkazib_beruvchi.id if yetkazib_beruvchi is not None else None
+    begona = [l for l in qs if l.yetkazib_beruvchi_id and l.tannarx is not None and l.yetkazib_beruvchi_id != yid]
+    if begona:
+        l = begona[0]
+        raise KatalogXatosi(f"{l.artikul} boshqa yetkazib beruvchidan olingan, tannarxi uning qarziga yozilgan — "
+                            "bu xaridga kiritilmaydi. Uni belgidan olib tashlang.")
     toplam = LibosToplami.objects.create(
         salon=salon, qoshgan=rahbar, yetkazib_beruvchi=yetkazib_beruvchi, nomi=nomi[:120], izoh=(izoh or '').strip()[:500],
         sana=sana or timezone.localdate(), jami_summa=jami_summa, soni=len(qs), birinchi=qs[0].artikul, oxirgi=qs[-1].artikul,
@@ -116,9 +126,16 @@ def _tushumlar(salon, libos_idlari):
     return natija
 
 
-def _oylik_surat(toplam, qaytdi, xarid):
+def _boshlandi(toplam, liboslar):
+    """Xarid liboslari salonda ishlay boshlagan sana: xarid sanasi, lekin liboslar undan oldin katalogda bo'lsa (eski liboslar
+    keyin «xarid» qilib yozilgan) — eng birinchisi kelgan sana. Tushum butun vaqt bo'yicha, shuning uchun sana ham shundan:
+    avval 11-dekabr sanasi yonida sentabrdan beri topilgan ijara turib, «962% qoplandi» chiqardi (2026-12-12)."""
+    sana = toplam.sana or timezone.localtime(toplam.yaratilgan).date()
+    return min([sana, *(timezone.localtime(l.yaratilgan).date() for l in liboslar)])
+
+
+def _oylik_surat(boshlandi, qaytdi, xarid):
     """Shu sur'atda xarid yana necha oyda qoplanadi (o'tgan oylardagi o'rtacha tushum bo'yicha); hisoblab bo'lmasa — None."""
-    boshlandi = toplam.sana or timezone.localtime(toplam.yaratilgan).date()
     oylar = max((timezone.localdate() - boshlandi).days / 30.4, 1)
     if not qaytdi or qaytdi >= xarid:
         return None
@@ -144,14 +161,15 @@ def xaridlar_holati(salon, toplam_id=None):
         ijara = sum(tushum.get(l.id, (0, 0))[0] for l in ls)
         sotuv = sum(l.sotilgan_narx or 0 for l in ls if l.holat == Libos.Holat.SOTILDI)
         qaytdi = ijara + sotuv
+        boshlandi = _boshlandi(tp, ls)
         q = {
             'id': tp.id, 'nomi': tp.korinadigan_nom(), 'nomli': bool(tp.nomi), 'izoh': tp.izoh,
-            'sana': tp.sana or timezone.localtime(tp.yaratilgan).date(),
+            'sana': boshlandi, 'xarid_sanasi': tp.sana or timezone.localtime(tp.yaratilgan).date(),
             'yetkazib_beruvchi': tp.yetkazib_beruvchi.nomi if tp.yetkazib_beruvchi else None,
             'soni': len(ls), 'xarid': xarid, 'jami_summa': tp.jami_summa, 'tolandi': tp.tolandi,
             'ijara': ijara, 'sotuv': sotuv, 'qaytdi': qaytdi,
             'foiz': round(qaytdi / xarid * 100, 1) if xarid else None,
-            'qoldi': max(xarid - qaytdi, 0), 'oy_qoldi': _oylik_surat(tp, qaytdi, xarid),
+            'qoldi': max(xarid - qaytdi, 0), 'oy_qoldi': _oylik_surat(boshlandi, qaytdi, xarid),
             'berilmagan': sum(1 for l in ls if not tushum.get(l.id)),
             'kutmoqda': sum(1 for l in ls if l.holat == Libos.Holat.TASDIQ_KUTILMOQDA),
             'sotilgan': sum(1 for l in ls if l.holat == Libos.Holat.SOTILDI),

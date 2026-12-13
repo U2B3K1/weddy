@@ -48,8 +48,10 @@ def _kunlik_tushum(salon, boshi, oxiri, filial):
 
 
 def _foiz(hozir, oldin):
-    """O'zgarish foizi; oldingi davr 0 bo'lsa — None (foiz ma'nosiz, «yangi» deb ko'rsatiladi)."""
-    return round((hozir - oldin) * 100 / oldin) if oldin else None
+    """O'zgarish foizi; oldingi davr 0 bo'lsa — None (foiz ma'nosiz, «yangi» deb ko'rsatiladi).
+    Maxraj — moduli: oldingi tushum manfiy bo'lsa (qaytarilgan pul kirganidan ko'p), −100 000 → +500 000 «↓ −600%»
+    bo'lib ko'rinardi (Hisobotlardagi `Taqqos` ham `Math.abs` bilan hisoblaydi)."""
+    return round((hozir - oldin) * 100 / abs(oldin)) if oldin else None
 
 
 def _yangi_mijozlar(salon, boshi, oxiri, filial):
@@ -72,10 +74,7 @@ def _kunlar(boshi, oxiri, vaqtlar):
 
 def _kunlik_zakazlar(salon, boshi, oxiri, filial):
     """Har kungi yangi zakazlar — `reports.foyda` dagi ta'rif: birinchi to'lovi shu kuni olingan zakaz (jami `zakazlar_soni`)."""
-    birinchi = (Tolov.objects.filter(zakaz=OuterRef('pk'), tur__in=[Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ])
-                .order_by('vaqt').values('vaqt')[:1])
-    q = (Zakaz.objects.filter(salon=salon, **({'filial_id': filial} if filial else {}))
-         .annotate(birinchi=Subquery(birinchi)).filter(birinchi__date__range=(boshi, oxiri)))
+    q = reports.yangi_zakazlar(salon, boshi, oxiri, {'filial_id': filial} if filial else None)
     return _kunlar(boshi, oxiri, q.values_list('birinchi', flat=True))
 
 
@@ -209,8 +208,9 @@ class DashbordPanelView(APIView):
         tamirda = holatlar.get(Libos.Holat.TAMIRDA, 0)
         bosh = max(0, holatlar.get(Libos.Holat.BOSH, 0) - mijozda)
 
-        # Eng ko'p ijaraga berilgan liboslar (butun vaqt): necha zakazda bo'lgan va ijara narxi bo'yicha jami
-        top = list(ZakazPozitsiya.objects.filter(salon=salon, zakaz__holat__in=IJARA_HOLATLARI,
+        # Eng ko'p ijaraga berilgan liboslar (butun vaqt): to'liq to'langan, bekor qilinmagan zakazlar — libos kartasi va
+        # «Qaysi libos o'zini oqladi» bilan bir ta'rif (avval to'lanmagan kelgusi bron ham sanalib, «7 marta» chiqardi, kartada 6)
+        top = list(ZakazPozitsiya.objects.filter(salon=salon, zakaz__holat__in=IJARA_HOLATLARI, zakaz__tolangan_sana__isnull=False,
                                                  **({'zakaz__filial_id': filial} if filial else {}))
                    .values('libos').annotate(n=Count('zakaz', distinct=True), s=Sum('narx')).order_by('-n', '-s')[:5])
         liboslar = {l.id: l for l in Libos.objects.filter(id__in=[t['libos'] for t in top]).prefetch_related('rasmlar')}
@@ -262,7 +262,8 @@ class DashbordPanelView(APIView):
             'bron': zq.filter(holat__in=YAQIN_HOLATLAR).count(),
             'mijozda': zq.filter(holat=Zakaz.Holat.BERILDI, qaytarish__gte=bugun).count(),
             'kechikkan': zq.filter(holat=Zakaz.Holat.BERILDI, qaytarish__lt=bugun).count(),
-            'qaytdi': zq.filter(holat__in=[Zakaz.Holat.QAYTARILDI, Zakaz.Holat.YOPILDI], qaytarish__range=(boshi, bugun)).count(),
+            # haqiqatda qaytarilgan kuni (qaytarish akti) — reja sanasi emas: kech yoki erta qaytgani ham o'z davrida
+            'qaytdi': zq.filter(qaytarish_akti__sana__range=(boshi, bugun)).count(),
         }
         faol_m, qaytgan_m = _faol_mijozlar(salon, boshi, bugun, zf)
         faol_old, _ = _faol_mijozlar(salon, oldin_boshi, oldin_oxiri, zf)

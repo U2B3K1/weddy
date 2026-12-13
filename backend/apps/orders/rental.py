@@ -144,6 +144,14 @@ def _yoqolgan_donalar_bronlari(salon, zakaz, xodim, donalar):
         rahbarlarga(salon, 'aksessuar_yoqoldi', '\n'.join(qatorlar))
 
 
+def berilgan_liboslar(salon, dan, gacha):
+    """Davrda mijozga haqiqatda berilgan liboslar (tarixdagi «berildi» kuni): reja sanasidan oldin yoki kech berilgani ham
+    o'z kunida. Kunlik va haftalik xabar shu ta'rifda — yetti kun yig'indisi haftaga teng."""
+    from .models import ZakazPozitsiya, ZakazTarixi
+    return ZakazPozitsiya.objects.filter(salon=salon, zakaz__in=ZakazTarixi.objects.filter(
+        salon=salon, harakat='berildi', vaqt__date__range=(dan, gacha)).values('zakaz'))
+
+
 def _zalog_matni(z):
     """Tarix uchun qisqa: «pul 1000000», «hujjat pasport AA1234567», «tillo uzuk 5.00 g»."""
     if z['turi'] == Zalog.Turi.PUL:

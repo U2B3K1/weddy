@@ -25,11 +25,11 @@ class MatnTest(TestCase):
 
     def test_kunlik_hisobot_qatorma_qator(self):
         s = ("Kunlik hisobot · 06.12.2026\nTushum: 1 500 000 so'm\n"
-             "Dekabr rejasi: 25% (2 500 000 / 10 000 000 so'm), 11 kun qoldi\nYangi bronlar: 3\nKassa: bugun smena ochilmagan")
+             "Dekabr rejasi: 25% (2 500 000 / 10 000 000 so'm), 11 kun qoldi\nYangi zakazlar: 3\nKassa: bugun smena ochilmagan")
         ru = til.matn(s, 'ru')
         self.assertEqual(ru.split('\n'), ['Ежедневный отчёт · 06.12.2026', 'Выручка: 1 500 000 сум',
                                           'План на декабрь: 25% (2 500 000 / 10 000 000 сум), осталось 11 дн.',
-                                          'Новые брони: 3', 'Касса: сегодня смена не открывалась'])
+                                          'Новые заказы: 3', 'Касса: сегодня смена не открывалась'])
 
     def test_bir_qatorli_andoza_kop_qatorli_xabarni_yutmaydi(self):
         # «{nomlar} va yana {n} ta» butun haftalik xulosani bitta qiymat qilib olmasin
@@ -77,12 +77,12 @@ class XodimTiliTest(TestCase):
 
     def test_bitta_chaqiruv_har_rahbarga_oz_tilida(self):
         with mock.patch.object(services, '_yubor'):
-            services.rahbarlarga(self.salon, 'kunlik_hisobot', "Yangi bronlar: 3\nQaytarilgan: 1",
+            services.rahbarlarga(self.salon, 'kunlik_hisobot', "Yangi zakazlar: 3\nQaytarilgan: 1",
                                  [[{'text': '✅ Keldi', 'callback_data': 'ot:1:k'}]])
         ru, uz = Xabar.objects.get(xodim=self.ru), Xabar.objects.get(xodim=self.uz)
-        self.assertEqual(ru.matn, 'Новые брони: 3\nВозвращено: 1')
+        self.assertEqual(ru.matn, 'Новые заказы: 3\nВозвращено: 1')
         self.assertEqual(ru.tugmalar, [[{'text': '✅ Поступило', 'callback_data': 'ot:1:k'}]])
-        self.assertEqual(uz.matn, "Yangi bronlar: 3\nQaytarilgan: 1")
+        self.assertEqual(uz.matn, "Yangi zakazlar: 3\nQaytarilgan: 1")
 
     def test_suhbatda_faqat_shu_chatga_ketgan_matn_ogiriladi(self):
         with til.suhbatda(RU_CHAT):
@@ -128,5 +128,5 @@ class XodimTiliTest(TestCase):
     def test_kunlik_hisobot_matni_ozgarmadi(self):
         from .management.commands.kunlik_hisobot import kunlik_matn
         matn = kunlik_matn(self.salon, date(2026, 12, 6))
-        self.assertTrue(matn.startswith("Kunlik hisobot · 06.12.2026\nTushum: 0 so'm\nYangi bronlar: 0\n"))
+        self.assertTrue(matn.startswith("Kunlik hisobot · 06.12.2026\nTushum: 0 so'm\nYangi zakazlar: 0\n"))
         self.assertTrue(til.matn(matn, 'ru').startswith('Ежедневный отчёт · 06.12.2026\nВыручка: 0 сум\n'))

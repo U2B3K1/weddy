@@ -112,7 +112,7 @@ export default function Jurnal() {
           ))}</Sahifali>
         )}
       </SPanel>}
-      {(!keng || yorliq === 'telegram') && <SPanel ikon="xabar" nomi={t('Telegram xabarlari')} izoh={yetmagan.length > 0 ? t('Yetib bormagan: {n} ta — sababi pastda', { n: yetmagan.length }) : t('Bot xodimlarga yuborgan oxirgi xabarlar')}>
+      {(!keng || yorliq === 'telegram') && <SPanel ikon="xabar" nomi={t('Telegram xabarlari')} izoh={yetmagan.length > 0 ? t('Oxirgi {m} ta xabardan {n} tasi yetib bormagan — sababi pastda', { m: xabarlar.length, n: yetmagan.length }) : t('Bot xodimlarga yuborgan oxirgi xabarlar')}>
         {xabarlar === null && <p className="soz-izoh">{t('Yuklanmoqda…')}</p>}
         {xabarlar && xabarlar.length === 0 && <p className="soz-izoh">{t('Hali xabar yuborilmagan.')}</p>}
         {sabablar.length > 0 && (

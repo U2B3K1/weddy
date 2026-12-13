@@ -21,8 +21,10 @@ RU = {
         'Выручка: {som(tushum)}',
     "Mijozlarga qaytarilgan pul: {som(r['qaytarilgan_pul'])}":
         "Возвращено клиентам: {som(r['qaytarilgan_pul'])}",
-    'Yangi bronlar: {yangi}':
-        'Новые брони: {yangi}',
+    "Qaytarilgani ayirilganda: {som(tushum - r['qaytarilgan_pul'])}":
+        "За вычетом возвратов: {som(tushum - r['qaytarilgan_pul'])}",
+    'Yangi zakazlar: {yangi}':
+        'Новые заказы: {yangi}',
     'Shundan naqdsiz: {naqdsiz}\n':
         'Из них безналичные: {naqdsiz}\n',
     'Berilgan liboslar: {berilgan}':

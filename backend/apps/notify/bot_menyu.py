@@ -232,7 +232,7 @@ def _kassa(x):
         javob.append(('\n'.join(q for q in [
             f"💰 Kassa{' · ' + s.filial.nomi if s.filial_id else ''} — smena ochiq{ochgan}",
             f"Kassadagi naqd (hisob bo'yicha): {som(h['hisobdagi_qoldiq'])}",
-            f"Bugungi naqd tushum: {som(h['tushum'])}",
+            f"Smenadagi naqd tushum: {som(h['tushum'])}",  # smena bir necha kun ochiq turishi mumkin — «bugungi» emas
             f"Naqdsiz — {naqdsiz}" if naqdsiz else '',
             f"Xarajat: {som(h['xarajatlar'])}" if h['xarajatlar'] else '',
         ] if q), None))
@@ -765,7 +765,8 @@ def _ega_obunalar(bugun, bolim=''):
     qabul = ObunaTolovi.objects.filter(holat=ObunaTolovi.Holat.QABUL)
     oy = qabul.filter(qaror_vaqt__year=bugun.year, qaror_vaqt__month=bugun.month)
     qatorlar = ['💼 Obunalar', f"Yaqin 7 kunda tugaydi: {len(yaqin)}", f"Muddati tugagan: {len(tugagan)}",
-                f"To'lovi tekshirilishi kerak: {len(kutmoqda)}", '',
+                # ro'yxat 10 ta bilan kesilgan — son esa hammasi (avval 10 dan ko'p bo'lsa ham «10» chiqardi)
+                f"To'lovi tekshirilishi kerak: {ObunaTolovi.objects.filter(holat=ObunaTolovi.Holat.KUTILMOQDA).count()}", '',
                 f"Shu oy: {oy.count()} ta to'lov, {som(oy.aggregate(s=Sum('summa'))['s'] or 0)}"]
     oxirgilar = list(qabul.select_related('salon').order_by('-qaror_vaqt')[:5])
     if oxirgilar:

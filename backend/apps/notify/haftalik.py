@@ -1,17 +1,20 @@
 """Haftalik xulosa: har dushanba rahbarga o'tgan hafta (dushanba–yakshanba) yakuni.
 
-Tushum — kunlik hisobotdagi bilan bir xil ta'rif (pul kirgan kun: avans + qoldiq + jarima, «kelmadi»lar hisobsiz).
-«Ijaraga ketgan» — olib ketish sanasi shu haftaga tushgan, bekor qilinmagan zakazlardagi liboslar.
-«Bo'sh turgan» — arxivda bo'lmagan, oxirgi 30 kun ichida olib ketilmagan va kelgusiga ham zakaz qilinmagan liboslar.
+Hamma raqam kunlik hisobotdagi bilan bir xil ta'rifda — yetti kun yig'indisi haftaga teng. Tushum — pul kirgan kun: avans +
+qoldiq + jarima, «kelmadi» ayirilgan; mijozga qaytarilgan pul alohida qatorda (ayirilgani — Dashboard'dagi «Kirgan pul»).
+«Ijaraga ketgan» — shu haftada haqiqatda berilgan liboslar (`berilgan_liboslar`).
+«Bo'sh turgan» — salondagi (sotilmagan, chiqarilmagan), kamida 30 kundan beri bor, oxirgi 30 kunda olib ketilmagan va
+kelgusiga ham zakaz qilinmagan liboslar.
 """
 from datetime import timedelta
 
-from django.db.models import Count, Sum
+from django.db.models import Count
 from django.utils import timezone
 
-from apps.cash.models import Tolov
 from apps.catalog.models import Libos
+from apps.finance.reports import FAOL_LIBOS_HOLATLARI, kirim_boyicha, pul_harakati, yangi_zakazlar
 from apps.orders.models import Zakaz, ZakazPozitsiya
+from apps.orders.rental import berilgan_liboslar
 from apps.tenants.models import Salon
 
 from .management.commands.kunlik_hisobot import filial_tushumi
@@ -21,13 +24,8 @@ BOSH_KUN = 30
 BOSH_ROYXAT = 5
 
 
-def _tushum_q(salon, dan, gacha):
-    return Tolov.objects.filter(Tolov.HAQIQIY, salon=salon, vaqt__date__gte=dan, vaqt__date__lte=gacha,
-                                tur__in=[Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ, Tolov.Tur.JARIMA])
-
-
 def _tushum(salon, dan, gacha):
-    return _tushum_q(salon, dan, gacha).aggregate(s=Sum('summa'))['s'] or 0
+    return sum(kirim_boyicha(salon, dan, gacha, 'usul').values())
 
 
 def hafta_chegarasi(bugun):
@@ -42,26 +40,29 @@ def haftalik_matn(salon, bugun=None):
     tushum = _tushum(salon, dan, gacha)
     oldingi = _tushum(salon, dan - timedelta(days=7), dan - timedelta(days=1))
     if oldingi:
-        farq = round((tushum - oldingi) * 100 / oldingi)
+        farq = round((tushum - oldingi) * 100 / abs(oldingi))  # oldingi manfiy bo'lsa ham o'sish musbat foiz
         # butun bo'lak bitta f-satr — ruscha rahbarga andoza bilan o'giriladi (notify/til.py)
         yonalish = "ko'p" if farq > 0 else 'kam'
         solishtirish = (f'oldingi haftadan {abs(farq)}% {yonalish} ({som(oldingi)})' if farq
                         else f'oldingi hafta bilan teng ({som(oldingi)})')
     else:
         solishtirish = "oldingi haftada tushum bo'lmagan"
-    zakazlar = Zakaz.objects.filter(salon=salon).exclude(holat=Zakaz.Holat.BEKOR)
-    yangi = zakazlar.filter(yaratilgan__date__gte=dan, yaratilgan__date__lte=gacha).count()
-    hafta_poz = ZakazPozitsiya.objects.filter(salon=salon, zakaz__olib_ketish__gte=dan, zakaz__olib_ketish__lte=gacha
-                                              ).exclude(zakaz__holat=Zakaz.Holat.BEKOR)
+    qaytarilgan = pul_harakati(salon, dan, gacha)['qaytarilgan']
+    yangi = yangi_zakazlar(salon, dan, gacha).count()  # Dashboard bilan bir ta'rif: birinchi to'lovi shu haftada
+    hafta_poz = berilgan_liboslar(salon, dan, gacha)
     eng_kop = list(hafta_poz.values('libos__nomi', 'libos__artikul').annotate(n=Count('id')).order_by('-n', 'libos__artikul')[:3])
     band = set(ZakazPozitsiya.objects.filter(salon=salon, zakaz__olib_ketish__gte=bugun - timedelta(days=BOSH_KUN)
                                              ).exclude(zakaz__holat=Zakaz.Holat.BEKOR).values_list('libos_id', flat=True))
-    bosh = Libos.objects.filter(salon=salon).exclude(holat=Libos.Holat.ARXIV).exclude(id__in=band).order_by('artikul')
+    # sotilgan, hisobdan chiqarilgan va hali tasdiqlanmagan liboslar «bo'sh turgan» emas; yaqinda qo'shilgani ham 30 kun turmagan
+    bosh = (Libos.objects.filter(salon=salon, holat__in=FAOL_LIBOS_HOLATLARI,
+                                 yaratilgan__date__lte=bugun - timedelta(days=BOSH_KUN)).exclude(id__in=band).order_by('artikul'))
     bosh_soni = bosh.count()
 
     qatorlar = [f"📈 Haftalik xulosa · {dan:%d.%m}–{gacha:%d.%m.%Y}", f"{salon.nomi}", '',
                 f"Tushum: {som(tushum)} — {solishtirish}",
-                *[f'  • {nom} — {som(s)}' for nom, s in filial_tushumi(_tushum_q(salon, dan, gacha), salon)],
+                *[f'  • {nom} — {som(s)}' for nom, s in filial_tushumi(salon, dan, gacha)],
+                *([f"Mijozlarga qaytarilgan pul: {som(qaytarilgan)}", f"Qaytarilgani ayirilganda: {som(tushum - qaytarilgan)}"]
+                  if qaytarilgan else []),
                 f"Yangi zakazlar: {yangi}",
                 f"Olib ketilgan liboslar: {hafta_poz.count()}"]
     if eng_kop:

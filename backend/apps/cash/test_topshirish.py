@@ -87,6 +87,43 @@ class OzHisobTests(Base):
         self.assertEqual(xodim_qoldigi(self.smena, self.dilnoza), 2_150_000)
         self.assertIn('kelishmovchilik', Xabar.objects.get(xodim=self.rahbar, tur='kassa_topshirish_farqi').matn)
 
+    def test_kech_kam_sanalgan_pul_yopilgan_smena_farqiga_yoziladi(self):
+        """(326) Malika 300 000 topshirib, smenani yopib ketdi; rahbar ertasiga 280 000 sanadi — 20 000 kamomad yo'qolib qolmaydi."""
+        smena = smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=1_000_000)
+        t = inkassatsiya(salon=self.salon, xodim=self.malika, rahbar=self.rahbar, summa=300_000)
+        smena_yopish(salon=self.salon, xodim=self.malika, fakt_qoldiq=700_000)
+        topshiriqni_qabul(salon=self.salon, xodim=self.rahbar, topshirish=t, summa=280_000)
+        smena.refresh_from_db()
+        self.assertEqual((smena.farq, smena.hisobdagi_qoldiq, smena.fakt_qoldiq), (-20_000, 720_000, 700_000))
+
+    def test_kech_kam_sanalgan_pul_chiqqan_xodim_farqiga_yoziladi(self):
+        self.ikkovi()
+        t = inkassatsiya(salon=self.salon, xodim=self.malika, rahbar=self.rahbar, summa=300_000)
+        ish = smena_chiqish(salon=self.salon, xodim=self.malika, sanalgan_summa=1_200_000, kimga=self.dilnoza)
+        topshiriqni_qabul(salon=self.salon, xodim=self.rahbar, topshirish=t, summa=280_000)
+        topshiriqni_qabul(salon=self.salon, xodim=self.dilnoza, topshirish=ish.topshirish)
+        ish.refresh_from_db()
+        self.assertEqual((ish.farq, xodim_qoldigi(self.smena, self.malika)), (-20_000, 0))
+
+    def test_hamkasb_kech_kam_sanasa_chiqqan_xodim_farqiga(self):
+        self.ikkovi()
+        t = hamkasbga_berish(salon=self.salon, xodim=self.malika, kimga=self.dilnoza, summa=300_000)
+        ish = smena_chiqish(salon=self.salon, xodim=self.malika, sanalgan_summa=1_200_000, kimga=self.rahbar)
+        topshiriqni_qabul(salon=self.salon, xodim=self.dilnoza, topshirish=t, summa=290_000)
+        ish.refresh_from_db()
+        self.assertEqual((ish.farq, xodim_qoldigi(self.smena, self.malika)), (-10_000, 0))
+
+    def test_kassada_naqd_chiqqan_xodim_kamomadisiz(self):
+        """(326) Chiqqan xodimda 10 000 kam chiqdi: «Kassada naqd» qolgan xodim qo'lidagi pulga teng, tarixda farq ko'rinadi."""
+        self.ikkovi()
+        ish = smena_chiqish(salon=self.salon, xodim=self.malika, sanalgan_summa=1_490_000)
+        topshiriqni_qabul(salon=self.salon, xodim=self.dilnoza, topshirish=ish.topshirish)
+        h = api(self.dilnoza).get('/api/kassa/smena/').json()
+        self.assertEqual(h['hisobot']['hisobdagi_qoldiq'], xodim_qoldigi(self.smena, self.dilnoza))
+        self.assertEqual(h['hisobot']['topshirish_farqi'], -10_000)
+        tarix = api(self.rahbar).get('/api/kassa/smenalar/?farqli=1').json()
+        self.assertEqual([(x['jami_farq'], x['chiqqanlar']) for x in tarix], [(-10_000, [{'xodim': 'Malika', 'farq': -10_000}])])
+
     def test_kimga_tanlanmasa_va_notogri_qabul_qiluvchi(self):
         self.ikkovi()
         smenaga_qoshilish(salon=self.salon, xodim=self.rahbar)

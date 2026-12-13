@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { BoshAmal } from './components/BoshJoy'
 import { BoshJoyi } from './components/boshJoyi'
-import { akademiyaHavola, bildirishnomalar, boshlash, boshlashYop, dashbord, me, oflaynKesh, oflaynToplam, profilRasmOchir, profilRasmYukla, saqlangan, som, tarmoqXatosi, xatoMatni } from './api'
+import { akademiyaHavola, bildirishnomalar, boshlash, boshlashYop, dashbord, me, mediaManzil, oflaynKesh, oflaynToplam, profilRasmOchir, profilRasmYukla, saqlangan, som, tarmoqXatosi, xatoMatni } from './api'
 import BoshEkran from './pages/BoshEkran'
 import Tasdiq from './components/Tasdiq'
 import Oyna from './components/Oyna'
@@ -398,7 +398,7 @@ export default function App() {
   const tk = xabarD?.tasdiq_kutmoqda, og = xabarD?.ogohlantirishlar
   // Rahbarga — dashbord ma'lumotidan; sotuvchi/kassirga — /bildirishnomalar/ (R2)
   const xodimXabarlari = (xodimXabar?.xabarlar || []).filter((x) => !korilgan.includes(x.kalit)).map((x) => ({
-    kalit: x.kalit, matn: x.matn, soni: x.soni,
+    kalit: x.kalit, matn: x.matn, soni: x.soni, rasm: x.rasm,
     tur: { elon: 'elon', chegirma_tasdiq: 'ok', chegirma_rad: 'qarz', otkazma_kelmadi: 'qarz', xarajat_rad: 'qarz', kechikkan: 'qarz', qarzdor: 'qarz' }[x.tur] || 'vaqt',
     bolim: x.tur === 'elon' ? 'elon' : x.zakaz_id ? `zakaz:${x.zakaz_id}` : {
       topshiriq: 'kassa', xarajat_rad: 'kassa:xarajat', olib: 'bosh:olib', qaytar: 'bosh:qaytar', kechikkan: 'zakazlar:kechikkan',
@@ -665,6 +665,7 @@ export default function App() {
       </nav>
       {elon && (
         <Oyna sarlavha={t('Libosa yangiligi')} onYop={() => setElon(null)}>
+          {elon.rasm && <img className="elon-rasm" src={mediaManzil(elon.rasm)} alt="" />}
           <p className="elon-matn">{elon.matn}</p>
           <button type="button" onClick={() => setElon(null)}>{t('Tushunarli')}</button>
         </Oyna>

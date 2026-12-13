@@ -44,19 +44,20 @@ def mijozdagi_liboslar(salon, liboslar=None):
 
 
 def ijara_korsatkichlari(salon):
-    """Kanvas libos kartasi: shu oyda necha marta ijaraga chiqqan (olib ketish sanasi shu oyda, bekor va tasdiqsiz
-    bronlar kirmaydi) va eng yaqin kelgusi bron sanasi: ({libos_id: son}, {libos_id: sana})."""
+    """Kanvas libos kartasi: shu oydagi ijaralar (shu oyda to'liq to'langan, bekor qilinmagan zakazlar — hisobotlar bilan bir
+    xil) va eng yaqin kelgusi bron sanasi: ({libos_id: son}, {libos_id: sana})."""
     from django.db.models import Count, Min
     from django.utils import timezone
 
-    from apps.finance.reports import oy_chegaralari
     from apps.orders.models import Zakaz, ZakazPozitsiya
     H = Zakaz.Holat
     bugun = timezone.localdate()
     qs = ZakazPozitsiya.objects.filter(salon=salon)
-    bu_oy = dict(qs.filter(zakaz__holat__in=[H.BRON, H.BERILDI, H.QAYTARILDI, H.YOPILDI],
-                           zakaz__olib_ketish__range=oy_chegaralari(bugun.year, bugun.month))
-                 .values_list('libos_id').annotate(n=Count('id')))
+    # «Bu oy» — Hisobotlardagi «Ijaralar» bilan bir ta'rif: shu oyda to'liq to'langan, bekor qilinmagan zakazlar. Avval olib
+    # ketish sanasi bo'yicha sanalib, hali bo'lmagan 22-dekabr broni «bu oy 1 marta», hisobotda esa 0 chiqardi (2026-12-12)
+    from apps.finance.reports import tushum_zakazlari
+    bu_oy = dict(qs.filter(zakaz__in=tushum_zakazlari(salon, bugun.replace(day=1), bugun, {}))
+                 .values_list('libos_id').annotate(n=Count('zakaz', distinct=True)))
     keyingi = dict(qs.filter(zakaz__holat__in=[H.VAQTINCHALIK, H.CHEGIRMA_KUTILMOQDA, H.BRON], zakaz__olib_ketish__gte=bugun)
                    .values_list('libos_id').annotate(s=Min('zakaz__olib_ketish')))
     return bu_oy, keyingi

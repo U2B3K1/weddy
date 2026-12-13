@@ -13,7 +13,7 @@ def bugun_malumot(salon, xodim_id=0, bugun=None):
     r = kunlik_raqamlar(salon, bugun)
     return {'x': xodim_id, 's': salon.nomi[:40], 'd': f'{bugun:%d.%m.%Y}', 'v': f'{timezone.localtime():%H:%M}',
             't': r['tushum'], 'n': r['naqd'], 'u': [[nom[:16], s] for nom, s in r['naqdsiz']][:4],
-            'y': r['yangi'], 'b': r['berilgan'], 'q': r['qaytgan'], 'f': r['farq'], 'o': r['ochiq']}
+            'r': r['qaytarilgan_pul'], 'y': r['yangi'], 'b': r['berilgan'], 'q': r['qaytgan'], 'f': r['farq'], 'o': r['ochiq']}
 
 
 def sozlama_malumot(x):

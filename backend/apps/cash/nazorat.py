@@ -122,15 +122,14 @@ def dashbord_nazorati(salon, bugun=None, kun=7):
     # yashirardi, smena yopilmasa esa ogohlantirish cheksiz turardi.
     farqlar = []
     # yopilgan kuni bo'yicha: ko'p kun ochiq qolgan smena (8-noyabrda ochilib 1-dekabrda yopilgan) farqi ham chiqsin
-    for s in (Smena.objects.filter(salon=salon, yopilgan__date__range=(dan, bugun)).order_by('-yopilgan')
-              .prefetch_related('ishtirokchilar__xodim')):
+    for s in Smena.objects.filter(salon=salon, yopilgan__date__range=(dan, bugun)).order_by('-yopilgan'):
         if s.farq:
             farqlar.append({'sana': s.sana, 'yopilgan': timezone.localdate(s.yopilgan), 'farq': s.farq})
-        for i in s.ishtirokchilar.all():
-            f = i.farq if i.farq is not None else (s.farq if i.chiqqan == s.yopilgan else None)
-            if f and f < 0:
-                kamomad.setdefault(i.xodim_id, [i.xodim.ism, 0])[1] += f
         terminal += s.terminal_farq or 0
+    from .services import topshirish_farqlari
+    for i in topshirish_farqlari(salon, dan, bugun):
+        if i.xodim_farqi and i.xodim_farqi < 0:
+            kamomad.setdefault(i.xodim_id, [i.xodim.ism, 0])[1] += i.xodim_farqi
     from apps.finance.services import rad_xarajatlar
     rad = rad_xarajatlar(salon, dan, bugun)  # rahbar rad etgan kassa xarajati — kiritgan xodim kamomadi
     for x in Xodim.objects.filter(id__in=rad):

@@ -49,6 +49,7 @@ function Bugun({ d, yangila, yuklanmoqda }) {
               {usullar.map((u, i) => (
                 <li key={u[0]}><i className="tg-nuqta" style={{ background: RANGLAR[i % 5] }} />{u[0]}<b>{som(u[1])}</b></li>
               ))}
+              {d.r > 0 && <li>{t('Mijozga qaytarildi')}<b>−{som(d.r)}</b></li>}
             </ul>
           </>
         ) : <p className="tg-izoh">{t("Bugun hali tushum yo'q.")}</p>}
@@ -56,7 +57,7 @@ function Bugun({ d, yangila, yuklanmoqda }) {
       <section className="tg-karta">
         <h2>{t('Zakaz va libos')}</h2>
         <ul className="tg-qatorlar tg-katta-qator">
-          <li><span className="tg-doira" style={{ background: '#62D4A3' }}><Belgi d="M12 5v14M5 12h14" o={13} /></span>{t('Yangi bron')}<b>{d.y}</b></li>
+          <li><span className="tg-doira" style={{ background: '#62D4A3' }}><Belgi d="M12 5v14M5 12h14" o={13} /></span>{t('Yangi zakaz')}<b>{d.y}</b></li>
           <li><span className="tg-doira" style={{ background: '#79A9F2' }}><Belgi d="M7 17 17 7M8 7h9v9" o={13} /></span>{t('Berildi')}<b>{d.b}</b></li>
           <li><span className="tg-doira" style={{ background: '#F3BF70' }}><Belgi d="M17 7 7 17M16 17H7V8" o={13} /></span>{t('Qaytdi')}<b>{d.q}</b></li>
         </ul>

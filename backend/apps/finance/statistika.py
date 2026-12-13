@@ -22,7 +22,7 @@ from apps.orders.models import (ChegirmaSorovi, Mijoz, QaytarishAkti, Salonchi, 
 from apps.tenants.models import Xodim
 
 from .models import Xarajat
-from .reports import farq_zakazlari, storno_zakazlari, tushum_zakazlari
+from .reports import farq_zakazlari, kirim_boyicha, storno_zakazlari, tushum_zakazlari, yangi_zakazlar
 
 BERILGAN = (Zakaz.Holat.BERILDI, Zakaz.Holat.QAYTARILDI, Zakaz.Holat.YOPILDI)
 FAOL_LIBOS = (Libos.Holat.BOSH, Libos.Holat.TOZALASHDA, Libos.Holat.TAMIRDA)
@@ -71,17 +71,19 @@ def _sof(tushum_qs, storno_qs, kalit, maydon='tushum', farq_qs=None):
     return natija
 
 
-def _liboslar(salon, kategoriya=None, filial=None):
-    q = Libos.objects.filter(salon=salon, holat__in=FAOL_LIBOS)
+def _liboslar(salon, kategoriya=None, filial=None, yana=()):
+    """Faol liboslar; `yana` — holatidan qat'i nazar qo'shiladigan liboslar (masalan, davrda tushumi bor sotilgan libos)."""
+    q = Libos.objects.filter(Q(holat__in=FAOL_LIBOS) | Q(id__in=yana), salon=salon)
     if filial:  # libos turgan filial
         q = q.filter(filial_id=filial)
     return q.filter(kategoriya_id=kategoriya) if kategoriya else q
 
 
 def libos_samaradorligi(salon, dan, gacha, kategoriya=None, filial=None, **_):
-    berilgan = dict(ZakazPozitsiya.objects.filter(salon=salon, zakaz__holat__in=BERILGAN,
-                                                  zakaz__olib_ketish__range=(dan, gacha))
-                    .values_list('libos_id').annotate(n=Count('id')))
+    # «Berilgan» — tushum ustuni bilan bir asosda: davrda to'liq to'langan zakazlar soni (tafsilot ro'yxati ham shu).
+    # Avval olib ketish sanasi bo'yicha sanalardi — «0 marta berilgan, tushum 5 mln» chiqardi (2026-12-12)
+    berilgan = dict(ZakazPozitsiya.objects.filter(zakaz__in=_tolangan(salon, dan, gacha))
+                    .values_list('libos_id').annotate(n=Count('zakaz', distinct=True)))
     davr_tushum = _sof(ZakazPozitsiya.objects.filter(zakaz__in=_tolangan(salon, dan, gacha)),
                        ZakazPozitsiya.objects.filter(zakaz__in=_storno(salon, dan, gacha)), 'libos_id', 'narx')
     umumiy = dict(ZakazPozitsiya.objects.filter(salon=salon, zakaz__tolangan_sana__isnull=False)
@@ -93,15 +95,22 @@ def libos_samaradorligi(salon, dan, gacha, kategoriya=None, filial=None, **_):
         oxirgi[lid] = min(sana, bugun)  # olib ketish sanasidan oldin berilgan libos kelajak sanada «oxirgi marta» bo'lib qolmasin
     qatorlar = []
     jami_umumiy = jami_tannarx = 0  # umumiy qoplash: tannarxi kiritilgan liboslar bo'yicha
-    for l in _liboslar(salon, kategoriya, filial).select_related('kategoriya').order_by('artikul'):
-        jami = umumiy.get(l.id, 0)
-        if l.tannarx:
+    # Sotilgan, arxivdagi libosning shu davrdagi tushumi ham ko'rinadi — aks holda libos sotilishi bilan o'tgan davr «Jami»si
+    # kamayib, «Kategoriyalar» hisobotidan farq qilardi (2026-12-13). Tannarx va qoplash — faqat hozir bor liboslarniki
+    # (Foyda sahifasidagi qoplash bilan bir xil); sotilganining qoplashi — «Xaridlar»da, sotilgan puli bilan birga
+    liboslar = list(_liboslar(salon, kategoriya, filial, yana={*berilgan, *davr_tushum})
+                    .select_related('kategoriya').order_by('artikul'))
+    for l in liboslar:
+        jami, faol = umumiy.get(l.id, 0), l.holat in FAOL_LIBOS
+        tannarx = (l.tannarx or None) if faol else None
+        if tannarx:
             jami_umumiy += jami
-            jami_tannarx += l.tannarx
-        qatorlar.append([f'{l.artikul} {l.nomi}', l.kategoriya.nomi, berilgan.get(l.id, 0), davr_tushum.get(l.id, 0),
-                         l.tannarx or None, round(jami / l.tannarx * 100, 1) if l.tannarx else None, oxirgi.get(l.id),
-                         (bugun - oxirgi[l.id]).days if l.id in oxirgi else None])
-    kalitlar = [l.id for l in _liboslar(salon, kategoriya, filial).order_by('artikul')]
+            jami_tannarx += tannarx
+        qatorlar.append([f'{l.artikul} {l.nomi}', l.kategoriya.nomi if faol else f'{l.kategoriya.nomi} · {l.get_holat_display()}',
+                         berilgan.get(l.id, 0), davr_tushum.get(l.id, 0),
+                         tannarx, round(jami / tannarx * 100, 1) if tannarx else None, oxirgi.get(l.id),
+                         (bugun - oxirgi[l.id]).days if faol and l.id in oxirgi else None])
+    kalitlar = [l.id for l in liboslar]
     return {'kalitlar': kalitlar, 'sarlavha': "Qaysi libos o'zini oqladi",
             'izoh': ("«Berilgan» va «Ijara narxi bo'yicha» — shu davr: to'liq to'langan zakazlardagi libos ijara narxi "
                      "(chegirma va ustamasiz). «Qoplash (jami)» — butun vaqtdagi ijara narxi / tannarx."),
@@ -122,9 +131,11 @@ def kategoriyalar(salon, dan, gacha, sotuvchi=None, filial=None, **_):
     q = sorted(summa, key=lambda k: -summa[k])
     qatorlar = [[nomlar.get(k), soni.get(k, 0), summa[k]] for k in q]
     return {'kalitlar': q, 'sarlavha': 'Kategoriyalar',
-            'izoh': "To'liq to'langan zakazlar; summa libos ijara narxi bo'yicha, oldingi davrdan bekor qilingani ayirilgan.",
+            'izoh': "To'liq to'langan zakazlar; summa libos ijara narxi bo'yicha, oldingi davrdan bekor qilingani ayirilgan. "
+                    "Ikki kategoriyadan libosi bor zakaz ikkala qatorda sanaladi, «Jami»da — bitta.",
             'ustunlar': _u(('Kategoriya', 'matn'), ('Zakazlar', 'son'), ("Ijara narxi bo'yicha", 'pul')),
-            'qatorlar': qatorlar, 'jami': ['Jami', sum(q[1] for q in qatorlar), sum(q[2] for q in qatorlar)]}
+            'qatorlar': qatorlar,
+            'jami': ['Jami', tol.values('zakaz').distinct().count(), sum(q[2] for q in qatorlar)]}
 
 
 def sotuvchilar(salon, dan, gacha, filial=None, **_):
@@ -133,11 +144,13 @@ def sotuvchilar(salon, dan, gacha, filial=None, **_):
     summa = _sof(_tolangan(salon, dan, gacha, filial=filial), _storno(salon, dan, gacha, filial=filial), 'sotuvchi_id',
                  farq_qs=_farq(salon, dan, gacha, filial=filial))
     zf = {'zakaz__filial_id': filial} if filial else {}  # filial filtri qatorning hamma ustuniga
-    yangi = dict(Zakaz.objects.filter(salon=salon, yaratilgan__date__range=(dan, gacha), **_filtr(filial=filial))
-                 .exclude(holat=Zakaz.Holat.BEKOR).values_list('sotuvchi_id').annotate(n=Count('id')))
+    # «Yangi zakazlar» — Dashboard va Oylik foydadagi ta'rif (birinchi to'lovi shu davrda), `reports.yangi_zakazlar`
+    yangi = dict(yangi_zakazlar(salon, dan, gacha, _filtr(filial=filial)).values_list('sotuvchi_id').annotate(n=Count('id')))
     cheg = defaultdict(lambda: [0, 0])
     for sid, holat, n in (ChegirmaSorovi.objects.filter(salon=salon, yaratilgan__date__range=(dan, gacha), **zf,
                                                         holat__in=[ChegirmaSorovi.Holat.TASDIQLANDI, ChegirmaSorovi.Holat.RAD])
+                          # «rad» — faqat rahbar rad etgani: olib tashlangan yoki qaytarib olingan so'rov emas
+                          .exclude(Q(holat=ChegirmaSorovi.Holat.RAD) & (Q(rahbar__isnull=True) | Q(tasdiqlangan_summa__isnull=False)))
                           .values_list('sotuvchi_id', 'holat').annotate(n=Count('id'))):
         cheg[sid][0 if holat == ChegirmaSorovi.Holat.TASDIQLANDI else 1] = n
     qatorlar, kalitlar = [], []
@@ -147,7 +160,8 @@ def sotuvchilar(salon, dan, gacha, filial=None, **_):
             continue
         kalitlar.append(x.id)
         qatorlar.append([x.ism, yangi.get(x.id, 0), t.get('n', 0), summa.get(x.id, 0), cheg[x.id][0], cheg[x.id][1]])
-    return {'kalitlar': kalitlar, 'sarlavha': 'Sotuvchilar', 'izoh': '',
+    return {'kalitlar': kalitlar, 'sarlavha': 'Sotuvchilar',
+            'izoh': "«Yangi zakazlar» — birinchi to'lovi (avansi) shu davrda olingan zakazlar, Dashboard bilan bir xil.",
             'ustunlar': _u(('Sotuvchi', 'matn'), ('Yangi zakazlar', 'son'), ("To'langan zakazlar", 'son'), ('Zakazlar summasi', 'pul'),
                            ('Chegirma tasdiqlandi', 'son'), ('Chegirma rad', 'son')),
             'qatorlar': qatorlar,
@@ -158,24 +172,24 @@ def salonchilar(salon, dan, gacha, sotuvchi=None, **_):
     tol = _sof(_tolangan(salon, dan, gacha, sotuvchi).filter(salonchi__isnull=False),
                _storno(salon, dan, gacha, sotuvchi).filter(salonchi__isnull=False), 'salonchi_id',
                farq_qs=_farq(salon, dan, gacha, sotuvchi).filter(salonchi__isnull=False))
-    mij = dict(Zakaz.objects.filter(salon=salon, salonchi__isnull=False, yaratilgan__date__range=(dan, gacha),
-                                    **({'sotuvchi_id': sotuvchi} if sotuvchi else {}))
-               .exclude(holat=Zakaz.Holat.BEKOR).values_list('salonchi_id').annotate(n=Count('mijoz', distinct=True)))
+    # mijozlar soni — summa bilan bir asosda: davrda to'liq to'langan zakazlar (avval yaratilgan sana bo'yicha edi —
+    # «0 mijoz, 28 mln» kabi qator chiqardi, 2026-12-12)
+    mij = dict(_tolangan(salon, dan, gacha, sotuvchi).filter(salonchi__isnull=False)
+               .values_list('salonchi_id').annotate(n=Count('mijoz', distinct=True)))
     royxat = [s for s in Salonchi.objects.filter(salon=salon).order_by('ism') if s.faol or s.id in mij or s.id in tol]
     qatorlar = [[s.ism, s.salon_nomi, mij.get(s.id, 0), tol.get(s.id, 0)] for s in royxat]
-    return {'kalitlar': [s.id for s in royxat], 'sarlavha': 'Salonchilar', 'izoh': 'Komissiya berilmaydi — faqat statistika.',
-            'ustunlar': _u(('Salonchi', 'matn'), ('Salon', 'matn'), ('Olib kelgan mijozlar', 'son'), ('Zakazlar summasi', 'pul')),
+    return {'kalitlar': [s.id for s in royxat], 'sarlavha': 'Salonchilar', 'izoh': "Davrda to'liq to'langan zakazlar. Komissiya berilmaydi — faqat statistika.",
+            'ustunlar': _u(('Salonchi', 'matn'), ('Salon', 'matn'), ("To'liq to'lagan mijozlar", 'son'), ('Zakazlar summasi', 'pul')),
             'qatorlar': qatorlar, 'jami': ['Jami', '', sum(q[2] for q in qatorlar), sum(q[3] for q in qatorlar)]}
 
 
 def mijoz_manbalari(salon, dan, gacha, sotuvchi=None, **_):
     tol = _sof(_tolangan(salon, dan, gacha, sotuvchi), _storno(salon, dan, gacha, sotuvchi), 'mijoz__manba',
                farq_qs=_farq(salon, dan, gacha, sotuvchi))
-    mij = dict(Zakaz.objects.filter(salon=salon, yaratilgan__date__range=(dan, gacha),
-                                    **({'sotuvchi_id': sotuvchi} if sotuvchi else {})).exclude(holat=Zakaz.Holat.BEKOR)
-               .values_list('mijoz__manba').annotate(n=Count('mijoz', distinct=True)))
+    mij = dict(_tolangan(salon, dan, gacha, sotuvchi).values_list('mijoz__manba').annotate(n=Count('mijoz', distinct=True)))
     qatorlar = [[nom, mij.get(k, 0), tol.get(k) or 0] for k, nom in Mijoz.Manba.choices]
-    return {'kalitlar': [k for k, _nom in Mijoz.Manba.choices], 'sarlavha': 'Mijoz manbalari', 'izoh': '',
+    return {'kalitlar': [k for k, _nom in Mijoz.Manba.choices], 'sarlavha': 'Mijoz manbalari',
+            'izoh': "Davrda to'liq to'langan zakazlar: mijozlar soni va zakazlar summasi.",
             'ustunlar': _u(('Manba', 'matn'), ('Mijozlar', 'son'), ('Zakazlar summasi', 'pul')),
             'qatorlar': qatorlar, 'jami': ['Jami', sum(q[1] for q in qatorlar), sum(q[2] for q in qatorlar)]}
 
@@ -285,12 +299,13 @@ def xarajatlar(salon, dan, gacha, **_):
 
 def pul_oqimi(salon, dan, gacha, **_):
     """Haqiqatda kirgan va chiqqan pul, to'lov usullari bo'yicha (6.1). Garov daromad emas, lekin pul harakati."""
-    q = Tolov.objects.filter(Tolov.HAQIQIY, salon=salon, vaqt__date__range=(dan, gacha))
+    q = Tolov.objects.filter(salon=salon, vaqt__date__range=(dan, gacha))
+    kirim = kirim_boyicha(salon, dan, gacha, 'usul')  # «kelmadi» belgilangan kuni ayiriladi — Oylik foyda bilan bir xil
     qatorlar = []
     for usul, nom in Tolov.Usul.choices:
         u = q.filter(usul=usul)
         s = lambda *turlar: u.filter(tur__in=turlar).aggregate(s=Sum('summa'))['s'] or 0  # noqa: E731
-        tushum, zalog_in = s(Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ, Tolov.Tur.JARIMA), s(Tolov.Tur.ZALOG)
+        tushum, zalog_in = kirim.get(usul, 0), s(Tolov.Tur.ZALOG)
         zalog_out, xarajat, vozvrat, inkass = (s(Tolov.Tur.ZALOG_QAYTARISH), s(Tolov.Tur.XARAJAT), s(Tolov.Tur.VOZVRAT),
                                                s(Tolov.Tur.INKASSATSIYA))
         qoshildi = s(Tolov.Tur.KIRITISH)
@@ -333,32 +348,44 @@ def seyf_farqlari(salon, smenalar):
 def kassa(salon, dan, gacha, filial=None, **_):
     """Kunlik kassa (4.12): har smena bitta qator — kim ishladi, qancha pul kirdi, qaytarildi va kassadan chiqdi,
     kassada qancha naqd bo'lishi kerak edi va qancha sanaldi. Farq manfiy — kamomad."""
-    from apps.cash.services import kassa_hisobot
+    from apps.cash.services import kassa_hisobot, topshirish_farqlari
     T = Tolov.Tur
-    smenalar = list(Smena.objects.filter(salon=salon, sana__range=(dan, gacha), **({'filial_id': filial} if filial else {}))
+    # Davrda ochilgan yoki davrda ham ochiq turgan smenalar: smena bir necha kun yopilmasa, uning keyingi kunlardagi
+    # puli ochilgan kuniga (boshqa oyga) yozilib qolardi. Pul ustunlari — faqat davr ichidagi to'lovlar (Pul oqimi bilan bir xil).
+    davrda = Q(sana__range=(dan, gacha)) | (Q(sana__lte=gacha) & (Q(yopilgan__isnull=True) | Q(yopilgan__date__gte=dan)))
+    smenalar = list(Smena.objects.filter(davrda, salon=salon, **({'filial_id': filial} if filial else {}))
                     .select_related('ochgan').prefetch_related('ishtirokchilar__xodim').order_by('sana', 'id'))
     kirim = Q(tur__in=[T.AVANS, T.QOLDIQ, T.JARIMA])
-    pul = {r['smena']: r for r in Tolov.objects.filter(Tolov.HAQIQIY, smena__in=smenalar).values('smena').annotate(
+    pul = {r['smena']: r for r in Tolov.objects.filter(Tolov.HAQIQIY, smena__in=smenalar, vaqt__date__range=(dan, gacha))
+           .values('smena').annotate(
         naqd=Sum('summa', filter=kirim & Q(usul=Tolov.Usul.NAQD)), naqdsiz=Sum('summa', filter=kirim & ~Q(usul=Tolov.Usul.NAQD)),
         qaytarilgan=Sum('summa', filter=Q(tur=T.VOZVRAT)), xarajat=Sum('summa', filter=Q(tur=T.XARAJAT)))}
-    seyf = seyf_farqlari(salon, smenalar)
+    # Farqlar chiqqan kuniga tegishli (Xodimlar nazorati, Dashboard va kunlik xabar bilan bir xil): topshirish farqi —
+    # topshirilgan kun, seyf farqi — smena ochilgan kun. Avval ko'p kunlik smena farqi ikkala davrda ham to'liq chiqardi.
+    seyf = seyf_farqlari(salon, [s for s in smenalar if s.sana >= dan])
+    topshirgan = defaultdict(list)
+    for i in topshirish_farqlari(salon, dan, gacha):
+        if i.farq:
+            topshirgan[i.smena_id].append(i)
     qatorlar = []
     for s in smenalar:
         p = pul.get(s.id, {})
+        yopildi = bool(s.yopilgan) and dan <= timezone.localdate(s.yopilgan) <= gacha
         ishchilar = [i.xodim.ism for i in s.ishtirokchilar.all()] or [s.ochgan.ism]
-        izoh = [f'{i.xodim.ism} topshirishda {i.farq:+,}'.replace(',', ' ') for i in s.ishtirokchilar.all() if i.farq]
+        izoh = [f'{i.xodim.ism} topshirishda {i.farq:+,}'.replace(',', ' ') for i in topshirgan[s.id]]
         seyf_farq, seyfda = seyf.get(s.id, (None, None))
         if seyf_farq:
             izoh.insert(0, f'seyf: oldingi smena {seyfda:,} qoldirgan, {s.ochgan.ism} ochishda {s.boshlangich_qoldiq:,} sanadi'
                         .replace(',', ' '))
             if getattr(s, 'ochish_izohi', ''):
                 izoh.insert(1, f'ochuvchi izohi: {s.ochish_izohi}')
-        chiqqanlar_farqi = sum(i.farq or 0 for i in s.ishtirokchilar.all())
+        chiqqanlar_farqi = sum(i.farq for i in topshirgan[s.id])
         izoh.append(s.izoh if s.yopilgan else 'smena ochiq')
         kutilgan = s.hisobdagi_qoldiq if s.yopilgan else kassa_hisobot(s)['hisobdagi_qoldiq']
         # Farq ustunlari Xodimdan keyin: egasi birinchi «kamomad bormi?» deb qaraydi (keng jadvalda o'ng chet ko'rinmaydi)
         qatorlar.append([s.sana, ', '.join(dict.fromkeys(ishchilar)),
-                         (s.farq or 0) + chiqqanlar_farqi if s.yopilgan or chiqqanlar_farqi else None, s.terminal_farq,
+                         ((s.farq or 0) if yopildi else 0) + chiqqanlar_farqi if yopildi or chiqqanlar_farqi else None,
+                         s.terminal_farq if yopildi else None,
                          p.get('naqd') or 0, p.get('naqdsiz') or 0, p.get('qaytarilgan') or 0, p.get('xarajat') or 0,
                          kutilgan, s.fakt_qoldiq, seyf_farq, ' · '.join(x for x in izoh if x)])
     jami = (['Jami', '', sum(q[2] or 0 for q in qatorlar), sum(q[3] or 0 for q in qatorlar)]
@@ -393,7 +420,8 @@ def bandlik(salon, dan, gacha, kategoriya=None, filial=None, **_):
     return {'sarlavha': 'Bandlik', 'izoh': f'Davr: {kunlar} kun. Band kunlarga tozalash (bufer) kunlari ham kiradi.',
             'ustunlar': _u(('Libos', 'matn'), ('Band kunlar', 'son'), ('Yuklanganlik', 'foiz')),
             'qatorlar': qatorlar,
-            'jami': ["O'rtacha", jami_band, round(jami_band / (kunlar * len(qatorlar)) * 100, 1) if qatorlar else None]}
+            # band kunlar — yig'indi, yuklanganlik — o'rtacha (avval qator «O'rtacha» deb yozilib, yig'indi turardi)
+            'jami': ['Jami', jami_band, round(jami_band / (kunlar * len(qatorlar)) * 100, 1) if qatorlar else None]}
 
 
 def kelgusi_bronlar(salon, dan, gacha, **_):
@@ -401,7 +429,8 @@ def kelgusi_bronlar(salon, dan, gacha, **_):
     from apps.cash.services import tolangan_summa
     bugun = timezone.localdate()
     oylar = defaultdict(lambda: [0, 0, 0])
-    for z in Zakaz.objects.filter(salon=salon, olib_ketish__gte=bugun, holat__in=[Zakaz.Holat.BRON, Zakaz.Holat.VAQTINCHALIK]):
+    for z in Zakaz.objects.filter(salon=salon, olib_ketish__gte=bugun,
+                                 holat__in=[Zakaz.Holat.BRON, Zakaz.Holat.CHEGIRMA_KUTILMOQDA, Zakaz.Holat.VAQTINCHALIK]):
         t = tolangan_summa(z)
         o = oylar[z.olib_ketish.strftime('%Y-%m')]
         o[0] += 1; o[1] += t; o[2] += z.jami - t
@@ -418,9 +447,12 @@ def chegirmalar(salon, dan, gacha, sotuvchi=None, **_):
               .select_related('zakaz', 'sotuvchi', 'rahbar').order_by('yaratilgan')):
         soralgan = f'{float(s.foiz):g}%' if s.foiz is not None else (f'{s.summa:,}'.replace(',', ' ') if s.summa else '')
         zakazlar.append(s.zakaz_id)
+        # berilgan, keyin olib tashlangan chegirma (libos almashgan yoki bekor qilingan) — mijozga berilmagan, jamiga kirmaydi
+        olingan = s.olib_tashlangan
         qatorlar.append([f'#{s.zakaz.raqam}', s.sotuvchi.ism if s.sotuvchi else '', soralgan,
-                         s.izoh if s.holat == ChegirmaSorovi.Holat.TAYYOR else s.get_sabab_display(), s.get_holat_display(),
-                         s.tasdiqlangan_summa, s.rahbar.ism if s.rahbar else ''])
+                         s.izoh if s.tayyor_id or s.holat == ChegirmaSorovi.Holat.TAYYOR else s.get_sabab_display(),
+                         'Olib tashlandi' if olingan else s.get_holat_display(),
+                         None if olingan else s.tasdiqlangan_summa, s.rahbar.ism if s.rahbar else ''])
     return {'zakazlar': zakazlar, 'sarlavha': 'Chegirmalar', 'izoh': '',
             'ustunlar': _u(('Zakaz', 'matn'), ('Sotuvchi', 'matn'), ("So'ralgan", 'matn'), ('Sabab', 'matn'), ('Qaror', 'matn'),
                            ('Berilgan chegirma', 'pul'), ('Rahbar', 'matn')),
@@ -431,19 +463,22 @@ def xodimlar_nazorati(salon, dan, gacha, **_):
     """Rahbar uchun: har bir xodim kassani to'g'ri topshiryaptimi va pulga ta'sir qiladigan amallari odatdan
     tashqari ko'pmi. Kassa farqi smenani yopgan (yoki kun o'rtasida chiqqan) xodimga yoziladi."""
     from apps.cash.models import KassaTopshirish, SmenaIshtirokchi
+    from apps.cash.services import topshirish_farqlari
     from apps.orders.models import ZakazTarixi
-    smena = defaultdict(int)
+    # smenadan chiqib qayta qo'shilgan xodim — bitta smena
+    smena = defaultdict(int, SmenaIshtirokchi.objects.filter(salon=salon, smena__sana__range=(dan, gacha))
+                        .values_list('xodim_id').annotate(n=Count('smena', distinct=True)))
     farq = defaultdict(int)
     kamomad = defaultdict(int)
-    for i in (SmenaIshtirokchi.objects.filter(salon=salon, smena__sana__range=(dan, gacha))
-              .select_related('smena')):
-        smena[i.xodim_id] += 1
-        f = i.farq if i.farq is not None else (i.smena.farq if i.smena.yopilgan and i.chiqqan == i.smena.yopilgan else None)
-        if f:
-            farq[i.xodim_id] += f
-            kamomad[i.xodim_id] += f < 0
-    yangi = dict(Zakaz.objects.filter(salon=salon, yaratilgan__date__range=(dan, gacha))
-                 .values_list('sotuvchi_id').annotate(n=Count('id')))
+    for i in topshirish_farqlari(salon, dan, gacha):  # farq topshirilgan kunda — Kunlik kassa va Dashboard bilan bir xil
+        if i.xodim_farqi:
+            farq[i.xodim_id] += i.xodim_farqi
+            kamomad[i.xodim_id] += i.xodim_farqi < 0
+    # «Yangi zakazlar» — Sotuvchilar va Dashboard bilan bir ta'rif (`reports.yangi_zakazlar`; avval ikki hisobotda bir xodimga
+    # 21 va 28 chiqardi); «bekor qilish ko'p» belgisi esa davrda yaratilgan hamma zakazlarga nisbatan
+    yangi = dict(yangi_zakazlar(salon, dan, gacha).values_list('sotuvchi_id').annotate(n=Count('id')))
+    hammasi = dict(Zakaz.objects.filter(salon=salon, yaratilgan__date__range=(dan, gacha))
+                   .values_list('sotuvchi_id').annotate(n=Count('id')))
     bekor = dict(ZakazTarixi.objects.filter(salon=salon, harakat__in=('bekor_qilindi', 'avtomatik_bekor'), xodim__isnull=False,
                                             vaqt__date__range=(dan, gacha)).values_list('xodim_id').annotate(n=Count('id')))
     qaytargan = dict(Tolov.objects.filter(salon=salon, tur=Tolov.Tur.VOZVRAT, vaqt__date__range=(dan, gacha))
@@ -452,11 +487,14 @@ def xodimlar_nazorati(salon, dan, gacha, **_):
                 .values_list('sotuvchi_id').annotate(n=Count('id')))
     # Sotuvchi zakazlaridan kirgan pul (kim qabul qilganidan qat'i nazar — «alohida kassir» rejimida ham sotuvchiga)
     T = Tolov.Tur
-    tushum = dict(Tolov.objects.filter(Tolov.HAQIQIY, salon=salon, vaqt__date__range=(dan, gacha), tur__in=[T.AVANS, T.QOLDIQ, T.VOZVRAT],
+    tushum = dict(Tolov.objects.filter(salon=salon, vaqt__date__range=(dan, gacha), tur__in=[T.AVANS, T.QOLDIQ, T.VOZVRAT],
                                        zakaz__sotuvchi__isnull=False).values_list('zakaz__sotuvchi_id').annotate(
         s=Sum('summa', filter=~Q(tur=T.VOZVRAT), default=0) - Sum('summa', filter=Q(tur=T.VOZVRAT), default=0)))
-    kelmadi = dict(Tolov.objects.filter(salon=salon, tasdiq=Tolov.Tasdiq.KELMADI, vaqt__date__range=(dan, gacha))
-                   .values_list('xodim_id').annotate(n=Count('id')))
+    # «kelmadi» — belgilangan kuni (Oylik foyda va Dashboard nazorati bilan bir xil)
+    kelmaganlar = Tolov.objects.filter(salon=salon, tasdiq=Tolov.Tasdiq.KELMADI, tasdiq_vaqti__date__range=(dan, gacha))
+    for sid, s in kelmaganlar.filter(zakaz__sotuvchi__isnull=False).values_list('zakaz__sotuvchi_id').annotate(s=Sum('summa')):
+        tushum[sid] = tushum.get(sid, 0) - s
+    kelmadi = dict(kelmaganlar.values_list('xodim_id').annotate(n=Count('id')))
     from .services import rad_xarajatlar
     rad = rad_xarajatlar(salon, dan, gacha)  # kassadan yozilib rad etilgan xarajat — xodim kamomadi
     for xid, (n, s) in rad.items():
@@ -477,7 +515,7 @@ def xodimlar_nazorati(salon, dan, gacha, **_):
     qatorlar = []
     for x in Xodim.objects.filter(salon=salon).order_by('ism'):
         if not (smena[x.id] or yangi.get(x.id) or bekor.get(x.id) or qaytargan.get(x.id) or cheg.get(x.id) or tushum.get(x.id)
-                or x.id in rad or seyf_soni[x.id]):
+                or x.id in rad or seyf_soni[x.id] or farq[x.id] or kelmadi.get(x.id) or kelishmovchilik.get(x.id)):
             continue
         diqqat = []
         if kamomad[x.id]:
@@ -491,7 +529,7 @@ def xodimlar_nazorati(salon, dan, gacha, **_):
         if seyf_soni[x.id]:
             diqqat.append(f"smena ochishda seyfda farq {seyf_soni[x.id]} marta")
         b, y = bekor.get(x.id, 0), yangi.get(x.id, 0)
-        if b >= 2 and b * 5 >= max(y, 1):  # bekor qilganlari yangi zakazlarining 20% idan ko'p
+        if b >= 2 and b * 5 >= max(hammasi.get(x.id, 0), 1):  # bekor qilganlari yangi zakazlarining 20% idan ko'p
             diqqat.append("bekor qilish ko'p")
         qatorlar.append([x.ism, ', '.join(diqqat), farq[x.id], smena[x.id], y, tushum.get(x.id, 0), b,
                          qaytargan.get(x.id, 0), cheg.get(x.id, 0), seyf_xodim[x.id]])
@@ -582,6 +620,8 @@ def tafsilot(salon, nom, kalit, dan, gacha, **filtrlar):
     filtr = TAFSILOT_FILTRI.get(nom)
     if filtr is None:
         return None
+    if nom in DAVRSIZ:  # qator butun vaqt bo'yicha — tafsilot ham (aks holda jami qatordan kichik chiqardi)
+        dan, gacha = timezone.localdate(salon.yaratilgan), timezone.localdate()
     try:
         shart = filtr(kalit)
     except (TypeError, ValueError):
@@ -592,14 +632,24 @@ def tafsilot(salon, nom, kalit, dan, gacha, **filtrlar):
         return (qs.filter(**shart).distinct().select_related('mijoz', 'sotuvchi')
                 .prefetch_related('pozitsiyalar__libos').order_by(*tartib))
 
+    # Libos, kategoriya va xarid qatori — pozitsiyadagi libos narxi bo'yicha: tafsilotda ham zakazning shu qatorga tegishli
+    # liboslari narxi (zakazning to'liq summasi emas) — ochilgan ro'yxat jami qatordagi summaga teng chiqsin
+    pozitsiyali = nom in ('libos', 'kategoriya', 'xarid')
+    tegishli = {'libos': lambda p: p.libos_id == int(kalit), 'kategoriya': lambda p: p.libos.kategoriya_id == int(kalit),
+                'xarid': lambda p: p.libos.toplam_id == int(kalit)}.get(nom)
+
+    def summa(z):
+        return sum(p.narx for p in z.pozitsiyalar.all() if tegishli(p)) if pozitsiyali else z.tushum
+
     def qator(z, storno=False, farq=False):
         return {'zakaz_id': z.id, 'raqam': z.raqam, 'mijoz': z.mijoz.fio or z.mijoz.telefon,
                 'sana': timezone.localtime(z.bekor_vaqti).date() if storno else z.farq_sana if farq else z.tolangan_sana,
                 'sotuvchi': z.sotuvchi.ism if z.sotuvchi else None, 'storno': storno, 'farq': farq,
-                'liboslar': [p.libos.nomi for p in z.pozitsiyalar.all()], 'jami': -z.tushum if storno else z.tushum}
+                'liboslar': [p.libos.nomi for p in z.pozitsiyalar.all()], 'jami': -summa(z) if storno else summa(z)}
     # Qator tushumidan ayirilgan storno zakazlar va yopilgan oy ustidan narx farqlari ham ko'rsatiladi (P&L tafsiloti kabi).
     # Zakaz summasi bilan — libos/kategoriya qatori esa pozitsiya narxi bilan, shu sabab ular farq qilishi mumkin (sahifada izoh bor).
     qatorlar = ([qator(z) for z in royxat(_tolangan(salon, dan, gacha, **zakaz_filtrlari), 'tolangan_sana', 'raqam')]
-                + [qator(z, farq=True) for z in royxat(_farq(salon, dan, gacha, **zakaz_filtrlari), 'farq_sana', 'raqam')]
+                + ([] if pozitsiyali else  # pozitsiya narxida narx farqi yo'q
+                   [qator(z, farq=True) for z in royxat(_farq(salon, dan, gacha, **zakaz_filtrlari), 'farq_sana', 'raqam')])
                 + [qator(z, True) for z in royxat(_storno(salon, dan, gacha, **zakaz_filtrlari), 'bekor_vaqti', 'raqam')])
     return {'qatorlar': qatorlar, 'jami': sum(q['jami'] for q in qatorlar)}

@@ -114,7 +114,7 @@ class SalonchiView(APIView):
         d['oxirgi'] = zz[0].olib_ketish if zz else None
         d['zakazlar'] = [{'id': z.id, 'raqam': z.raqam, 'mijoz': z.mijoz.fio or z.mijoz.telefon,
                           'liboslar': ', '.join(p.libos.nomi for p in z.pozitsiyalar.all()),
-                          'olib_ketish': z.olib_ketish, 'qaytarish': z.qaytarish, 'jami': z.jami} for z in zz[:30]]
+                          'olib_ketish': z.olib_ketish, 'qaytarish': z.qaytarish, 'jami': z.jami} for z in zz]
         return Response(d)
 
     def patch(self, request, pk):

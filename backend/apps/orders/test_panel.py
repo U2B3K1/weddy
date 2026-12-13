@@ -2,6 +2,7 @@
 davr), liboslar holati, eng ko'p ijaraga berilganlar, yaqin bronlar, ruxsat va parametrlar."""
 from datetime import timedelta
 
+from django.test import SimpleTestCase
 from django.utils import timezone
 
 from apps.bookings.tests import libos_yarat
@@ -198,3 +199,14 @@ class PanelTests(Asos):
         self.assertEqual(r['tushum']['kunlar'][-1]['summa'], 500_000)
         self.assertEqual(r['tushum']['jami'], 500_000)
         self.assertEqual(r['oylar'][-1]['zakazlar'], 1)
+
+
+class FoizTests(SimpleTestCase):
+    """`_foiz`: oldingi davr 0 — None; manfiy oldingi tushumda belgi teskari chiqmaydi (2026-12-11)."""
+
+    def test_foiz(self):
+        from .views_panel import _foiz
+        self.assertIsNone(_foiz(500_000, 0))
+        self.assertEqual(_foiz(700_000, 300_000), 133)
+        self.assertEqual(_foiz(500_000, -100_000), 600)   # avval −600 edi
+        self.assertEqual(_foiz(-300_000, -100_000), -200)

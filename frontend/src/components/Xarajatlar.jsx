@@ -17,6 +17,7 @@ import Tasdiq from './Tasdiq'
 import { oyKunli } from './kalendar/sana'
 import { t, tn } from '../lugat'
 import { serverNomi } from '../nomlar'
+import ulushlar from '../ulushlar'
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const oyOraligi = (oy) => { const [y, m] = oy.split('-').map(Number); return [`${oy}-01`, iso(new Date(y, m, 0))] }
@@ -161,13 +162,14 @@ function Taqsimot({ turlar, oy }) {
   const R = 54, C = 2 * Math.PI * R
   // har bo'lak boshlanishi — oldingilar uzunligi yig'indisi (render ichida o'zgaruvchi qayta yozilmasin)
   const boshlar = bor.map((_, i) => bor.slice(0, i).reduce((s, q) => s + (q.bu / jami) * C, 0))
+  const ul = ulushlar(bor.map((q) => q.bu), jami)  // yig'indi 100%
   return (
     <section className="blok xarajat-panel" aria-label={t('Taqsimot')}>
       <h3 className="sanoq-panel-nom"><NavIkona nom="foiz" className="tugma-ikon" />{t('Taqsimot')}</h3>
       {!jami ? <p className="soz-izoh">{t("Bu oy tasdiqlangan xarajat yo'q.")}</p> : (
         <>
           <div className="taqsimot-halqa">
-            <svg viewBox="0 0 140 140" role="img" aria-label={`${t('Xarajatlar taqsimoti')}: ${bor.map((q) => `${serverNomi(q.nom)} ${Math.round((q.bu * 100) / jami)}%`).join(', ')}`}>
+            <svg viewBox="0 0 140 140" role="img" aria-label={`${t('Xarajatlar taqsimoti')}: ${bor.map((q, i) => `${serverNomi(q.nom)} ${ul[i]}%`).join(', ')}`}>
               <circle cx="70" cy="70" r={R} fill="none" stroke="rgba(255,255,255,.07)" strokeWidth="16" />
               {bor.map((q, i) => (
                 <circle key={q.nom} cx="70" cy="70" r={R} fill="none" stroke={RANGLAR[i % RANGLAR.length]} strokeWidth="16"
@@ -180,7 +182,7 @@ function Taqsimot({ turlar, oy }) {
             {bor.map((q, i) => (
               <li key={q.nom}>
                 <i style={{ background: RANGLAR[i % RANGLAR.length] }} aria-hidden="true" />
-                <span>{serverNomi(q.nom)}</span><b>{guruhla(q.bu)}</b><small>{Math.round((q.bu * 100) / jami)}%</small>
+                <span>{serverNomi(q.nom)}</span><b>{guruhla(q.bu)}</b><small>{ul[i]}%</small>
               </li>
             ))}
           </ul>
@@ -346,6 +348,7 @@ function Forma({ moddalar, onYuborish, doimiy, fil = [], tugma = t('Xarajat kiri
   const [f, setF] = useState(() => ({ modda: '', summa: '', izoh: '', sana: iso(new Date()), filial: '' }))
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const yetishmaydi = [!f.modda && t('Xarajat turi'), !(Number(f.summa) > 0) && t('Summa')].filter(Boolean)
+  const kichik = Number(f.summa) > 0 && Number(f.summa) < 1000  // 5 so'm — nollar tushib qolgani (Kassa xarajatidagi kabi)
   const yubor = () => {
     const b = { modda: f.modda, summa: Number(f.summa), izoh: f.izoh }
     if (doimiy) { if (f.filial) b.filial = Number(f.filial) } else b.sana = f.sana
@@ -372,7 +375,8 @@ function Forma({ moddalar, onYuborish, doimiy, fil = [], tugma = t('Xarajat kiri
         </label>
       )}
       <label>{t('Izoh')}<input value={f.izoh} maxLength={300} onChange={set('izoh')} /></label>
-      <button className={doimiy ? 'ikkinchi' : undefined} disabled={yetishmaydi.length > 0} onClick={yubor}>{tugma}</button>
+      {kichik && <p className="xato">{t("Summa juda kichik — kamida 1 000 so'm. Nol tushib qolmadimi?")}</p>}
+      <button className={doimiy ? 'ikkinchi' : undefined} disabled={yetishmaydi.length > 0 || kichik} onClick={yubor}>{tugma}</button>
       {yetishmaydi.length > 0 && <p className="malumot r2-sabab">{t("To'ldiring: {nima}", { nima: yetishmaydi.join(', ') })}</p>}
     </div>
   )

@@ -13,14 +13,14 @@ RU = {
         "Вам сдано {_som(t['s'])} ({', '.join(kimdan)}) — пересчитайте и примите",
     '{n} ta mijoz bugun libos olib ketadi — qoldiq va garovni oling':
         'Сегодня забирают платье клиентов: {n} — получите остаток и залог',
-    '{n} ta libos bugun qaytariladi':
-        'Сегодня возвращается платьев: {n}',
+    '{n} ta zakazning libosi bugun qaytariladi':
+        'Сегодня возвращают платья по заказам: {n}',
     "{n} ta kechikkan qaytarish — mijozga qo'ng'iroq qiling":
         'Просроченных возвратов: {n} — позвоните клиентам',
     "Bugun {qongiroq} ta mijozga qo'ng'iroq qilish kerak":
         'Сегодня нужно позвонить клиентам: {qongiroq}',
-    "{qarzdor} ta mijoz jarima yoki zarar summasini to'lamagan":
-        'Клиентов, не оплативших штраф или ущерб: {qarzdor}',
+    "{qarzdor} ta mijozning qarzi bor: to'lanmagan qoldiq, jarima yoki zarar":
+        'Клиентов с долгом (остаток, штраф или ущерб): {qarzdor}',
     "{kim} — {nima} rad etildi{f': «{c.rahbar_izohi}»' if c.rahbar_izohi else ''}":
         "{kim} — {nima}: отклонено{f': «{c.rahbar_izohi}»' if c.rahbar_izohi else ''}",
 }

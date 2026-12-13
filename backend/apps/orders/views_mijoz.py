@@ -22,20 +22,17 @@ QIDIRUV_MIN = 4
 DAVR = 30  # «yangi mijoz» va «yaqin to'y» — shuncha kun
 
 
-def _qarzdor_q():
-    """Libosni qaytargan, lekin jarima/zararni to'lamagan (Qarzdorlar ro'yxati bilan bir xil ta'rif)."""
-    return Q(zakazlar__holat=Zakaz.Holat.QAYTARILDI, zakazlar__qaytarish_akti__qarz__gt=0)
-
-
-def mijoz_filtri(qs, tur):
-    """Rahbar ko'rsatkich kartalari filtri: yangi (birinchi zakazi oxirgi 30 kunda), toy (to'yi 30 kun ichida), qarzdor."""
+def mijoz_filtri(qs, tur, salon):
+    """Rahbar ko'rsatkich kartalari filtri: yangi (birinchi zakazi oxirgi 30 kunda), toy (to'yi 30 kun ichida), qarzdor
+    (Dashboard va Qarzdorlar ro'yxati bilan bir ta'rif — `qarz_jami`)."""
     bugun = timezone.localdate()
     if tur == 'yangi':
         return qs.annotate(birinchi=Min('zakazlar__yaratilgan')).filter(birinchi__date__gte=bugun - timedelta(days=DAVR - 1))
     if tur == 'toy':
         return qs.filter(toy_sanasi__range=(bugun, bugun + timedelta(days=DAVR)))
     if tur == 'qarzdor':
-        return qs.filter(id__in=Mijoz.objects.filter(_qarzdor_q()).values('id'))
+        from .views_royxat import qarz_jami
+        return qs.filter(id__in=qarz_jami(salon)['mijozlar'])
     return qs
 
 
@@ -84,7 +81,7 @@ class MijozlarView(APIView):
         if request.query_params.get('qora_royxat') == '1':
             qs = qs.filter(qora_royxat=True)
         if rahbar:
-            qs = mijoz_filtri(qs, request.query_params.get('tur'))
+            qs = mijoz_filtri(qs, request.query_params.get('tur'), request.salon)
         # B-32: tartib — oxirgi zakaz sanasi (jadvaldagi «Oxirgi zakaz» ustuni) bo'yicha, zakazsizlar oxirida
         qs = qs.order_by(F('oxirgi_zakaz').desc(nulls_last=True), 'fio', 'telefon')
         kesim = 50 if not rahbar else 200
@@ -104,10 +101,11 @@ class MijozSonlariView(APIView):
 
     def get(self, request):
         qs = Mijoz.objects.filter(salon=request.salon)
-        qarz = (Zakaz.objects.filter(salon=request.salon, holat=Zakaz.Holat.QAYTARILDI, qaytarish_akti__qarz__gt=0)
-                .aggregate(s=Sum('qaytarish_akti__qarz'))['s'] or 0)
-        return Response({'jami': qs.count(), 'yangi': mijoz_filtri(qs, 'yangi').count(), 'toy': mijoz_filtri(qs, 'toy').count(),
-                         'qarzdor': mijoz_filtri(qs, 'qarzdor').count(), 'qarz_jami': qarz,
+        from .views_royxat import qarz_jami
+        qarz = qarz_jami(request.salon)
+        return Response({'jami': qs.count(), 'yangi': mijoz_filtri(qs, 'yangi', request.salon).count(),
+                         'toy': mijoz_filtri(qs, 'toy', request.salon).count(),
+                         'qarzdor': qarz['soni'], 'qarz_jami': qarz['jami'],
                          'qora': qs.filter(qora_royxat=True).count(), 'davr': DAVR})
 
 
@@ -152,7 +150,7 @@ class MijozView(APIView):
         m = self._mijoz(request, pk)
         from .views_royxat import TOLANGAN, _libos_rasmi
         tarix = (m.zakazlar.annotate(tolangan_s=TOLANGAN).prefetch_related('pozitsiyalar__libos__rasmlar')
-                 .select_related('sotuvchi').order_by('-raqam')[:30])
+                 .select_related('sotuvchi').order_by('-raqam'))  # hammasi: kartadagi son, jami va qoldiq shundan hisoblanadi
         birinchi = m.zakazlar.order_by('yaratilgan').select_related('sotuvchi').first()
 
         def qator(z):

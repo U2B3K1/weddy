@@ -53,7 +53,8 @@ def aksessuar_json(request, a, rahbar, donalar=False, band=None):
         band = dona_bandligi(list(d))
     j = {'id': a.id, 'nomi': a.nomi, 'kod': a.kod, 'kategoriya': a.kategoriya.nomi,
          'kategoriya_id': a.kategoriya_id, 'ijara_narxi': a.ijara_narxi, 'holat': a.holat,
-         'donalar_soni': len(d), 'yaroqli_donalar': sum(1 for x in d if x.holat == AksessuarDona.Holat.BOSH),
+         # arxivdagi dona sanalmaydi — tepadagi «Jami donalar» va kataklar bilan bir xil
+         'donalar_soni': sum(1 for x in d if x.holat != AksessuarDona.Holat.ARXIV), 'yaroqli_donalar': sum(1 for x in d if x.holat == AksessuarDona.Holat.BOSH),
          # kanvas: har dona rangli katak — bo'sh, bron, mijozda, ta'mirda, yo'qolgan (arxiv ko'rsatilmaydi)
          'dona_holatlari': [dona_holati(x, band) for x in d if x.holat != AksessuarDona.Holat.ARXIV],
          'qoshgan': a.qoshgan.ism if a.qoshgan else None,
@@ -64,13 +65,13 @@ def aksessuar_json(request, a, rahbar, donalar=False, band=None):
         j['donalar'] = [{'id': x.id, 'yorliq': x.yorliq, 'holat': x.holat, 'filial': x.filial_id,
                          'band': band.get(x.id),
                          'tamir': dona_tamir_json(ochiq[x.id]) if x.id in ochiq else None} for x in d]
-    if donalar:  # kanvas tafsiloti: shu yil necha marta ijaraga berilgan (bekor va tasdiqsiz zakazlarsiz)
+    if donalar:  # kanvas tafsiloti: shu yil necha marta ijaraga berilgan (bekor, tasdiqsiz va hali olib ketilmagan zakazlarsiz)
         from django.utils import timezone
 
         from apps.orders.models import Zakaz, ZakazAksessuar
         H = Zakaz.Holat
         j['bu_yil_berildi'] = ZakazAksessuar.objects.filter(
-            dona__aksessuar=a, zakaz__holat__in=[H.BRON, H.BERILDI, H.QAYTARILDI, H.YOPILDI],
+            dona__aksessuar=a, zakaz__holat__in=[H.BERILDI, H.QAYTARILDI, H.YOPILDI],
             zakaz__olib_ketish__year=timezone.localdate().year).count()
     if rahbar:
         j['tannarx'] = a.tannarx

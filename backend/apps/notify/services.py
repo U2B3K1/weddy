@@ -34,6 +34,8 @@ KIRISH_KODI_URINISH = 5
 ARXIV_TURLAR = {'yangi_zakaz', 'zakaz_ozgardi'}
 ARXIV_KUN = 7  # yuborilmay qolgan arxiv xabari shuncha kun navbatda kutadi (eslatmalar — 1 kun)
 JIM_TURLAR = ARXIV_TURLAR
+# Maxfiy rejimda ham mazmuni bilan ketadi: arxiv va platforma yangiligi (salon siri emas; rasmli bo'lishi mumkin)
+MAXFIYSIZ_TURLAR = ARXIV_TURLAR | {'platforma_elon'}
 # «Yangi zakaz» xabari avans olinguncha shuncha kutadi (egasi, 2026-12-08: avans olingan zakaz chatga «Vaqtinchalik
 # bron · to'langan 0» bo'lib kelgan — xabar zakaz saqlangan zahoti, kassadagi avansdan oldin yozilardi). Avans olinishi
 # bilan darhol ketadi (`yangi_zakaz_tayyor`); olinmasa — shu vaqtdan keyin. Matn yuborish paytida qayta yasaladi.
@@ -129,13 +131,16 @@ def _yubor(xabar_id):
         if xabar.tur == 'yangi_zakaz':
             _yangi_zakaz_matnini_yangila(xabar)
         matn, tugmalar = xabar.matn, xabar.tugmalar
-        if bot_soz(xabar.xodim)['maxfiy'] and xabar.tur not in ARXIV_TURLAR:  # chatda mazmun ko'rinmaydi — xodim tugmani bosgandagina ochiladi
+        if bot_soz(xabar.xodim)['maxfiy'] and xabar.tur not in MAXFIYSIZ_TURLAR:  # chatda mazmun ko'rinmaydi — xodim tugmani bosgandagina ochiladi
             t = til.xodim_tili(xabar.xodim)
             matn = til.matn(f"🔔 {xabar.xodim.salon.nomi}: yangi xabar", t)
             tugmalar = til.tugmalar([[{'text': "👁 Ko'rsatish", 'callback_data': f'k:{xabar.id}'}]], t)
         try:
-            telegram.xabar_yubor(xabar.xodim.telegram_id, matn, tugmalar,
-                                 **({'jim': True} if xabar.tur in JIM_TURLAR else {}))
+            if xabar.rasm:
+                telegram.rasm_yubor(xabar.xodim.telegram_id, xabar.rasm, matn, tugmalar)
+            else:
+                telegram.xabar_yubor(xabar.xodim.telegram_id, matn, tugmalar,
+                                     **({'jim': True} if xabar.tur in JIM_TURLAR else {}))
             xabar.holat, xabar.yuborilgan = Xabar.Holat.YUBORILDI, timezone.now()
         except (telegram.TelegramLimitXatosi, telegram.TelegramTarmoqXatosi):
             # Vaqtinchalik: XATO deb belgilansa xabar butunlay yo'qolar edi (XATO qayta yuborilmaydi).
@@ -164,11 +169,12 @@ def _yangi_zakaz_matnini_yangila(xabar):
         log.exception("Yangi zakaz matnini yangilab bo'lmadi")
 
 
-def xabar_yoz(xodim, tur, matn, tugmalar=None, kalit='', darhol=True):
+def xabar_yoz(xodim, tur, matn, tugmalar=None, kalit='', darhol=True, rasm=''):
     """Xodimga xabar yozadi va (bot sozlangan, xodim ulangan bo'lsa) tranzaksiya tugagach yuboradi.
 
     `kalit` berilsa, shu xodimga shu kalitli xabar bir marta yoziladi (takroriy eslatmalarga qarshi).
     `darhol=False` — faqat navbatga: bot jarayoni keyingi aylanishda yuboradi (so'rov Telegramni kutmaydi).
+    `rasm` — media fayl yo'li: xabar rasm bo'lib ketadi, matn uning izohi (1024 belgigacha).
     """
     if xabar_ochirilganmi(xodim, tur):
         return None  # xodim bu guruhni botda o'zi o'chirgan — yozilmaydi ham (qayta yoqsa keyingisi keladi)
@@ -183,7 +189,7 @@ def xabar_yoz(xodim, tur, matn, tugmalar=None, kalit='', darhol=True):
     try:
         with transaction.atomic():
             xabar = Xabar.objects.create(salon_id=xodim.salon_id, xodim=xodim, tur=tur, matn=matn, tugmalar=tugmalar,
-                                         kalit=kalit, holat=holat, keyin=keyin)
+                                         kalit=kalit, holat=holat, keyin=keyin, rasm=rasm)
     except IntegrityError:
         return None  # shu kalit bilan allaqachon yozilgan
     if darhol and not keyin and holat == Xabar.Holat.KUTILMOQDA and telegram.sozlangan(xodim.salon_id):
