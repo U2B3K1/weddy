@@ -49,6 +49,62 @@ class TushumFarqiQaytaHisobTests(Base):
         self.assertFalse(z.tushum_farqlari.exists())  # narx tan olingan summaga qaytdi — kutilgan farq qolmaydi
         self.assertEqual(z.tolangan_sana, otgan)  # yopilgan oy o'zgarmaydi
 
+    def yopiq(self, otkazma=0):
+        from apps.cash.services import tolov_qabul
+        z = self.zakaz()
+        self.tola(z, z.jami - otkazma)
+        t = otkazma and tolov_qabul(salon=self.salon, xodim=self.xodim, tur='qoldiq', summa=otkazma, zakaz=z, usul='otkazma')
+        otgan = timezone.localdate().replace(day=1) - timedelta(days=1)
+        Zakaz.objects.filter(id=z.id).update(tolangan_sana=otgan)
+        YopilganOy.objects.create(salon=self.salon, yil=otgan.year, oy=otgan.month)
+        return Zakaz.objects.get(id=z.id), t, otgan
+
+    def tushum(self, z, kun):
+        from apps.finance import reports
+        return (sum(q.tushum for q in reports.tushum_zakazlari(z.salon, kun, kun, {}))
+                + sum(q.tushum for q in reports.farq_zakazlari(z.salon, kun, kun, {})))
+
+    def test_narx_pasaysa_yopilgan_oy_ozgarmaydi(self):
+        from .changes import _qayta_hisobla
+        z, _, otgan = self.yopiq()
+        boshi, bugun = z.jami, timezone.localdate()
+        arzon = [Libos.objects.create(salon=self.salon, kategoriya=self.kat, artikul=f'A{i}', nomi='A', ijara_narxi=boshi - i * 100_000)
+                 for i in (1, 2)]
+        eski = self.libos
+        for yangi in arzon:
+            z = libosni_almashtirish(salon=self.salon, xodim=self.xodim, zakaz=Zakaz.objects.get(id=z.id), eski_libos=eski,
+                                     yangi_libos=yangi, usul='naqd')
+            eski = yangi
+            for _ in range(2):  # hech narsa o'zgarmagan qayta hisob farqni takrorlamaydi
+                z = Zakaz.objects.get(id=z.id)
+                _qayta_hisobla(z)
+                z.save()
+            self.assertEqual((self.tushum(z, otgan), self.tushum(z, bugun)), (boshi, z.jami - boshi))
+        self.assertEqual(z.jami, boshi - 200_000)
+        z = libosni_almashtirish(salon=self.salon, xodim=self.xodim, zakaz=z, eski_libos=eski, yangi_libos=self.libos)
+        self.assertEqual((z.jami, self.tushum(z, otgan), self.tushum(z, bugun)), (boshi, boshi, -200_000))  # farq hali to'lanmagan
+        self.tola(z, 200_000)
+        self.assertEqual((self.tushum(z, otgan), self.tushum(z, bugun)), (boshi, 0))
+
+    def test_yopilgan_oydagi_otkazma_kelmasa_qarz_korinadi(self):
+        from apps.cash.services import otkazma_tasdiqlash
+        from apps.finance.reports import kutilayotgan_daromad
+        from apps.tenants.models import sozlama
+        s = sozlama(self.salon)
+        s.otkazma_tasdigi = True
+        s.save()
+        z, t, otgan = self.yopiq(otkazma=100_000)
+        otkazma_tasdiqlash(salon=self.salon, rahbar=self.rahbar, tolov=t, keldi=False)
+        z = Zakaz.objects.get(id=z.id)
+        bugun = timezone.localdate()
+        self.assertEqual((z.tolangan_sana, self.tushum(z, otgan), self.tushum(z, bugun)), (otgan, z.jami, 0))
+        k = kutilayotgan_daromad(self.salon, bugun)
+        self.assertEqual([(q['zakaz'], q['qolgan']) for q in k['zakazlar']], [(z.raqam, 100_000)])
+        self.tola(z, 100_000)
+        z = Zakaz.objects.get(id=z.id)
+        self.assertEqual((z.tolangan_sana, self.tushum(z, otgan), self.tushum(z, bugun)), (otgan, z.jami, 0))
+        self.assertEqual(kutilayotgan_daromad(self.salon, bugun)['zakazlar'], [])
+
 
 class BepulAksessuarOlinsaTests(PromoBase):
     def test_promokod_aksessuari_olinsa_chegirma_ham_olinadi(self):

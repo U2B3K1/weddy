@@ -97,9 +97,11 @@ def _tushum_farqi(zakaz, tolangan):
     kutilgan = zakaz.tushum_farqlari.filter(sana=None).first()
     eski_jami = Zakaz.objects.values_list('jami', flat=True).get(id=zakaz.id)
     farq = zakaz.jami - (eski_jami - (kutilgan.summa if kutilgan else 0))
-    if farq <= 0:  # narx tan olingan summagacha qaytdi — kutilayotgan farq yo'q
-        if kutilgan:
+    if farq <= 0:
+        if kutilgan:  # narx tan olingan summagacha qaytdi — kutilayotgan farq yo'q
             kutilgan.delete()
+        if farq < 0:  # narx tan olingan summadan ham pasaydi: yopilgan oy o'zgarmaydi, kamayish bugungi kunga yoziladi (327)
+            TushumFarqi.objects.create(salon=zakaz.salon, zakaz=zakaz, summa=farq, sana=timezone.localdate())
         return
     sana = timezone.localdate() if tolangan == zakaz.jami else None
     if kutilgan:

@@ -177,6 +177,8 @@ class QaytarishAkti(SalonModel):
     baho = models.PositiveSmallIntegerField(null=True, blank=True)  # 1–5 (FT-9.5)
     izoh = models.CharField(max_length=300, blank=True)
     xodim = models.ForeignKey('tenants.Xodim', null=True, on_delete=models.SET_NULL, related_name='+')
+    # Sotuvchi bonusi foizi qotirilgan bo'lsa (stavka yoki xodim roli keyin o'zgargan); bo'sh — hozirgi stavka. `bonusni_qotir`
+    bonus_foiz = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
 
 
 class TayyorChegirma(SalonModel):
@@ -234,13 +236,14 @@ class ChegirmaSorovi(SalonModel):
 
 
 class TushumFarqi(SalonModel):
-    """Yopilgan oyda tan olingan zakaz narxi keyin oshganda — farq (6.1, FT-18.4).
+    """Yopilgan oyda tan olingan zakaz narxi keyin o'zgarganda — farq (6.1, FT-18.4).
 
     Yopilgan oy tushumi o'zgarmaydi: zakaz o'sha oyda eski summasi bilan qoladi, farq esa qoldiq to'liq to'langan
     kuni (`sana`) shu kungi oy tushumiga kiradi. `sana` bo'sh — farq hali to'lanmagan (zakazda bittadan ko'p bo'lmaydi).
+    Narx pasaygan bo'lsa farq manfiy va shu kunning o'ziga yoziladi (327).
     """
     zakaz = models.ForeignKey(Zakaz, on_delete=models.CASCADE, related_name='tushum_farqlari')
-    summa = models.PositiveIntegerField()
+    summa = models.IntegerField()
     sana = models.DateField(null=True, blank=True)
     yaratilgan = models.DateTimeField(auto_now_add=True)
 

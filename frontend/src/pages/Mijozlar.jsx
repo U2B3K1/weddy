@@ -69,7 +69,8 @@ function MijozlarRoyxati({ rahbar, onZakaz, onYangiZakaz }) {
   }, [rahbar, tanlangan])
   const yana = () => {
     setBand(true)
-    mijozlarSahifa(sorov(q, filtr, royxat.length)).then((d) => { setRoyxat([...royxat, ...d.natija]); setJami(d.jami) })
+    // orada qidiruv yoki filtr almashgan bo'lsa ro'yxat boshqa — eski sahifa unga qo'shilmaydi
+    mijozlarSahifa(sorov(q, filtr, royxat.length)).then((d) => setRoyxat((h) => (h === royxat ? [...h, ...d.natija] : h)))
       .catch((e) => setXato(xatoMatni(e))).finally(() => setBand(false))
   }
   const bugun = bugunIso()

@@ -279,3 +279,18 @@ def bank_solishtirish(*, salon, rahbar, yil, oy, usul, kochirma_summa, komissiya
     jurnalga_yoz(salon, rahbar, 'bank_solishtirildi', f'{yil}-{oy:02d} {usul}', '',
                  f"ko'chirma {kochirma_summa}, komissiya {komissiya}")
     return b
+
+
+def bonusni_qotir(salon, xodim=None):
+    """Bonus stavkasi (yoki `xodim` roli) o'zgarishidan OLDIN chaqiriladi: o'tgan oylarda qaytarilgan zakazlar shu paytgacha
+    amal qilgan stavkada qotadi — yangi stavka joriy oydan boshlab ishlaydi, o'tgan va yopilgan oylar foydasi o'zgarmaydi."""
+    from apps.orders.models import QaytarishAkti
+    from apps.tenants.models import sozlama
+    soz = sozlama(salon)
+    foiz = soz.bonus_foiz if soz.sotuvchi_bonusi else 0
+    oy_boshi = timezone.localdate().replace(day=1)
+    qs = QaytarishAkti.objects.filter(salon=salon, bonus_foiz__isnull=True, sana__lt=oy_boshi)
+    if xodim is None:
+        qs.filter(zakaz__sotuvchi__rol=Xodim.Rol.SOTUVCHI).update(bonus_foiz=foiz)
+    else:
+        qs.filter(zakaz__sotuvchi=xodim).update(bonus_foiz=foiz if xodim.rol == Xodim.Rol.SOTUVCHI else 0)

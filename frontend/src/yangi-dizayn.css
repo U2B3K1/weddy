@@ -4989,6 +4989,8 @@ html[lang='ru'] .ilova .xr-moddalar button { font-size: 12.5px; letter-spacing: 
 @media (min-width: 700px) { .xodimlar > img.qurilma-qr { width: 240px; height: 240px; } }
 
 /* Oylik foyda: KPI dan pastdagi bloklar o'rami (307) — telefonda oddiy oqim, oraliq sahifa ustuni bilan bir xil */
+/* tanlangan oy/filial yuklanmoqda — ekranda hali oldingi raqamlar turibdi (327) */
+.yangilanmoqda { opacity: .45; transition: opacity .15s .25s; }
 .fy-surish { display: flex; flex-direction: column; gap: inherit; min-width: 0; }
 
 /* ---------- (307) Rahbar sahifalari ham «dastur kabi» bitta ekran (egasi, 2026-12-10, planshet rasmi «Umumiy hisobot»: «Rahbar

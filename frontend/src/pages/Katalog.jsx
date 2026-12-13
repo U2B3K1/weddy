@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import useOxirgi from '../oxirgi'
 import Info from '../components/Info'
 import NavIkona from '../components/NavIkona'
 import Oyna from '../components/Oyna'
@@ -174,11 +175,9 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
   const [xabar, setXabar] = useState({ turi: '', matn: '' })
 
   const [toplamlar, setToplamlar] = useState([])  // tasdiq kutayotgan to'plamlar (ko'plab qo'shilganlar) — rahbarda guruhlanadi
-  const yukla = useCallback(async () => {
-    const [l, k, tp] = await Promise.all([liboslar({ q: q || undefined, filial: filial || undefined }), kategoriyalar(),
-      rahbar ? libosToplamlari().catch(() => []) : []])
-    setRoyxat(l); setKats(k); setToplamlar(tp)
-  }, [q, filial, rahbar])
+  const oxirgi = useOxirgi()
+  const yukla = useCallback(() => oxirgi(Promise.all([liboslar({ q: q || undefined, filial: filial || undefined }), kategoriyalar(),
+    rahbar ? libosToplamlari().catch(() => []) : []]), ([l, k, tp]) => { setRoyxat(l); setKats(k); setToplamlar(tp) }), [oxirgi, q, filial, rahbar])
   useEffect(() => { yukla().catch((e) => setXabar({ turi: 'xato', matn: xatoMatni(e) })) }, [yukla])
 
   const bajar = async (fn, ok) => {

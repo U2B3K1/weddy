@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import useOxirgi from '../oxirgi'
 import Info from '../components/Info'
 import Hujjat from '../components/Hujjat'
 import CalendarPage from '../components/kalendar/CalendarPage'
@@ -240,6 +241,7 @@ export default function Zakazlar({ tanlangan, onTanla, onYangi, onKassa, boshQ, 
   // boshQ — yuqori paneldagi qidiruv matni, boshHolat — qo'ng'iroqchadan kelgan filtr (masalan, «kechikkan»);
   // har yangi qidiruvda App komponentni key bilan qayta ochadi
   const [q, setQ] = useState(boshQ || '')
+  const oxirgiSon = useOxirgi()
   const [qKech, setQKech] = useState((boshQ || '').trim())  // A-35: har harfda emas, 300 ms to'xtagach so'raladi
   // A-02: standart — «Faol»; qidiruvda — «Hammasi» (yopilgan zakaz ham raqami bilan topilsin)
   const [holat, setHolat] = useState(boshHolat ?? (boshQ ? '' : 'faol'))
@@ -276,8 +278,8 @@ export default function Zakazlar({ tanlangan, onTanla, onYangi, onKassa, boshQ, 
   }, [qKech, holat, tanlangan, sahifa])
   useEffect(() => {
     if (tanlangan) return
-    zakazSonlari({ q: qKech || undefined }).then(setSonlar).catch(() => {})
-  }, [qKech, tanlangan])
+    oxirgiSon(zakazSonlari({ q: qKech || undefined }), setSonlar).catch(() => {})
+  }, [oxirgiSon, qKech, tanlangan])
   // A-38: kartadan «‹» bilan qaytganda ro'yxat avvalgi joyida ochiladi
   useLayoutEffect(() => {
     if (!tanlangan && skroll.current != null) { window.scrollTo(0, skroll.current); skroll.current = null }

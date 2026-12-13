@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import useOxirgi from '../oxirgi'
 import Info from '../components/Info'
 import NavIkona from '../components/NavIkona'
 import StandartRasm from '../components/StandartRasm'
@@ -556,20 +557,25 @@ function PnlBolim({ grafikka }) {
   const [xato, setXato] = useState('')
   const grafikRef = useRef(null)
   useEffect(() => { filiallar(true).then((r) => setFil(r.filiallar)).catch(() => {}) }, [])
-  useEffect(() => { pnl(oy, pnlFilial).then(setHisobot).catch((e) => setXato(xatoMatni(e))) }, [oy, pnlFilial])
-  useEffect(() => { oylikQator(pnlFilial).then(setOylik).catch(() => {}) }, [pnlFilial])
+  const oxirgi = useOxirgi()
+  const oxirgiQator = useOxirgi()
+  const hisobotYukla = useCallback(() => oxirgi(pnl(oy, pnlFilial), (r) => { setHisobot({ ...r, filial: pnlFilial }); setXato('') }), [oxirgi, oy, pnlFilial])
+  useEffect(() => { hisobotYukla().catch((e) => setXato(xatoMatni(e))) }, [hisobotYukla])
+  useEffect(() => { oxirgiQator(oylikQator(pnlFilial), setOylik).catch(() => {}) }, [oxirgiQator, pnlFilial])
+  // Yangi oy yuklanguncha ekranda oldingi raqamlar turadi — ular o'z oyi nomi bilan va xiralashtirib ko'rsatiladi
+  const eskiRaqam = Boolean(hisobot) && (hisobot.oy !== oy || hisobot.filial !== pnlFilial)
   // Eski «Grafik» bo'limi chaqirilsa — shu sahifa, grafikka surilgan holda
   useEffect(() => { if (grafikka && oylik) grafikRef.current?.scrollIntoView({ block: 'start' }) }, [grafikka, oylik])
   const [oyniYopSurov, setOyniYopSurov] = useState(false)
   const amal = (fn) => async () => {
     setXato('')
-    try { await fn(); setHisobot(await pnl(oy, pnlFilial)) } catch (e) { setXato(xatoMatni(e)) }
+    try { await fn(); await hisobotYukla() } catch (e) { setXato(xatoMatni(e)) }
   }
   const tezkor = [0, -1, -2, -3].map((n) => oySiljit(joriy, n))
   return (
     <div className="stack hisobot-sahifa foyda-sahifa">
       {/* kanvas: o'ng tepada — oy holati (yopish / qayta ochish) */}
-      {hisobot && (
+      {hisobot && !eskiRaqam && (
         <BoshAmal>
           {hisobot.yopilgan
             ? <button type="button" className="bosh-tugma ikkinchi-bosh" onClick={amal(() => oyniOch(oy))}><NavIkona nom="qaytar" className="tugma-ikon" />{t('Oyni qayta ochish')}</button>
@@ -599,10 +605,10 @@ function PnlBolim({ grafikka }) {
       </div>
       {xato && <p className="xato">{xato}</p>}
       {pnlFilial && <p className="malumot">{t("Filial natijasi: filialga biriktirilmagan (umumiy) xarajatlar, liboslar va zakazlar bu ko'rinishga kirmaydi.")}</p>}
-      {hisobot?.yopilgan && <p className="malumot">{t("Bu oy yopilgan: ma'lumotlarini faqat rahbar o'zgartira oladi.")}</p>}
+      {hisobot?.yopilgan && !eskiRaqam && <p className="malumot">{t("Bu oy yopilgan: ma'lumotlarini faqat rahbar o'zgartira oladi.")}</p>}
       {/* KPI dan pastdagi bloklar bitta `.fy-surish` ichida — planshetda sarlavha va KPI joyida, bular suriladi (307) */}
       {hisobot ? (
-        <Pnl r={hisobot} oyNom={oyYorliq(oy, joriy)} filial={pnlFilial} boshYorliq={grafikka ? 'oylar' : 'oy'}
+        <Pnl r={hisobot} eski={eskiRaqam} oyNom={oyYorliq(hisobot.oy, joriy)} filial={hisobot.filial} boshYorliq={grafikka ? 'oylar' : 'oy'}
           oylar={oylik && <FoydaOylar oylik={oylik} oy={oy} joriy={joriy} onOy={setOy} grafikRef={grafikRef} />}
           qoshimcha={<PnlQoshimcha r={hisobot} />} />
       ) : oylik && <FoydaOylar oylik={oylik} oy={oy} joriy={joriy} onOy={setOy} grafikRef={grafikRef} />}
@@ -610,7 +616,7 @@ function PnlBolim({ grafikka }) {
   )
 }
 
-function Pnl({ r, oyNom, filial, oylar, qoshimcha, boshYorliq = 'oy' }) {
+function Pnl({ r, eski, oyNom, filial, oylar, qoshimcha, boshYorliq = 'oy' }) {
   const keng = useKeng()
   // ≤1100 da ikki panel ustma-ust tushadi — har biri o'z yorlig'ida («Kirdi va chiqdi», «Foyda grafigi»)
   const ustma = useMedia('(max-width: 1100px)')
@@ -664,7 +670,7 @@ function Pnl({ r, oyNom, filial, oylar, qoshimcha, boshYorliq = 'oy' }) {
   return (
     <>
       {/* Egasining birinchi savoli bir qarashda: qancha kirdi, qancha chiqdi, nima qoldi — o'tgan oyning shu kunigacha bilan */}
-      <section className="dash-kpi kpi-filtrlar pnl-kpi fy-kpi" aria-label={t("Oylik foyda ko'rsatkichlari")}>
+      <section className={`dash-kpi kpi-filtrlar pnl-kpi fy-kpi${eski ? ' yangilanmoqda' : ''}`} aria-busy={eski || undefined} aria-label={t("Oylik foyda ko'rsatkichlari")}>
         <KpiFiltr nom={t('Kirgan pul')} son={kpiPul(K)} ikon="hamyon" rang="tilla" izoh={r.kelmadi ? t("kelmagan o'tkazma ayirilgan") : t('avans, qoldiq va jarimalar')} />
         <KpiFiltr nom={t('Chiqqan pul')} son={kpiPul(C)} ikon="chiqdi" rang="qizil" izoh={K > 0 ? t('kirgan pulning {n}%', { n: Math.round((C / K) * 100) }) : t('xarajat, qaytarilgan va bonus')} />
         <KpiFiltr nom={F < 0 ? t('Zarar') : t('Sof foyda')} son={kpiPul(F)} ikon="tushum" rang="yashil" xavf={F < 0}
@@ -678,7 +684,7 @@ function Pnl({ r, oyNom, filial, oylar, qoshimcha, boshYorliq = 'oy' }) {
           royxat={[...(ustma ? [['oy', t('Kirdi va chiqdi')], ['grafik', t('Foyda grafigi')]] : [['oy', t('Shu oy')]]),
             ...(oylar ? [['oylar', t("Oylar bo'yicha")]] : []), ['bilish', t('Bilish foydali')]]} />
       )}
-      <div className="fy-surish">
+      <div className={`fy-surish${eski ? ' yangilanmoqda' : ''}`}>
       {(!keng || yorliq === 'oy' || (ustma && yorliq === 'grafik')) && <div className="fy-ikki">
         {(!keng || !ustma || yorliq === 'oy') && <section className="blok hisobot-panel" aria-label={t('Qayerdan keldi, qayerga ketdi')}>
           <div className="hisobot-panel-bosh"><h3>{t('Qayerdan keldi, qayerga ketdi')}</h3><span className="malumot">{oyNom}</span></div>
@@ -1092,7 +1098,12 @@ function Bonus({ onBolim }) {
   const sotuvchilar = d ? [...d.sotuvchilar].sort((a, b) => b.bonus - a.bonus) : []
   const zakazlar = sotuvchilar.reduce((s, q) => s + q.zakazlar, 0)
   const ijara = sotuvchilar.reduce((s, q) => s + q.tushum, 0)
-  const foiz = d ? Number(d.foiz) : 0
+  // Stavka oy o'rtasida emas, xodim roli o'zgarganda farq qilishi mumkin — qatorda o'sha zakazlarda amal qilgan foiz(lar)
+  const stavka = (qq) => {
+    const f = [...new Set(qq.flatMap((q) => q.zakaz_royxati.map((z) => Number(z.foiz))))]
+    return f.length ? f.sort((a, b) => a - b).join('/') : Number(d?.foiz ?? 0)
+  }
+  const foiz = stavka(sotuvchilar)
   const formula = sotuvchilar.find((q) => q.id === ochiq) || sotuvchilar.find((q) => q.zakazlar > 0)
   return (
     <div className="stack">
@@ -1128,7 +1139,7 @@ function Bonus({ onBolim }) {
                           </button>
                         )
                         : <span className="bonus-ism"><span className="bonus-chevron-joy" /><span className="soz-avatar" aria-hidden="true">{q.ism[0]?.toUpperCase()}</span><b>{q.ism}</b></span>}</td>
-                      <td className="ong">{q.zakazlar}</td><td className="ong">{guruhla(q.tushum)}</td><td className="ong">{foiz}%</td>
+                      <td className="ong">{q.zakazlar}</td><td className="ong">{guruhla(q.tushum)}</td><td className="ong">{stavka([q])}%</td>
                       <td className="ong"><b className="bonus-summa">{guruhla(q.bonus)}</b></td>
                     </tr>
                     {ochiq === q.id && (
@@ -1160,7 +1171,7 @@ function Bonus({ onBolim }) {
             <section className="blok xarajat-panel" aria-label={t('Formula')}>
               <div className="sanoq-panel-bosh"><h3 className="sanoq-panel-nom"><Belgi nom="son" className="tugma-ikon" />{t('Formula')}</h3><small>{formula.ism}</small></div>
               <div className="bonus-formula">
-                <small>{guruhla(formula.tushum)} × {foiz}% =</small>
+                <small>{guruhla(formula.tushum)} × {stavka([formula])}% =</small>
                 <b>{som(formula.bonus)}</b>
               </div>
               <div className="aks-t-q"><span>{t('Foydadan ayiriladi')}</span><b>{t("zakaz qaytgan oyda, o'zi")}</b></div>

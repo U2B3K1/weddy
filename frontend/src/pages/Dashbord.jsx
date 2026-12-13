@@ -1,4 +1,5 @@
 import { Children, useCallback, useEffect, useRef, useState } from 'react'
+import useOxirgi from '../oxirgi'
 import { Belgi, Bosqichlar, Filiallar, Kpi as DmKpi, KartaSarlavha, LiboslarHolati, OylikUstunlar, Ozgarish, TopLiboslar, Tuzilma, qisqa } from '../components/DashMaket'
 import TushumChizigi from '../components/TushumChizigi'
 import { BoshAsbob, BoshNomAmal } from '../components/BoshJoy'
@@ -366,14 +367,14 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
   const [filial, setFilial] = useState('')
   const [xato, setXato] = useState('')
   const [olchov, setOlchov] = useState('tushum')
+  const oxirgi = useOxirgi()
 
   useEffect(() => { filiallar(true).then((r) => setFil(r.filiallar)).catch(() => {}) }, [])
   const yukla = useCallback(async () => {
     try {
-      const [a, b] = await Promise.all([dashbord('oy', filial), dashbordPanel(kun, filial)])
-      setD(a); setP(b); setXato('')
+      await oxirgi(Promise.all([dashbord('oy', filial), dashbordPanel(kun, filial)]), ([a, b]) => { setD(a); setP({ ...b, tanlov: `${kun}/${filial}` }); setXato('') })
     } catch (e) { setXato(xatoMatni(e)) }
-  }, [kun, filial])
+  }, [oxirgi, kun, filial])
   useEffect(() => {
     yukla()
     const taymer = setInterval(yukla, 60000) // FT-19.1: har 1 daqiqada o'zi yangilanadi
@@ -445,7 +446,7 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
   const savollar = <><h2 className="dm-zona">{t('Bugungi nazorat')}</h2><EgasiSavollari d={d} /></>
 
   return (
-    <div className="dm">
+    <div className={`dm${p.tanlov !== `${kun}/${filial}` ? ' yangilanmoqda' : ''}`}>
       {keng ? <BoshAsbob>{asboblar}</BoshAsbob> : <BoshNomAmal>{asboblar}</BoshNomAmal>}
 
       {/* egasining yangi maketi (2026-12-02, ikkinchi): KPI; ijara tuzilmasi va dinamika; oylik taqqoslash (oylik reja bilan),

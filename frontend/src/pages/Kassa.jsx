@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import useOxirgi from '../oxirgi'
 import Info from '../components/Info'
 import Hujjat from '../components/Hujjat'
 import StandartRasm from '../components/StandartRasm'
@@ -656,8 +657,9 @@ function TolovPOS({ boshZakaz, onTolandi, onSmenaOchish, onZakaz }) {
 
   // Bitta so'rov, kesimsiz: vaqtinchalik va bron, qoldig'i bor (yoki 0 so'mlik vaqtinchalik — kassir uni «to'lovsiz»
   // tasdiqlaydi), olib ketish sanasi bo'yicha — filtr va tartib serverda
-  const yukla = useCallback(() => tolovKutayotganlar(q).then(setRoyxat)
-    .catch((e) => setXato(xatoMatni(e))), [q])
+  const oxirgi = useOxirgi()
+  const yukla = useCallback(() => oxirgi(tolovKutayotganlar(q), setRoyxat)
+    .catch((e) => setXato(xatoMatni(e))), [oxirgi, q])
   useEffect(() => { const taymer = setTimeout(yukla, q ? 300 : 0); return () => clearTimeout(taymer) }, [yukla, q])
 
   // Kanvas: keng ekranda ro'yxatdagi birinchi zakaz (ko'rinish tartibida) o'zi tanlangan — chek darhol to'la turadi.
@@ -1337,8 +1339,9 @@ function YopilganSmenalar() {
   const [xodim, setXodim] = useState('')
   const [tanlangan, setTanlangan] = useState(null)
   const [xabar, setXabar] = useState({ turi: '', matn: '' })
-  const yukla = useCallback(() => smenalarRoyxat(farqli ? { farqli: 1 } : undefined).then(setRoyxat)
-    .catch((e) => setXabar({ turi: 'xato', matn: xatoMatni(e) })), [farqli])
+  const oxirgi = useOxirgi()
+  const yukla = useCallback(() => oxirgi(smenalarRoyxat(farqli ? { farqli: 1 } : undefined), setRoyxat)
+    .catch((e) => setXabar({ turi: 'xato', matn: xatoMatni(e) })), [oxirgi, farqli])
   useEffect(() => { yukla() }, [yukla])
   const xodimlar = [...new Set((royxat || []).map((s) => s.ochgan))]
   const korinadi = (royxat || []).filter((s) => !xodim || s.ochgan === xodim)

@@ -116,6 +116,9 @@ class SozlamalarView(APIView):
             from apps.cash.models import Smena
             if Smena.objects.filter(salon=request.salon, yopilgan__isnull=True).exists():
                 return Response({'detail': "Kassa rejimini o'zgartirishdan oldin ochiq smenani yoping."}, status=409)
+        if any(yangi[n] != getattr(s, n) for n in ('sotuvchi_bonusi', 'bonus_foiz')):
+            from apps.finance.services import bonusni_qotir
+            bonusni_qotir(request.salon)
         for nom, qiymat in ser.validated_data.items():
             eski = getattr(s, nom)
             if eski != qiymat:  # har bir o'zgarish jurnalga yoziladi (4.16)
@@ -235,6 +238,9 @@ class XodimBoshqaruvView(APIView):
             return Response({'detail': 'Salonda kamida bitta faol rahbar qolishi kerak.'}, status=409)
         if d.get('faol') is True and not x.faol and _xodim_limiti_tolgan(request.salon, chiqarib=x):
             return Response({'detail': "Tarif bo'yicha xodimlar limiti to'lgan."}, status=409)
+        if d.get('rol', x.rol) != x.rol:
+            from apps.finance.services import bonusni_qotir
+            bonusni_qotir(request.salon, x)
         for nom in ('ism', 'telefon', 'rol', 'faol'):
             if nom in d and getattr(x, nom) != d[nom]:
                 jurnalga_yoz(request.salon, request.user, f'xodim_{nom}_ozgardi', f'xodim {x.ism}',

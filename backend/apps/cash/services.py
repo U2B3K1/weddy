@@ -273,7 +273,12 @@ def otkazma_tasdiqlash(*, salon, rahbar, tolov, keldi):
         kvitansiya_yoz(t)
     if not keldi:
         z = t.zakaz
-        if z and z.tolangan_sana and tolangan_summa(z) < z.jami:  # to'liq to'lanmagan bo'lib qoldi
+        from apps.finance.services import oy_yopilgan
+        if (z and z.tolangan_sana and tolangan_summa(z) < z.jami  # to'liq to'lanmagan bo'lib qoldi
+                # yopilgan oyda sanalgan ijara o'sha oyda qoladi (narx o'zgargandagi qoida bilan bir xil, 327): aks holda
+                # yopilgan oyning Sotuvchilar/Kategoriyalar/Salonchilar soni keyin kamayardi. Pul farqi «kelmadi» kuni ayiriladi
+                and not z.tushum_farqlari.exists()
+                and not oy_yopilgan(salon, z.tolangan_sana.year, z.tolangan_sana.month)):
             Zakaz.objects.filter(id=z.id).update(tolangan_sana=None)
         if z and z.holat == Zakaz.Holat.BRON and tolangan_summa(z) <= 0:
             # Bronni mustahkamlagan yagona pul kelmadi: zakaz yana avanssiz (vaqtinchalik) bo'ladi va muddat qaytadan

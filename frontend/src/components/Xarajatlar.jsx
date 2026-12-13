@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import useOxirgi from '../oxirgi'
 import {
   doimiyXarajatOzgartir, doimiyXarajatQosh, doimiyXarajatlar, filiallar, hisobot, moddaOzgartir, moddaQosh, som, xarajatModdalari,
   xarajatBekor, xarajatQaror, xarajatTuzat, xarajatYarat, xarajatlar, xatoMatni,
@@ -41,16 +42,17 @@ export default function Xarajatlar() {
   const [radSurov, setRadSurov] = useState(null)
   const [filtr, setFiltr] = useState('')
 
-  const yukla = useCallback(async () => {
-    const [a, b, c, bu, otgan] = await Promise.all([xarajatlar({ oy }), xarajatModdalari(true), doimiyXarajatlar(),
-      hisobot('xarajat', ...oyOraligi(oy)), hisobot('xarajat', ...oyOraligi(oldingiOy(oy)))])
-    setRoyxat(a); setModdalar(b); setDoimiy(c)
+  const [royxatOy, setRoyxatOy] = useState(null)  // ekrandagi raqamlar qaysi oyniki
+  const oxirgi = useOxirgi()
+  const yukla = useCallback(() => oxirgi(Promise.all([xarajatlar({ oy }), xarajatModdalari(true), doimiyXarajatlar(),
+      hisobot('xarajat', ...oyOraligi(oy)), hisobot('xarajat', ...oyOraligi(oldingiOy(oy)))]), ([a, b, c, bu, otgan]) => {
+    setRoyxat(a); setRoyxatOy(oy); setModdalar(b); setDoimiy(c)
     // Turlar bo'yicha jamlanma: faqat tasdiqlangan (foydaga kirgan) summalar
     const nomlar = [...new Set([...bu.qatorlar, ...otgan.qatorlar].map((q) => q[0]))]
     const summa = (h, nom) => h.qatorlar.find((q) => q[0] === nom)?.[1] || 0
     setTurlar(nomlar.map((nom) => ({ nom, bu: summa(bu, nom), otgan: summa(otgan, nom) }))
       .filter((x) => x.bu || x.otgan).sort((x, y) => y.bu - x.bu || y.otgan - x.otgan))
-  }, [oy])
+  }), [oxirgi, oy])
   useEffect(() => { yukla().catch((e) => setXabar({ turi: 'xato', matn: xatoMatni(e) })) }, [yukla])
   useEffect(() => { filiallar().then((r) => setFil(r.filiallar)).catch(() => {}) }, [])
 
@@ -75,7 +77,7 @@ export default function Xarajatlar() {
   const qisqa = (r) => r.slice(0, 2).map(serverNomi).join(', ').toLowerCase() + (r.length > 2 ? ` ${t('va boshqalar')}` : '')
 
   return (
-    <div className="stack xarajat-sahifa">
+    <div className={`stack xarajat-sahifa${royxatOy && royxatOy !== oy ? ' yangilanmoqda' : ''}`}>
       <BoshAmal>
         <button type="button" className="bosh-tugma" onClick={() => setOyna('yangi')}><NavIkona nom="qosh" className="tugma-ikon" />{t('Xarajat kiritish')}</button>
       </BoshAmal>

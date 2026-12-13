@@ -45,27 +45,33 @@ def _bonuslar(salon, boshi, oxiri, filial=None):
     Qaytarilgan zakaz bekor qilinmaydi, shuning uchun bonus keyin kamaymaydi va manfiy bo'lmaydi (storno yo'q).
     Har bir zakaz bonusi alohida hisoblanib qo'shiladi — jadvalda har so'mning qaysi zakazdan kelgani ko'rinadi.
     Faqat sotuvchi rolidagi xodimlarga; funksiya o'chirilgan bo'lsa (standart) hammasi 0.
+    Stavka yoki rol o'zgarsa, o'tgan oylar eski stavkada qoladi (`bonusni_qotir`) — sof foyda orqaga qarab o'zgarmaydi (327).
     """
     from apps.tenants.models import Xodim, sozlama
 
     soz = sozlama(salon)
     foiz = soz.bonus_foiz if soz.sotuvchi_bonusi else Decimal(0)
-    zakazlar = {}
+    zakazlar, foizlar = {}, set()
     for z in (Zakaz.objects.filter(salon=salon, qaytarish_akti__sana__range=(boshi, oxiri),
-                                   holat__in=(Zakaz.Holat.QAYTARILDI, Zakaz.Holat.YOPILDI), sotuvchi__rol=Xodim.Rol.SOTUVCHI,
+                                   holat__in=(Zakaz.Holat.QAYTARILDI, Zakaz.Holat.YOPILDI),
                                    **({'filial_id': filial} if filial else {}))
+              .filter(Q(qaytarish_akti__bonus_foiz__gt=0) | Q(qaytarish_akti__bonus_foiz__isnull=True, sotuvchi__rol=Xodim.Rol.SOTUVCHI))
               .select_related('mijoz', 'qaytarish_akti').order_by('qaytarish_akti__sana', 'raqam')):
+        stavka = foiz if z.qaytarish_akti.bonus_foiz is None else z.qaytarish_akti.bonus_foiz
+        foizlar.add(stavka)
         zakazlar.setdefault(z.sotuvchi_id, []).append({
             'zakaz_id': z.id, 'raqam': z.raqam, 'mijoz': z.mijoz.fio or z.mijoz.telefon,
-            'qaytarilgan': z.qaytarish_akti.sana, 'summa': z.jami, 'bonus': _int(Decimal(z.jami) * foiz / 100)})
+            'qaytarilgan': z.qaytarish_akti.sana, 'summa': z.jami, 'foiz': stavka, 'bonus': _int(Decimal(z.jami) * stavka / 100)})
     qatorlar = []
-    for x in Xodim.objects.filter(salon=salon, rol=Xodim.Rol.SOTUVCHI).order_by('ism'):
+    for x in Xodim.objects.filter(Q(rol=Xodim.Rol.SOTUVCHI) | Q(id__in=zakazlar), salon=salon).order_by('ism'):
         zz = zakazlar.get(x.id, [])
         if not zz and not x.faol:
             continue
         qatorlar.append({'id': x.id, 'ism': x.ism, 'zakazlar': len(zz), 'tushum': sum(q['summa'] for q in zz),
                          'bonus': sum(q['bonus'] for q in zz), 'zakaz_royxati': zz})
-    return {'yoqilgan': soz.sotuvchi_bonusi, 'foiz': foiz, 'sotuvchilar': qatorlar,
+    if len(foizlar) == 1:  # shu davrda amal qilgan stavka (hozirgisi emas)
+        foiz = foizlar.pop()
+    return {'yoqilgan': soz.sotuvchi_bonusi or any(q['bonus'] for q in qatorlar), 'foiz': foiz, 'sotuvchilar': qatorlar,
             'jami': sum(q['bonus'] for q in qatorlar)}
 
 
@@ -106,7 +112,7 @@ def tushum_zakazlari(salon, boshi, oxiri, f):
 
 
 def farq_zakazlari(salon, boshi, oxiri, f):
-    """Daromadi yopilgan oyda tan olingan, keyin narxi oshib, farqi shu davrda to'liq to'langan zakazlar."""
+    """Daromadi yopilgan oyda tan olingan, keyin narxi o'zgargan zakazlar: oshgani — farq to'liq to'langan, pasaygani — pasaygan kuni."""
     davrda = Q(sana__range=(boshi, oxiri))
     return (_bekor_qilinmagan(Zakaz.objects.filter(
         Exists(TushumFarqi.objects.filter(davrda, zakaz=OuterRef('pk'))), salon=salon, **f), oxiri)
@@ -342,14 +348,16 @@ def kutilayotgan_daromad(salon, sana, filial=None):
     # O'tgan sana uchun: o'sha kuni hali faol bo'lgan zakazlar (keyinroq bekor qilingani ham kiradi). Bitta so'rov.
     zakazlar = (Zakaz.objects.filter(salon=salon, **({'filial_id': filial} if filial else {}))
                 .exclude(Q(holat=Zakaz.Holat.BEKOR) & (Q(bekor_vaqti__isnull=True) | Q(bekor_vaqti__date__lte=sana)))
-                # to'liq to'langanlar chiqadi; daromadi yopilgan oyda tan olinib, narx farqi hali to'lanmagani qoladi
-                .exclude(Q(tolangan_sana__lte=sana) & ~Exists(TushumFarqi.objects.filter(
-                    Q(sana__isnull=True) | Q(sana__gt=sana), zakaz=OuterRef('pk'), yaratilgan__date__lte=sana)))
                 # `tolangan_summa` ta'rifi: narx tushganda mijozga qaytarilgan pul (VOZVRAT) ayiriladi
                 .annotate(avans=Coalesce(Sum('tolovlar__summa', filter=~Q(tolovlar__tasdiq='kelmadi') & Q(
                     tolovlar__tur__in=[Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ], tolovlar__vaqt__date__lte=sana)), 0)
                     - Coalesce(Sum('tolovlar__summa', filter=Q(tolovlar__tur=Tolov.Tur.VOZVRAT,
                                                                tolovlar__vaqt__date__lte=sana)), 0))
+                # to'liq to'langanlar chiqadi; daromadi yopilgan oyda tan olinib, narx farqi hali to'lanmagani yoki o'tkazmasi
+                # keyin «kelmadi» bo'lgani (`tolangan_sana` saqlanadi, 327) qoladi. Narx — `sana` kunidagisi
+                .exclude(Q(tolangan_sana__lte=sana) & Q(avans__gte=F('jami') - _farqlar(Q(yaratilgan__date__gt=sana)))
+                         & ~Exists(TushumFarqi.objects.filter(
+                             Q(sana__isnull=True) | Q(sana__gt=sana), zakaz=OuterRef('pk'), yaratilgan__date__lte=sana)))
                 .filter(avans__gt=0).select_related('mijoz').order_by('olib_ketish', 'raqam'))
     natija = [{'zakaz': z.raqam, 'mijoz': z.mijoz.telefon, 'olib_ketish': z.olib_ketish,
                'avans': z.avans, 'qolgan': z.jami - z.avans, 'jami': z.jami} for z in zakazlar]

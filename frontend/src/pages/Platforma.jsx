@@ -1,6 +1,7 @@
 import axios from 'axios'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { mediaManzil, sanaMatni, sanaSoat, som, xatoMatni } from '../api'
+import takrorHimoya from '../api/takror'
 import rasmKichrayt from '../rasmKichrayt'
 import SummaInput from '../components/SummaInput'
 import Shapka from '../components/Shapka'
@@ -12,6 +13,7 @@ import { BELGI_D } from './ezazBelgi'
 // Platforma egasi alohida token bilan ishlaydi: salon xodimi tokeni bu API ga, bu token esa salon ma'lumotiga yaramaydi.
 const TOKEN = 'weddy.platforma_token'
 const papi = axios.create({ baseURL: `${import.meta.env.VITE_API_URL || `http://${window.location.hostname}:8000/api`}/platforma` })
+takrorHimoya(papi)
 papi.interceptors.request.use((cfg) => {
   const t = sessionStorage.getItem(TOKEN)
   if (t) cfg.headers.Authorization = `Bearer ${t}`
