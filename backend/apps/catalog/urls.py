@@ -9,6 +9,7 @@ urlpatterns = [
     path('liboslar/tasdiq-kop/', views.LiboslarKopTasdiqView.as_view()),
     path('liboslar/rad-kop/', views.LiboslarKopRadView.as_view()),
     path('liboslar/amal/', views.LiboslarAmalView.as_view()),
+    path('liboslar/xarid-oylari/', views.XaridOylariView.as_view()),
     path('xaridlar/', views.XaridlarView.as_view()),
     path('xaridlar/<int:pk>/', views.XaridView.as_view()),
     path('libos-toplamlari/', views.LibosToplamlariView.as_view()),

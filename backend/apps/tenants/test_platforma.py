@@ -260,6 +260,19 @@ class PlatformaSozlamaTests(PlatformaBase):
         # token API orqali qaytarilmaydi
         self.assertNotIn(TOKEN, self.c.get(self.url).content.decode())
 
+    def test_token_tekshirilayotganda_boshqa_sozlama_ozgarsa_yoqolmaydi(self):
+        """(332) Token Telegramda tekshirilguncha bir necha soniya o'tadi — shu payt yozilgan to'lov ma'lumoti qolsin."""
+        def tekshir(_):
+            s = platforma_sozlama()
+            s.tolov_malumoti, s.telegram_chat_id = 'Karta: namuna', 777
+            s.save(update_fields=['tolov_malumoti', 'telegram_chat_id'])
+            return {'username': 'libosa_bot'}
+        with mock.patch.object(telegram, 'tekshir', side_effect=tekshir):
+            r = self.c.patch('/api/platforma/sozlamalar/', {'telegram_token': TOKEN}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        s = platforma_sozlama()
+        self.assertEqual((s.telegram_token, s.tolov_malumoti, s.telegram_chat_id), (TOKEN, 'Karta: namuna', 777))
+
     def test_xato_token_saqlanmaydi(self):
         with mock.patch.object(telegram, 'tekshir', side_effect=telegram.TelegramXatosi('HTTP 401 Unauthorized')):
             r = self.patch_(telegram_token=TOKEN)

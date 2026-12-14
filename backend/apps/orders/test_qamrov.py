@@ -17,6 +17,8 @@ from apps.tenants.models import Xodim
 from .changes import libosni_almashtirish, zakazdan_aksessuarni_olish, zakazni_bekor_qilish
 from .models import PromokodIshlatilishi, Zakaz
 from .test_promo import PromoBase
+from .discounts import chegirma_qarori, chegirma_sorash
+from .test_promo import DAN, GACHA
 from .test_tuzatishlar import Base
 
 
@@ -120,6 +122,77 @@ class BepulAksessuarOlinsaTests(PromoBase):
         # chegirma qolsa mijoz libos narxidan 300 000 kam to'lardi
         self.assertEqual((z.jami, z.chegirma, z.promokod_chegirma, z.promokod), (1_000_000, 0, 0, None))
         self.assertTrue(PromokodIshlatilishi.objects.get(zakaz=z).bekor)
+
+
+class AksessuarOzgarsaChegirmaTests(PromoBase):
+    """(331) Foizli chegirma aksessuar qo'shilganda/olinganda yangi summaga moslanadi — eski so'mda qotib, foizdan oshib ketmaydi."""
+
+    def setUp(self):
+        super().setUp()
+        akat = Kategoriya.objects.create(salon=self.salon, nomi='Fata', turi='aksessuar')
+        self.fata = aksessuar_qoshish(salon=self.salon, xodim=self.rahbar, nomi='Fata', kod='ft', kategoriya=akat,
+                                      ijara_narxi=1_000_000, tannarx=900_000, soni=3)
+        b = Libos.objects.create(salon=self.salon, kategoriya=self.kat, artikul='B', nomi='B', ijara_narxi=2_000_000)
+        self.z = self.yangi_zakaz('+998902', b, ustama=0, aksessuar_idlari=[self.fata.id])
+
+    def ol(self, z=None):
+        z = Zakaz.objects.get(id=(z or self.z).id)
+        return zakazdan_aksessuarni_olish(salon=self.salon, xodim=self.malika, zakaz=z, qator_id=z.aksessuarlar.first().id)
+
+    def qosh(self):
+        from .changes import zakazga_aksessuar_qoshish
+        return zakazga_aksessuar_qoshish(salon=self.salon, xodim=self.malika, zakaz=Zakaz.objects.get(id=self.z.id), aksessuar=self.fata)
+
+    def test_foizli_promokod_moslanadi(self):
+        self.kod(qiymat=50)
+        self.assertEqual(self.qolla(zakaz=self.z).jami, 1_500_000)
+        z = self.ol()
+        self.assertEqual((z.jami, z.chegirma, z.promokod_chegirma), (1_000_000, 1_000_000, 1_000_000))
+        self.assertEqual(PromokodIshlatilishi.objects.get(zakaz=z).summa, 1_000_000)
+        z = self.qosh()
+        self.assertEqual((z.jami, z.promokod_chegirma), (1_500_000, 1_500_000))
+
+    def test_minimal_summadan_tushsa_promokod_olinadi(self):
+        self.kod(qiymat=10, min_summa=2_500_000)
+        self.qolla(zakaz=self.z)
+        z = self.ol()
+        self.assertEqual((z.jami, z.chegirma, z.promokod), (2_000_000, 0, None))
+        self.assertTrue(PromokodIshlatilishi.objects.get(zakaz=z).bekor)
+
+    def test_tasdiq_kutayotgan_promokod_ham_moslanadi(self):
+        from apps.tenants.models import sozlama
+        soz = sozlama(self.salon); soz.promokod_tasdiqsiz = False; soz.save()
+        self.kod(qiymat=50)
+        self.qolla(zakaz=self.z)
+        self.ol()
+        s = self.z.chegirma_sorovlari.get()
+        self.assertEqual(s.summa, 1_000_000)
+        chegirma_qarori(salon=self.salon, rahbar=self.rahbar, sorov=s, tasdiqlash=True)
+        z = Zakaz.objects.get(id=self.z.id)
+        self.assertEqual((z.jami, z.promokod_chegirma), (1_000_000, 1_000_000))
+
+    def test_ozi_qaytarib_olgan_sorov_rad_etildi_deb_kelmaydi(self):
+        from .discounts import chegirmani_olib_tashlash
+        from .views_bildirishnoma import bildirishnomalar
+        turlar = lambda: [x['tur'] for x in bildirishnomalar(self.salon, self.malika) if x['tur'].startswith('chegirma')]
+        chegirma_sorash(salon=self.salon, xodim=self.malika, zakaz=self.z, sabab='boshqa', foiz=30)
+        chegirmani_olib_tashlash(salon=self.salon, xodim=self.malika, zakaz=self.z)
+        self.assertEqual(turlar(), [])
+        s = chegirma_sorash(salon=self.salon, xodim=self.malika, zakaz=self.z, sabab='boshqa', foiz=30)
+        chegirma_qarori(salon=self.salon, rahbar=self.rahbar, sorov=s, tasdiqlash=False)
+        self.assertEqual(turlar(), ['chegirma_rad'])
+
+    def test_foizli_chegirma_kamayadi_sommadagisi_qoladi(self):
+        chegirma_sorash(salon=self.salon, xodim=self.rahbar, zakaz=self.z, sabab='boshqa', foiz=30)
+        z = self.ol()
+        self.assertEqual((z.jami, z.chegirma), (1_400_000, 600_000))
+        self.assertEqual(z.chegirma_sorovlari.get().tasdiqlangan_summa, 600_000)
+        # chegirmadan keyin qo'shilgan buyum qaytarib olinsa — chegirma o'zgarmaydi
+        self.assertEqual((self.qosh().chegirma, self.ol().chegirma), (600_000, 600_000))
+        b = self.yangi_zakaz('+998903', ustama=0, dan=DAN + timedelta(days=10), gacha=GACHA + timedelta(days=10),
+                             aksessuar_idlari=[self.fata.id])
+        chegirma_sorash(salon=self.salon, xodim=self.rahbar, zakaz=b, sabab='boshqa', summa=300_000)
+        self.assertEqual(self.ol(b).chegirma, 300_000)  # so'mda kelishilgan chegirma o'zgarmaydi
 
 
 class KassaChegaralariTests(Base):

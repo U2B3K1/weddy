@@ -37,6 +37,12 @@ def _kalit(q):
     return ('l', q.libos_id) if q.libos_id else ('d', q.dona_id)
 
 
+def _sanoqdan_chiqdi(q, filial_id):
+    """Sanoq boshlangandan keyin sotilgan, arxivlangan, yo'qolgan deb yozilgan yoki boshqa filialga o'tgan narsa."""
+    n = q.libos or q.dona
+    return n.holat not in (FAOL if q.libos_id else FAOL_DONA) or bool(filial_id and n.filial_id != filial_id)
+
+
 def ochiq_sanoq(salon):
     return Sanoq.objects.filter(salon=salon, yakunlangan__isnull=True).select_related('filial', 'boshlagan').first()
 
@@ -85,7 +91,9 @@ def belgilash(*, salon, xodim, sanoq, topildi=True, libos=None, dona=None, artik
             raise KatalogXatosi(f"{artikul} bu sanoq ro'yxatida yo'q (boshqa filialda, sotilgan, yo'qolgan yoki arxivda).")
         raise KatalogXatosi(f'«{artikul}» artikul yoki yorliq topilmadi.' if artikul else 'Topilmadi.')
     qator.topildi, qator.xodim, qator.vaqt = topildi, xodim, timezone.now()
-    qator.save(update_fields=['topildi', 'xodim', 'vaqt'])
+    # joy belgilangan paytdagi holat bo'yicha: sanoq boshlangandan keyin qaytarilgan libos «mijozda» bo'lib qolmasin
+    qator.joy = _joylar(salon, [qator.libos] if qator.libos_id else [], [qator.dona] if qator.dona_id else [])[_kalit(qator)]
+    qator.save(update_fields=['topildi', 'xodim', 'vaqt', 'joy'])
     return qator
 
 
@@ -98,11 +106,16 @@ def sanoq_yakunlash(*, salon, xodim, sanoq, izoh=''):
         raise KatalogXatosi('Sanoq allaqachon yakunlangan.')
     J = SanoqQatori.Joy
     qatorlar = list(sanoq.qatorlar.select_related('libos', 'dona__aksessuar'))
+    # Belgilanmagan, lekin sanoq orasida sotilgan / filialdan ketgan narsa «yo'q» emas — ro'yxatdan chiqadi (329)
+    ketgan = {q.id for q in qatorlar if not q.topildi and _sanoqdan_chiqdi(q, sanoq.filial_id)}
+    if ketgan:
+        sanoq.qatorlar.filter(id__in=ketgan).delete()
+        qatorlar = [q for q in qatorlar if q.id not in ketgan]
     joylar = _joylar(salon, [q.libos for q in qatorlar if q.libos_id], [q.dona for q in qatorlar if q.dona_id])
     for q in qatorlar:
-        # Salonda topilib, keyin mijozga berilgan narsa «salonda» qoladi: topilgan paytda u joyida edi
+        # Salonda (yoki qaytib, tozalashda) topilib, keyin mijozga berilgan narsa o'z joyida qoladi: topilgan paytda u javonda edi
         yangi = joylar[_kalit(q)]
-        if q.joy != yangi and not (q.topildi and q.joy == J.SALONDA):
+        if q.joy != yangi and not (q.topildi and (q.joy == J.SALONDA or yangi == J.MIJOZDA)):
             q.joy = yangi
             q.save(update_fields=['joy'])
     salonda = [q for q in qatorlar if q.joy == J.SALONDA]

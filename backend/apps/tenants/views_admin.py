@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 from apps.notify import telegram
 from apps.notify.services import ulash_kodi_yarat
 
-from .models import Filial, IshonchliQurilma, Xodim, jurnalga_yoz, sozlama
+from .models import Filial, IshonchliQurilma, Salon, SalonSozlamalari, Xodim, jurnalga_yoz, sozlama
 from .permissions import IsRahbar, IsStaff, SalonYozishRuxsati, yozish_taqiqi
 
 SOZLAMA_MAYDONLARI = ('bufer_kun', 'vaqtinchalik_bron_soat', 'zalog_pul', 'zalog_hujjat', 'zalog_tillo',
@@ -16,7 +16,7 @@ SOZLAMA_MAYDONLARI = ('bufer_kun', 'vaqtinchalik_bron_soat', 'zalog_pul', 'zalog
                       'promokod_tasdiqsiz', 'promokod_chegirma_birga', 'salonchi_kodlari',
                       'mavsumiy_narx', 'sotuvchi_bonusi', 'bonus_foiz', 'primerka', 'mijoz_bahosi',
                       'qulf_daqiqa', 'sotuvchi_libos_qoshadi', 'qoplamagan_royxat',
-                      'qoplamagan_kun', 'oylik_reja', 'kunlik_hisobot', 'kunlik_hisobot_vaqti', 'promokodlar_bolimi', 'manekin', 'shartnoma_bandlari', 'filial_kassasi', 'sms_eslatma', 'kassa_rejimi', 'sms_kvitansiya', 'otkazma_tasdigi', 'terminal_sverkasi', 'qaytarish_tekshiruv_vaqti',
+                      'qoplamagan_kun', 'oylik_reja', 'kunlik_hisobot', 'kunlik_hisobot_vaqti', 'promokodlar_bolimi', 'manekin', 'shartnoma_bandlari', 'filial_kassasi', 'sms_eslatma', 'kassa_rejimi', 'sms_kvitansiya', 'otkazma_tasdigi', 'terminal_sverkasi', 'kun_yopish_vaqti', 'qaytarish_tekshiruv_vaqti',
                       'artikul_prefiks', 'artikul_avto', 'artikul_boshlanish', 'artikul_xona')
 
 
@@ -67,6 +67,7 @@ class SozlamaSerializer(serializers.Serializer):
     otkazma_tasdigi = serializers.BooleanField(required=False)
     terminal_sverkasi = serializers.BooleanField(required=False)
     qaytarish_tekshiruv_vaqti = serializers.TimeField(required=False)
+    kun_yopish_vaqti = serializers.TimeField(required=False)
     sotuvchi_bonusi = serializers.BooleanField(required=False)
     bonus_foiz = serializers.DecimalField(max_digits=5, decimal_places=2, min_value=0, max_value=100, required=False)
     artikul_prefiks = serializers.RegexField(r'^[A-Za-z0-9\-_/.]*$', max_length=10, allow_blank=True, required=False,
@@ -106,7 +107,9 @@ class SozlamalarView(APIView):
     def patch(self, request):
         ser = SozlamaSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        s = sozlama(request.salon)
+        sozlama(request.salon)  # hali yaratilmagan bo'lsa
+        # qulf: ikki qurilmadan saqlansa, ikkinchisi birinchisining o'zgarishini eski qiymatga qaytarmasin (329)
+        s = SalonSozlamalari.objects.select_for_update().get(salon=request.salon)
         yangi = {**sozlama_json(s), **ser.validated_data}
         if not (yangi['zalog_pul'] or yangi['zalog_hujjat'] or yangi['zalog_tillo']):
             return Response({'detail': 'Kamida bitta garov turi yoqilgan bo\'lishi kerak.'}, status=400)
@@ -156,6 +159,12 @@ def _xodim_limiti_tolgan(salon, chiqarib=None):
     return qs.count() >= salon.tarif.xodim_limit
 
 
+def _salonni_qulfla(salon):
+    """Xodimlar navbat bilan o'zgaradi (329): ikki rahbar bir vaqtda bir-birini (yoki o'zini) o'chirsa, salon rahbarsiz
+    qolardi; ikki qurilmadan qo'shilganda tarif limiti oshib ketardi. Tranzaksiya ichida chaqiriladi."""
+    Salon.objects.select_for_update(no_key=True).filter(id=salon.id).first()
+
+
 def _oxirgi_rahbar(salon, xodim):
     """Salonda kamida bitta faol rahbar qolishi shart — aks holda hech kim sozlamalarga kira olmaydi."""
     return (xodim.rol == Xodim.Rol.RAHBAR and xodim.faol
@@ -169,6 +178,7 @@ class XodimlarBoshqaruvView(APIView):
         qs = Xodim.objects.filter(salon=request.salon).order_by('-faol', 'ism')
         return Response([xodim_json(x) for x in qs])
 
+    @transaction.atomic
     def post(self, request):
         if (rad := yozish_taqiqi(request, self)):  # o'zbekcha sabab bilan (C-12)
             return rad
@@ -186,6 +196,7 @@ class XodimlarBoshqaruvView(APIView):
         filial, xato = _xodim_filiali(request.salon, d['filial'])
         if xato:
             return xato
+        _salonni_qulfla(request.salon)
         if _xodim_limiti_tolgan(request.salon):
             return Response({'detail': f"Tarif bo'yicha xodimlar limiti ({request.salon.tarif.xodim_limit}) to'lgan."},
                             status=409)
@@ -222,6 +233,7 @@ class XodimBoshqaruvView(APIView):
         ser = S(data=request.data)
         ser.is_valid(raise_exception=True)
         d = ser.validated_data
+        _salonni_qulfla(request.salon)
         x = self._xodim(request, pk)
         # filial avval tekshiriladi: xato bo'lsa boshqa o'zgarishlar jurnalga yozilib, saqlanmay qolmasin
         filial_ozgaradi = 'filial' in d and d['filial'] != x.filial_id
@@ -231,9 +243,11 @@ class XodimBoshqaruvView(APIView):
                 return xato
         if 'ism' in d:
             d['ism'] = d['ism'].strip()
-            if d['ism'].lower() != x.ism.lower() and Xodim.objects.filter(
-                    salon=request.salon, ism__iexact=d['ism'], faol=True).exclude(id=x.id).exists():
-                return Response({'detail': 'Bu ismli faol xodim bor — kirish ekranida adashtiriladi.'}, status=409)
+        ism = d.get('ism', x.ism)
+        # qayta yoqilganda ham: u o'chiq turganda shu ism bilan yangi xodim qo'shilgan bo'lishi mumkin (332)
+        if (ism.lower() != x.ism.lower() or (d.get('faol') is True and not x.faol)) and Xodim.objects.filter(
+                salon=request.salon, ism__iexact=ism, faol=True).exclude(id=x.id).exists():
+            return Response({'detail': 'Bu ismli faol xodim bor — kirish ekranida adashtiriladi.'}, status=409)
         if _oxirgi_rahbar(request.salon, x) and (d.get('faol') is False or d.get('rol', x.rol) != Xodim.Rol.RAHBAR):
             return Response({'detail': 'Salonda kamida bitta faol rahbar qolishi kerak.'}, status=409)
         if d.get('faol') is True and not x.faol and _xodim_limiti_tolgan(request.salon, chiqarib=x):
@@ -306,7 +320,8 @@ class SalonRekvizitView(APIView):
             if getattr(salon, nom) != qiymat:
                 jurnalga_yoz(salon, request.user, 'salon_rekvizit_ozgardi', nom, getattr(salon, nom), qiymat)
                 setattr(salon, nom, qiymat)
-        salon.save()
+        # faqat rekvizitlar: to'liq saqlash shu payt uzaytirilgan obunani eski sanaga qaytarib qo'yardi (329)
+        salon.save(update_fields=list(ser.validated_data))
         return Response({m: getattr(salon, m) for m in self.MAYDONLAR})
 
 

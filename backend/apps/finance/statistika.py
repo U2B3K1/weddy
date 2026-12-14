@@ -9,12 +9,11 @@ qilinmagan zakazlar (6.1); davrdan keyin bekor qilingani o'tgan davrni o'zgartir
 P&L va dashbord esa kassa usulida (pul kirgan kun, `reports.foyda`) — «Pul oqimi» va «Kunlik kassa» shunga mos.
 """
 from collections import defaultdict
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.db.models import Count, F, Q, Sum
 from django.utils import timezone
 
-from apps.bookings.models import Bron
 from apps.cash.models import Smena, Tolov
 from apps.catalog.models import Kategoriya, Libos
 from apps.orders.models import (ChegirmaSorovi, Mijoz, QaytarishAkti, Salonchi, Zakaz, ZakazPozitsiya,
@@ -79,6 +78,20 @@ def _liboslar(salon, kategoriya=None, filial=None, yana=()):
     return q.filter(kategoriya_id=kategoriya) if kategoriya else q
 
 
+def _bosh_turish(salon, bugun):
+    """({libos: oxirgi berilgan sana}, {libos: bo'shagan sana}) — «Bo'sh turgan kun» qaytgan kundan sanaladi, hali mijozdagi
+    libosniki bugun (0 kun). Avval berilgan kundan sanalardi: mijozda o'tgan kunlar ham «bo'sh» chiqardi (330)."""
+    oxirgi, boshagan = {}, {}
+    for lid, holat, olib, qaytar, akt in (
+            ZakazPozitsiya.objects.filter(salon=salon, zakaz__holat__in=BERILGAN)
+            .values_list('libos_id', 'zakaz__holat', 'zakaz__olib_ketish', 'zakaz__qaytarish', 'zakaz__qaytarish_akti__sana')):
+        # olib ketish sanasidan oldin berilgan libos kelajak sanada «oxirgi marta» bo'lib qolmasin
+        oxirgi[lid] = max(min(olib, bugun), oxirgi.get(lid, date.min))
+        sana = bugun if holat == Zakaz.Holat.BERILDI else min(akt or qaytar, bugun)
+        boshagan[lid] = max(sana, boshagan.get(lid, date.min))
+    return oxirgi, boshagan
+
+
 def libos_samaradorligi(salon, dan, gacha, kategoriya=None, filial=None, **_):
     # «Berilgan» — tushum ustuni bilan bir asosda: davrda to'liq to'langan zakazlar soni (tafsilot ro'yxati ham shu).
     # Avval olib ketish sanasi bo'yicha sanalardi — «0 marta berilgan, tushum 5 mln» chiqardi (2026-12-12)
@@ -89,10 +102,7 @@ def libos_samaradorligi(salon, dan, gacha, kategoriya=None, filial=None, **_):
     umumiy = dict(ZakazPozitsiya.objects.filter(salon=salon, zakaz__tolangan_sana__isnull=False)
                   .exclude(zakaz__holat=Zakaz.Holat.BEKOR).values_list('libos_id').annotate(s=Sum('narx')))
     bugun = timezone.localdate()
-    oxirgi = {}
-    for lid, sana in (ZakazPozitsiya.objects.filter(salon=salon, zakaz__holat__in=BERILGAN)
-                      .values_list('libos_id', 'zakaz__olib_ketish').order_by('zakaz__olib_ketish')):
-        oxirgi[lid] = min(sana, bugun)  # olib ketish sanasidan oldin berilgan libos kelajak sanada «oxirgi marta» bo'lib qolmasin
+    oxirgi, boshagan = _bosh_turish(salon, bugun)
     qatorlar = []
     jami_umumiy = jami_tannarx = 0  # umumiy qoplash: tannarxi kiritilgan liboslar bo'yicha
     # Sotilgan, arxivdagi libosning shu davrdagi tushumi ham ko'rinadi — aks holda libos sotilishi bilan o'tgan davr «Jami»si
@@ -109,7 +119,7 @@ def libos_samaradorligi(salon, dan, gacha, kategoriya=None, filial=None, **_):
         qatorlar.append([f'{l.artikul} {l.nomi}', l.kategoriya.nomi if faol else f'{l.kategoriya.nomi} · {l.get_holat_display()}',
                          berilgan.get(l.id, 0), davr_tushum.get(l.id, 0),
                          tannarx, round(jami / tannarx * 100, 1) if tannarx else None, oxirgi.get(l.id),
-                         (bugun - oxirgi[l.id]).days if faol and l.id in oxirgi else None])
+                         (bugun - boshagan[l.id]).days if faol and l.id in boshagan else None])
     kalitlar = [l.id for l in liboslar]
     return {'kalitlar': kalitlar, 'sarlavha': "Qaysi libos o'zini oqladi",
             'izoh': ("«Berilgan» va «Ijara narxi bo'yicha» — shu davr: to'liq to'langan zakazlardagi libos ijara narxi "
@@ -237,15 +247,15 @@ def bosh_liboslar(salon, dan, gacha, kun=None, kategoriya=None, filial=None, **_
     if kun is None:
         kun = sozlama(salon).qoplamagan_kun
     bugun = timezone.localdate()
-    oxirgi = {}
-    for lid, sana in (ZakazPozitsiya.objects.filter(salon=salon, zakaz__holat__in=BERILGAN)
-                      .values_list('libos_id', 'zakaz__olib_ketish').order_by('zakaz__olib_ketish')):
-        oxirgi[lid] = min(sana, bugun)
+    oxirgi, boshagan = _bosh_turish(salon, bugun)
+    mijozda = set(ZakazPozitsiya.objects.filter(salon=salon, zakaz__holat=Zakaz.Holat.BERILDI).values_list('libos_id', flat=True))
     umumiy = dict(ZakazPozitsiya.objects.filter(salon=salon, zakaz__tolangan_sana__isnull=False)
                   .exclude(zakaz__holat=Zakaz.Holat.BEKOR).values_list('libos_id').annotate(s=Sum('narx')))
     qatorlar = []
     for l in _liboslar(salon, kategoriya, filial).order_by('artikul'):
-        asos = oxirgi.get(l.id) or timezone.localtime(l.yaratilgan).date()
+        if l.id in mijozda:  # qaytarilmay turgan libos bo'sh emas (330)
+            continue
+        asos = boshagan.get(l.id) or timezone.localtime(l.yaratilgan).date()
         bosh_kun = (bugun - asos).days
         tushum = umumiy.get(l.id, 0)
         if bosh_kun >= kun and (l.tannarx is None or tushum < l.tannarx):
@@ -380,11 +390,12 @@ def kassa(salon, dan, gacha, filial=None, **_):
             if getattr(s, 'ochish_izohi', ''):
                 izoh.insert(1, f'ochuvchi izohi: {s.ochish_izohi}')
         chiqqanlar_farqi = sum(i.farq for i in topshirgan[s.id])
-        izoh.append(s.izoh if s.yopilgan else 'smena ochiq')
+        izoh.append("o'zi yopilgan, pul sanalmagan" if s.avtomatik else s.izoh if s.yopilgan else 'smena ochiq')
+        sanaldi = yopildi and not s.avtomatik  # (335) sanalmagan smenada «farq 0» emas, bo'sh
         kutilgan = s.hisobdagi_qoldiq if s.yopilgan else kassa_hisobot(s)['hisobdagi_qoldiq']
         # Farq ustunlari Xodimdan keyin: egasi birinchi «kamomad bormi?» deb qaraydi (keng jadvalda o'ng chet ko'rinmaydi)
         qatorlar.append([s.sana, ', '.join(dict.fromkeys(ishchilar)),
-                         ((s.farq or 0) if yopildi else 0) + chiqqanlar_farqi if yopildi or chiqqanlar_farqi else None,
+                         ((s.farq or 0) if sanaldi else 0) + chiqqanlar_farqi if sanaldi or chiqqanlar_farqi else None,
                          s.terminal_farq if yopildi else None,
                          p.get('naqd') or 0, p.get('naqdsiz') or 0, p.get('qaytarilgan') or 0, p.get('xarajat') or 0,
                          kutilgan, s.fakt_qoldiq, seyf_farq, ' · '.join(x for x in izoh if x)])
@@ -398,7 +409,8 @@ def kassa(salon, dan, gacha, filial=None, **_):
                     "yozilgan bo'lishi mumkin). Rahbar «kelmadi» degan o'tkazmalar kirmaydi. "
                     "Ijara, oylik kabi kassadan tashqari xarajatlar bu yerga kirmaydi. "
                     "«Seyf farqi» — smena ochishda sanalgan naqd minus oldingi smena yopilganda seyfda qoldirilgan summa: "
-                    "manfiy bo'lsa, smenalar orasida seyfdan pul kamaygan (kim yopib, kim ochgani — izohda).",
+                    "manfiy bo'lsa, smenalar orasida seyfdan pul kamaygan (kim yopib, kim ochgani — izohda). "
+                    "Oldingi smena o'zi yopilgan bo'lsa, bu farq — o'sha smenaning kassa farqi.",
             'ustunlar': _u(('Sana', 'sana'), ('Xodim', 'matn'), ('Farq', 'pul'), ('Terminal farqi', 'pul'),
                            ('Naqd kirdi', 'pul'), ("Terminal va o'tkazma", 'pul'), ('Mijozga qaytarildi', 'pul'),
                            ('Kassadan xarajat', 'pul'), ("Kassada bo'lishi kerak", 'pul'), ('Sanaldi', 'pul'), ('Seyf farqi', 'pul'),
@@ -410,9 +422,9 @@ def bandlik(salon, dan, gacha, kategoriya=None, filial=None, **_):
     """Liboslar yuklanganligi: band kunlar (bufer bilan) / davrdagi kunlar."""
     kunlar = (gacha - dan).days + 1
     band = defaultdict(int)
-    for b in Bron.faol().filter(salon=salon, oraliq__overlap=(dan, gacha + timedelta(days=1))):
-        boshi, oxiri = max(b.oraliq.lower, dan), min(b.oraliq.upper, gacha + timedelta(days=1))
-        band[b.libos_id] += max(0, (oxiri - boshi).days)
+    from apps.bookings.services import band_davrlar
+    for libos_id, davrlar in band_davrlar(salon, dan, gacha).items():  # kalendar bilan bitta hisob: kechikkan kunlar ham band
+        band[libos_id] = sum((min(d['band_gacha'], gacha) - max(d['dan'], dan)).days + 1 for d in davrlar)
     qatorlar = [[f'{l.artikul} {l.nomi}', min(band[l.id], kunlar), round(min(band[l.id], kunlar) / kunlar * 100, 1)]
                 for l in _liboslar(salon, kategoriya, filial).order_by('artikul')]
     qatorlar.sort(key=lambda q: -q[1])

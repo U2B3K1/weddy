@@ -75,14 +75,19 @@ def zalogni_belgilash(*, salon, xodim, smena, zalog, joyida, izoh=''):
     return t
 
 
-def smena_json(s):
+def smena_json(s, keyin=None):
+    """`keyin` — o'zi yopilgan smenada keyingi ochishdagi sanoq (avtomatik.keyingi_sanoqlar)."""
     # kun o'rtasida pulini topshirib chiqqanlar farqi — Kunlik kassa hisoboti bilan bir xil (avval tarixda ko'rinmasdi)
     chiqqanlar = [{'xodim': i.xodim.ism, 'farq': i.farq} for i in s.ishtirokchilar.all() if i.farq]
     return {'id': s.id, 'sana': s.sana, 'ochgan': s.ochgan.ism, 'filial': s.filial.nomi if s.filial_id else None,
             'ochilgan': s.ochilgan,  # kanvas «Vaqt» ustuni: 09:02 – 20:15 (yopilgan — vaqt)
             'boshlangich_qoldiq': s.boshlangich_qoldiq, 'hisobdagi_qoldiq': s.hisobdagi_qoldiq, 'fakt_qoldiq': s.fakt_qoldiq,
             'farq': s.farq, 'izoh': s.izoh, 'yopilgan': s.yopilgan,
-            'chiqqanlar': chiqqanlar, 'jami_farq': (s.farq or 0) + sum(c['farq'] for c in chiqqanlar),
+            'chiqqanlar': chiqqanlar, 'avtomatik': s.avtomatik, 'keyin': keyin,
+            # rahbar shu smena kassasidan olgan pul (336): smena yopilgach olinsa, ertasi sanoq shuncha kam chiqadi
+            'olingan': sum(o.summa for o in s.pul_olishlar.all()),
+            # o'zi yopilgan smenada pul sanalmagan: 0 emas, noma'lum (335)
+            'jami_farq': None if s.avtomatik and not chiqqanlar else (s.farq or 0) + sum(c['farq'] for c in chiqqanlar),
             'zalog_tekshirilmagan': s.zalog_tekshirilmagan, 'zalog_yoq': s.zalog_yoq,
             'terminal_tizimda': s.terminal_tizimda, 'terminal_sverka': s.terminal_sverka, 'terminal_farq': s.terminal_farq,
             # C-11: ochishdagi seyf sanog'i (oldingi smena seyfda qoldirgani, farq, ochuvchi izohi)

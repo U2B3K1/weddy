@@ -55,8 +55,8 @@ RU = {
         'Верно: снова наберёте PIN и продолжите работу. Отходя от планшета, и сами нажимайте «Выйти из приложения».',
     'Smena yopilib qolgan':
         'Смена закрылась',
-    'Smena yopilmagan — u faqat siz yopganingizda yopiladi. Bu shunchaki 10 daqiqalik harakatsizlik himoyasi.':
-        'Смена не закрывалась — она закрывается, только когда закрываете вы. Это просто защита при 10 минутах бездействия.',
+    "Smena yopilmagan — uni kun oxirida o'zingiz yopasiz. Bu shunchaki 10 daqiqalik harakatsizlik himoyasi.":
+        'Смена не закрывалась — вы закрываете её сами в конце дня. Это просто защита при 10 минутах бездействия.',
     "To'rtta vaziyat. Har birida o'zingiz nima qilishingizni tanlang.":
         'Четыре ситуации. В каждой выберите, что сделаете сами.',
     'Libosa · kirish ekrani':

@@ -80,6 +80,14 @@ class ChiqishTests(ArxivBase):
             arxiv.salon_arxivi(self.salon)
 
     def test_arxiv_tarkibi(self):
+        from apps.catalog.models import Aksessuar, Kategoriya
+        from apps.notify.models import TelegramUlash
+        from apps.orders.models import Promokod
+        kat = Kategoriya.objects.create(salon=self.salon, nomi='Fatalar', turi='aksessuar')
+        Aksessuar.objects.create(salon=self.salon, nomi='Fata', kod='FT', kategoriya=kat)
+        Promokod.objects.create(salon=self.salon, kod='BAHOR', qiymat=10)
+        TelegramUlash.objects.create(salon=self.salon, kod='maxfiy1', tugaydi=timezone.now(),
+                                     xodim=Xodim.objects.filter(salon=self.salon).first())
         a = arxiv.salon_arxivi(self.chiqar())
         j = a['jadvallar']
         self.assertEqual((len(j['orders.Zakaz']), len(j['orders.Mijoz']), len(j['catalog.Libos']), len(j['cash.Tolov']) > 0),
@@ -87,6 +95,9 @@ class ChiqishTests(ArxivBase):
         self.assertEqual(j['orders.Mijoz'][0]['fio'], 'Nodira')
         xodim = j['tenants.Xodim'][0]
         self.assertNotIn('pin', xodim)  # xesh ham arxivga chiqmaydi
+        # aksessuar va promokod kodi — salonning o'z ma'lumoti (331); bir martalik kirish kodlari esa chiqmaydi
+        self.assertEqual((j['catalog.Aksessuar'][0]['kod'], j['orders.Promokod'][0]['kod']), ('FT', 'BAHOR'))
+        self.assertNotIn('kod', j['notify.TelegramUlash'][0])
         self.assertTrue(all(q['salon'] == self.salon.id for jadval in j.values() for q in jadval))  # faqat o'z ma'lumoti
 
 

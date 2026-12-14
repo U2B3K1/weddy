@@ -297,11 +297,12 @@ def _primerkalar(x):
     if oz_filiali(x):
         from django.db.models import Q
         qs = qs.filter(Q(zakaz__filial_id=x.filial_id) | Q(zakaz__filial__isnull=True))
-    pp = list(qs[:ROYXAT_MAKS])
+    pp = list(qs[:ROYXAT_MAKS + 1])
     if not pp:
         return ''
-    return 'Primerka:\n' + '\n'.join(f"{timezone.localtime(p.vaqt):%H:%M} · #{p.zakaz.raqam} · "
-                                     f"{p.zakaz.mijoz.fio or 'mijoz'}" for p in pp)
+    return ('Primerka:\n' + '\n'.join(f"{timezone.localtime(p.vaqt):%H:%M} · #{p.zakaz.raqam} · "
+                                     f"{p.zakaz.mijoz.fio or 'mijoz'}" for p in pp[:ROYXAT_MAKS])
+            + ("\n… va yana (ilovada to'liq)" if len(pp) > ROYXAT_MAKS else ''))
 
 
 def _bonus_qatori(x):
@@ -1179,6 +1180,8 @@ def tasdiq_tugma(chat_id, data):
     narxlar = {o.ijara_narxi or 0 for o in toplam}
     qatorlar = [TASDIQ_SORAV, _toplam_nomi(tur, toplam)]
     if 0 in narxlar:
+        if len(narxlar) > 1:  # qolganlarining narxi bor — u o'zgarmaydi
+            qatorlar.append(f"Narxi yo'q: {sum(not o.ijara_narxi for o in toplam)} ta, ijara narxi faqat shularga yoziladi.")
         qatorlar += ["Ijara narxi kiritilmagan. Ikkita son yozing: ijara narxi va tannarx (vergul bilan).",
                      "Masalan: 2500000, 1500000"]
         ishora = 'Ijara narxi, tannarx'

@@ -124,6 +124,24 @@ class BildirishnomaTests(TestCase):
         self.assertIn("50 000 so'm) rad etildi — kamomad", r[0]['matn'])
         self.assertEqual([y['tur'] for y in self.xabarlar(self.rahbar)['xabarlar']], [])  # boshqa xodimga chiqmaydi
 
+    def test_kech_rad_etilgan_xarajat_ham_korinadi(self):
+        """(332) Rahbar 10 kun oldingi xarajatni bugun rad etsa, sotuvchi buni qo'ng'iroqchada ko'rsin: muddat xarajat
+        sanasidan emas, qaror vaqtidan."""
+        from apps.cash.models import Tolov
+        from apps.finance.models import Xarajat
+        from apps.finance.services import xarajat_qarori
+        smena = smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=500_000)
+        kassa = Tolov.objects.create(salon=self.salon, smena=smena, tur=Tolov.Tur.XARAJAT, summa=50_000, xodim=self.malika)
+        x = Xarajat.objects.create(salon=self.salon, sana=timezone.localdate() - timedelta(days=10), modda='transport',
+                                   summa=50_000, kiritgan=self.malika, tolov=kassa)
+        def rad():
+            return [y for y in self.xabarlar(self.malika)['xabarlar'] if y['tur'] == 'xarajat_rad']
+        self.assertEqual(rad(), [])
+        xarajat_qarori(salon=self.salon, rahbar=self.rahbar, xarajat=x, tasdiqlash=False)
+        self.assertEqual(len(rad()), 1)
+        Xarajat.objects.filter(id=x.id).update(qaror_vaqti=timezone.now() - timedelta(days=8))
+        self.assertEqual(rad(), [])  # qarordan 7 kun o'tgach yo'qoladi
+
     def test_kartada_chegirma_sorovi(self):
         """C-06: kutilayotgan so'rov kartada (kim, qancha); C-15: qo'llangan tayyor chegirma nomi bilan."""
         from .discounts import tayyor_chegirma_qollash

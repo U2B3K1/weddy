@@ -84,6 +84,8 @@ class MijozlarView(APIView):
             qs = mijoz_filtri(qs, request.query_params.get('tur'), request.salon)
         # B-32: tartib — oxirgi zakaz sanasi (jadvaldagi «Oxirgi zakaz» ustuni) bo'yicha, zakazsizlar oxirida
         qs = qs.order_by(F('oxirgi_zakaz').desc(nulls_last=True), 'fio', 'telefon')
+        if rahbar and request.query_params.get('tur') == 'toy':  # eng yaqin to'y birinchi: ro'yxat sahifalab kesiladi (330)
+            qs = qs.order_by('toy_sanasi', 'fio', 'telefon')
         kesim = 50 if not rahbar else 200
         if request.query_params.get('sahifa'):  # {natija, jami}: «200 tadan ko'p» xabari va «Yana» uchun
             limit = _butun(request.query_params.get('limit'), kesim, 1, kesim)

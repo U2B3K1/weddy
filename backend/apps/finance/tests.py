@@ -1,4 +1,5 @@
 from datetime import date, datetime, timedelta
+from unittest import mock
 
 from django.test import TestCase
 from django.utils import timezone
@@ -14,7 +15,7 @@ from apps.tenants.auth import make_staff_token
 from apps.tenants.models import Salon, Xodim
 
 from . import reports
-from .models import Xarajat
+from .models import Xarajat, YopilganOy
 from .services import XarajatXatosi, xarajat_kiritish, xarajat_qarori
 
 
@@ -256,44 +257,108 @@ class FinanceAPITests(FinanceBase):
         self.assertEqual(self.api(self.rahbar).get('/api/hisobotlar/kutilayotgan/').status_code, 200)
 
 
+
 class OyniYopishTests(FinanceBase):
-    """FT-18.4, FT-18.6 (S13)."""
+    """FT-18.4, FT-18.6 (S13), 335."""
 
     def api(self, xodim):
         c = APIClient()
         c.credentials(HTTP_AUTHORIZATION='Bearer ' + make_staff_token(xodim))
         return c
 
-    def test_s13_tannarxsiz_libos_bilan_oy_yopilmaydi(self):
-        libos = libos_yarat(self.salon, self.kat, 'A')  # tannarxsiz
+    def yop(self, yil, oy):
+        from .services import oyni_yopish
+        return oyni_yopish(salon=self.salon, yil=yil, oy=oy)
+
+    def test_tannarxsiz_libos_yopishni_toxtatmaydi(self):
+        """(335) Oyni tizim yopadi: tannarxsiz libos to'siq emas, keyin kiritilgan tannarx birinchi ochiq oyga yoziladi."""
+        libos_yarat(self.salon, self.kat, 'A')
         c = self.api(self.rahbar)
-        r = c.post('/api/hisobotlar/oyni-yopish/', {'oy': '2026-09'}, format='json')
-        self.assertEqual(r.status_code, 409)
-        self.assertIn('tannarxi kiritilmagan', r.json()['detail'])
-        Libos.objects.filter(id=libos.id).update(tannarx=2_400_000)
-        r = c.post('/api/hisobotlar/oyni-yopish/', {'oy': '2026-09'}, format='json')
-        self.assertEqual((r.status_code, r.json()['yopilgan']), (200, True))
-        self.assertTrue(c.get('/api/hisobotlar/pnl/?oy=2026-09').json()['yopilgan'])
+        for usul in (c.post, c.delete):  # qo'lda yopish va qayta ochish yo'q
+            self.assertEqual(usul('/api/hisobotlar/oyni-yopish/', {'oy': '2026-09'}, format='json').status_code, 405)
+        r = c.get('/api/hisobotlar/pnl/?oy=2026-09').json()
+        self.assertEqual((r['yopilgan'], bool(r['yopiladi'])), (False, True))
+        self.yop(2026, 9)
+        r = c.get('/api/hisobotlar/pnl/?oy=2026-09').json()
+        self.assertEqual((r['yopilgan'], r['yopiladi']), (True, None))
         self.assertFalse(c.get('/api/hisobotlar/pnl/?oy=2026-08').json()['yopilgan'])
+
+    def test_tannarx_tuzatilsa_yopilgan_oy_xaridi_ozgarmaydi(self):
+        """(333, 335) Yopilgan oy raqami o'zgarmaydi, farq birinchi ochiq oyga bir marta o'tadi va u yopilganda ham qoladi."""
+        from datetime import datetime, timedelta
+
+        kun = timezone.make_aware(datetime(2026, 9, 10, 12))
+        Salon.objects.filter(id=self.salon.id).update(yaratilgan=kun - timedelta(days=200))  # boshlang'ich katalog davri emas
+        self.salon.refresh_from_db()
+        libos = libos_yarat(self.salon, self.kat, 'A')
+        Libos.objects.filter(id=libos.id).update(tannarx=2_400_000, yaratilgan=kun)
+        c = self.api(self.rahbar)
+
+        def holat(oy='2026-09'):
+            return c.get(f'/api/hisobotlar/pnl/?oy={oy}').json()['libos_xaridi']
+        self.assertEqual(holat(), 2_400_000)
+        self.yop(2026, 9)
+        self.assertEqual(holat('2026-10'), 0)
+        r = c.patch(f'/api/liboslar/{libos.id}/', {'tannarx': 4_200_000}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        libos.refresh_from_db()
+        self.assertEqual((libos.tannarx, holat()), (4_200_000, 2_400_000))
+        # (334) o'zgartirishdan oldingi izoh: libos puli qaysi oyda va u yopilganmi; qayta ochilsa raqam qancha bo'ladi
+        r = c.post('/api/liboslar/xarid-oylari/', {'idlar': [libos.id]}, format='json')
+        self.assertEqual(r.json(), {str(libos.id): {'oy': '2026-09', 'yopilgan': True, 'farq_oyi': '2026-10', 'xaridda': False}})
+        okt = c.get('/api/hisobotlar/pnl/?oy=2026-10').json()
+        self.assertEqual((okt['libos_xaridi'], okt['xarid_otgan']), (1_800_000, 1_800_000))
+        self.assertEqual(self.api(self.malika).post('/api/liboslar/xarid-oylari/', {'idlar': [libos.id]}, format='json').status_code, 403)
+        with mock.patch('django.utils.timezone.now', lambda: timezone.make_aware(datetime(2026, 11, 7, 12))):
+            self.yop(2026, 10)
+            self.assertEqual((holat(), holat('2026-10'), holat('2026-11')), (2_400_000, 1_800_000, 0))
+            c.patch(f'/api/liboslar/{libos.id}/', {'tannarx': 4_000_000}, format='json')  # kamaysa — manfiy farq
+            self.assertEqual((holat(), holat('2026-10'), holat('2026-11')), (2_400_000, 1_800_000, -200_000))
 
     def test_tugamagan_oy_va_ikki_marta_yopish(self):
         from .services import oyni_yopish
         b = timezone.localdate()
         with self.assertRaisesMessage(XarajatXatosi, 'Tugamagan'):
             oyni_yopish(salon=self.salon, rahbar=self.rahbar, yil=b.year, oy=b.month)
-        oyni_yopish(salon=self.salon, rahbar=self.rahbar, yil=2026, oy=8)
-        with self.assertRaisesMessage(XarajatXatosi, 'allaqachon'):
-            oyni_yopish(salon=self.salon, rahbar=self.rahbar, yil=2026, oy=8)
+        self.assertIsNotNone(oyni_yopish(salon=self.salon, yil=2026, oy=8))
+        self.assertIsNone(oyni_yopish(salon=self.salon, yil=2026, oy=8))  # ikkinchi marta — hech narsa o'zgarmaydi
+        self.assertEqual(YopilganOy.objects.filter(salon=self.salon).count(), 1)
 
-    def test_tasdiqlanmagan_xarajat_bilan_yopilmaydi(self):
-        from .services import oyni_yopish
+    def test_yopilgandan_keyin_tasdiqlangan_xarajat_bugunga_yoziladi(self):
+        """(335) Oy xarajat tasdig'ini kutmaydi: keyin tasdiqlansa, yopilgan oy emas, bugungi oy foydasi kamayadi."""
+        from .reports import foyda_zarar
         smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=0)
-        x = xarajat_kiritish(salon=self.salon, xodim=self.malika, modda='transport', summa=1000, sana=date(2026, 8, 5))
-        with self.assertRaisesMessage(XarajatXatosi, 'tasdiq kutmoqda'):
-            oyni_yopish(salon=self.salon, rahbar=self.rahbar, yil=2026, oy=8)
+        x, rad = (xarajat_kiritish(salon=self.salon, xodim=self.malika, modda='transport', summa=s, sana=date(2026, 8, 5))
+                  for s in (1000, 700))
+        y = self.yop(2026, 8)
         xarajat_qarori(salon=self.salon, rahbar=self.rahbar, xarajat=x, tasdiqlash=True)
-        y = oyni_yopish(salon=self.salon, rahbar=self.rahbar, yil=2026, oy=8)
-        self.assertEqual(y.hisobot['operatsion_xarajat'], 1000)  # yopish paytidagi hisobot saqlanadi
+        xarajat_qarori(salon=self.salon, rahbar=self.rahbar, xarajat=rad, tasdiqlash=False)
+        x.refresh_from_db(), rad.refresh_from_db()
+        self.assertEqual((x.sana, rad.sana), (timezone.localdate(), date(2026, 8, 5)))
+        self.assertIn('asl sanasi 05.08.2026', x.izoh)
+        self.assertEqual((y.hisobot['xarajatlar'], foyda_zarar(self.salon, 2026, 8)['xarajatlar']), (0, 0))
+        self.assertEqual(foyda_zarar(self.salon, 2026, 10)['xarajatlar'], 1000)
+
+    def test_tuzatish(self):
+        """(335) Yopilgan oydagi xato: summa va sabab bilan yoziladi, bugungi oyga kiradi, yopilgan oy o'zgarmaydi."""
+        from . import reports
+        c, yol = self.api(self.rahbar), '/api/hisobotlar/tuzatish/'
+        d = {'oy': '2026-08', 'summa': -250_000, 'sabab': 'Ikki marta yozilgan avans'}
+        r = c.post(yol, d, format='json')
+        self.assertEqual((r.status_code, 'hali yopilmagan' in r.json()['detail']), (409, True))
+        self.yop(2026, 8)
+        self.assertEqual(self.api(self.malika).post(yol, d, format='json').status_code, 403)
+        for xato in ({'summa': 0}, {'sabab': '   '}, {'sabab': ''}, {'oy': 'x'}):
+            self.assertIn(c.post(yol, {**d, **xato}, format='json').status_code, (400, 409))
+        self.assertEqual(c.post(yol, d, format='json').status_code, 201)
+        self.assertEqual(c.post(yol, {**d, 'summa': 40_000, 'sabab': 'Yozilmagan jarima'}, format='json').status_code, 201)
+        avg, okt = (c.get(f'/api/hisobotlar/pnl/?oy={o}').json() for o in ('2026-08', '2026-10'))
+        self.assertEqual((avg['sof_foyda'], avg['tuzatish'], [t['summa'] for t in avg['keyingi_tuzatishlar']]), (0, 0, [40_000, -250_000]))
+        self.assertEqual((okt['sof_foyda'], okt['tuzatish'], okt['keyingi_tuzatishlar']), (-210_000, -210_000, []))
+        t = c.get('/api/hisobotlar/pnl/tafsilot/?oy=2026-10&qator=tuzatish').json()
+        self.assertEqual((t['jami'], len(t['qatorlar'])), (-210_000, 2))
+        q = {x['oy']: x for x in reports.oylik_qator(self.salon, 2026, 10, soni=1)}['2026-10']
+        self.assertEqual((q['sof_foyda'], q['kirdi'] - q['chiqdi']), (-210_000, -210_000))
 
     def test_yopilgan_oyga_hech_kim_xarajat_kiritmaydi(self):
         from .services import oyni_yopish
@@ -301,22 +366,17 @@ class OyniYopishTests(FinanceBase):
         smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=0)
         with self.assertRaisesMessage(XarajatXatosi, 'yopilgan'):
             xarajat_kiritish(salon=self.salon, xodim=self.malika, modda='boshqa', summa=1, sana=date(2026, 8, 5))
-        # rahbar ham: yopilgan oyning saqlangan hisoboti o'zgarmasligi uchun avval oy ochiladi
-        with self.assertRaisesMessage(XarajatXatosi, 'oyni oching'):
+        # rahbar ham: yopilgan oy o'zgarmaydi
+        with self.assertRaisesMessage(XarajatXatosi, 'bugungi sana'):
             xarajat_kiritish(salon=self.salon, xodim=self.rahbar, modda='boshqa', summa=1, sana=date(2026, 8, 5))
         # ochiq oyga sotuvchi kirita oladi
         xarajat_kiritish(salon=self.salon, xodim=self.malika, modda='boshqa', summa=1)
 
-    def test_sotuvchi_yopa_olmaydi_va_qayta_ochish(self):
-        self.assertEqual(self.api(self.malika).post('/api/hisobotlar/oyni-yopish/', {'oy': '2026-08'},
-                                                    format='json').status_code, 403)
-        c = self.api(self.rahbar)
-        self.assertEqual(c.post('/api/hisobotlar/oyni-yopish/', {'oy': 'xato'}, format='json').status_code, 400)
-        c.post('/api/hisobotlar/oyni-yopish/', {'oy': '2026-08'}, format='json')
-        self.assertEqual([o['oy'] for o in c.get('/api/hisobotlar/oyni-yopish/').json()], ['2026-08'])
-        r = c.delete('/api/hisobotlar/oyni-yopish/?oy=2026-08')
-        self.assertEqual((r.status_code, r.json()['yopilgan']), (200, False))
-        self.assertEqual(c.delete('/api/hisobotlar/oyni-yopish/?oy=2026-08').status_code, 409)
+    def test_yopilgan_oylar_royxati(self):
+        self.yop(2026, 8)
+        self.assertEqual(self.api(self.malika).get('/api/hisobotlar/oyni-yopish/').status_code, 403)
+        r = self.api(self.rahbar).get('/api/hisobotlar/oyni-yopish/').json()
+        self.assertEqual([(o['oy'], o['yopgan']) for o in r], [('2026-08', None)])
 
     def test_boshqa_salon_oyi_alohida(self):
         from .services import oy_yopilgan, oyni_yopish

@@ -226,7 +226,7 @@ def kvitansiya(zakaz, tr=_ozi):
 
 def dalolatnoma(zakaz, tr=_ozi):
     """Garov qabul qilish va qaytarish dalolatnomasi; sotuvchi va mijoz imzolaydi (FT-7.4, FT-7.5)."""
-    zaloglar = list(zakaz.zaloglar.all())
+    zaloglar = list(zakaz.zaloglar.order_by('id'))  # qayta chop etilganda ushlanma o'sha garovda tursin
     if not zaloglar:
         raise HujjatXatosi('Zakazda garov yo\'q.')
     akt = getattr(zakaz, 'qaytarish_akti', None)

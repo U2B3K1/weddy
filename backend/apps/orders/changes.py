@@ -173,11 +173,75 @@ def _promokodni_yangila(zakaz):
         sana_shartlari(zakaz.promokod, zakaz)
         yangi = _chegirma_hisobla(zakaz.promokod, zakaz)
     except PromokodXatosi as e:
-        raise OzgartirishXatosi(f"«{zakaz.promokod.kod}» promokodi yangi sanaga amal qilmaydi: {e}.")
+        raise OzgartirishXatosi(f"«{zakaz.promokod.kod}» promokodi yangi sanaga amal qilmaydi: {e}.") from e
     qolda = zakaz.chegirma - zakaz.promokod_chegirma
     yangi = min(yangi, zakaz.asosiy_narx + zakaz.ustama - qolda)
     zakaz.chegirma, zakaz.promokod_chegirma = qolda + yangi, yangi
     zakaz.promokod_ishlatilishlari.filter(bekor=False).update(summa=yangi)
+
+
+def _promokodni_ol(zakaz, xodim, sabab):
+    """Sharti buzilgan promokodni (qo'llangan yoki rahbar tasdig'ini kutayotgan) zakazdan oladi: kod qayta bo'shaydi."""
+    kutayotgan = _kutayotgan_promokod(zakaz)
+    kod = zakaz.promokod.kod if zakaz.promokod_id else kutayotgan.promokod_ishlatilishi.promokod.kod
+    zakaz.promokod_ishlatilishlari.filter(bekor=False).update(bekor=True)
+    if kutayotgan:
+        kutayotgan.holat, kutayotgan.rahbar_izohi, kutayotgan.qaror_vaqti = ChegirmaSorovi.Holat.RAD, sabab, timezone.now()
+        kutayotgan.save(update_fields=['holat', 'rahbar_izohi', 'qaror_vaqti'])
+        if zakaz.holat == Zakaz.Holat.CHEGIRMA_KUTILMOQDA:
+            zakaz.holat = Zakaz.Holat.VAQTINCHALIK
+    zakaz.chegirma = max(0, zakaz.chegirma - zakaz.promokod_chegirma)
+    zakaz.promokod, zakaz.promokod_chegirma = None, 0
+    _log(zakaz, xodim, 'promokod', kod, 'olib tashlandi', sabab)
+
+
+def _kutayotgan_promokod(zakaz):
+    return (zakaz.chegirma_sorovlari.select_for_update(of=('self',)).select_related('promokod_ishlatilishi__promokod')
+            .filter(holat=ChegirmaSorovi.Holat.KUTILMOQDA, promokod_ishlatilishi__isnull=False).first())
+
+
+def _kutayotgan_promokodni_yangila(zakaz):
+    """Rahbar tasdig'ini kutayotgan promokod so'rovi so'mda yozilgan — zakaz summasi o'zgarsa u ham qayta hisoblanadi."""
+    from .promo import _chegirma_hisobla, sana_shartlari
+    sorov = _kutayotgan_promokod(zakaz)
+    if sorov:
+        ish = sorov.promokod_ishlatilishi
+        sana_shartlari(ish.promokod, zakaz)
+        sorov.summa = ish.summa = _chegirma_hisobla(ish.promokod, zakaz)
+        sorov.save(update_fields=['summa'])
+        ish.save(update_fields=['summa'])
+
+
+def _chegirmani_mosla(zakaz, xodim, olingan=None):
+    """Aksessuar qo'shilgan yoki olingan zakazda chegirmani yangi summaga moslaydi (331). Avval u so'mda qotib qolardi:
+    2 mln libos + 1 mln aksessuarga 50% (1,5 mln) berilib, aksessuar olinsa, chegirma 75% ga aylanardi.
+
+    Promokod — o'z qoidasi bilan qaytadan (sharti, masalan minimal summa, buzilsa olinadi). Qo'lda berilgan FOIZLI chegirma
+    chegirma berilgan buyum olinsa shu nisbatda kamayadi; so'mda kelishilgani o'zgarmaydi. Chegirmadan keyin qo'shilgan
+    buyumga chegirma tegmaydi — u qo'shilsa ham, olinsa ham chegirma o'sha-o'sha.
+    `olingan` — olib tashlangan qator: (narxi, zakazga qo'shilgan vaqti)."""
+    from .promo import PromokodXatosi
+    _narxni_hisobla(zakaz)
+    qolda = zakaz.chegirma - zakaz.promokod_chegirma
+    if olingan and qolda > 0:
+        sorov = (zakaz.chegirma_sorovlari.filter(holat__in=[ChegirmaSorovi.Holat.TAYYOR, ChegirmaSorovi.Holat.TASDIQLANDI],
+                                                 promokod_ishlatilishi=None).order_by('-id').first())
+        narxi, qoshilgan = olingan
+        if sorov and sorov.foiz is not None and narxi and (qoshilgan is None or qoshilgan <= sorov.qaror_vaqti):
+            keyin = set(AksessuarBron.objects.filter(zakaz=zakaz, yaratilgan__gt=sorov.qaror_vaqti).values_list('dona', flat=True))
+            asos = (sum(p.narx for p in zakaz.pozitsiyalar.all())
+                    + sum(a.narx for a in zakaz.aksessuarlar.all() if a.dona_id not in keyin))
+            yangi = (qolda * asos * 2 + asos + narxi) // ((asos + narxi) * 2)  # yaxlitlash bilan
+            zakaz.chegirma -= qolda - yangi
+            sorov.tasdiqlangan_summa = yangi
+            sorov.save(update_fields=['tasdiqlangan_summa'])
+    try:
+        if zakaz.promokod_id:
+            _promokodni_yangila(zakaz)
+        _kutayotgan_promokodni_yangila(zakaz)
+    except (PromokodXatosi, OzgartirishXatosi) as e:
+        _promokodni_ol(zakaz, xodim, str(getattr(e, '__cause__', None) or e))
+    _narxni_hisobla(zakaz)
 
 
 def _toy_sanasini_kochir(mijoz, eski_dan, eski_gacha, dan, gacha):
@@ -230,6 +294,11 @@ def sanani_kochirish(*, salon, xodim, zakaz, olib_ketish, qaytarish, sabab=''):
     if zakaz.promokod_id:  # foizli chegirma yangi ustamadan, hafta kuni/min summa sharti yangi sanaga qarab
         _promokodni_yangila(zakaz)
         _narxni_hisobla(zakaz)
+    from .promo import PromokodXatosi
+    try:
+        _kutayotgan_promokodni_yangila(zakaz)
+    except PromokodXatosi as e:
+        raise OzgartirishXatosi(f"Rahbar tasdig'ini kutayotgan promokod yangi sanaga amal qilmaydi: {e}.")
     yangi = f'{olib_ketish} – {qaytarish}'
     if tolangan_summa(zakaz) > zakaz.jami:
         # Arzonroq sanaga ko'chirilib, narx to'langan summadan tushib ketdi — eski narx saqlanadi, pul qaytarilmaydi
@@ -399,6 +468,7 @@ def zakazga_aksessuar_qoshish(*, salon, xodim, zakaz, aksessuar, soni=1):
                                       qaytarish=zakaz.qaytarish, avans_bor=zakaz.holat == Zakaz.Holat.BRON,
                                       zakaz=zakaz):
         ZakazAksessuar.objects.create(salon=salon, zakaz=zakaz, dona=dona, narx=aksessuar.ijara_narxi)
+    _chegirmani_mosla(zakaz, xodim)
     _qayta_hisobla(zakaz)
     zakaz.save()
     _log(zakaz, xodim, 'aksessuar_qoshildi', f'jami {eski_jami}', f'{aksessuar.nomi} × {soni} (jami {zakaz.jami})')
@@ -413,7 +483,9 @@ def zakazdan_aksessuarni_olish(*, salon, xodim, zakaz, qator_id, sabab='', usul=
     if not qator:
         raise OzgartirishXatosi("Bu aksessuar zakazda yo'q.")
     eski_jami = zakaz.jami
-    AksessuarBron.objects.filter(zakaz=zakaz, dona=qator.dona).delete()
+    bron = AksessuarBron.objects.filter(zakaz=zakaz, dona=qator.dona)
+    olingan = (qator.narx, bron.values_list('yaratilgan', flat=True).first())
+    bron.delete()
     nomi = f'{qator.dona.aksessuar.nomi} ({qator.dona.yorliq})'
     qator.delete()
     # «Bepul aksessuar» promokodi shu aksessuar uchun bo'lsa va zakazda u qolmasa — chegirma ham olib tashlanadi
@@ -423,7 +495,7 @@ def zakazdan_aksessuarni_olish(*, salon, xodim, zakaz, qator_id, sabab='', usul=
         zakaz.promokod_ishlatilishlari.filter(bekor=False).update(bekor=True)
         zakaz.chegirma = max(0, zakaz.chegirma - zakaz.promokod_chegirma)
         zakaz.promokod, zakaz.promokod_chegirma = None, 0
-    _narxni_hisobla(zakaz)
+    _chegirmani_mosla(zakaz, xodim, olingan)
     qaytdi = _ortiqchani_qaytar(zakaz, xodim, usul)
     _qayta_hisobla(zakaz)
     zakaz.save()

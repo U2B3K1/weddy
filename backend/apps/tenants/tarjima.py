@@ -28,7 +28,7 @@ ILOVALAR = Path(__file__).parents[1]  # apps/
 # apps/notify/til.py). AI agent (`agent.py`) o'z tilini o'zi tanlaydi — ko'rsatmalari lug'atga kirmaydi; platforma
 # egasiga boradigan matnlar (`egaga.py`, `yurak.py`) o'zbekcha qoladi.
 ILOVA_NOMLARI = ('bookings', 'cash', 'catalog', 'finance', 'orders', 'tenants')
-NOTIFY_FAYLLARI = ('views.py', 'sms.py', 'telegram.py', 'services.py', 'bot_menyu.py', 'haftalik.py', 'yordam.py',
+NOTIFY_FAYLLARI = ('views.py', 'sms.py', 'telegram.py', 'services.py', 'bot_menyu.py', 'bot_pul.py', 'haftalik.py', 'yordam.py',
                    'miniilova.py', 'ilova_malumot.py', 'management/commands/telegram_bot.py',
                    'management/commands/eslatmalarni_yuborish.py', 'management/commands/kunlik_hisobot.py')
 # Muvaffaqiyatli javobda tarjima qilinadigan kalitlar — server yozgan xabarlar. `izoh` va `sabab` bu yerda yo'q: ular

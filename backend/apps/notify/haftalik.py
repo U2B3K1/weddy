@@ -3,12 +3,12 @@
 Hamma raqam kunlik hisobotdagi bilan bir xil ta'rifda — yetti kun yig'indisi haftaga teng. Tushum — pul kirgan kun: avans +
 qoldiq + jarima, «kelmadi» ayirilgan; mijozga qaytarilgan pul alohida qatorda (ayirilgani — Dashboard'dagi «Kirgan pul»).
 «Ijaraga ketgan» — shu haftada haqiqatda berilgan liboslar (`berilgan_liboslar`).
-«Bo'sh turgan» — salondagi (sotilmagan, chiqarilmagan), kamida 30 kundan beri bor, oxirgi 30 kunda olib ketilmagan va
+«Bo'sh turgan» — salondagi (sotilmagan, chiqarilmagan), kamida 30 kundan beri bor, oxirgi 30 kunda mijozda bo'lmagan va
 kelgusiga ham zakaz qilinmagan liboslar.
 """
 from datetime import timedelta
 
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.utils import timezone
 
 from apps.catalog.models import Libos
@@ -51,8 +51,10 @@ def haftalik_matn(salon, bugun=None):
     yangi = yangi_zakazlar(salon, dan, gacha).count()  # Dashboard bilan bir ta'rif: birinchi to'lovi shu haftada
     hafta_poz = berilgan_liboslar(salon, dan, gacha)
     eng_kop = list(hafta_poz.values('libos__nomi', 'libos__artikul').annotate(n=Count('id')).order_by('-n', 'libos__artikul')[:3])
-    band = set(ZakazPozitsiya.objects.filter(salon=salon, zakaz__olib_ketish__gte=bugun - timedelta(days=BOSH_KUN)
-                                             ).exclude(zakaz__holat=Zakaz.Holat.BEKOR).values_list('libos_id', flat=True))
+    # qaytarish sanasi bo'yicha: uzoq ijaradan yaqinda qaytgani ham, hali mijozdagisi (kechikkani ham) ham bo'sh turmagan (330)
+    band = set(ZakazPozitsiya.objects.filter(Q(zakaz__qaytarish__gte=bugun - timedelta(days=BOSH_KUN)) | Q(zakaz__holat=Zakaz.Holat.BERILDI)
+                                             | Q(zakaz__qaytarish_akti__sana__gte=bugun - timedelta(days=BOSH_KUN)),
+                                             salon=salon).exclude(zakaz__holat=Zakaz.Holat.BEKOR).values_list('libos_id', flat=True))
     # sotilgan, hisobdan chiqarilgan va hali tasdiqlanmagan liboslar «bo'sh turgan» emas; yaqinda qo'shilgani ham 30 kun turmagan
     bosh = (Libos.objects.filter(salon=salon, holat__in=FAOL_LIBOS_HOLATLARI,
                                  yaratilgan__date__lte=bugun - timedelta(days=BOSH_KUN)).exclude(id__in=band).order_by('artikul'))

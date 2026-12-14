@@ -6,10 +6,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.catalog.models import Libos
+from apps.tenants.models import sozlama
 from apps.tenants.permissions import SalonYozishRuxsati
 
-from .models import Bron, LibosQulfi
-from .services import BandlikXatosi, bosh_aksessuarlar, bosh_liboslar, bron_qilish, qulflash
+from .models import LibosQulfi
+from .services import BandlikXatosi, band_davrlar, bosh_aksessuarlar, bosh_liboslar, bron_qilish, qulflash
 
 
 def _sana(value, nom):
@@ -69,7 +70,6 @@ class BoshLiboslarView(APIView):
             nomzodlar.sort(key=lambda b: (b.olcham != libos.olcham, abs(b.ijara_narxi - libos.ijara_narxi)))
             return [{'id': b.id, 'artikul': b.artikul, 'nomi': b.nomi} for b in nomzodlar[:3]]
 
-        from apps.tenants.models import sozlama
         manekin_yoq = sozlama(request.salon).manekin  # 4.16: o'chirilgan bo'lsa zakaz ekranida chiqmaydi
         return Response([
             {'id': l.id, 'artikul': l.artikul, 'nomi': l.nomi, 'kategoriya': l.kategoriya.nomi,
@@ -150,7 +150,6 @@ class BoshAksessuarlarView(APIView):
     def get(self, request):
         dan, gacha = _sanalar(request)
         from apps.catalog.manekin import aksessuar_manekin_json
-        from apps.tenants.models import sozlama
         manekin_yoq = sozlama(request.salon).manekin
         return Response([
             {'id': a.id, 'nomi': a.nomi, 'kod': a.kod, 'kategoriya': a.kategoriya.nomi,
@@ -172,23 +171,19 @@ class KalendarView(APIView):
         gacha = _sana(request.query_params.get('gacha'), 'gacha')
         if gacha < dan or (gacha - dan).days > 92:
             raise ValidationError({'gacha': "Oraliq noto'g'ri yoki 3 oydan uzun."})
-        from datetime import timedelta
-        from psycopg.types.range import Range
-        bronlar = (Bron.faol().filter(salon=request.salon, oraliq__overlap=Range(dan, gacha, '[]'))
-                   .select_related('zakaz__mijoz', 'zakaz__qaytarish_akti'))
+        bufer = sozlama(request.salon).bufer_kun
         by_libos = {}
-        for b in bronlar:
-            z = b.zakaz
-            # erta qaytarilgan zakaz haqiqatda qaytgan kunigacha chiziladi (bron ham qisqargan: rental._bronni_bugungacha)
-            akt = getattr(z, 'qaytarish_akti', None) if z else None
-            by_libos.setdefault(b.libos_id, []).append({
-                'dan': z.olib_ketish if z else b.oraliq.lower,
-                'gacha': (min(z.qaytarish, akt.sana) if akt else z.qaytarish) if z else b.oraliq.upper - timedelta(days=1),
-                'band_gacha': b.oraliq.upper - timedelta(days=1),  # bufer kun bilan (oxirgi band kun)
-                'turi': b.turi, 'zakaz_id': z.id if z else None, 'zakaz_raqami': z.raqam if z else None,
-                'holat': z.holat if z else None,
-                'mijoz': (z.mijoz.fio or z.mijoz.telefon) if z else None,
-            })
+        for libos_id, davrlar in band_davrlar(request.salon, dan, gacha).items():
+            for d in davrlar:
+                z = d['bron'].zakaz
+                by_libos.setdefault(libos_id, []).append({
+                    'dan': d['dan'], 'gacha': d['gacha'],
+                    'band_gacha': d['band_gacha'],  # bufer kun bilan (oxirgi band kun)
+                    'kechikkan': d['kechikkan'],
+                    'turi': d['bron'].turi, 'zakaz_id': z.id if z else None, 'zakaz_raqami': z.raqam if z else None,
+                    'holat': z.holat if z else None,
+                    'mijoz': (z.mijoz.fio or z.mijoz.telefon) if z else None,
+                })
         # FT-2.8: primerka kuni kalendarda ko'rinadi (zakazdagi har bir libos qatorida)
         from apps.orders.models import Primerka, Zakaz
         from django.utils import timezone
@@ -210,6 +205,7 @@ class KalendarView(APIView):
             {'id': l.id, 'artikul': l.artikul, 'nomi': l.nomi, 'kategoriya': l.kategoriya.nomi, 'holat': l.holat,
              # kanvas: libos qatorida surat va o'lcham
              'rasm': _birinchi_rasm(request, l), 'olcham': l.olcham,
-             'bronlar': sorted(by_libos.get(l.id, []), key=lambda x: x['dan']),
+             'bufer': l.samarali_bufer_kun(bufer),  # yangi zakazdan keyin shuncha kun tozalashga kerak
+             'bronlar': by_libos.get(l.id, []),
              'primerkalar': primerkalar.get(l.id, [])}
             for l in liboslar])

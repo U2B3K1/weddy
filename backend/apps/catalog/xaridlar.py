@@ -22,6 +22,16 @@ def _ruxsat(rahbar):
         raise KatalogXatosi("Xaridni faqat rahbar kiritadi.")
 
 
+def _sana_tekshir(salon, sana, yetkazib_beruvchi):
+    """Xarid sanasi kelajakda bo'lmaydi; yetkazib beruvchisiz xarid puli shu sananing oyiga yoziladi (`libos_xaridi`), shuning
+    uchun u oy yopilgan bo'lmasin (332). Yetkazib beruvchilisida pul to'lov sanasida — yopilgan oyga ta'sir qilmaydi."""
+    from apps.finance.services import oy_yopilgan
+    if sana > timezone.localdate():
+        raise KatalogXatosi("Xarid sanasi kelajakda bo'lishi mumkin emas.")
+    if yetkazib_beruvchi is None and oy_yopilgan(salon, sana.year, sana.month):
+        raise KatalogXatosi("Bu oy yopilgan: boshqa sana tanlang.")
+
+
 @transaction.atomic
 def xarid_qilish(*, salon, rahbar, idlar, nomi, jami_summa, sana=None, izoh='', yetkazib_beruvchi=None, tolandi=None,
                  bolish='narx'):
@@ -39,6 +49,8 @@ def xarid_qilish(*, salon, rahbar, idlar, nomi, jami_summa, sana=None, izoh='', 
         raise KatalogXatosi('Xarid summasini kiriting.')
     if yetkazib_beruvchi is not None and yetkazib_beruvchi.salon_id != salon.id:
         raise KatalogXatosi('Yetkazib beruvchi topilmadi.')
+    if sana is not None:
+        _sana_tekshir(salon, sana, yetkazib_beruvchi)
     qs = list(Libos.objects.select_for_update(of=('self',)).filter(salon=salon, id__in=set(idlar)).select_related('toplam')
               .order_by('artikul'))
     if len(qs) != len(set(idlar)):
@@ -91,7 +103,10 @@ def xaridni_ozgartirish(*, salon, rahbar, toplam, nomi=None, izoh=None, sana=Non
         toplam.nomi = nomi.strip()[:120]
     if izoh is not None:
         toplam.izoh = izoh.strip()[:500]
-    if sana is not None:
+    if sana is not None and sana != toplam.sana:
+        _sana_tekshir(salon, sana, toplam.yetkazib_beruvchi)
+        if toplam.sana is not None and toplam.jami_summa is not None:  # eski oydan ham olib chiqilmaydi
+            _sana_tekshir(salon, min(toplam.sana, timezone.localdate()), toplam.yetkazib_beruvchi)
         toplam.sana = sana
     toplam.save(update_fields=['nomi', 'izoh', 'sana'])
     if toplam.korinadigan_nom() != eski:

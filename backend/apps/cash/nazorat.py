@@ -112,6 +112,7 @@ def dashbord_nazorati(salon, bugun=None, kun=7):
     nima diqqat talab qiladi (tasdiqlanmagan topshiriq va o'tkazma, kelmagan o'tkazma, terminal farqi), liboslar joyidami."""
     from apps.catalog.models import Sanoq
 
+    from .avtomatik import keyingi_sanoqlar
     from .models import Smena
     bugun = bugun or timezone.localdate()
     dan = bugun - timedelta(days=kun - 1)
@@ -126,6 +127,16 @@ def dashbord_nazorati(salon, bugun=None, kun=7):
         if s.farq:
             farqlar.append({'sana': s.sana, 'yopilgan': timezone.localdate(s.yopilgan), 'farq': s.farq})
         terminal += s.terminal_farq or 0
+    # O'zi yopilgan smena (335) pulini keyingi ochuvchi sanaydi — o'sha farq ham shu ro'yxatda
+    avto = list(Smena.objects.filter(salon=salon, avtomatik=True, yopilgan__date__range=(dan, bugun)))
+    sanoqlar = keyingi_sanoqlar(salon, avto)
+    avto_kam = 0  # o'zi yopilgan smenalarning ertalab chiqqan kamomadi: aniq bir xodimniki emas
+    for sid, k in sanoqlar.items():
+        if k['farq']:
+            avto_kam += min(k['farq'], 0)
+            s = next(x for x in avto if x.id == sid)
+            farqlar.append({'sana': s.sana, 'yopilgan': timezone.localdate(s.yopilgan), 'farq': k['farq']})
+    farqlar.sort(key=lambda x: x['yopilgan'], reverse=True)
     from .services import topshirish_farqlari
     for i in topshirish_farqlari(salon, dan, bugun):
         if i.xodim_farqi and i.xodim_farqi < 0:
@@ -138,7 +149,8 @@ def dashbord_nazorati(salon, bugun=None, kun=7):
     oxirgi = Sanoq.objects.filter(salon=salon, yakunlangan__isnull=False).order_by('-yakunlangan').first()
     return {
         'kun': kun,
-        'kamomad': sum(v for _, v in kamomad.values()),
+        'kamomad': sum(v for _, v in kamomad.values()) + avto_kam, 'avto_kamomad': avto_kam,
+        'sanalmagan': len(avto) - len(sanoqlar),  # o'zi yopilgan, puli hali sanalmagan smenalar: «farq yo'q» deyilmaydi (335)
         'kamomad_xodimlar': [{'ism': ism, 'summa': v} for ism, v in sorted(kamomad.values(), key=lambda x: x[1])],
         'terminal_farq': terminal,
         'kassa_farqlari': farqlar,  # sana — smena ochilgan kun (Smenalar tarixidagidek), yopilgan — farq chiqqan kun

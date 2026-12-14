@@ -11,6 +11,10 @@ from apps.tenants.models import SalonModel
 YAKUNLANGAN_ZAKAZ = ('qaytarildi', 'yopildi', 'bekor')
 
 
+def _tugamagan():
+    return models.Q(oraliq__endswith__gt=timezone.localdate()) | models.Q(zakaz__holat='berildi')
+
+
 class Bron(SalonModel):
     """Libosning sana oralig'ida bandligi.
 
@@ -47,8 +51,9 @@ class Bron(SalonModel):
     @classmethod
     def kelgusi(cls):
         """Hali tugamagan faol bronlar (libos sotilish/arxivga o'tishini to'sadi). Erta qaytarilgan/yopilgan zakazning
-        qolgan kunlari kelgusi emas — libos allaqachon salonda."""
-        return cls.faol().filter(oraliq__endswith__gt=timezone.localdate()).exclude(zakaz__holat__in=YAKUNLANGAN_ZAKAZ)
+        qolgan kunlari kelgusi emas — libos allaqachon salonda. Kechikkan («Berildi») zakaznikisi esa muddati tugasa ham
+        faol: libos hali mijozda (331)."""
+        return cls.faol().filter(_tugamagan()).exclude(zakaz__holat__in=YAKUNLANGAN_ZAKAZ)
 
 
 class LibosQulfi(SalonModel):
@@ -84,5 +89,5 @@ class AksessuarBron(SalonModel):
     @classmethod
     def kelgusi(cls):
         """Hali tugamagan faol bronlar. Qaytarilgan zakazning bronlari o'chirilmaydi — ular donani abadiy
-        «bronlari bor» qilib to'smasligi uchun o'tib ketganlari va yakunlangan zakaznikilari hisobga olinmaydi."""
-        return cls.faol().filter(oraliq__endswith__gt=timezone.localdate()).exclude(zakaz__holat__in=YAKUNLANGAN_ZAKAZ)
+        «bronlari bor» qilib to'smasligi uchun o'tib ketganlari va yakunlangan zakaznikilari hisobga olinmaydi (kechikkan zakazniki — olinadi: dona hali mijozda)."""
+        return cls.faol().filter(_tugamagan()).exclude(zakaz__holat__in=YAKUNLANGAN_ZAKAZ)

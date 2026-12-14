@@ -343,6 +343,22 @@ class XaridlarView(APIView):
         return err or Response({'id': tp.id, 'nomi': tp.nomi, 'soni': tp.soni, 'tolandi': tp.tolandi}, status=201)
 
 
+class XaridOylariView(APIView):
+    """POST {idlar} — liboslar puli qaysi oyga yozilgani va u oy yopilganmi (o'zgartirishdan oldingi izoh uchun, 334)."""
+    permission_classes = [IsRahbar]
+
+    def post(self, request):
+        from apps.finance.reports import liboslar_xarid_oyi
+
+        class S(serializers.Serializer):
+            idlar = serializers.ListField(child=serializers.IntegerField(), allow_empty=False, max_length=OMMAVIY_MAKS)
+
+        ser = S(data=request.data)
+        ser.is_valid(raise_exception=True)
+        qs = Libos.objects.filter(salon=request.salon, id__in=ser.validated_data['idlar']).select_related('toplam')
+        return Response(liboslar_xarid_oyi(request.salon, qs))
+
+
 class XaridView(APIView):
     """GET — bitta xarid liboslari bilan; PATCH {nomi?, izoh?, sana?}; POST — summani hozirgi narxlarga qarab qayta bo'lish."""
     permission_classes = [IsRahbar]

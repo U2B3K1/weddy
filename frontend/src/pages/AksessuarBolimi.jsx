@@ -11,6 +11,8 @@ import { oyKunliToliq } from '../components/kalendar/sana'
 import { t, tn } from '../lugat'
 import { Belgi } from '../components/ZakazQatorlari'
 import Oyna from '../components/Oyna'
+import Tasir from '../components/Tasir'
+import { narxTasiri } from '../tasir'
 import {
   aksessuarManekinOchir, aksessuarManekinSaqla, aksessuarManekinYukla, aksessuarOzgartir, aksessuarRasmOchir, aksessuarRasmYukla, aksessuarTafsilot, aksessuarTasdiq, aksessuarYarat, aksessuarlar, donaFilial, donaHolati, filiallar, donaTamirTugat, donaTamirga, donalarQosh, partiyaOzgartir,
   kategoriyalar, sanaMatni, som, guruhla, xatoMatni, yetkazibBeruvchilar,
@@ -218,7 +220,7 @@ function Tafsilot({ id, rahbar, bajar, ybs = [], xabar, onYop }) {
   return (
     <section className="blok aks-tafsilot" aria-label={t('{nom} tafsiloti', { nom: a.nomi })}>
       {surov && (
-        <TasdiqOyna sarlavha={surov.sarlavha} matn={surov.matn} tugma={surov.tugma}
+        <TasdiqOyna sarlavha={surov.sarlavha} matn={surov.matn} tugma={surov.tugma} xavfli={surov.xavfli !== false}
           onYop={() => setSurov(null)} onTasdiq={() => { const x = surov; setSurov(null); amal(x.fn, x.ok) }} />
       )}
       {xabar.matn && <p className={`aks-xabar amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`} role="status">{xabar.matn}</p>}
@@ -238,6 +240,7 @@ function Tafsilot({ id, rahbar, bajar, ybs = [], xabar, onYop }) {
         {rahbar && narxOchiq && (
           <div className="ixcham-forma r2a-narx">
             <label>{t('Ijara narxi')}<SummaInput value={narx} onChange={(e) => setNarx(e.target.value)} /></label>
+            {Number(narx) !== Number(a.ijara_narxi) && <Tasir r={narxTasiri()} />}
             <button className="kichik" onClick={() => amal(() => aksessuarOzgartir(id, { ijara_narxi: Number(narx) }), t('Narx saqlandi.')).then((ok) => ok && setNarxOchiq(false))}>{t('Saqlash')}</button>
           </div>
         )}
@@ -314,7 +317,7 @@ function Tafsilot({ id, rahbar, bajar, ybs = [], xabar, onYop }) {
           {a.rasm && rahbar && <button type="button" className="havola soz-mute-havola" onClick={() => amal(() => aksessuarRasmOchir(id), t('Rasm olib tashlandi.'))}>{t('Rasmni olib tashlash')}</button>}
           {a.manekin && <button type="button" className="havola soz-mute-havola" onClick={() => amal(() => aksessuarManekinOchir(id), t('Manekin rasmi olib tashlandi.'))}>{t('Manekin rasmini olib tashlash')}</button>}
         </div>
-        {rahbar && <Partiyalar a={a} ybs={ybs} amal={amal} />}
+        {rahbar && <Partiyalar a={a} ybs={ybs} sorov={setSurov} />}
         {rahbar && (
           <button type="button" className="havola soz-mute-havola" onClick={() => (a.holat === 'arxiv'
             ? amal(() => aksessuarOzgartir(id, { holat: 'faol' }), t("Holat o'zgardi."))
@@ -374,8 +377,22 @@ function DonaQoshish({ a, ybs, onYuborish }) {
 }
 
 // Har partiya kimdan va necha pulga olingani; yetkazib beruvchini keyin biriktirish mumkin (to'lov yozilmaydi — qarz)
-function Partiyalar({ a, ybs, amal }) {
+function Partiyalar({ a, ybs, sorov }) {
   const p = a.partiyalar || []
+  const nomi = (id) => ybs.find((y) => String(y.id) === String(id))?.nomi || ''
+  // Darhol saqlanmaydi: avval qaysi hisob o'zgarishi aytiladi (334)
+  const tanlandi = (x, yangi) => sorov({
+    sarlavha: yangi ? t('Partiya «{nom}»dan olinganmi?', { nom: nomi(yangi) }) : t('Partiyaning yetkazib beruvchisi olib tashlansinmi?'),
+    tugma: t('Ha, saqlash'), ok: t('Saqlandi.'), xavfli: false,
+    fn: () => partiyaOzgartir(x.id, { yetkazib_beruvchi: yangi ? Number(yangi) : null }),
+    matn: !x.jami ? t("Partiya narxi kiritilmagan — qarz va hisobotlar o'zgarmaydi.") : [
+      x.yetkazib_beruvchi && t("«{nom}»ga qarz {s}ga kamayadi; unga yozilgan to'lovlar qoladi.", { nom: nomi(x.yetkazib_beruvchi), s: som(x.jami) }),
+      yangi && t("«{nom}»ga qarz {s}ga ko'payadi; to'lovni uning sahifasida yozasiz.", { nom: nomi(yangi), s: som(x.jami) }),
+      !x.yetkazib_beruvchi && t("{sana}dagi partiya puli o'sha oy xaridi va «Qo'lingizda qolgan pul»idan chiqadi: endi u to'lov yozilgan oyda hisoblanadi.", { sana: sanaMatni(x.sana) }),
+      !yangi && t("{sana}dagi partiya puli o'sha oy xaridiga qo'shiladi, «Qo'lingizda qolgan pul» shuncha kamayadi.", { sana: sanaMatni(x.sana) }),
+      t("O'sha oy yopilgan bo'lsa, u o'zgarmaydi — farq birinchi ochiq oyga yoziladi. Sof foyda o'zgarmaydi."),
+    ].filter(Boolean).join(' '),
+  })
   if (!p.length) return null
   return (
     <details className="amal">
@@ -386,7 +403,7 @@ function Partiyalar({ a, ybs, amal }) {
             <span className="qator-matn">{sanaMatni(x.sana)} · {tn(x.soni, '{n} dona')} × {x.narx == null ? t('narx kiritilmagan') : `${som(x.narx)} = ${som(x.jami)}`}</span>
             {ybs.length > 0 && (
               <select aria-label={t('{n} donalik partiya yetkazib beruvchisi', { n: x.soni })} value={x.yetkazib_beruvchi || ''}
-                onChange={(e) => amal(() => partiyaOzgartir(x.id, { yetkazib_beruvchi: e.target.value ? Number(e.target.value) : null }), t('Saqlandi.'))}>
+                onChange={(e) => tanlandi(x, e.target.value)}>
                 <option value="">{t("Ko'rsatilmagan")}</option>
                 {ybs.map((y) => <option key={y.id} value={y.id}>{y.nomi}</option>)}
               </select>

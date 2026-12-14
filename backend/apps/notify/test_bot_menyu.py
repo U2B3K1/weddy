@@ -6,7 +6,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 
 from apps.bookings.tests import libos_yarat, salon_yarat
-from apps.cash.models import Tolov
+from apps.cash.models import Smena, Tolov
 from apps.cash.services import smena_ochish, tolov_qabul
 from apps.finance.models import Xarajat
 from apps.finance.services import xarajat_kiritish
@@ -835,6 +835,9 @@ class IlovaMalumotTests(Base):
         tolov_qabul(salon=self.salon, xodim=self.malika, zakaz=z, summa=500_000, usul=Tolov.Usul.NAQD, tur=Tolov.Tur.AVANS)
         d = bugun_malumot(self.salon, self.rahbar.id)
         self.assertEqual((d['x'], d['s'], d['t'], d['n'], d['y'], d['o']), (self.rahbar.id, 'EZAZ', 500_000, 500_000, 1, True))
+        Smena.objects.filter(salon=self.salon).update(yopilgan=timezone.now(), avtomatik=True, farq=None)
+        d = bugun_malumot(self.salon, self.rahbar.id)
+        self.assertEqual((d['o'], d['f'], d['z']), (False, None, True))  # (335) «smena ochilmagan» ham, «farqsiz» ham emas
 
     def test_sozlama_malumoti(self):
         from .ilova_malumot import sozlama_malumot
@@ -1515,6 +1518,20 @@ class LibosTasdiqTests(Base):
         self.assertEqual({(l.holat, l.tannarx, l.ijara_narxi) for l in lar}, {(Libos.Holat.BOSH, 1_500_000, 1_000_000)})
         self.javob_yoz(RAHBAR_CHAT, '1500000', sorov)
         self.assertIn('allaqachon', self.matnlar())
+
+    def test_aralash_toplamda_yozilgan_narxlar_saqlanadi(self):
+        """(331) Bitta libos narxsiz bo'lsa, rahbar yozgan narx faqat shunga — sotuvchi yozgan narxlar ustidan yozilmaydi."""
+        from apps.catalog.models import Libos
+        from apps.catalog.services import liboslarni_ommaviy_qoshish
+        with self.captureOnCommitCallbacks(execute=True):
+            liboslarni_ommaviy_qoshish(salon=self.salon, xodim=self.malika, kategoriya=self.kat, prefiks='AR', dan=1, gacha=3,
+                                       qatorlar={'AR1': {'ijara_narxi': 5_000_000}, 'AR2': {'ijara_narxi': 800_000}})
+        self.bos(RAHBAR_CHAT, self.tugma())
+        _, sorov, _, _ = self.yuborilgan[-1]
+        self.assertIn("Narxi yo'q: 1 ta", sorov)
+        self.javob_yoz(RAHBAR_CHAT, '2000000, 1500000', sorov)
+        self.assertEqual(dict(Libos.objects.filter(salon=self.salon, artikul__startswith='AR').values_list('artikul', 'ijara_narxi')),
+                         {'AR1': 5_000_000, 'AR2': 800_000, 'AR3': 2_000_000})
 
     def test_narxsiz_aksessuar_ikki_son_va_ruscha_sorov(self):
         from apps.catalog.models import Aksessuar, Kategoriya

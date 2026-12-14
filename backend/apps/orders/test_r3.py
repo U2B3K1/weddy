@@ -393,7 +393,7 @@ class YakunlanganZakazBroniTests(Base):
         z = self.zakaz(dan=kun(0), gacha=kun(3))
         self.tolov(z, Tolov.Tur.AVANS, z.jami)
         libos_berish(salon=self.salon, xodim=self.xodim, zakaz=z, zaloglar=[PUL])
-        with self.assertRaisesMessage(KatalogXatosi, 'kelgusi bronlari'):  # libos mijozda — arxivga emas
+        with self.assertRaisesMessage(KatalogXatosi, 'hozir mijozda'):  # libos mijozda — arxivga emas
             libosni_ozgartirish(salon=self.salon, rahbar=self.rahbar, libos=self.libos, holat=Libos.Holat.ARXIV)
         z = libos_qaytarish(salon=self.salon, xodim=self.xodim, zakaz=z)  # 3 kun erta
         self.assertEqual(z.holat, Zakaz.Holat.YOPILDI)

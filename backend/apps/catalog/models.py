@@ -48,6 +48,10 @@ class YetkazibBeruvchiTolov(SalonModel):
     izoh = models.CharField(max_length=300, blank=True)
     kiritgan = models.ForeignKey('tenants.Xodim', null=True, on_delete=models.SET_NULL, related_name='+')
     yaratilgan = models.DateTimeField(auto_now_add=True)
+    # Xato to'lov o'chirilmaydi, bekor qilinadi (335): yozuv kim, qachon va nega bekor qilgani bilan qoladi, hisobga kirmaydi
+    bekor_vaqti = models.DateTimeField(null=True, blank=True)
+    bekor_qilgan = models.ForeignKey('tenants.Xodim', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    bekor_sababi = models.CharField(max_length=300, blank=True)
 
     class Meta:
         ordering = ['-sana', '-id']

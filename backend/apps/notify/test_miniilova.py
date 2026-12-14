@@ -309,16 +309,24 @@ class MiniIlovaTests(TestCase):
             obuna_ogohlantirishi(hozir=soat(11, 0))  # shu kuni ikkinchi marta yuborilmaydi
             e.assert_not_called()
 
-    def test_kunlik_hisobot_tugmasiz_keladi(self):
-        # egasi, 2026-11-29: «ilovada ochish kerak emas» — hisobot ostida tugma yo'q
+    def test_kunlik_hisobotda_faqat_pul_olish_tugmasi(self):
+        # egasi, 2026-11-29: «ilovada ochish kerak emas»; 2026-12-14: kassadagi yig'ilgan pulni olish tugmasi
         from datetime import time
         from .management.commands import kunlik_hisobot
         from .models import Xabar
         with override_settings(CORS_ALLOWED_ORIGINS=['https://libosa.uz']):
             self.assertEqual(kunlik_hisobot.kunlik_hisobotlarni_yoz(hozir=time(23, 0)), 1)
         x = Xabar.objects.get(tur='kunlik_hisobot')
-        self.assertFalse(x.tugmalar)
+        self.assertEqual([t['callback_data'] for q in x.tugmalar for t in q], [f'po:{self.salon.id}:k'])
         self.assertFalse(hasattr(kunlik_hisobot, 'ilova_tugmasi'))
+
+    def test_pul_olish_hisobi_chatga_yuboriladi(self):
+        self.kim(SOTUVCHI)
+        self.assertEqual(self.c.post('/api/tg/pul/', {'xodim': self.sotuvchi.id}, format='json').status_code, 403)
+        self.api.assert_not_called()
+        self.kim(RAHBAR)
+        self.assertEqual(self.c.post('/api/tg/pul/', {'xodim': self.rahbar.id}, format='json').status_code, 200)
+        self.assertIn('smena ochilmagan', self.api.call_args[1]['text'])
 
     def test_kunlik_hisobot_oddiy_matn_bolib_ketadi(self):
         from . import services

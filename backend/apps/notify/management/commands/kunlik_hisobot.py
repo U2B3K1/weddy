@@ -4,6 +4,7 @@ from django.utils import timezone
 
 from apps.cash.models import Smena, Tolov
 from apps.finance.reports import kirim_boyicha, reja_holati, yangi_zakazlar
+from apps.notify.bot_pul import ochish_tugmasi
 from apps.notify.services import kutayotganlarni_yubor, rahbarlarga, som
 from apps.orders.models import ZakazPozitsiya, ZakazTarixi
 from apps.orders.rental import berilgan_liboslar
@@ -28,7 +29,7 @@ def _kun_farqi(salon, bugun):
     chiqqanlar farqi birga (avval faqat yopgan xodimniki olinib, chiqib ketgan xodim kamomadi hisobotda yo'qolardi).
     Bugun smena yopilmagan va chiqqanlarda farq bo'lmasa — None."""
     from apps.cash.services import topshirish_farqlari
-    smenalar = list(Smena.objects.filter(salon=salon, yopilgan__date=bugun).values_list('farq', flat=True))
+    smenalar = list(Smena.objects.filter(salon=salon, yopilgan__date=bugun).values_list('farq', flat=True).filter(avtomatik=False))  # o'zi yopilganida pul sanalmagan (335)
     chiqqanlar = sum(i.farq for i in topshirish_farqlari(salon, bugun, bugun) if i.farq)
     if not smenalar and not chiqqanlar:
         return None
@@ -56,6 +57,7 @@ def kunlik_raqamlar(salon, bugun):
         'bekor': ZakazTarixi.objects.filter(salon=salon, vaqt__date=bugun,
                                             harakat__in=['bekor_qilindi', 'avtomatik_bekor']).count(),
         'farq': _kun_farqi(salon, bugun),
+        'sanalmagan': Smena.objects.filter(salon=salon, yopilgan__date=bugun, avtomatik=True).exists(),
         'ochiq': Smena.objects.filter(salon=salon, yopilgan__isnull=True).exists(),
     }
 
@@ -84,6 +86,8 @@ def kunlik_matn(salon, bugun, sarlavha='Kunlik hisobot'):
         kassa = f"Kassa farqi: {som(farq)}" + (chr(10) + 'Diqqat: smena hali ochiq.' if ochiq else '')
     elif ochiq:
         kassa = 'Kassa farqi: smena hali yopilmagan'
+    elif r['sanalmagan']:
+        kassa = "Kassa farqi: smena o'zi yopilgan, pul sanalmagan"
     else:
         kassa = 'Kassa: bugun smena ochilmagan'
     # har qator alohida f-satr — rahbar ruscha tanlagan bo'lsa navbatda qatorma-qator o'giriladi (notify/til.py)
@@ -111,8 +115,8 @@ def kunlik_hisobotlarni_yoz(bugun=None, hozir=None):
         if not soz.kunlik_hisobot or hozir < soz.kunlik_hisobot_vaqti:
             continue
         matn = kunlik_matn(salon, bugun)
-        # xabar tugmasiz (egasi, 2026-11-29: «ilovada ochish kerak emas») — hisobotning o'zi yetarli
-        soni += sum(1 for x in rahbarlarga(salon, 'kunlik_hisobot', matn, kalit=f'kunlik:{bugun}') if x)
+        # «ilovada ochish» tugmasi yo'q (egasi, 2026-11-29); «💰 Pulni olish» — kassadagi yig'ilgan pul (egasi, 2026-12-14)
+        soni += sum(1 for x in rahbarlarga(salon, 'kunlik_hisobot', matn, ochish_tugmasi(salon.id), kalit=f'kunlik:{bugun}') if x)
     return soni
 
 

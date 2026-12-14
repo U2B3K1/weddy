@@ -11,7 +11,7 @@ import OyTanlash from '../components/OyTanlash'
 import Tasdiq from '../components/Tasdiq'
 import {
   bankHolati, bankKirit, bonusHisobot, filiallar, hisobot, hisobotTafsilot, hisobotlarRoyxati, kategoriyalar,
-  oylikQator, oyniOch, oyniYop, pnl, pnlTafsilot, som, xatoMatni, xodimlarBoshqaruv,
+  oylikQator, pnl, pnlTafsilot, som, tuzatishKirit, xatoMatni, xodimlarBoshqaruv,
   sanaMatni, guruhla,
 } from '../api'
 import SummaInput from '../components/SummaInput'
@@ -530,7 +530,7 @@ function Tafsilot({ taf, kalit, onZakaz }) {
 }
 
 // Oylik foyda (kanvas FoydaShisha) — oy tugmalari, 3 ko'rsatkich, «Qayerdan keldi, qayerga ketdi», foyda sharsharasi,
-// oxirgi 6 oy grafigi va oylar jadvali. Filial bo'yicha, oyni yopish/ochish (6.2), qator tafsiloti (FT-18.2) saqlanadi.
+// oxirgi 6 oy grafigi va oylar jadvali. Filial bo'yicha, qator tafsiloti (FT-18.2) saqlanadi.
 const oySiljit = (oy, n) => { const [y, m] = oy.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
 // «Noyabr, 1–9» (joriy oy), «Oktabr» (shu yil), «Dekabr 2025» (boshqa yil)
 const oyYorliq = (oy, joriy) => {
@@ -566,35 +566,30 @@ function PnlBolim({ grafikka }) {
   const eskiRaqam = Boolean(hisobot) && (hisobot.oy !== oy || hisobot.filial !== pnlFilial)
   // Eski «Grafik» bo'limi chaqirilsa — shu sahifa, grafikka surilgan holda
   useEffect(() => { if (grafikka && oylik) grafikRef.current?.scrollIntoView({ block: 'start' }) }, [grafikka, oylik])
-  const [oyniYopSurov, setOyniYopSurov] = useState(false)
-  const amal = (fn) => async () => {
-    setXato('')
-    try { await fn(); await hisobotYukla() } catch (e) { setXato(xatoMatni(e)) }
-  }
+  const [tuzatish, setTuzatish] = useState(false)
+  const [xabar, setXabar] = useState('')
+  const oyTanla = (o) => { setXabar(''); setOy(o) }
   const tezkor = [0, -1, -2, -3].map((n) => oySiljit(joriy, n))
   return (
     <div className="stack hisobot-sahifa foyda-sahifa">
-      {/* kanvas: o'ng tepada — oy holati (yopish / qayta ochish) */}
-      {hisobot && !eskiRaqam && (
+      {/* oy o'zi yopiladi va qayta ochilmaydi (335); yopilgan oydagi xato — «Tuzatish» */}
+      {hisobot?.yopilgan && !eskiRaqam && (
         <BoshAmal>
-          {hisobot.yopilgan
-            ? <button type="button" className="bosh-tugma ikkinchi-bosh" onClick={amal(() => oyniOch(oy))}><NavIkona nom="qaytar" className="tugma-ikon" />{t('Oyni qayta ochish')}</button>
-            : <button type="button" className="bosh-tugma ikkinchi-bosh" onClick={() => setOyniYopSurov(true)}><NavIkona nom="qalqon" className="tugma-ikon" />{t('Oyni yopish')}</button>}
+          <button type="button" className="bosh-tugma ikkinchi-bosh" onClick={() => setTuzatish(true)}><NavIkona nom="hujjat" className="tugma-ikon" />{t('Tuzatish')}</button>
         </BoshAmal>
       )}
-      {oyniYopSurov && (
-        <Tasdiq sarlavha={t('{oy} yopilsinmi?', { oy: OyTanlash.nomi(oy) })} tugma={t('Ha, oyni yopish')}
-          matn={t("Yopilgan oy ma'lumotlarini faqat rahbar o'zgartira oladi. Keyin «Oyni qayta ochish» orqali ochish mumkin.")}
-          onYop={() => setOyniYopSurov(false)} onTasdiq={() => { setOyniYopSurov(false); amal(() => oyniYop(oy))() }} />
+      {tuzatish && (
+        <TuzatishOynasi oy={oy} joriy={joriy} onYop={() => setTuzatish(false)}
+          onSaqlandi={() => { setTuzatish(false); setXabar(t("Tuzatish yozildi: {oy} foydasiga kiradi.", { oy: OyTanlash.nomi(joriy) })); hisobotYukla().catch((e) => setXato(xatoMatni(e))); oxirgiQator(oylikQator(pnlFilial), setOylik).catch(() => {}) }} />
       )}
       <div className="hisobot-asbob">
         <div className="hisobot-chiplar" role="group" aria-label={t('Oy')}>
           {tezkor.map((o) => (
-            <button key={o} type="button" className={oy === o ? 'faol' : ''} aria-pressed={oy === o} onClick={() => setOy(o)}>{oyYorliq(o, joriy)}</button>
+            <button key={o} type="button" className={oy === o ? 'faol' : ''} aria-pressed={oy === o} onClick={() => oyTanla(o)}>{oyYorliq(o, joriy)}</button>
           ))}
         </div>
         <div className="hisobot-davr">
-          <OyTanlash value={oy} onChange={setOy} yorliq={t('Boshqa oy')} />
+          <OyTanlash value={oy} onChange={oyTanla} yorliq={t('Boshqa oy')} />
           {fil.length > 0 && (
             <select value={pnlFilial} aria-label={t('Filial')} className="kichik-tanlov" onChange={(e) => setPnlFilial(e.target.value)}>
               <option value="">{t('Butun salon')}</option>
@@ -605,7 +600,8 @@ function PnlBolim({ grafikka }) {
       </div>
       {xato && <p className="xato">{xato}</p>}
       {pnlFilial && <p className="malumot">{t("Filial natijasi: filialga biriktirilmagan (umumiy) xarajatlar, liboslar va zakazlar bu ko'rinishga kirmaydi.")}</p>}
-      {hisobot?.yopilgan && !eskiRaqam && <p className="malumot">{t("Bu oy yopilgan: ma'lumotlarini faqat rahbar o'zgartira oladi.")}</p>}
+      {xabar && <p className="amal-xabar" role="status">{xabar}</p>}
+      {hisobot && !eskiRaqam && <OyHolati r={hisobot} />}
       {/* KPI dan pastdagi bloklar bitta `.fy-surish` ichida — planshetda sarlavha va KPI joyida, bular suriladi (307) */}
       {hisobot ? (
         <Pnl r={hisobot} eski={eskiRaqam} oyNom={oyYorliq(hisobot.oy, joriy)} filial={hisobot.filial} boshYorliq={grafikka ? 'oylar' : 'oy'}
@@ -613,6 +609,58 @@ function PnlBolim({ grafikka }) {
           qoshimcha={<PnlQoshimcha r={hisobot} />} />
       ) : oylik && <FoydaOylar oylik={oylik} oy={oy} joriy={joriy} onOy={setOy} grafikRef={grafikRef} />}
     </div>
+  )
+}
+
+// Oy holati bir qatorda: yopilgan (va keyin yozilgan tuzatishlar) yoki qaysi kuni o'zi yopilishi
+function OyHolati({ r }) {
+  if (!r.yopilgan) {
+    return r.yopiladi ? <p className="malumot oy-holati">{t("Bu oy {sana} kuni oxirida o'zi yopiladi. Shungacha xatolarni tuzatish mumkin, keyin raqamlar o'zgarmaydi.", { sana: sanaMatni(r.yopiladi) })}</p> : null
+  }
+  const keyin = r.keyingi_tuzatishlar || []
+  return (
+    <div className="malumot oy-holati">
+      <p>{t("Bu oy yopilgan, raqamlari o'zgarmaydi. Xato topilsa, «Tuzatish» yozing — u joriy oy foydasiga kiradi.")}</p>
+      {keyin.length > 0 && (
+        <details>
+          <summary>{t('Keyin tuzatilgan: {s}', { s: ishorali(keyin.reduce((a, x) => a + x.summa, 0)) })}</summary>
+          <ul>{keyin.map((x) => <li key={x.id}>{sanaMatni(x.sana)} · <b>{ishorali(x.summa)}</b> · {x.sabab}{x.kiritgan ? ` · ${x.kiritgan}` : ''}</li>)}</ul>
+        </details>
+      )}
+    </div>
+  )
+}
+const ishorali = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${som(Math.abs(n))}`
+
+function TuzatishOynasi({ oy, joriy, onYop, onSaqlandi }) {
+  const [tur, setTur] = useState(-1)
+  const [summa, setSumma] = useState('')
+  const [sabab, setSabab] = useState('')
+  const [xato, setXato] = useState('')
+  const [band, setBand] = useState(false)
+  const n = Number(summa) || 0
+  const saqla = async () => {
+    setBand(true); setXato('')
+    try { await tuzatishKirit({ oy, summa: tur * n, sabab: sabab.trim() }); onSaqlandi() } catch (e) { setXato(xatoMatni(e)); setBand(false) }
+  }
+  return (
+    <Tasdiq sarlavha={t('{oy} uchun tuzatish', { oy: OyTanlash.nomi(oy) })} tugma={t('Tuzatishni yozish')} xavfli={false}
+      matn={t("Yopilgan oydagi xato farqi yoziladi. Yozilgach o'chirilmaydi.")}
+      tayyor={n > 0 && !!sabab.trim() && !band} onYop={onYop} onTasdiq={saqla}>
+      <div className="stack tuzatish-forma">
+        <div className="hisobot-chiplar" role="radiogroup" aria-label={t('Foydaga qanday ta\'sir qiladi')}>
+          {[[-1, t('Foydadan ayiriladi (−)')], [1, t("Foydaga qo'shiladi (+)")]].map(([v, nom]) => (
+            <button key={v} type="button" role="radio" aria-checked={tur === v} className={tur === v ? 'faol' : ''} onClick={() => setTur(v)}>{nom}</button>
+          ))}
+        </div>
+        <label>{t("Summa, so'm")}<SummaInput value={summa} onChange={(e) => setSumma(e.target.value)} /></label>
+        <label>{t('Sababi')}<input value={sabab} maxLength={300} placeholder={t('masalan: avans ikki marta yozilgan')} onChange={(e) => setSabab(e.target.value)} /></label>
+        {n > 0 && <p className="malumot">{tur < 0
+          ? t("{joriy}: sof foyda {s}ga kamayadi. {oy} hisoboti va kassadagi pul o'zgarmaydi.", { joriy: OyTanlash.nomi(joriy), oy: OyTanlash.nomi(oy), s: som(n) })
+          : t("{joriy}: sof foyda {s}ga ko'payadi. {oy} hisoboti va kassadagi pul o'zgarmaydi.", { joriy: OyTanlash.nomi(joriy), oy: OyTanlash.nomi(oy), s: som(n) })}</p>}
+        {xato && <p className="xato" role="alert">{xato}</p>}
+      </div>
+    </Tasdiq>
   )
 }
 
@@ -630,6 +678,7 @@ function Pnl({ r, eski, oyNom, filial, oylar, qoshimcha, boshYorliq = 'oy' }) {
     { nom: t('Avans va qoldiq'), v: r.kirim, kalit: 'kirim' },
     { nom: t('Kechikish va boshqa jarimalar'), v: r.jarimalar, kalit: 'jarima' },
     { nom: t("Kelmagan o'tkazmalar"), v: -r.kelmadi, kalit: 'kelmadi' },
+    { nom: t("Yopilgan oylar bo'yicha tuzatish"), v: Math.max(r.tuzatish || 0, 0), kalit: 'tuzatish' },
   ].filter((x) => x.v)
   const moddalar = r.xarajat_moddalari ? r.xarajat_moddalari.map((m) => ({ nom: serverNomi(m.nomi), v: m.summa, kalit: 'xarajat' }))
     : [{ nom: t('Xarajatlar'), v: r.xarajatlar, kalit: 'xarajat' }]
@@ -637,6 +686,7 @@ function Pnl({ r, eski, oyNom, filial, oylar, qoshimcha, boshYorliq = 'oy' }) {
     { nom: t('Mijozlarga qaytarilgan'), v: r.qaytarilgan, kalit: 'qaytarilgan' },
     ...moddalar,
     { nom: t('Sotuvchi bonusi'), v: r.sotuvchi_bonusi, kalit: 'bonus' },
+    { nom: t("Yopilgan oylar bo'yicha tuzatish"), v: Math.max(-(r.tuzatish || 0), 0), kalit: 'tuzatish' },
   ].filter((x) => x.v)
   const K = kirdi.reduce((a, x) => a + x.v, 0)
   const C = chiqdi.reduce((a, x) => a + x.v, 0)
@@ -901,9 +951,9 @@ function PnlQoshimcha({ r }) {
   const qatorlar = [
     r.kelgusi_avanslar > 0 && [t('Libosi hali berilmagan zakazlardan olingan pul'), som(r.kelgusi_avanslar),
       t("bugungi holat: tushumga kirgan, lekin zakaz bekor bo'lsa qoidaga ko'ra qaytarilishi mumkin")],
-    r.libos_xaridi > 0 && [t('Shu oy libos va aksessuar xaridi'), som(r.libos_xaridi),
-      r.libos_xaridi_soni > 0 ? t("{n} ta yangi libos; foydadan ayirilmaydi — keyingi oylarda o'zini qoplaydi", { n: r.libos_xaridi_soni }) : t("foydadan ayirilmaydi — keyingi oylarda o'zini qoplaydi")],
-    r.libos_xaridi > 0 && [t("Qo'lingizda qolgan pul"), som(r.sof_foyda - r.libos_xaridi), t('foyda minus xarid'), r.sof_foyda - r.libos_xaridi < 0],
+    (r.libos_xaridi > 0 || r.xarid_otgan) && [t('Shu oy libos va aksessuar xaridi'), som(r.libos_xaridi),
+      r.xarid_otgan ? t("shundan {s} — yopilgan oylardagi xarid keyin o'zgargani uchun", { s: ishorali(r.xarid_otgan) }) : r.libos_xaridi_soni > 0 ? t("{n} ta yangi libos; foydadan ayirilmaydi — keyingi oylarda o'zini qoplaydi", { n: r.libos_xaridi_soni }) : t("foydadan ayirilmaydi — keyingi oylarda o'zini qoplaydi")],
+    (r.libos_xaridi > 0 || r.xarid_otgan) && [t("Qo'lingizda qolgan pul"), som(r.sof_foyda - r.libos_xaridi), t('foyda minus xarid'), r.sof_foyda - r.libos_xaridi < 0],
     r.yetkazib_qarz > 0 && [t('Yetkazib beruvchilarga qarz'), som(r.yetkazib_qarz), t('bugungi holat — Liboslar › «Yetkazib beruvchilar»'), true],
     r.investitsiya > 0 && [t('Liboslarga sarflangan pul'), som(r.investitsiya), t('shundan qoplangan {s} ({n}%)', { s: som(r.investitsiya_qoplagan), n: r.qoplash_foiz })],
     tq?.otgan_yil && [t("O'tgan yil"), som(tq.otgan_yil.sof_foyda), t('{d}: tushum {s} · bu oy {o}', { d: taqqosNomi(tq.otgan_yil), s: som(tq.otgan_yil.tushum), o: ozgarish(r.tushum, tq.otgan_yil.tushum) })],

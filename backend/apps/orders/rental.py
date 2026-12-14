@@ -332,9 +332,10 @@ def libos_qaytarish(*, salon, xodim, zakaz, tekshiruv=QaytarishAkti.Tekshiruv.BU
     return zakaz
 
 
+@transaction.atomic
 def tozalash_tugadi(*, salon, libos):
     """«Tozalashda» libosni yana bo'sh qiladi (bufer kun bronlarda allaqachon hisobga olingan)."""
-    libos = Libos.objects.get(id=libos.id, salon=salon)
+    libos = Libos.objects.select_for_update(no_key=True).get(id=libos.id, salon=salon)  # shu payt ta'mirga berilgan bo'lishi mumkin
     if libos.holat != Libos.Holat.TOZALASHDA:
         raise BerishXatosi('Libos tozalashda emas.')
     libos.holat = Libos.Holat.BOSH

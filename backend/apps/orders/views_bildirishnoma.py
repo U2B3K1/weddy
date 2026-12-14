@@ -10,7 +10,7 @@ Hech narsa yozmaydi; «ko'rildi» belgisi qurilmada saqlanadi (frontend).
 """
 from datetime import timedelta
 
-from django.db.models import Sum
+from django.db.models import F, Q, Sum
 from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -44,7 +44,7 @@ def bildirishnomalar(salon, xodim, hozir=None):
 
     hozir = hozir or timezone.now()
     xabarlar = []
-    for c in (ChegirmaSorovi.objects.filter(salon=salon, sotuvchi=xodim, qaror_vaqti__gte=hozir - timedelta(hours=NATIJA_SOAT),
+    for c in (ChegirmaSorovi.objects.filter(salon=salon, sotuvchi=xodim, rahbar__isnull=False, qaror_vaqti__gte=hozir - timedelta(hours=NATIJA_SOAT),
                                             holat__in=[ChegirmaSorovi.Holat.TASDIQLANDI, ChegirmaSorovi.Holat.RAD])
               .select_related('zakaz__mijoz').order_by('-qaror_vaqti')[:10]):
         xabarlar.append({'kalit': f'chegirma-{c.id}', 'tur': 'chegirma_tasdiq' if c.holat == ChegirmaSorovi.Holat.TASDIQLANDI
@@ -59,9 +59,12 @@ def bildirishnomalar(salon, xodim, hozir=None):
         xabarlar.append({'kalit': f'kelmadi-{t.id}', 'tur': 'otkazma_kelmadi', 'soni': 1, 'zakaz_id': t.zakaz_id,
                          'summa': t.summa, 'vaqt': t.tasdiq_vaqti,
                          'matn': f"{kim}{_som(t.summa)} o'tkazma kelmadi: pulni mijozdan qayta oling"})
-    for x in (Xarajat.objects.filter(salon=salon, kiritgan=xodim, holat=Xarajat.Holat.RAD, tolov__isnull=False,
-                                     sana__gte=timezone.localdate() - timedelta(days=OGOH_KUN)).order_by('-sana', '-id')[:10]):
-        xabarlar.append({'kalit': f'xarajat-rad-{x.id}', 'tur': 'xarajat_rad', 'soni': 1, 'summa': x.summa,
+    # muddat qaror vaqtidan: rahbar eski xarajatni kech rad etsa ham sotuvchi ko'radi (332); eski yozuvlarda — xarajat sanasidan
+    yaqinda = (Q(qaror_vaqti__gte=hozir - timedelta(days=OGOH_KUN))
+               | Q(qaror_vaqti__isnull=True, sana__gte=timezone.localdate() - timedelta(days=OGOH_KUN)))
+    for x in (Xarajat.objects.filter(yaqinda, salon=salon, kiritgan=xodim, holat=Xarajat.Holat.RAD, tolov__isnull=False)
+              .order_by(F('qaror_vaqti').desc(nulls_last=True), '-sana', '-id')[:10]):
+        xabarlar.append({'kalit': f'xarajat-rad-{x.id}', 'tur': 'xarajat_rad', 'soni': 1, 'summa': x.summa, 'vaqt': x.qaror_vaqti,
                          'matn': f"Kassadan to'langan xarajatingiz ({x.sana:%d.%m}, {_som(x.summa)}) rad etildi — kamomad hisoblanadi"})
     kutayotgan = KassaTopshirish.objects.filter(salon=salon, kimga=xodim, holat=KassaTopshirish.Holat.KUTILMOQDA)
     t = kutayotgan.aggregate(s=Sum('summa'))
@@ -96,6 +99,9 @@ def bildirishnomalar(salon, xodim, hozir=None):
         if qarzdor:
             xabarlar.append({'kalit': f'qarzdor-{bugun}', 'tur': 'qarzdor', 'soni': qarzdor,
                              'matn': f"{qarzdor} ta mijozning qarzi bor: to'lanmagan qoldiq, jarima yoki zarar"})
+        from apps.finance.avtomatik import ilova_eslatmasi
+        if oy := ilova_eslatmasi(salon):  # oy o'zi yopilishidan oldin (335); Telegram ulanmagan bo'lsa ham ko'rinadi
+            xabarlar.append({**oy, 'tur': 'oy_yopiladi', 'soni': 1})
     # Platforma egasining e'lonlari (yangiliklar) — ro'yxat boshida (apps/tenants/elon.py)
     from apps.tenants.elon import xodim_elonlari
     return xodim_elonlari(xodim, hozir) + xabarlar

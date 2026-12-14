@@ -204,6 +204,15 @@ class XodimBoshqaruvTests(AdminBase):
         c = APIClient(); c.credentials(HTTP_AUTHORIZATION='Bearer ' + token)
         self.assertEqual(c.get('/api/auth/me/').status_code, 401)  # ochiq sessiyasi ham darhol yopiladi
 
+    def test_ismdosh_bor_bolsa_qayta_yoqilmaydi(self):
+        """(332) Yangi ismdosh qo'shilgach eskisi qayta yoqilsa, kirish ekranida ikkita bir xil ism chiqardi."""
+        c = self.api(self.rahbar)
+        yol = f'/api/xodimlar-boshqaruv/{self.malika.id}/'
+        self.assertEqual(c.patch(yol, {'faol': False}, format='json').status_code, 200)
+        Xodim.objects.create(salon=self.salon, ism=self.malika.ism)
+        self.assertEqual(c.patch(yol, {'faol': True}, format='json').status_code, 409)
+        self.assertEqual(c.patch(yol, {'faol': True, 'ism': 'Malika 2'}, format='json').status_code, 200)
+
     def test_oxirgi_rahbarni_ochirib_yoki_pasaytirib_bolmaydi(self):
         c = self.api(self.rahbar)
         url = f'/api/xodimlar-boshqaruv/{self.rahbar.id}/'

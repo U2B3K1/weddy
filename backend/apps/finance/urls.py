@@ -19,5 +19,6 @@ urlpatterns = [
     path('hisobotlar/pnl/tafsilot/', views.PnlTafsilotView.as_view()),
     path('hisobotlar/pnl/', views.FoydaZararView.as_view()),
     path('hisobotlar/oyni-yopish/', views.OyniYopishView.as_view()),
+    path('hisobotlar/tuzatish/', views.TuzatishView.as_view()),
     path('hisobotlar/kutilayotgan/', views.KutilayotganView.as_view()),
 ]

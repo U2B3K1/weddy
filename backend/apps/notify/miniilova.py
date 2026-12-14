@@ -2,8 +2,8 @@
 
 Kirish Telegramning o'zi orqali: ilova ochilganda Telegram `initData` beradi (foydalanuvchi id si + bot tokeni bilan
 imzo). Server imzoni tekshiradi va akkauntni botdagi kabi aniqlaydi (`bot_menyu.xodimlar`). Bu yerda faqat bot shu
-akkauntga baribir ko'rsatadigan narsalar bor: xodim tokeni berilmaydi, zakaz, kassa va to'lov kiritish yo'q — ular
-asosiy ilovada ishonchli qurilma va PIN bilan himoyalangan.
+akkauntga baribir ko'rsatadigan narsalar bor: xodim tokeni berilmaydi, zakaz, kassa va to'lov kiritish yo'q (kassadan
+pul olish ham — hisobi chatga yuboriladi, tasdiq o'sha yerda) — ular asosiy ilovada ishonchli qurilma va PIN bilan himoyalangan.
 """
 import hashlib
 import hmac
@@ -161,6 +161,21 @@ class TgTolovView(OchiqView):
         if not _chatga(uid, matn, belgi):
             return _javob({'detail': "Bot xabar yubora olmadi. Birozdan keyin qayta urinib ko'ring.", '_status': 503}, t)
         return _javob({'javob': "Chatga qayting: bot chek rasmini so'radi."}, t)
+
+
+class TgPulView(OchiqView):
+    """POST {xodim} — «💰 Pulni olish»: kassadagi yig'ilgan pul hisobi tugmalari bilan chatga yuboriladi, rahbar chatda tasdiqlaydi."""
+    def post(self, request):
+        from .bot_pul import korsat
+        uid = foydalanuvchi(request)
+        x = _xodim(uid, request.data.get('xodim'))
+        if x.rol != R:
+            raise PermissionDenied("Bu amal faqat salon rahbariga ruxsat etilgan.")
+        t = til.chat_tili(uid)
+        for matn, tugmalar in korsat(x):
+            if not _chatga(uid, matn, {'inline_keyboard': tugmalar} if tugmalar else None):
+                return _javob({'detail': "Bot xabar yubora olmadi. Birozdan keyin qayta urinib ko'ring.", '_status': 503}, t)
+        return _javob({'javob': "Chatga qayting: kassadagi pul hisobi yuborildi."}, t)
 
 
 class TgYordamView(OchiqView):

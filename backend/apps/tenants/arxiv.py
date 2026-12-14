@@ -11,7 +11,9 @@ from .models import Salon
 
 OCHIRISH_KUN = 90
 # Arxivga chiqmaydigan maydonlar: parol/PIN xeshlari, kirish kodlari va qurilma belgilari
-MAXFIY = {'parol', 'pin', 'kod', 'token', 'belgi', 'kalit', 'telegram_token', 'eskiz_parol'}
+MAXFIY = {'parol', 'pin', 'token', 'belgi', 'kalit', 'telegram_token', 'eskiz_parol'}
+
+KIRISH_KODI = {'notify.TelegramUlash', 'notify.KirishKodi'}  # `kod` faqat shularda sir; aksessuar va promokod kodi — oddiy ma'lumot
 
 
 class ArxivXatosi(Exception):
@@ -66,10 +68,12 @@ def salon_arxivi(salon):
     if not salon.chiqish_sanasi:
         raise ArxivXatosi("Arxiv faqat platformadan chiqqan salon uchun beriladi (FT-22.5: egasi salon ma'lumotini ko'rmaydi).")
 
+    kirish = {m.lower() for m in KIRISH_KODI}
+
     def qatorlar(qs):
         natija = []
         for q in serializers.serialize('python', qs):
-            maydonlar = {k: v for k, v in q['fields'].items() if k not in MAXFIY}
+            maydonlar = {k: v for k, v in q['fields'].items() if k not in MAXFIY and not (k == 'kod' and q['model'] in kirish)}
             natija.append({'id': q['pk'], **maydonlar})
         return natija
 

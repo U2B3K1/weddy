@@ -105,7 +105,8 @@ def tasdiq_toplami(tur, dan_id, gacha_id, xodim_id, salon_id=None):
 
 @transaction.atomic
 def toplamni_tasdiqlash(*, salon, rahbar, tur, dan_id, gacha_id, xodim_id, tannarx, ijara_narxi=None):
-    """To'plamni bitta tannarx bilan tasdiqlaydi; ijara narxi — sotuvchi kiritgani (0 bo'lsa `ijara_narxi` majburiy).
+    """To'plamni bitta tannarx bilan tasdiqlaydi; ijara narxi — sotuvchi kiritgani; `ijara_narxi` faqat
+    narxi yo'qlariga (bunda majburiy).
     Tasdiqlanganlar sonini qaytaradi (boshqa yo'l bilan allaqachon hal bo'lganlar kirmaydi)."""
     if not _rahbar(rahbar):
         raise KatalogXatosi('Faqat rahbar tasdiqlaydi.')
@@ -113,7 +114,7 @@ def toplamni_tasdiqlash(*, salon, rahbar, tur, dan_id, gacha_id, xodim_id, tanna
         raise KatalogXatosi('Tannarxni kiriting.')
     toplam = tasdiq_toplami(tur, dan_id, gacha_id, xodim_id, salon.id)
     for obj in toplam:
-        narx = ijara_narxi or obj.ijara_narxi
+        narx = obj.ijara_narxi or ijara_narxi  # sotuvchi yozgan narx ustidan yozilmaydi (331)
         if not narx or narx <= 0:
             raise KatalogXatosi('Ijara narxi kiritilmagan.')
         if tur == 'l':
@@ -469,6 +470,9 @@ def libosni_ozgartirish(*, salon, rahbar, libos, jurnal=True, **maydonlar):
         if libos.tamirlar.filter(tugagan__isnull=True).exists():
             raise KatalogXatosi("Libosda tugallanmagan ta'mir bor: avval ta'mirni tugating.")
         from apps.bookings.models import Bron
+        from apps.orders.models import Zakaz
+        if holat != Libos.Holat.BOSH and Zakaz.objects.filter(salon=salon, holat=Zakaz.Holat.BERILDI, pozitsiyalar__libos=libos).exists():
+            raise KatalogXatosi('Libos hozir mijozda.')
         if holat != Libos.Holat.BOSH and Bron.kelgusi().filter(libos=libos).exists():
             # aks holda mijozning zakazi sotilgan/arxivdagi libosga bog'liq qolib ketardi
             raise KatalogXatosi("Libosning kelgusi bronlari bor: avval zakazlarni boshqa libosga o'tkazing yoki bekor qiling.")

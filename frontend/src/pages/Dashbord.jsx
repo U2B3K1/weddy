@@ -108,9 +108,12 @@ function EgasiSavollari({ d }) {
           ? t("Shu oydagi sof foyda: {s}; o'tgan oyning shu kunlarigacha: {o}. Kassa usuli: kirgan pul minus xarajat va bonus — batafsili Hisobotlar → «Oylik foyda».", { s: som(foyda), o: som(oldF) })
           : t('Shu oydagi sof foyda: {s}. Kassa usuli: kirgan pul minus xarajat va bonus — batafsili Hisobotlar → «Oylik foyda».', { s: som(foyda) })} />
       {n && (
-        <Kpi ikon="qalqon" rang={n.kamomad ? 'qizil' : 'yashil'} nom={t('Kassada kamomad')} qiymat={n.kamomad ? qisqaSummaQiymat(n.kamomad) : t("Yo'q")}
-          trend={<span className={`trend-pill ${n.kamomad ? 'tushish' : 'osish'}`}>{tn(n.kun, '{n} kun')}</span>}
-          izoh={n.kamomad_xodimlar.length ? n.kamomad_xodimlar.map((x) => `${x.ism} ${som(x.summa)}`).join(', ') : tn(n.kun, "oxirgi {n} kunda farq yo'q")}
+        // smena o'zi yopilib, puli hali sanalmagan bo'lsa «Yo'q» emas — noma'lum (335)
+        <Kpi ikon="qalqon" rang={n.kamomad ? 'qizil' : n.sanalmagan ? 'sariq' : 'yashil'} nom={t('Kassada kamomad')}
+          qiymat={n.kamomad ? qisqaSummaQiymat(n.kamomad) : n.sanalmagan ? t('Sanalmagan') : t("Yo'q")}
+          trend={<span className={`trend-pill ${n.kamomad ? 'tushish' : n.sanalmagan ? 'yangi' : 'osish'}`}>{tn(n.kun, '{n} kun')}</span>}
+          izoh={[...n.kamomad_xodimlar.map((x) => `${x.ism} ${som(x.summa)}`), n.avto_kamomad && t("o'zi yopilgan smena {s}", { s: som(n.avto_kamomad) }),
+            n.sanalmagan && tn(n.sanalmagan, "{n} ta smena o'zi yopilgan, pul sanalmagan")].filter(Boolean).join(', ') || tn(n.kun, "oxirgi {n} kunda farq yo'q")}
           title={tn(n.kun, 'Oxirgi {n} kunda xodimlar pulni topshirganda yoki smenani yopganda kam chiqqan naqd. Batafsil: Hisobotlar → «Kunlik kassa».')} />
       )}
       <Kpi ikon="diqqat" rang="sariq" nom={t('Xodimlar nazorati')} qiymat={qarorlar ? tn(qarorlar, '{n} ta qaror') : t("Qaror yo'q")}
@@ -131,8 +134,8 @@ function DiqqatTalab({ n, yaqin = [], onZakaz, onBolim }) {
   const [q, setQ] = useState(null)
   const [hozir] = useState(() => Date.now())
   useEffect(() => {
-    Promise.all([zakazlarSahifa({ holat: 'kechikkan', limit: 3, offset: 0 }), zakazlarSahifa({ holat: 'vaqtinchalik', limit: 20, offset: 0 }),
-      zakazlarSahifa({ holat: 'olib_ketilmagan', limit: 3, offset: 0 }), zakazlarSahifa({ holat: 'berildi', limit: 20, offset: 0 })])
+    Promise.all([zakazlarSahifa({ holat: 'kechikkan', tartib: 'qaytarish', limit: 3, offset: 0 }), zakazlarSahifa({ holat: 'vaqtinchalik', tartib: 'bron_muddati', limit: 20, offset: 0 }),
+      zakazlarSahifa({ holat: 'olib_ketilmagan', tartib: 'olib_ketish', limit: 3, offset: 0 }), zakazlarSahifa({ holat: 'muddatida', tartib: 'qaytarish', limit: 20, offset: 0 })])
       .then(([k, v, o, b]) => setQ({ kech: k.natija, olinmagan: o.natija, mijozda: b.natija, vaqt: v.natija.filter((z) => z.bron_muddati)
         .sort((a, b) => String(a.bron_muddati).localeCompare(String(b.bron_muddati))).slice(0, 2) }))
       .catch(() => setQ({ kech: [], olinmagan: [], mijozda: [], vaqt: [] }))

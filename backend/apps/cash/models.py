@@ -23,6 +23,9 @@ class Smena(SalonModel):
     # Kunlik garov tekshiruvi natijasi (FT-12.5), smena yopilganda yoziladi
     zalog_tekshirilmagan = models.PositiveSmallIntegerField(default=0)
     zalog_yoq = models.PositiveSmallIntegerField(default=0)
+    # Yopish soatida tizim o'zi yopgan (335): pul sanalmagan — `fakt_qoldiq` va `farq` bo'sh. Farq keyingi smena ochilganda
+    # seyf sanog'ida chiqadi (`seyf_farq`)
+    avtomatik = models.BooleanField(default=False)
     # Yopilganda seyfda qolgan naqd (rahbarga topshirilsa 0): ertaga ochuvchining boshlang'ich qoldig'i shunga solishtiriladi
     seyfda = models.BigIntegerField(null=True, blank=True)
     # C-11: ochishda seyf sanog'i — oldingi smena seyfda qoldirgani, farq (sanalgan − qoldirilgan) va ochuvchining izohi.
@@ -151,6 +154,8 @@ class KassaTopshirish(SalonModel):
     smena_yopishda = models.BooleanField(default=False)
     ishtirokchi = models.ForeignKey(SmenaIshtirokchi, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     tolov = models.OneToOneField(Tolov, null=True, blank=True, on_delete=models.PROTECT, related_name='topshirish')
+    # Rahbar kassadan pul olganda yozilgan qator (apps/cash/pul_olish.py); bo'sh — xodim o'zi topshirgan
+    pul_olish = models.ForeignKey('cash.PulOlish', null=True, blank=True, on_delete=models.PROTECT, related_name='topshiriqlar')
     hisobdagi = models.BigIntegerField()
     summa = models.BigIntegerField()
     qabul_summa = models.BigIntegerField(null=True, blank=True)
@@ -164,6 +169,28 @@ class KassaTopshirish(SalonModel):
         indexes = [
             models.Index(fields=['kimga'], condition=Q(holat='kutilmoqda'), name='topshiriq_kutilmoqda'),
         ]
+
+
+class PulOlish(SalonModel):
+    """Rahbar kassadagi yig'ilgan pulni oldi — shu paytdan yangi hisob boshlanadi (apps/cash/pul_olish.py). Hisobot muzlatiladi:
+    keyin to'lov tuzatilsa ham olingan hisob o'zgarmaydi."""
+    filial = models.ForeignKey('tenants.Filial', null=True, blank=True, on_delete=models.PROTECT, related_name='+')
+    smena = models.ForeignKey(Smena, on_delete=models.PROTECT, related_name='pul_olishlar')  # ochiq yoki oxirgi yopilgan
+    rahbar = models.ForeignKey('tenants.Xodim', on_delete=models.PROTECT, related_name='+')
+    vaqt = models.DateTimeField()
+    summa = models.BigIntegerField()
+    eski = models.BigIntegerField()      # shundan yopilgan kunlar puli; qolgani ochiq smenaning bugungi puli
+    kutilgan = models.BigIntegerField()  # hisob bo'yicha olinishi mumkin bo'lgani
+    qoldi = models.BigIntegerField()     # keyingi hisob boshidagi naqd
+    dan = models.DateField(null=True, blank=True)
+    gacha = models.DateField(null=True, blank=True)
+    kun = models.PositiveSmallIntegerField(default=0)
+    bugungi = models.BooleanField(default=False)
+    chegara = models.DateTimeField()     # keyingi hisobga shundan keyingi to'lovlar kiradi
+    hisobot = models.JSONField(default=dict)
+
+    class Meta:
+        ordering = ['-id']
 
 
 class ZalogTekshiruvi(SalonModel):

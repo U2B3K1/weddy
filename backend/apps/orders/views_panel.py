@@ -17,7 +17,7 @@ from rest_framework.views import APIView
 from apps.cash.models import Tolov
 from apps.catalog.models import Libos
 from apps.finance import reports
-from apps.finance.models import Xarajat
+from apps.finance.models import Tuzatish, Xarajat
 from apps.tenants.permissions import IsRahbar
 
 from .models import Mijoz, Zakaz, ZakazPozitsiya
@@ -95,7 +95,7 @@ def _kunlik_faol(salon, boshi, oxiri, zf):
 
 
 def _kunlik_foyda(salon, boshi, oxiri, filial, kirgan):
-    """Har kungi sof foyda (kassa usuli): kirgan pul − tasdiqlangan xarajatlar − sotuvchi bonusi (qaytarish akti kuni).
+    """Har kungi sof foyda (kassa usuli): kirgan pul − tasdiqlangan xarajatlar − sotuvchi bonusi (qaytarish akti kuni) ± tuzatishlar.
     Kunlar yig'indisi `reports.foyda(...)['sof_foyda']` ga teng — «Daromadlilik» kartasidagi kichik grafik (yig'ilib boradi)
     izohdagi «sof foyda» raqamiga keladi. `kirgan` — shu davrning `_kunlik_tushum` natijasi (qayta so'ralmaydi)."""
     kun = list(kirgan)
@@ -103,6 +103,8 @@ def _kunlik_foyda(salon, boshi, oxiri, filial, kirgan):
                                      **({'filial_id': filial} if filial else {}))
               .values('sana').annotate(s=Sum('summa'))):
         kun[(r['sana'] - boshi).days] -= r['s'] or 0
+    for t in [] if filial else Tuzatish.objects.filter(salon=salon, sana__range=(boshi, oxiri)):
+        kun[(t.sana - boshi).days] += t.summa
     for s in reports._bonuslar(salon, boshi, oxiri, filial)['sotuvchilar']:
         for z in s['zakaz_royxati']:
             kun[(z['qaytarilgan'] - boshi).days] -= z['bonus']

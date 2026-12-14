@@ -1,3 +1,4 @@
+import { faqatOzgargan } from '../ozgargan'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import useOxirgi from '../oxirgi'
 import Info from '../components/Info'
@@ -13,6 +14,8 @@ import YetkazibBeruvchilar from './YetkazibBeruvchilar'
 import ToplamTasdiq, { jamiBolinadi } from '../components/ToplamTasdiq'
 import LibosKopAmal from '../components/LibosKopAmal'
 import Xaridlar from '../components/Xaridlar'
+import Tasir, { useXaridOylari } from '../components/Tasir'
+import { birlashtir, filialTasiri, garovTasiri, holatTasiri, kategoriyaTasiri, narxTasiri, tannarxTasiri, yetkazibTasiri } from '../tasir'
 import XaridTolovi, { TOLOV_BOSH, tolovQiymati } from '../components/XaridTolovi'
 import {
   filiallar, kategoriyalar, kategoriyaOchir, kategoriyaOzgartir, kategoriyaYarat, keyingiArtikul, libosOzgartir, libosPasport, libosRad, libosTasdiq, libosYarat, liboslar, liboslarOmmaviy, libosToplamlari, rasmYukla, som, xatoMatni, yetkazibBeruvchilar, guruhla,
@@ -513,7 +516,16 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
 }
 
 function Tafsilot({ l, rahbar, onSaqla, onRasm, onYashirildi, onZakaz, fil = [], ybs = [], kats = [] }) {
-  const [f, setF] = useState({ ijara_narxi: l.ijara_narxi, zalog: l.zalog, tannarx: l.tannarx ?? '' })
+  const narxlar = { ijara_narxi: l.ijara_narxi, zalog: l.zalog, tannarx: l.tannarx ?? '' }
+  const [f, setF] = useState(narxlar)
+  // Narx boshqa joydan o'zgarsa (ko'plab narx o'zgartirish, boshqa qurilma) forma yangisini ko'rsatadi: aks holda
+  // «Narxlarni saqlash» eski narxni qaytarib yuborardi (329)
+  const nAsl = JSON.stringify(narxlar)
+  const [nOldin, setNOldin] = useState(nAsl)
+  if (nOldin !== nAsl) { setNOldin(nAsl); setF({ ...narxlar, ...faqatOzgargan(f, JSON.parse(nOldin)) }) }
+  const narxTana = faqatOzgargan({
+    ijara_narxi: Number(f.ijara_narxi), zalog: Number(f.zalog), ...(f.tannarx !== '' ? { tannarx: Number(f.tannarx) } : {}),
+  }, l)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   // Joyi va holati — bitta «Saqlash» bilan (avval har select darhol saqlanardi, B-06)
   const [j, setJ] = useState({ filial: l.filial || '', yetkazib_beruvchi: l.yetkazib_beruvchi || '', holat: l.holat, sotilgan: l.sotilgan_narx != null ? String(l.sotilgan_narx) : '' })
@@ -531,6 +543,18 @@ function Tafsilot({ l, rahbar, onSaqla, onRasm, onYashirildi, onZakaz, fil = [],
     ...(j.holat !== l.holat ? { holat: j.holat } : {}),
     ...(sotNarxOzgardi ? { sotilgan_narx: Number(j.sotilgan) } : {}),
   })
+  // Saqlashdan oldingi izoh (334): qaysi hisob o'zgaradi — rahbar bilib qaror qiladi
+  const tannarxOzgardi = narxTana.tannarx !== undefined && f.tannarx !== ''
+  const ybOzgardi = String(j.yetkazib_beruvchi) !== String(l.yetkazib_beruvchi || '')
+  const xmap = useXaridOylari([l.id], Boolean(rahbar) && (tannarxOzgardi || ybOzgardi))
+  const ybNomi = (id) => ybs.find((y) => String(y.id) === String(id))?.nomi || ''
+  const narxIzohi = birlashtir(
+    tannarxOzgardi && tannarxTasiri({ eski: l.tannarx, yangi: narxTana.tannarx, toplam: l.toplam, yb: l.yetkazib_beruvchi && ybNomi(l.yetkazib_beruvchi), x: xmap[l.id] }),
+    narxTana.ijara_narxi !== undefined && narxTasiri(), narxTana.zalog !== undefined && garovTasiri())
+  const joyIzohi = birlashtir(
+    ybOzgardi && yetkazibTasiri({ ls: [l], yangi: j.yetkazib_beruvchi, nomi: ybNomi, xmap }),
+    String(j.filial) !== String(l.filial || '') && filialTasiri(),
+    (j.holat !== l.holat || sotNarxOzgardi) && holatTasiri(j.holat))
   const jSaqla = async () => {
     setHolatSurov(false)
     const yashirinadi = j.holat !== l.holat && NOFAOL.includes(j.holat)
@@ -554,10 +578,8 @@ function Tafsilot({ l, rahbar, onSaqla, onRasm, onYashirildi, onZakaz, fil = [],
             <label>{t('Garov')}<SummaInput value={f.zalog} onChange={set('zalog')} /><Info nom={t('Garov')}>{ZALOG_INFO}</Info></label>
             <label>{t('Tannarx')}<SummaInput value={f.tannarx} onChange={set('tannarx')} /><Info nom={t('Tannarx')}>{TANNARX_INFO}</Info></label>
           </div>
-          <button onClick={() => onSaqla({
-            ijara_narxi: Number(f.ijara_narxi), zalog: Number(f.zalog),
-            ...(f.tannarx !== '' ? { tannarx: Number(f.tannarx) } : {}),
-          })}>{t('Narxlarni saqlash')}</button>
+          <Tasir r={narxIzohi} />
+          <button onClick={() => onSaqla(narxTana)}>{t('Narxlarni saqlash')}</button>
           <fieldset className="guruh r2-joy-holat">
             <legend>{t('Joyi va holati')}</legend>
             <div className="libos-narxlar">
@@ -593,6 +615,7 @@ function Tafsilot({ l, rahbar, onSaqla, onRasm, onYashirildi, onZakaz, fil = [],
                 </label>
               )}
             </div>
+            <Tasir r={joyIzohi} />
             <div className="qator">
               <button className="ikkinchi" disabled={!jOzgardi}
                 onClick={() => (j.holat !== l.holat && NOFAOL.includes(j.holat) ? setHolatSurov(true) : jSaqla())}>{t('Saqlash')}</button>
@@ -642,6 +665,7 @@ function MalumotTahrir({ l, kats, onSaqla }) {
           <label>{t("O'lcham")}<input value={f.olcham} maxLength={20} placeholder={t('masalan: 44')} onChange={set('olcham')} /></label>
           <label>{t('Rang')}<input value={f.rang} maxLength={50} placeholder={t('masalan: oq')} onChange={set('rang')} /></label>
         </div>
+        <Tasir r={ozgargan.includes('kategoriya') ? kategoriyaTasiri() : null} />
         <button className="ikkinchi" disabled={!ozgargan.length || yetishmaydi.length > 0}
           onClick={() => onSaqla(Object.fromEntries(ozgargan.map((k) => [k, k === 'kategoriya' ? Number(f[k]) : f[k].trim()])))}>
           Saqlash

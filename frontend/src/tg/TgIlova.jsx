@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { tgEga, tgHolat, tgSozla, tgTolov, tgYordam } from '../api'
+import { tgEga, tgHolat, tgPul, tgSozla, tgTolov, tgYordam } from '../api'
 import { TIL, t, tilniYukla } from '../lugat'
 import Platforma, { PLATFORMA_BOLIMLARI } from './Platforma'
 import { initData, nusxala, tanlovTitrash, tayyor, titrat, yop } from './telegram'
@@ -30,10 +30,11 @@ function Belgi({ d, o = 18 }) {
 
 // ---------- Bugun ----------
 
-function Bugun({ d, yangila, yuklanmoqda }) {
+function Bugun({ d, yangila, yuklanmoqda, onPul, band }) {
   const jami = d.t || 0
   const usullar = [[t('Naqd'), d.n], ...(d.u || [])].filter((u) => u[1] > 0)
-  const kassa = d.o ? ['ok', t('Smena ochiq')] : d.f == null ? ['', t('Bugun smena ochilmagan')]
+  const kassa = d.o ? ['ok', t('Smena ochiq')] : d.z && !d.f ? ['', t("Smena o'zi yopilgan, pul sanalmagan")]
+    : d.f == null ? ['', t('Bugun smena ochilmagan')]
     : d.f === 0 ? ['ok', t('Kassa farqsiz')] : ['xato', t("Kassa farqi: {summa} so'm", { summa: som(d.f) })]
   return (
     <>
@@ -62,6 +63,7 @@ function Bugun({ d, yangila, yuklanmoqda }) {
           <li><span className="tg-doira" style={{ background: '#F3BF70' }}><Belgi d="M17 7 7 17M16 17H7V8" o={13} /></span>{t('Qaytdi')}<b>{d.q}</b></li>
         </ul>
       </section>
+      <button type="button" className="tg-asosiy" onClick={onPul} disabled={band}>{t('Kassadagi pulni olish')}</button>
       <div className="tg-past">
         <span className={`tg-holat ${kassa[0]}`}>{kassa[1]}</span>
         <button type="button" className="tg-tugma" onClick={yangila} disabled={yuklanmoqda}>
@@ -292,6 +294,13 @@ export default function TgIlova() {
   const yangi = (qism) => setHolat((h) => ({ ...h, xodimlar: h.xodimlar.map((v) => (v.id === x.id ? { ...v, ...qism } : v)) }))
   const tanlovlar = holat ? [...(p ? [['ega', 'Platforma']] : []), ...holat.xodimlar.map((v) => [v.id, v.salon])] : []
 
+  const pulOlish = () => {
+    setBand(true)
+    tgPul(kirish, x.id)
+      .then((r) => { setXabar(['ok', r.javob]); titrat(); setTimeout(yop, 1200) })   // hisob va tasdiq tugmalari chatda
+      .catch((e) => setXabar(['xato', xatoMatni(e, t("Bajarilmadi. Qayta urinib ko'ring."))]))
+      .finally(() => setBand(false))
+  }
   const yordamBoshla = () => {
     setBand(true)
     tgYordam(kirish, x.id)
@@ -348,7 +357,7 @@ export default function TgIlova() {
       <>
         {egami && <Platforma p={p} bolim={joriy} setBolim={setEgaBolim} amal={egaAmal} band={band} />}
         {!egami && joriy === 'bugun' && (rahbar
-          ? <Bugun d={x.bugun} yangila={yukla} yuklanmoqda={band} />
+          ? <Bugun d={x.bugun} yangila={yukla} yuklanmoqda={band} onPul={pulOlish} band={band} />
           : (
             <>
               <section className="tg-karta"><p className="tg-matn tg-kun-matn">{x.kun}</p></section>

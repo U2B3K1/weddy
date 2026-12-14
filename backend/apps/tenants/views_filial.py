@@ -3,12 +3,13 @@
 Birinchi versiya: filial — libos qayerda turgani, zakaz qayerda rasmiylashtirilgani va qurilma qaysi filialda ekanini
 bildiradi. Kassa (smena) hozircha salon bo'yicha bitta.
 """
+from django.db import transaction
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Filial, IshonchliQurilma, jurnalga_yoz
+from .models import Filial, IshonchliQurilma, Salon, jurnalga_yoz
 from .permissions import IsRahbar, IsStaff, SalonYozishRuxsati
 
 
@@ -66,9 +67,11 @@ class FiliallarView(APIView):
         joriy = joriy_filial(request)
         return Response({'filiallar': [filial_json(f) for f in qs], 'joriy': joriy.id if joriy else None})
 
+    @transaction.atomic
     def post(self, request):
         ser = FilialSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
+        Salon.objects.select_for_update(no_key=True).filter(id=request.salon.id).first()  # limit navbat bilan (329)
         xato = _limit_xatosi(request.salon)
         if xato:
             return xato

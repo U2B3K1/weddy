@@ -3,6 +3,9 @@ import Oyna from './Oyna'
 import SummaInput from './SummaInput'
 import XaridTolovi, { TOLOV_BOSH, tolovQiymati } from './XaridTolovi'
 import { narxgaBolinadi, jamiBolinadi } from './ToplamTasdiq'
+import Tasir, { useXaridOylari } from './Tasir'
+import OyTanlash from './OyTanlash'
+import { filialTasiri, garovTasiri, holatTasiri, kategoriyaTasiri, narxTasiri, xaridTasiri, yetkazibTasiri } from '../tasir'
 import { guruhla, liboslarAmal, xaridYarat } from '../api'
 import { t, tn } from '../lugat'
 
@@ -53,6 +56,20 @@ export default function LibosKopAmal({ liboslar, kats = [], fil = [], ybs = [], 
       a: liboslar[0].artikul, eski: guruhla(liboslar[0].ijara_narxi),
       yangi: guruhla(Math.max(Math.round((liboslar[0].ijara_narxi * (100 + yuborilgan)) / 100 / 1000) * 1000, 0)),
     }).replace(/(\d) (?=\d{3})/g, '$1\u00a0') : ''
+
+  // Qo'llashdan oldingi izoh (334): qaysi hisob o'zgaradi
+  const xmap = useXaridOylari(liboslar.map((l) => l.id), ['yetkazib_beruvchi', 'xarid'].includes(amal))
+  const ybNomi = (id) => ybs.find((y) => String(y.id) === String(id))?.nomi || ''
+  const ybliklar = liboslar.filter((l) => String(l.yetkazib_beruvchi || '') !== String(qiymat))
+  const izoh = amal === 'xarid' ? (xSumma > 0 && !xTolovXato ? xaridTasiri({
+    ls: liboslar, summa: xSumma, yb: xf.yb && ybNomi(xf.yb), tolandi: xf.yb ? tolovQiymati(tolov, xSumma) : 0, xmap, joriyOy: OyTanlash.joriy(),
+  }) : null)
+    : amal === 'yetkazib_beruvchi' ? (ybliklar.length && !tolovXato ? yetkazibTasiri({
+      ls: ybliklar, yangi: qiymat, nomi: ybNomi, xmap, tolandi: xarid > 0 ? tolovQiymati(tolov, xarid) : 0, joriyOy: OyTanlash.joriy(),
+    }) : null)
+      : amal === 'filial' ? (liboslar.some((l) => String(l.filial || '') !== String(qiymat)) ? filialTasiri() : null)
+        : !qiymat ? null
+          : amal === 'zalog' ? garovTasiri() : amal === 'kategoriya' ? kategoriyaTasiri() : amal === 'holat' ? holatTasiri(qiymat) : narxTasiri()
 
   const qolla = async () => {
     setBand(true)
@@ -164,6 +181,7 @@ export default function LibosKopAmal({ liboslar, kats = [], fil = [], ybs = [], 
             <label>{t('Izoh')}<input maxLength={500} value={xf.izoh} onChange={(e) => setXf({ ...xf, izoh: e.target.value })} /></label>
           </>
         )}
+        <Tasir r={izoh} />
         <div className="lf-past">
           <div className="lf-tugmalar">
             <button type="button" className="ikkinchi" onClick={onYop}>{t('Bekor qilish')}</button>

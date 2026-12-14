@@ -38,7 +38,7 @@ SAVOLLAR = [
          ('himoya', "Himoya: qarovsiz qolgan planshetda hech kim mening nomimdan ishlamasin", True,
           "To'g'ri: PIN'ni qayta terasiz va ishni davom ettirasiz. Planshetdan uzoqlashsangiz, o'zingiz ham «Ilovadan chiqish» ni bosing."),
          ('smena', "Smena yopilib qolgan", False,
-          "Smena yopilmagan — u faqat siz yopganingizda yopiladi. Bu shunchaki 10 daqiqalik harakatsizlik himoyasi."),
+          "Smena yopilmagan — uni kun oxirida o'zingiz yopasiz. Bu shunchaki 10 daqiqalik harakatsizlik himoyasi."),
      ]},
 ]
 

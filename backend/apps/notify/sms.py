@@ -163,16 +163,28 @@ def kvitansiya_yoz(tolov):
     return x
 
 
-def _bittasini_yubor(xabar_id):
-    x = SmsXabar.objects.filter(id=xabar_id, holat=SmsXabar.Holat.KUTILMOQDA).first()
-    if not x:
-        return
-    try:
-        yubor(x.telefon, x.matn, x.salon_id)
-        x.holat, x.yuborilgan = SmsXabar.Holat.YUBORILDI, timezone.now()
-    except SmsXatosi as e:  # navbatda qoladi: kutayotganlarni_yubor keyin yana urinadi
-        x.xato_matni = str(e)[:300]
-    x.save(update_fields=['holat', 'xato_matni', 'yuborilgan'])
+ALOQA_YOQ = 'URLError'  # Eskiz'ga ulanib bo'lmadi: SMS aniq ketmagan, qayta urinish xavfsiz (takror SMS bo'lmaydi)
+
+
+def _bittasini_yubor(xabar_id, navbatda=True):
+    """Bitta kutayotgan SMS. Qator qulflanadi: ikki jarayon (fon oqimi, kunlik va soatlik cron) bitta SMS ni ikki marta
+    yubormasin. `navbatda` — har qanday xatoda navbatda qoladi; aks holda faqat aloqa yo'q bo'lganda. True — yuborildi, None — aloqa yo'q."""
+    with transaction.atomic():
+        x = SmsXabar.objects.select_for_update(skip_locked=True).filter(id=xabar_id, holat=SmsXabar.Holat.KUTILMOQDA).first()
+        if not x:
+            return False
+        try:
+            yubor(x.telefon, x.matn, x.salon_id)
+            x.holat, x.yuborilgan = SmsXabar.Holat.YUBORILDI, timezone.now()
+        except SmsXatosi as e:  # navbatda qolsa: kutayotganlarni_yubor keyin yana urinadi
+            x.xato_matni = str(e)[:300]
+            if str(e) == ALOQA_YOQ:
+                x.save(update_fields=['xato_matni'])
+                return None
+            if not navbatda:
+                x.holat = SmsXabar.Holat.XATO
+        x.save(update_fields=['holat', 'xato_matni', 'yuborilgan'])
+        return x.holat == SmsXabar.Holat.YUBORILDI
 
 
 def _fonda(xabar_id):
@@ -196,31 +208,42 @@ def eslatmalarni_yoz(bugun=None):
             continue
         umumiy = {'salon': salon.nomi, 'sana': f'{ertaga:%d.%m}', 'tel': salon.telefon or salon.rahbar_telefon}
         for z in Zakaz.objects.filter(salon=salon, olib_ketish=ertaga, holat=Zakaz.Holat.BRON).select_related('mijoz'):
-            qoldiq = f'{z.jami - tolangan_summa(z):,}'.replace(',', ' ')
+            qoldiq = f'{max(0, z.jami - tolangan_summa(z)):,}'.replace(',', ' ')
             soni += bool(_yoz(salon, z, 'olib_ketish_ertaga', shablon(salon, 'olib_ketish_ertaga').format(qoldiq=qoldiq, **umumiy)))
         for z in Zakaz.objects.filter(salon=salon, qaytarish=ertaga, holat=Zakaz.Holat.BERILDI).select_related('mijoz'):
             soni += bool(_yoz(salon, z, 'qaytarish_ertaga', shablon(salon, 'qaytarish_ertaga').format(qoldiq='0', **umumiy)))
     return soni
 
 
-def kutayotganlarni_yubor(chegara=200):
+def kutayotganlarni_yubor(chegara=1000):
     """Kutayotgan SMS larni yuboradi. Shlyuz sozlanmagan bo'lsa hech narsa qilmaydi (keyin sozlansa yuboriladi)."""
     yuborildi = 0
     eskirgan = timezone.now() - timedelta(days=1)  # kechikkan eslatma endi keraksiz
     # endigina yozilgan kvitansiyani fon oqimi yuborayotgan bo'lishi mumkin — cron uni 2 daqiqadan keyin oladi
     yangi = timezone.now() - timedelta(minutes=2)
-    for x in (SmsXabar.objects.filter(holat=SmsXabar.Holat.KUTILMOQDA)
+    # Hisobi yo'q salon SMS i kutib turadi. U navbat chegarasiga sanalmaydi (330): avval shunday xabarlar 200 taga yetsa,
+    # hisobi bor salonlarning mijozlariga ham eslatma ketmay qolardi
+    navbat = SmsXabar.objects.filter(holat=SmsXabar.Holat.KUTILMOQDA)
+    tayyor = [s for s in navbat.order_by().values_list('salon_id', flat=True).distinct() if sozlangan(s)]
+    for x in (navbat.filter(salon_id__in=tayyor).select_related('zakaz')
               .exclude(tur='tolov_kvitansiya', yaratilgan__gt=yangi).order_by('id')[:chegara]):
-        if not sozlangan(x.salon_id):  # hisobi yo'q salon SMS i kutib turadi
-            continue
-        if x.yaratilgan < eskirgan:
-            x.holat, x.xato_matni = SmsXabar.Holat.XATO, "Muddati o'tdi."
+        # «Ertaga …» eslatmasi faqat yozilgan kuni to'g'ri: ertasiga ketsa, mijoz kunini adashtiradi (330)
+        eslatma = x.tur != 'tolov_kvitansiya'
+        if x.yaratilgan < eskirgan or (eslatma and timezone.localdate(x.yaratilgan) < timezone.localdate()):
+            sabab = "Muddati o'tdi."
+        elif eslatma and x.zakaz_id and x.zakaz.holat == Zakaz.Holat.BEKOR:  # kutib turganda zakaz bekor qilingan
+            sabab = 'Zakaz bekor qilingan.'
         else:
-            try:
-                yubor(x.telefon, x.matn, x.salon_id)
-                x.holat, x.yuborilgan = SmsXabar.Holat.YUBORILDI, timezone.now()
-                yuborildi += 1
-            except SmsXatosi as e:
-                x.holat, x.xato_matni = SmsXabar.Holat.XATO, str(e)[:300]
-        x.save(update_fields=['holat', 'xato_matni', 'yuborilgan'])
+            natija = _bittasini_yubor(x.id, navbatda=False)
+            if natija is None:  # shlyuzga ulanib bo'lmayapti: qolganlarini ham kutib o'tirmaydi, keyingi soatda
+                break
+            yuborildi += natija
+            continue
+        navbat.filter(id=x.id).update(holat=SmsXabar.Holat.XATO, xato_matni=sabab)
     return yuborildi
+
+
+def qayta_urin():
+    """Har soatda (eslatmalarni_yuborish cron'i): aloqa uzilib navbatda qolgan SMS lar. Avval kunlik cron bir marta urinib,
+    bo'lmasa eslatma butunlay yo'qolardi (330). Kechasi mijozga SMS ketmaydi."""
+    return kutayotganlarni_yubor() if 9 <= timezone.localtime().hour < 21 else 0

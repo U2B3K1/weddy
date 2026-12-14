@@ -358,7 +358,7 @@ export default function App() {
   const pulOladi = !(xodim.rol === 'sotuvchi' && xodim.kassa_rejimi === 'kassir')
   const kassaRoyxat = [['yangi', t('Yangi zakaz'), 'yangi'], ...(pulOladi ? [['tolov', t("To'lov qabul"), 'kassa'], ['xarajat', t('Xarajat'), 'hamyon'],
     ['inkassatsiya', t('Inkassatsiya'), 'seyf'], ['zalog', t('Garovlar'), 'qalqon'], ['hisobot', t('Smena hisoboti'), 'hujjat']] : []),
-    ...(rahbar ? [['tarix', t('Smenalar tarixi'), 'tarix']] : [])]
+    ...(rahbar ? [['olish', t('Pul olish'), 'hamyon'], ['tarix', t('Smenalar tarixi'), 'tarix']] : [])]
   const ichki = {
     zakazlar: { joriy: zakazlarBolim, tanla: (b) => { setZakazlarBolim(b); setZakazId(null) }, royxat: [['royxat', t("Ro'yxat")], ['bandlik', t('Bandlik kalendari')]] },
     katalog: { joriy: katalogBolim, tanla: setKatalogBolim, royxat: [['liboslar', t("Ro'yxat")], ['aksessuarlar', t('Aksessuarlar')], ['sanoq', t('Sanoq')], ...(rahbar ? [['xaridlar', t('Xaridlar')], ['yetkazib', t('Yetkazib beruvchilar')]] : [])] },
@@ -402,7 +402,7 @@ export default function App() {
     tur: { elon: 'elon', chegirma_tasdiq: 'ok', chegirma_rad: 'qarz', otkazma_kelmadi: 'qarz', xarajat_rad: 'qarz', kechikkan: 'qarz', qarzdor: 'qarz' }[x.tur] || 'vaqt',
     bolim: x.tur === 'elon' ? 'elon' : x.zakaz_id ? `zakaz:${x.zakaz_id}` : {
       topshiriq: 'kassa', xarajat_rad: 'kassa:xarajat', olib: 'bosh:olib', qaytar: 'bosh:qaytar', kechikkan: 'zakazlar:kechikkan',
-      qarzdor: 'bosh:qarz' }[x.tur] || 'bosh:eslatma',
+      qarzdor: 'bosh:qarz', oy_yopiladi: 'hisobotlar:pnl' }[x.tur] || 'bosh:eslatma',
   }))
   // Rahbarga: avval qarorlar, keyin bugungi ishlar (umumiy manba — /bildirishnomalar/), oxirida ogohlantirishlar
   const xabarlar = !rahbar ? xodimXabarlari : !xabarD ? xodimXabarlari : [
@@ -428,6 +428,7 @@ export default function App() {
     tolov: [t("To'lov qabul qilish"), t("Ijara to'lovini qabul qilish")], xarajat: [t('Xarajat'), t('Salon xarajatini kiritish')],
     inkassatsiya: [t('Pul topshirish'), t("Kassadan pul topshirish yoki kassaga qo'shish")], zalog: [t('Garovlar'), t('Zakazlar uchun olingan garovlar')],
     hisobot: [t('Smena hisoboti'), t("Joriy smena bo'yicha qisqa hisobot")], tarix: [t('Smenalar tarixi'), t('Smenalar yakuni va farqlar')],
+    olish: [t('Pul olish'), t("Kassada yig'ilgan pulni olish va hisoboti")],
     yangi: [t('Yangi zakaz'), t('Yangi ijara zakazini yaratish')],  // pastki panelda «Zakazlar» belgilanadi (maket)
   }
   const BOSH = {
@@ -451,6 +452,7 @@ export default function App() {
     'kassa:inkassatsiya': [t('Kassa'), t('Pul topshirish — kassadagi naqdni rahbarga yoki keyingi kassirga')],
     'kassa:zalog': [t('Kassa'), t('Saqlanayotgan garovlar — smena yopilishidan oldin seyf bilan solishtiring')],
     'kassa:hisobot': [t('Kassa'), t('Smena hisoboti — naqd pul qayerdan keldi va qayerga ketdi')],
+    'kassa:olish': [t('Kassa'), t("Pul olish — oxirgi olishdan keyin yig'ilgan pul va uning hisoboti")],
     'kassa:tarix': [t('Kassa'), t('Smenalar tarixi — har smenaning yakuni, farqlar va tuzatishlar')],
     sozlamalar: [t('Sozlama'), t('Salon qoidalari bir marta sozlanadi — kassa, zakaz va hisobotlar shunga amal qiladi')],
   }

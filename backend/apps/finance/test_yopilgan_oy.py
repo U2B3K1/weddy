@@ -9,7 +9,7 @@ from django.test import TestCase
 
 from . import reports, statistika
 from .models import Xarajat, YopilganOy
-from .services import oyni_yopish, xarajat_qarori
+from .services import oyni_yopish, tuzatish_kiritish, xarajat_qarori
 from .test_moslik import KengHayot, SalonHayoti, Solishtir
 
 URUGLAR = tuple(int(u) for u in os.environ.get('MOSLIK_URUG', '23').split(','))
@@ -26,9 +26,12 @@ def yopiladigan(tur):
             for yil, oy in OYLAR:
                 oxiri = reports.oy_chegaralari(yil, oy)[1]
                 if k > oxiri + timedelta(days=1) and not YopilganOy.objects.filter(salon=self.salon, yil=yil, oy=oy).exists():
-                    for x in Xarajat.objects.filter(salon=self.salon, holat='kutilmoqda', sana__lte=oxiri):
+                    kutgan = list(Xarajat.objects.filter(salon=self.salon, holat='kutilmoqda', sana__lte=oxiri))
+                    oyni_yopish(salon=self.salon, yil=yil, oy=oy)
+                    for x in kutgan:  # (335) oy kutmaydi: keyin tasdiqlangani bugungi sanaga o'tadi
                         xarajat_qarori(salon=self.salon, rahbar=self.rahbar, xarajat=x, tasdiqlash=True)
-                    oyni_yopish(salon=self.salon, rahbar=self.rahbar, yil=yil, oy=oy)
+                    for summa in (-130_000, 45_000):
+                        tuzatish_kiritish(salon=self.salon, rahbar=self.rahbar, yil=yil, oy=oy, summa=summa, sabab='xato')
                     self.surat = {**(self.surat or {}), (yil, oy): self.hisobotlar(yil, oy)}
             return super().smena()
 

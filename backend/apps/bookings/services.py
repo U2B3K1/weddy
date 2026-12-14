@@ -130,6 +130,43 @@ def qaytmagan_liboslar(salon, zakaz=None):
     return {p.libos_id: p.zakaz for p in qs}
 
 
+def band_davrlar(salon, dan, gacha):
+    """[dan, gacha] ga tushadigan bronlarning haqiqiy band kunlari (Bandlik kalendari va «Bandlik» hisoboti uchun bitta
+    hisob): {libos_id: [{bron, dan, gacha, band_gacha, kechikkan}]}, sanasi bo'yicha. `band_gacha` — tozalash kuni bilan.
+
+    Reja emas, haqiqat: kechikkan (hali mijozdagi) libos bugungacha va tozalash kunlarida band, kech qaytgani — qaytgan
+    kunigacha, erta qaytgani — qaytgan kunida tugaydi. Cho'zilgan davr shu libosning keyingi broniga o'tmaydi.
+    """
+    from apps.orders.models import Zakaz
+    bugun = timezone.localdate()
+    standart = sozlama(salon).bufer_kun
+    bronlar = (Bron.faol().filter(salon=salon, oraliq__startswith__lte=gacha)
+               .filter(Q(oraliq__endswith__gt=dan) | Q(zakaz__qaytarish_akti__sana__gte=dan - timedelta(days=60))
+                       | Q(zakaz__holat=Zakaz.Holat.BERILDI, zakaz__qaytarish__lt=bugun))
+               .select_related('libos__kategoriya', 'zakaz__mijoz', 'zakaz__qaytarish_akti'))
+    natija = {}
+    for b in bronlar:
+        z = b.zakaz
+        akt = getattr(z, 'qaytarish_akti', None) if z else None
+        band_oxiri = b.oraliq.upper - timedelta(days=1)
+        oxiri = z.qaytarish if z else band_oxiri
+        kechikkan = bool(z and not akt and z.holat == Zakaz.Holat.BERILDI and z.qaytarish < bugun)
+        qaytgan = akt.sana if akt else bugun if kechikkan else None
+        if qaytgan and qaytgan > oxiri:
+            band_oxiri = max(band_oxiri, qaytgan + timedelta(days=b.libos.samarali_bufer_kun(standart)))
+        natija.setdefault(b.libos_id, []).append({
+            'bron': b, 'dan': z.olib_ketish if z else b.oraliq.lower, 'gacha': qaytgan or oxiri,
+            'band_gacha': band_oxiri, 'reja': b.oraliq.upper - timedelta(days=1), 'kechikkan': kechikkan})
+    for libos_id, davrlar in natija.items():
+        davrlar.sort(key=lambda d: d['dan'])
+        for d, keyingi in zip(davrlar, davrlar[1:]):
+            chegara = max(keyingi['dan'] - timedelta(days=1), d['reja'])
+            d['band_gacha'] = min(d['band_gacha'], chegara)
+            d['gacha'] = min(d['gacha'], d['band_gacha'])
+        natija[libos_id] = [d for d in davrlar if d['band_gacha'] >= dan and d['dan'] <= gacha]
+    return natija
+
+
 def _qaytishi_mumkin(libos, bufer):
     """Kechikkan libos eng erta qachon ijaraga chiqishi mumkin: bugun qaytsa ham tozalash (bufer) kunlari kerak."""
     return timezone.localdate() + timedelta(days=libos.samarali_bufer_kun(bufer))
@@ -333,6 +370,8 @@ def donani_almashtir(qator, faqat_salonda=False):
             with transaction.atomic():
                 AksessuarBron.objects.create(salon_id=bron.salon_id, dona=dona, oraliq=bron.oraliq, zakaz=qator.zakaz,
                                              turi=bron.turi, muddati=bron.muddati)
+            # zakazga qo'shilgan vaqti o'sha-o'sha: chegirma qaysi buyumga berilgani shundan bilinadi (331)
+            AksessuarBron.objects.filter(dona=dona, zakaz=qator.zakaz).update(yaratilgan=bron.yaratilgan)
         except IntegrityError:
             continue  # poyga: shu orada boshqa zakaz olgan — keyingisi
         bron.delete()

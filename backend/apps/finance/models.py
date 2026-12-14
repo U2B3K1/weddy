@@ -35,6 +35,8 @@ class Xarajat(SalonModel):
     tolov = models.OneToOneField('cash.Tolov', null=True, blank=True, on_delete=models.SET_NULL,
                                  related_name='xarajat')  # kassadan to'langan bo'lsa
     yaratilgan = models.DateTimeField(auto_now_add=True)
+    # Rahbar qarori vaqti (332): qo'ng'iroqchada rad etilgani shundan 7 kun ko'rinadi; eski yozuvlarda bo'sh
+    qaror_vaqti = models.DateTimeField(null=True, blank=True)
     # Doimiy oylik xarajatdan yaratilgan qoralama (FT-13.3): har shablondan oyiga bitta
     doimiy = models.ForeignKey('DoimiyXarajat', null=True, blank=True, on_delete=models.SET_NULL, related_name='xarajatlar')
     doimiy_oy = models.CharField(max_length=7, blank=True)
@@ -72,7 +74,8 @@ class DoimiyXarajat(SalonModel):
 
 
 class YopilganOy(SalonModel):
-    """Yopilgan oy (FT-18.4): ma'lumotlarini faqat rahbar o'zgartira oladi; yopish paytidagi P&L saqlanadi."""
+    """Yopilgan oy (FT-18.4): o'zi yopiladi va qayta ochilmaydi (335); yopish paytidagi P&L saqlanadi. `yopgan` — eski, qo'lda
+    yopilgan oylarda."""
     yil = models.PositiveSmallIntegerField()
     oy = models.PositiveSmallIntegerField()
     yopgan = models.ForeignKey('tenants.Xodim', null=True, on_delete=models.SET_NULL, related_name='+')
@@ -84,6 +87,21 @@ class YopilganOy(SalonModel):
         constraints = [
             models.UniqueConstraint(fields=['salon', 'yil', 'oy'], name='oy_bir_marta_yopiladi'),
         ]
+
+
+class Tuzatish(SalonModel):
+    """Yopilgan oydagi xato uchun tuzatish (335): oy raqamlari o'zgarmaydi, farq tuzatish yozilgan kunning foydasiga kiradi.
+    `summa` musbat — foydaga qo'shiladi, manfiy — ayiriladi. O'chirilmaydi: xato yozilgani teskari yozuv bilan qaytariladi."""
+    yil = models.PositiveSmallIntegerField()  # qaysi oydagi xato
+    oy = models.PositiveSmallIntegerField()
+    sana = models.DateField()
+    summa = models.BigIntegerField()
+    sabab = models.CharField(max_length=300)
+    kiritgan = models.ForeignKey('tenants.Xodim', null=True, on_delete=models.SET_NULL, related_name='+')
+    yaratilgan = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-id']
 
 
 class BankSolishtirish(SalonModel):

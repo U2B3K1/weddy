@@ -292,8 +292,10 @@ class DonaView(APIView):
     """Donani ta'mirga yoki «yo'qolgan»ga o'tkazish; band bronlari bor donani yo'qolgan qilib bo'lmaydi."""
     permission_classes = [IsRahbar, SalonYozishRuxsati]
 
+    @transaction.atomic
     def patch(self, request, pk):
-        dona = AksessuarDona.objects.filter(salon=request.salon, id=pk).first()
+        # qulf: shu payt boshqa qurilma donani bron qilayotgan yoki ta'mirga berayotgan bo'lishi mumkin (329)
+        dona = AksessuarDona.objects.select_for_update().filter(salon=request.salon, id=pk).first()
         if not dona:
             raise NotFound('Dona topilmadi.')
         # Avval hamma narsa tekshiriladi, keyin saqlanadi: holat rad etilsa filial ham o'zgarmay qolsin

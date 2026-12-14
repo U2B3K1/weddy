@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from . import reports
 from .models import Xarajat, YopilganOy
-from .services import (XarajatXatosi, bank_holati, bank_solishtirish, oy_yopilgan, oyni_ochish, oyni_yopish, xarajat_kiritish,
+from .services import (XarajatXatosi, bank_holati, bank_solishtirish, oy_yopilgan, tuzatish_kiritish, xarajat_kiritish,
                        xarajat_qarori, xarajatni_bekor_qilish, xarajatni_tuzatish)
 
 
@@ -141,8 +141,17 @@ class FoydaZararView(APIView):
             raise ValidationError({'oy': 'YYYY-OY ko\'rinishida bo\'lishi kerak.'})
         filial = request.query_params.get('filial', '')
         filial = int(filial) if filial.isdigit() else None  # filial natijasi (umumiy xarajatlarsiz)
+        from .avtomatik import oxirgi_kun
+        from .models import Tuzatish
+        from apps.tenants.models import sozlama
+        yopilgan = oy_yopilgan(request.salon, yil, m)
         return Response({**reports.foyda_zarar(request.salon, yil, m, filial=filial),
-                         'yopilgan': oy_yopilgan(request.salon, yil, m),
+                         'yopilgan': yopilgan,
+                         # oy shu kunning oxirida o'zi yopiladi (335)
+                         'yopiladi': None if yopilgan else oxirgi_kun(sozlama(request.salon), yil, m),
+                         # shu oy uchun keyin yozilgan tuzatishlar: oy raqamlariga kirmaydi, ma'lumot uchun
+                         'keyingi_tuzatishlar': [_tuzatish_json(t) for t in Tuzatish.objects.filter(
+                             salon=request.salon, yil=yil, oy=m).select_related('kiritgan')],
                          'taqqos': reports.taqqoslash(request.salon, yil, m, filial)})
 
 
@@ -235,8 +244,13 @@ def _oy(qiymat):
         raise ValidationError({'oy': "YYYY-OY ko'rinishida bo'lishi kerak."})
 
 
+def _tuzatish_json(t):
+    return {'id': t.id, 'oy': f'{t.yil}-{t.oy:02d}', 'sana': t.sana, 'summa': t.summa, 'sabab': t.sabab,
+            'kiritgan': t.kiritgan.ism if t.kiritgan_id else None}
+
+
 class OyniYopishView(APIView):
-    """FT-18.4: POST — oyni yopish, DELETE — qayta ochish, GET — yopilgan oylar. Faqat rahbar."""
+    """FT-18.4: GET — yopilgan oylar. Oy o'zi yopiladi va qayta ochilmaydi (335, `avtomatik.py`)."""
     permission_classes = [IsRahbar]
 
     def get(self, request):
@@ -244,21 +258,29 @@ class OyniYopishView(APIView):
                           'yopgan': y.yopgan.ism if y.yopgan else None, 'sof_foyda': y.hisobot.get('sof_foyda')}
                          for y in YopilganOy.objects.filter(salon=request.salon).select_related('yopgan')])
 
-    def _bajar(self, request, fn, qiymat):
-        if (rad := yozish_taqiqi(request, self)):  # o'zbekcha sabab bilan (C-12)
-            return rad
-        yil, m = _oy(qiymat)
-        try:
-            fn(salon=request.salon, rahbar=request.user, yil=yil, oy=m)
-        except XarajatXatosi as e:
-            return Response({'detail': str(e)}, status=409)
-        return Response({'oy': f'{yil}-{m:02d}', 'yopilgan': oy_yopilgan(request.salon, yil, m)})
+
+class TuzatishView(APIView):
+    """335: POST {oy, summa, sabab} — yopilgan oydagi xato uchun tuzatish (bugungi sana bilan)."""
+    permission_classes = [IsRahbar]
 
     def post(self, request):
-        return self._bajar(request, oyni_yopish, request.data.get('oy'))
+        if (rad := yozish_taqiqi(request, self)):
+            return rad
 
-    def delete(self, request):
-        return self._bajar(request, oyni_ochish, request.query_params.get('oy'))
+        class S(serializers.Serializer):
+            oy = serializers.CharField()
+            summa = serializers.IntegerField(min_value=-100_000_000_000, max_value=100_000_000_000)
+            sabab = serializers.CharField(max_length=300)
+
+        ser = S(data=request.data)
+        ser.is_valid(raise_exception=True)
+        yil, m = _oy(ser.validated_data['oy'])
+        try:
+            t = tuzatish_kiritish(salon=request.salon, rahbar=request.user, yil=yil, oy=m,
+                                  summa=ser.validated_data['summa'], sabab=ser.validated_data['sabab'])
+        except XarajatXatosi as e:
+            return Response({'detail': str(e)}, status=409)
+        return Response(_tuzatish_json(t), status=201)
 
 
 class HisobotlarRoyxatiView(APIView):

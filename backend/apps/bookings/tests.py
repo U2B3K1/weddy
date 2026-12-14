@@ -174,6 +174,76 @@ class KalendarTests(TestCase):
         r = self.c.get('/api/bronlar/kalendar/?dan=2026-11-01&gacha=2026-11-30').json()
         self.assertEqual(r[0]['bronlar'], [])
 
+    def test_kechikkan_libos_bosh_korinmaydi(self):
+        """(330) Qaytarish kuni o'tgan, hali mijozdagi libos: kalendar, «Bandlik» hisoboti va bron qilish bir xil javob beradi."""
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.finance.statistika import bandlik
+        from apps.orders.models import Zakaz
+        bugun = timezone.localdate()
+        kun = lambda n: bugun + timedelta(days=n)
+        Bron.objects.filter(zakaz=self.z).update(oraliq=(kun(-6), kun(-3)), turi='mustahkam', muddati=None)
+        Zakaz.objects.filter(id=self.z.id).update(olib_ketish=kun(-6), qaytarish=kun(-5 + 1), holat='berildi')
+        oraliq = f'/api/bronlar/kalendar/?dan={bugun}&gacha={kun(6)}'
+        a = self.c.get(oraliq).json()[0]
+        self.assertEqual([(b['gacha'], b['band_gacha'], b['kechikkan']) for b in a['bronlar']], [(str(bugun), str(kun(1)), True)])
+        self.assertEqual(a['bufer'], 1)
+        self.assertEqual(bandlik(self.salon, bugun, kun(6))['jami'][1], 2)  # bugun va tozalash kuni
+        # kalendardagi birinchi bo'sh kun — haqiqatan bron qilinadigan birinchi kun
+        with self.assertRaises(BandlikXatosi):
+            bron_qilish(salon=self.salon, libos=self.a, olib_ketish=kun(1), qaytarish=kun(2), xodim=self.xodim)
+        bron_qilish(salon=self.salon, libos=self.a, olib_ketish=kun(2), qaytarish=kun(3), xodim=self.xodim)
+        # keyingi mijozning kuni kechikkan zakazga qo'shilib ketmaydi
+        Bron.objects.filter(zakaz=None).update(oraliq=(kun(1), kun(4)))
+        a = self.c.get(oraliq).json()[0]
+        self.assertEqual([(b['dan'], b['band_gacha']) for b in a['bronlar']], [(str(kun(-6)), str(bugun)), (str(kun(1)), str(kun(3)))])
+        self.assertEqual(bandlik(self.salon, bugun, kun(6))['jami'][1], 4)
+
+    def test_kechikkan_libos_va_dona_arxiv_sotuv_tamirga_otmaydi(self):
+        """(331) Bron muddati tugagan bo'lsa ham libos va dona mijozda — ustidan boshqa holat yozilmaydi."""
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.catalog.dona_tamir import donani_tamirga_berish
+        from apps.catalog.services import KatalogXatosi, aksessuar_qoshish, aksessuarni_ozgartirish, libosni_ozgartirish
+        from apps.catalog.views_aksessuar import dona_bandligi
+        from apps.orders.models import Zakaz, ZakazAksessuar
+        from .models import AksessuarBron
+        Xodim.objects.filter(id=self.xodim.id).update(rol='rahbar'); self.xodim.refresh_from_db()
+        akat = Kategoriya.objects.create(salon=self.salon, nomi='Fata', turi='aksessuar')
+        fata = aksessuar_qoshish(salon=self.salon, xodim=self.xodim, nomi='Fata', kod='ft', kategoriya=akat, tannarx=1)
+        dona = fata.donalar.get()
+        kun = lambda n: timezone.localdate() + timedelta(days=n)
+        ZakazAksessuar.objects.create(salon=self.salon, zakaz=self.z, dona=dona, narx=0)
+        AksessuarBron.objects.create(salon=self.salon, zakaz=self.z, dona=dona, oraliq=(kun(-6), kun(-3)), turi='mustahkam')
+        Bron.objects.filter(zakaz=self.z).update(oraliq=(kun(-6), kun(-3)), turi='mustahkam', muddati=None)
+        Zakaz.objects.filter(id=self.z.id).update(olib_ketish=kun(-6), qaytarish=kun(-4), holat='berildi')
+        for holat in ('sotildi', 'arxiv', 'hisobdan_chiqarildi'):
+            with self.assertRaises(KatalogXatosi):
+                libosni_ozgartirish(salon=self.salon, rahbar=self.xodim, libos=self.a, holat=holat)
+        with self.assertRaises(KatalogXatosi):
+            donani_tamirga_berish(salon=self.salon, xodim=self.xodim, dona=dona, ish_turi='x')
+        with self.assertRaises(KatalogXatosi):
+            aksessuarni_ozgartirish(salon=self.salon, rahbar=self.xodim, aksessuar=fata, holat='arxiv')
+        self.assertEqual(self.c.patch(f'/api/donalar/{dona.id}/', {'holat': 'arxiv'}, format='json').status_code, 409)
+        self.assertEqual(dona_bandligi([dona])[dona.id]['turi'], 'mijozda')  # ro'yxatda «bo'sh» emas
+        Zakaz.objects.filter(id=self.z.id).update(holat='yopildi')  # qaytgach — mumkin
+        libosni_ozgartirish(salon=self.salon, rahbar=self.xodim, libos=self.a, holat='arxiv')
+        donani_tamirga_berish(salon=self.salon, xodim=self.xodim, dona=dona, ish_turi='x')
+
+    def test_kech_qaytgan_kunlar_hisobotda_qoladi(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.finance.statistika import bandlik
+        from apps.orders.models import QaytarishAkti, Zakaz
+        bugun = timezone.localdate()
+        kun = lambda n: bugun + timedelta(days=n)
+        Bron.objects.filter(zakaz=self.z).update(oraliq=(kun(-10), kun(-7)), turi='mustahkam', muddati=None)
+        Zakaz.objects.filter(id=self.z.id).update(olib_ketish=kun(-10), qaytarish=kun(-9 + 1), holat='yopildi')
+        QaytarishAkti.objects.create(salon=self.salon, zakaz=self.z, sana=kun(-5), xodim=self.xodim)
+        self.assertEqual(bandlik(self.salon, kun(-10), bugun)['jami'][1], 7)  # -10…-5 mijozda, -4 tozalash
+        r = self.c.get(f'/api/bronlar/kalendar/?dan={kun(-5)}&gacha={bugun}').json()[0]['bronlar']
+        self.assertEqual([(b['gacha'], b['band_gacha'], b['kechikkan']) for b in r], [(str(kun(-5)), str(kun(-4)), False)])
+
     def test_notogri_oraliq_va_boshqa_salon(self):
         self.assertEqual(self.c.get('/api/bronlar/kalendar/?dan=2026-11-30&gacha=2026-11-01').status_code, 400)
         self.assertEqual(self.c.get('/api/bronlar/kalendar/?dan=2026-01-01&gacha=2026-12-31').status_code, 400)

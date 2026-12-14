@@ -63,16 +63,24 @@ class MoliyaTests(Base):
     def test_yopilgan_oyga_rahbar_ham_xarajat_qosholmaydi(self):
         yil, oy = self.otgan_oy()
         YopilganOy.objects.create(salon=self.salon, yil=yil, oy=oy, yopgan=self.rahbar, hisobot={})
-        with self.assertRaisesMessage(XarajatXatosi, 'avval oyni oching'):
+        with self.assertRaisesMessage(XarajatXatosi, 'bugungi sana'):
             xarajat_kiritish(salon=self.salon, xodim=self.rahbar, modda='transport', summa=1000,
                              sana=timezone.localdate().replace(day=1) - timedelta(days=1))
 
     def test_bank_solishtiruvi_yopilgan_va_kelgusi_oyga_yozilmaydi(self):
+        """(335) Ko'chirma oy yopilgach kelsa, komissiya bugungi kunga yoziladi; yopilgan oyga kirgan komissiya o'zgarmaydi."""
         yil, oy = self.otgan_oy()
+        kw = dict(salon=self.salon, rahbar=self.rahbar, yil=yil, oy=oy, kochirma_summa=0)
+        bank_solishtirish(**kw, usul='otkazma', komissiya=70)
         YopilganOy.objects.create(salon=self.salon, yil=yil, oy=oy, yopgan=self.rahbar, hisobot={})
+        b = bank_solishtirish(**kw, usul='karta', komissiya=100)
+        self.assertEqual((b.xarajat.sana, b.xarajat.summa), (timezone.localdate(), 100))
+        bank_solishtirish(**kw, usul='karta', komissiya=120)
+        b.xarajat.refresh_from_db()
+        self.assertEqual(b.xarajat.summa, 120)
         with self.assertRaisesMessage(XarajatXatosi, 'yopilgan'):
-            bank_solishtirish(salon=self.salon, rahbar=self.rahbar, yil=yil, oy=oy, usul='karta',
-                              kochirma_summa=0, komissiya=100)
+            bank_solishtirish(**kw, usul='otkazma', komissiya=80)
+        bank_solishtirish(**{**kw, 'kochirma_summa': 5}, usul='otkazma', komissiya=70)  # faqat ko'chirma summasi
         kelgusi = timezone.localdate().replace(day=28) + timedelta(days=10)
         with self.assertRaisesMessage(XarajatXatosi, 'Kelgusi oy'):
             bank_solishtirish(salon=self.salon, rahbar=self.rahbar, yil=kelgusi.year, oy=kelgusi.month,

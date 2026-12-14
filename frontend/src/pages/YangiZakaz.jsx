@@ -383,7 +383,7 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
   const sanaTayyor = dan && gacha && gacha >= dan
   // Kanvas: kalendar kunlarida «N bo'sh» va tanlangan oraliqqa bo'sh liboslar soni — 90 kunlik bandlik bir marta olinadi
   const oraliqBosh = bandlik && sanaTayyor
-    ? bandlik.filter((l) => l.holat === 'bosh' && l.bronlar.every((b) => b.band_gacha < dan || b.dan > gacha)).length : null
+    ? bandlik.filter((l) => l.holat === 'bosh' && l.bronlar.every((b) => b.band_gacha < dan || b.dan > kunQosh(gacha, l.bufer ?? 0))).length : null
   const kunSoni = sanaTayyor ? kunlar(dan, gacha) : 0
   const tanlanganSoni = tanlangan.length
   const qadamIzoh = [sanaTayyor ? `${sanaMatniQisqa(dan)} – ${sanaMatniQisqa(gacha)} · ${tn(kunSoni, '{n} kun')}` : t('olib ketish va qaytarish'),

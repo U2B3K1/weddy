@@ -7,15 +7,17 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import close_old_connections
 from django.utils import timezone
 
-from apps.notify import bot_menyu, telegram, til, yordam
+from apps.notify import bot_menyu, bot_pul, telegram, til, yordam
 from apps.notify.services import (korsat_tugma_ishla, kutayotganlarni_yubor, qurilma_start_ishla, start_ishla,
                                   start_ishla_platforma, tugma_ishla)
 
 log = logging.getLogger(__name__)
 # Telegramdagi buyruqlar ro'yxati (setMyCommands; «/» yozilganda chiqadi). Pastki menyu yo'q — «menyu» buyrug'i ham.
-BUYRUQLAR = [{'command': 'yordam', 'description': "Qo'llab-quvvatlash: savol yoki muammo yozish"}]
+BUYRUQLAR = [{'command': 'pul', 'description': "Kassadagi yig'ilgan pulni olish (rahbar)"},
+             {'command': 'yordam', 'description': "Qo'llab-quvvatlash: savol yoki muammo yozish"}]
 # Telegram ilovasi ruscha odamlarga (language_code=ru) — ruscha tavsif
-BUYRUQLAR_RU = [{'command': 'yordam', 'description': 'Поддержка: написать вопрос или проблему'}]
+BUYRUQLAR_RU = [{'command': 'pul', 'description': 'Забрать деньги из кассы (руководитель)'},
+                {'command': 'yordam', 'description': 'Поддержка: написать вопрос или проблему'}]
 NAVBAT_MUDDATI = 8  # soniya: navbatdagi xabarlarni yuborish bir aylanishda shundan oshmaydi (tugmalar kutib qolmasin)
 SEKIN = 3  # soniya: bundan uzoq ishlagan yangilanish jurnalga yoziladi
 # getUpdates kutish muddati (long poll). 25 s edi: javobi yo'qolgan so'rov (serverdan Telegramga ulanish ba'zan
@@ -140,7 +142,17 @@ def _ishla(u, token=None):
             for javob, tugmalar in bot_menyu.tasdiq_javobi(chat_id, matn, javobga):
                 _javob_yubor(chat_id, javob, tugmalar, tk)
             return javob
+        if matn and not matn.startswith('/') and bot_pul.sorovimi(javobga):  # «Boshqa summa» javobi — son savolga ketmasin
+            javob = None
+            for javob, tugmalar in bot_pul.summa_javobi(chat_id, matn, javobga):
+                _javob_yubor(chat_id, javob, tugmalar, tk)
+            return javob
         buyruq = matn.split()[0].split('@')[0].lower() if matn.startswith('/') else ''
+        if buyruq == '/pul':
+            javob = None
+            for javob, tugmalar in bot_pul.buyruq(chat_id):
+                _javob_yubor(chat_id, javob, tugmalar, tk)
+            return javob
         kod = matn[6:].strip() if buyruq == '/start' else ''
         if buyruq == '/yordam' or kod == 'yordam' or kod.startswith('y_'):
             javob, yangilar = None, []
@@ -256,6 +268,15 @@ def _ishla(u, token=None):
             for javob, tugmalar in bot_menyu.tasdiq_tugma(c['from']['id'], data):
                 _javob_yubor(c['from']['id'], javob, tugmalar, tk)
             return javob
+        if data.startswith('po:'):  # «💰 Pulni olish»: hisob — yangi xabar; natija — shu xabarning o'zida, u chatda qoladi
+            javob, yangilar, matn, tugmalar = bot_pul.tugma(c['from']['id'], data)
+            _tinchgina('answerCallbackQuery', callback_query_id=c['id'], text=javob[:190], **kw)
+            for yangi, belgi in yangilar:
+                _javob_yubor(c['from']['id'], yangi, belgi, tk)
+            if matn and c.get('message'):
+                _tinchgina('editMessageText', chat_id=c['message']['chat']['id'], message_id=c['message']['message_id'],
+                           text=matn, **({'reply_markup': {'inline_keyboard': tugmalar}} if tugmalar else {}), **kw)
+            return matn or javob or (yangilar[-1][0] if yangilar else '')
         if data.startswith('ag:'):  # agent taklifi: yuborish / kerak emas / bazaga qo'shish (faqat ega)
             from apps.notify import agent
             javob = agent.tugma(c, token)
@@ -349,6 +370,8 @@ class Command(BaseCommand):
                         yurak.ur('bot')
                         yurak.nazorat('bot')  # cron to'xtab qolgan bo'lsa — egaga
                         tezkor_eslatmalar()
+                        from apps.cash.avtomatik import smenalarni_yop
+                        smenalarni_yop()  # yopish soati kelgan salonlarda ochiq qolgan smena
                         primerka_eslatmalari()
                     except Exception as e:  # noqa: BLE001 — eslatma xatosi botni to'xtatmasin
                         self.stderr.write(f'Nazorat eslatmalarida xato: {type(e).__name__}')

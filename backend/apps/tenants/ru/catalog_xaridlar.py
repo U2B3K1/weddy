@@ -3,6 +3,10 @@
 RU = {
     'Xaridni faqat rahbar kiritadi.':
         'Закупку вносит только руководитель.',
+    "Xarid sanasi kelajakda bo'lishi mumkin emas.":
+        'Дата закупки не может быть в будущем.',
+    'Bu oy yopilgan: boshqa sana tanlang.':
+        'Этот месяц закрыт: выберите другую дату.',
     'Xarid nomini yozing (masalan, «Nodira salonining liboslari»).':
         'Напишите название закупки (например, «Платья салона Нодиры»).',
     'Libos tanlanmagan.':
@@ -33,4 +37,6 @@ RU = {
         'В закупке не осталось платьев.',
     '{len(qs)} ta libos':
         'платьев: {len(qs)}',
+    'Bu oy yopilgan: avval oyni oching.':
+        'Этот месяц закрыт: сначала откройте месяц.',
 }

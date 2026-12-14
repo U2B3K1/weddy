@@ -19,7 +19,7 @@ from apps.cash.models import Tolov
 from apps.catalog.models import Libos
 from apps.orders.models import TushumFarqi, Zakaz, ZakazPozitsiya
 
-from .models import Xarajat
+from .models import Tuzatish, Xarajat, YopilganOy
 
 # Tannarx kuzatiladigan faol holatlar: tasdiqlanmagan, sotilgan, hisobdan chiqarilgan va arxiv liboslar chetda
 FAOL_LIBOS_HOLATLARI = (Libos.Holat.BOSH, Libos.Holat.TOZALASHDA, Libos.Holat.TAMIRDA)
@@ -156,6 +156,13 @@ def kirim_boyicha(salon, boshi, oxiri, kalit, filial=None):
     return {k: s for k, s in natija.items() if s}
 
 
+def tuzatishlar_jami(salon, boshi, oxiri, filial=None):
+    """Davrda yozilgan tuzatishlar (335) — yopilgan oylardagi xato farqi. Butun salonniki, filial ko'rinishiga kirmaydi."""
+    if filial:
+        return 0
+    return Tuzatish.objects.filter(salon=salon, sana__range=(boshi, oxiri)).aggregate(s=Sum('summa'))['s'] or 0
+
+
 def foyda(salon, boshi, oxiri, filial=None):
     """Davr foydasi (kassa usuli) — P&L, dashbord va grafiklar uchun yagona ta'rif.
 
@@ -183,7 +190,8 @@ def foyda(salon, boshi, oxiri, filial=None):
 
     yalpi = tushum - togridan_jami
     operatsion_foyda = yalpi - operatsion_jami - bonus
-    sof = operatsion_foyda + pul['jarimalar']  # soliq hisoblanmaydi: salon to'lagan soliq oddiy xarajat sifatida kiritiladi
+    tuzatish = tuzatishlar_jami(salon, boshi, oxiri, filial)
+    sof = operatsion_foyda + pul['jarimalar'] + tuzatish  # soliq hisoblanmaydi: salon to'lagan soliq oddiy xarajat sifatida kiritiladi
 
     yangi = yangi_zakazlar(salon, boshi, oxiri, f).aggregate(n=Count('id'), s=Sum('jami'))
     return {
@@ -194,7 +202,7 @@ def foyda(salon, boshi, oxiri, filial=None):
         'sotuvchi_bonusi': bonus,
         'xarajatlar': togridan_jami + operatsion_jami,  # kiritilgan xarajatlar jami (bonussiz)
         'operatsion_foyda': operatsion_foyda,
-        'jarimalar': pul['jarimalar'], 'boshqa_daromad': pul['jarimalar'],
+        'jarimalar': pul['jarimalar'], 'boshqa_daromad': pul['jarimalar'], 'tuzatish': tuzatish,
         'sof_foyda': sof,
         'rentabellik': round(sof / tushum * 100, 1) if tushum > 0 else None,
         'zakazlar_soni': yangi['n'], 'ortacha_chek': (yangi['s'] or 0) // yangi['n'] if yangi['n'] else 0,
@@ -228,7 +236,7 @@ def foyda_zarar(salon, yil, oy, filial=None):
         'xarajat_moddalari': [{'kod': k, 'nomi': nomlar.get(k, k), 'summa': v}
                               for k, v in sorted(moddalar.items(), key=lambda x: -x[1])],
         **libos_investitsiyasi(salon, filial),
-        **libos_xaridi(salon, boshi, oxiri, filial),
+        **libos_xaridi_oy(salon, yil, oy, filial),
         'yetkazib_qarz': yetkazib_qarz(salon),
         'kelgusi_avanslar': kelgusi_avanslar(salon, filial),
         'tannarxsiz_liboslar': Libos.objects.filter(
@@ -263,6 +271,71 @@ def yetkazib_qarz(salon):
     return jami_qarz(salon)
 
 
+def _yopilgan_xarid(salon, yil, oy, filial=None):
+    """Yopilgan oy xaridi — yopish paytida saqlangan raqam (333): keyin tuzatilgan tannarx qoplashga ta'sir qiladi, lekin
+    yopilgan oyning «Qo'lingizda qolgan pul»ini o'zgartirmaydi — farqi birinchi ochiq oyga o'tadi (335). Filial
+    ko'rinishi saqlanmaydi, u doim joriy ma'lumotdan."""
+    if filial:
+        return None
+    nusxa = YopilganOy.objects.filter(salon=salon, yil=yil, oy=oy).values_list('hisobot', flat=True).first() or {}
+    if 'libos_xaridi' not in nusxa:  # bu qator paydo bo'lishidan oldin yopilgan oy
+        return None
+    return {'libos_xaridi': nusxa['libos_xaridi'], 'libos_xaridi_soni': nusxa.get('libos_xaridi_soni', 0)}
+
+
+def birinchi_ochiq_oy(salon):
+    """Oxirgi yopilgan oydan keyingi oy: yopilgan oylar xaridiga tegishli o'zgarishlar shu oyga yoziladi. Yopilgan oy
+    bo'lmasa — None."""
+    oxirgi = YopilganOy.objects.filter(salon=salon).order_by('-yil', '-oy').values_list('yil', 'oy').first()
+    return _oy_siljit(*oxirgi, 1) if oxirgi else None
+
+
+def _yopilganlar_farqi(salon):
+    """Yopilgan oylar xaridi keyin qancha o'zgargan: hozirgi ma'lumotdagi jami − yopishda saqlangan jami (335). Keyin
+    kiritilgan tannarx, bekor qilingan yetkazib beruvchi to'lovi, keyin biriktirilgan yetkazib beruvchi shu yerda chiqadi.
+    Har yopilgan oy raqamiga o'sha paytdagi farq ham kirgan, shuning uchun hech bir pul ikki marta yoki umuman hisoblanmay qolmaydi."""
+    saqlangan, oraliqlar = 0, []
+    for y, m, h in (YopilganOy.objects.filter(salon=salon).order_by('yil', 'oy').values_list('yil', 'oy', 'hisobot')):
+        if 'libos_xaridi' not in (h or {}):
+            continue
+        saqlangan += h['libos_xaridi']
+        boshi, oxiri = oy_chegaralari(y, m)
+        if oraliqlar and oraliqlar[-1][1] + timedelta(days=1) == boshi:  # ketma-ket oylar — bitta so'rov
+            oraliqlar[-1][1] = oxiri
+        else:
+            oraliqlar.append([boshi, oxiri])
+    return sum(libos_xaridi(salon, b, o)['libos_xaridi'] for b, o in oraliqlar) - saqlangan
+
+
+def libos_xaridi_oy(salon, yil, oy, filial=None):
+    """Oy xaridi: yopilgan oyda — saqlangan raqam; birinchi ochiq oyda — o'ziniki va yopilgan oylardan o'tgan farq
+    (`xarid_otgan` — shu farq); qolgan ochiq oylarda — o'ziniki."""
+    if (nusxa := _yopilgan_xarid(salon, yil, oy, filial)):
+        return {**nusxa, 'xarid_otgan': 0}
+    r = libos_xaridi(salon, *oy_chegaralari(yil, oy), filial)
+    otgan = _yopilganlar_farqi(salon) if not filial and birinchi_ochiq_oy(salon) == (yil, oy) else 0
+    return {**r, 'libos_xaridi': r['libos_xaridi'] + otgan, 'xarid_otgan': otgan}
+
+
+def liboslar_xarid_oyi(salon, liboslar):
+    """{libos_id: {'oy', 'yopilgan', 'xaridda'}} — yetkazib beruvchisiz bo'lsa, libos puli qaysi oyning `libos_xaridi`ga
+    tushishi va u oy qotganmi (334). Rahbar tannarx yoki yetkazib beruvchini o'zgartirishdan oldin ekranda shu aytiladi.
+    `oy` None — salon ochilgan paytdagi zaxira (hech bir oyga kirmaydi); `xaridda` — jami summasi bor xariddan."""
+    dan = timezone.localdate(salon.yaratilgan) + timedelta(days=BOSHLANGICH_KATALOG_KUN)
+    qotgan = {(y, m) for y, m, h in YopilganOy.objects.filter(salon=salon).values_list('yil', 'oy', 'hisobot')
+              if 'libos_xaridi' in (h or {})}
+    ochiq = birinchi_ochiq_oy(salon)  # yopilgan oydagi libos o'zgarsa, farq shu oyga yoziladi (335)
+    natija = {}
+    for l in liboslar:
+        tp = l.toplam
+        xaridda = bool(tp and tp.jami_summa is not None)
+        sana = tp.sana if xaridda and tp.yetkazib_beruvchi_id is None else timezone.localdate(l.yaratilgan)
+        bor = sana is not None and sana >= dan
+        natija[l.id] = {'oy': f'{sana:%Y-%m}' if bor else None, 'yopilgan': bor and (sana.year, sana.month) in qotgan,
+                        'farq_oyi': f'{ochiq[0]}-{ochiq[1]:02d}' if ochiq else None, 'xaridda': xaridda}
+    return natija
+
+
 def libos_xaridi(salon, boshi, oxiri, filial=None):
     """Davrda liboslarga ketgan pul — egasining «foyda bor, pul qani?» savoliga javob.
 
@@ -289,13 +362,13 @@ def libos_xaridi(salon, boshi, oxiri, filial=None):
         return {'libos_xaridi': ozi, 'libos_xaridi_soni': soni}
     aksessuar = (AksessuarPartiya.objects.filter(salon=salon, yetkazib_beruvchi__isnull=True, sana__range=(dan, oxiri))
                  .aggregate(s=Sum(F('soni') * F('narx')))['s'] or 0)
-    tolangan = YetkazibBeruvchiTolov.objects.filter(salon=salon, sana__range=(dan, oxiri)).aggregate(s=Sum('summa'))['s'] or 0
+    tolangan = YetkazibBeruvchiTolov.objects.filter(salon=salon, bekor_vaqti=None, sana__range=(dan, oxiri)).aggregate(s=Sum('summa'))['s'] or 0
     return {'libos_xaridi': ozi + aksessuar + tolangan, 'libos_xaridi_soni': soni}
 
 
 PNL_QATORLARI = {'kirim': 'Kirgan pul (avans va qoldiq)', 'qaytarilgan': 'Mijozlarga qaytarilgan',
                  'kelmadi': "Kelmagan o'tkazmalar", 'jarima': 'Jarimalar',
-                 'xarajat': 'Xarajatlar', 'bonus': 'Sotuvchi bonusi'}
+                 'xarajat': 'Xarajatlar', 'bonus': 'Sotuvchi bonusi', 'tuzatish': "Yopilgan oylar bo'yicha tuzatishlar"}
 
 
 def pnl_tafsilot(salon, yil, oy, qator, filial=None):
@@ -332,6 +405,9 @@ def pnl_tafsilot(salon, yil, oy, qator, filial=None):
         for x in (Xarajat.objects.filter(salon=salon, holat=Xarajat.Holat.TASDIQLANDI, sana__range=(boshi, oxiri), **f)
                   .order_by('sana', 'id')):
             qosh(f'{nomlar.get(x.modda, x.modda)}{" · " + x.izoh if x.izoh else ""}', x.summa, x.sana)
+    elif qator == 'tuzatish':
+        for t in [] if filial else Tuzatish.objects.filter(salon=salon, sana__range=(boshi, oxiri)).order_by('sana', 'id'):
+            qosh(f'{t.yil}-{t.oy:02d} uchun · {t.sabab}', t.summa, t.sana)
     else:  # bonus
         for b in sotuvchi_bonuslari(salon, yil, oy, filial)['sotuvchilar']:
             if b['bonus']:
@@ -402,7 +478,8 @@ def oylik_qator(salon, yil, oy, soni=12, filial=None):
     for n in range(-(soni - 1), 1):
         y, m = _oy_siljit(yil, oy, n)
         r = foyda(salon, *oy_chegaralari(y, m), filial)
-        kirdi = r['kirim'] + r['jarimalar'] - r['kelmadi']
+        # tuzatish: foydaga qo'shilgani «kirdi»ga, ayirilgani «chiqdi»ga (335)
+        kirdi = r['kirim'] + r['jarimalar'] - r['kelmadi'] + max(r['tuzatish'], 0)
         natija.append({'oy': f'{y}-{m:02d}', 'tushum': r['tushum'], 'sof_foyda': r['sof_foyda'],
                        'kirdi': kirdi, 'chiqdi': kirdi - r['sof_foyda']})
     return natija

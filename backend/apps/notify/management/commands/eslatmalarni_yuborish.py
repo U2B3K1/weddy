@@ -67,14 +67,18 @@ class Command(BaseCommand):
     def handle(self, *args, **opts):
         from apps.cash.nazorat import nazorat_eslatmalari
         from apps.notify.bot_menyu import obuna_ogohlantirishi
-        from apps.notify import yurak
+        from apps.notify import sms, yurak
         from apps.notify.haftalik import haftalik_xulosalarni_yoz
         yurak.ur('eslatma')
         yurak.nazorat('eslatma')  # bot jarayoni to'xtab qolgan bo'lsa — egaga
         obuna_ogohlantirishi()  # obuna muddati: salon rahbarlariga eslatma, egaga kunlik xulosa
         haftalik_xulosalarni_yoz()  # dushanba kuni soat 9 dan keyin, har salonga bir marta
+        from apps.cash.avtomatik import smenalarni_yop
+        from apps.finance.avtomatik import oylarni_yop
+        smenalarni_yop()  # kun va oy o'zi yopiladi (335); smenalar bot jarayonida ham, daqiqada bir
+        oylarni_yop()
         from apps.notify.agent import tozala
         tozala()  # agent takliflari (yashirilgan savol matni) 30 kundan keyin o'chiriladi
         self.stdout.write(f'Yozilgan eslatmalar: {eslatmalarni_yoz(soat=timezone.localtime().hour)}; '
                           f'nazorat: {nazorat_eslatmalari()}; '
-                          f'yuborilgan: {kutayotganlarni_yubor()}')
+                          f'yuborilgan: {kutayotganlarni_yubor()}; SMS: {sms.qayta_urin()}')

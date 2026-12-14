@@ -21,6 +21,8 @@ RU = {
         'сейф: прошлая смена оставила {seyfda:,}, {s.ochgan.ism} при открытии насчитал(а) {s.boshlangich_qoldiq:,}',
     'ochuvchi izohi: {s.ochish_izohi}':
         'примечание открывшего: {s.ochish_izohi}',
+    "o'zi yopilgan, pul sanalmagan":
+        'закрылась сама, деньги не пересчитаны',
     'Davr: {kunlar} kun. Band kunlarga tozalash (bufer) kunlari ham kiradi.':
         'Период: {kunlar} дн. В занятые дни входят и дни чистки (буфер).',
     'Olib tashlandi':

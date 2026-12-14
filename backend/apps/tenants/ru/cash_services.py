@@ -7,10 +7,12 @@ RU = {
         'Вы в открытой смене другой кассы: сначала выйдите из неё.',
     "Smena allaqachon ochiq. Unga qo'shiling.":
         'Смена уже открыта. Присоединитесь к ней.',
-    "Seyf farqi{' · ' + filial.nomi if filial else ''}: oldingi smena yopilganda seyfda {som(oldingi)} qolgan, {xodim.ism} ochishda {som(boshlangich_qoldiq)} sanadi (farq {som(boshlangich_qoldiq - oldingi)}).":
-        "Расхождение сейфа{' · ' + filial.nomi if filial else ''}: при закрытии прошлой смены в сейфе осталось {som(oldingi)}, {xodim.ism} при открытии насчитал(а) {som(boshlangich_qoldiq)} (разница {som(boshlangich_qoldiq - oldingi)}).",
     '{chr(10)}Izoh: {smena.ochish_izohi}':
         '{chr(10)}Комментарий: {smena.ochish_izohi}',
+    "Kassa farqi: {som(boshlangich_qoldiq - oldingi)}{joy}\nSmena {oldingi_smena.sana:%d.%m.%Y} o'zi yopilgan, pul sanalmagan edi.\nHisobda {som(oldingi)}, {xodim.ism} ochishda {som(boshlangich_qoldiq)} sanadi.\nO'sha smenada ishlagan: {ismlar}.{izohi}":
+        'Разница в кассе: {som(boshlangich_qoldiq - oldingi)}{joy}\nСмена {oldingi_smena.sana:%d.%m.%Y} закрылась сама, деньги не были пересчитаны.\nПо учёту {som(oldingi)}, {xodim.ism} при открытии насчитал(а) {som(boshlangich_qoldiq)}.\nВ той смене работали: {ismlar}.{izohi}',
+    "Seyf farqi{' · ' + filial.nomi if filial else ''}: oldingi smena yopilganda seyfda {som(oldingi)} qolgan, {xodim.ism} ochishda {som(boshlangich_qoldiq)} sanadi (farq {som(boshlangich_qoldiq - oldingi)}).":
+        "Расхождение сейфа{' · ' + filial.nomi if filial else ''}: при закрытии прошлой смены в сейфе осталось {som(oldingi)}, {xodim.ism} при открытии насчитал(а) {som(boshlangich_qoldiq)} (разница {som(boshlangich_qoldiq - oldingi)}).",
     "Ochiq smena yo'q.":
         'Нет открытой смены.',
     'Smena yopilgan.':
@@ -23,10 +25,6 @@ RU = {
         'Без открытой смены оплата не принимается.',
     "Avval smenaga qo'shiling.":
         'Сначала присоединитесь к смене.',
-    "Izoh yozing: pul nima uchun qo'shilyapti.":
-        'Напишите комментарий: зачем добавляются деньги.',
-    'Avval smenani oching.':
-        'Сначала откройте смену.',
     "Bu zakazga to'lov qabul qilib bo'lmaydi.":
         'По этому заказу нельзя принять оплату.',
     "Chegirma tasdig'i kutilmoqda.":
@@ -37,6 +35,8 @@ RU = {
         'Оплата превышает сумму заказа.',
     "Vaqtinchalik bron muddati o'tib, libos yoki aksessuar boshqa zakazga berilgan. Bu zakazni bekor qilib, qaytadan rasmiylashtiring.":
         'Срок временной брони истёк, и платье или аксессуар отданы в другой заказ. Отмените этот заказ и оформите заново.',
+    'rahbar kassadagi pulni olgan, qaytariladigan pulga naqd yetmadi':
+        'руководитель забрал деньги из кассы, наличных на возврат не хватило',
     "o'zida bo'lmagan naqdni bergan — boshqa xodim pulidan olgan bo'lishi mumkin":
         'отдал(а) наличные, которых у него(неё) не было — возможно, взяты из денег другого сотрудника',
     "kassada yozilganidan ko'p naqd bergan — kassaga tizimga yozilmagan pul qo'shilgan bo'lishi mumkin":
@@ -135,6 +135,10 @@ RU = {
         "Разница с отчётом терминала: {som(t_farq)}{' · ' + smena.filial.nomi if smena.filial_id else ''}\nСмена {smena.sana:%d.%m.%Y}, закрыл(а): {xodim.ism}.\nВ системе через терминал {som(t_tizim)}, в отчёте терминала {som(terminal)}.\nКомментарий: {izoh}",
     "Hisobingizda buncha naqd yo'q.":
         'На вашем счёте нет столько наличных.',
+    "Izoh yozing: pul nima uchun qo'shilyapti.":
+        'Напишите комментарий: зачем добавляются деньги.',
+    'Avval smenani oching.':
+        'Сначала откройте смену.',
     '{kimga.ism} boshqa kassaning smenasida — avval u yerdan chiqsin.':
         '{kimga.ism} в смене другой кассы — пусть сначала выйдет оттуда.',
     'Bu pul sizga topshirilmagan.':

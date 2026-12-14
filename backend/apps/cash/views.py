@@ -5,7 +5,7 @@ from rest_framework.views import APIView
 
 from apps.orders.models import Zakaz
 from apps.tenants.models import Xodim, sozlama
-from apps.tenants.permissions import IsStaff, SalonYozishRuxsati
+from apps.tenants.permissions import IsRahbar, IsStaff, SalonYozishRuxsati
 
 from . import services, tekshiruv
 from .models import KassaTopshirish, Tolov
@@ -60,8 +60,11 @@ class SmenaHolatiView(APIView):
             if men.rol == Xodim.Rol.RAHBAR else [],
         }
         if not smena:
+            oldingi = services.oxirgi_yopilgan(request.salon, filial)
             return Response({'ochiq': False, 'filial': filial.nomi if filial else None,
-                             'seyfda': services.seyf_qoldigi(request.salon, filial), **umumiy})
+                             'seyfda': oldingi.seyfda if oldingi else None,
+                             # oldingi smena o'zi yopilgan, pul sanalmagan (335) — ochish oynasi shuni aytadi
+                             'oldingi_avtomatik': bool(oldingi and oldingi.avtomatik), **umumiy})
         faol = list(smena.ishtirokchilar.filter(chiqqan=None).select_related('xodim'))
         men_ishtirokchi = any(i.xodim_id == men.id for i in faol)
         return Response({
@@ -237,6 +240,44 @@ class InkassatsiyaView(APIView):
         return Response(services.topshiriq_json(t), status=201)
 
 
+class PulOlishSerializer(serializers.Serializer):
+    filial = serializers.IntegerField(required=False, allow_null=True, default=None)
+    summa = serializers.IntegerField(min_value=1)
+    eski = serializers.IntegerField(min_value=0)       # ekranda ko'ringan hisob: o'zgargan bo'lsa pul yozilmaydi
+    oxirgi_id = serializers.IntegerField(min_value=0)
+
+
+class PulOlishView(APIView):
+    """GET — har kassada yig'ilgan pul, hisoboti va oldingi olishlar; POST {filial, summa, eski, oxirgi_id} — rahbar pulni oldi."""
+    faqat_korishda_ruxsat = True  # C-12: pul topshirish kabi
+    permission_classes = [IsRahbar, SalonYozishRuxsati]
+
+    def get(self, request):
+        from . import pul_olish
+        from .models import PulOlish
+        kassalar = [h for f in pul_olish.kassalar(request.salon) if (h := pul_olish.holat(request.salon, f))]
+        tarix = PulOlish.objects.filter(salon=request.salon).select_related('rahbar', 'filial')[:50]
+        return Response({'kassalar': [pul_olish.holat_json(h) for h in kassalar], 'tarix': [pul_olish.olish_json(o) for o in tarix]})
+
+    def post(self, request):
+        from . import pul_olish
+        ser = PulOlishSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        d = ser.validated_data
+        filial = None
+        if d['filial'] is not None:
+            from apps.tenants.models import Filial
+            filial = Filial.objects.filter(salon=request.salon, id=d['filial']).first()
+            if not filial:
+                raise ValidationError({'filial': ['Filial topilmadi.']})
+        try:
+            o = pul_olish.pul_ol(salon=request.salon, rahbar=request.user, filial=filial, summa=d['summa'], eski=d['eski'],
+                                 oxirgi_id=d['oxirgi_id'])
+        except KassaXatosi as e:
+            return xato(e)
+        return Response(pul_olish.olish_json(o), status=201)
+
+
 class PulQoshishView(APIView):
     """POST {summa, izoh} — kassaga naqd qo'shish (izoh majburiy, tasdiq kerak emas)."""
     faqat_korishda_ruxsat = True
@@ -388,5 +429,7 @@ class SmenalarView(APIView):
                            | Q(seyf_farq__lt=0) | Q(seyf_farq__gt=0)
                            | Q(id__in=SmenaIshtirokchi.objects.filter(salon=request.salon).exclude(farq=0)
                                .filter(farq__isnull=False).values('smena')))
-        qs = qs.select_related('ochgan', 'filial').prefetch_related('ishtirokchilar__xodim').order_by('-id')[:400]  # bir yildan ortig'i (avval 40 ta: eski kamomad ko'rinmasdi)
-        return Response([tekshiruv.smena_json(s) for s in qs])
+        qs = qs.select_related('ochgan', 'filial').prefetch_related('ishtirokchilar__xodim', 'pul_olishlar').order_by('-id')[:400]  # bir yildan ortig'i (avval 40 ta: eski kamomad ko'rinmasdi)
+        from .avtomatik import keyingi_sanoqlar
+        keyin = keyingi_sanoqlar(request.salon, qs)
+        return Response([tekshiruv.smena_json(s, keyin.get(s.id)) for s in qs])

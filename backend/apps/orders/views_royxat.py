@@ -206,6 +206,9 @@ BUGUN_FILTRLARI = {
     # mijoz bilan gaplashib, zakazni beradi yoki bekor qiladi (Dashboard «Diqqat talab»; Zakazlar ro'yxatidagi qizil belgi)
     'olib_ketilmagan': lambda qs: qs.filter(olib_ketish__lt=timezone.localdate(), holat__in=OLIB_KETILMAGAN),
 }
+# ?tartib= — ro'yxatning faqat boshi so'ralganda (Dashboard: 3 ta kechikkan) eng muhimi birinchi kelsin (330)
+TARTIBLAR = {'qaytarish': ['qaytarish', 'raqam'], 'olib_ketish': ['olib_ketish', 'raqam'],
+             'bron_muddati': [F('bron_muddati_s').asc(nulls_last=True), 'raqam']}
 ROYXAT_KESIMI = 200   # ?sahifa siz eski (massiv) javob shuncha qator bilan cheklanadi
 SAHIFA_STANDART, SAHIFA_MAX = 50, 200
 
@@ -241,6 +244,7 @@ class ZakazlarRoyxatiView(APIView):
 
     holat: zakaz holati, `faol` (vaqtinchalik, chegirma, bron, berildi), BUGUN_FILTRLARI kaliti yoki `tolov_kutmoqda`
     (Kassa: avans/qoldiq olinadiganlar, `olib_ketish` bo'yicha, kesimsiz).
+    `muddatida` — mijozdagi, hali kechikmagan. ?tartib= — TARTIBLAR kaliti (standart: yangi raqam birinchi).
     ?sahifa=1&limit=50&offset=0 → {"natija": [...], "jami": N}; `sahifa` siz — massiv (eski format, 200 tagacha).
     Qidiruvda aniq zakaz raqami (A-01) har doim birinchi qator.
     """
@@ -260,8 +264,11 @@ class ZakazlarRoyxatiView(APIView):
             qs = qs.filter(holat__in=FAOL_HOLATLAR)
         elif holat in BUGUN_FILTRLARI:
             qs = BUGUN_FILTRLARI[holat](qs)
+        elif holat == 'muddatida':  # libos mijozda, qaytarish kuni hali o'tmagan
+            qs = qs.filter(holat=Zakaz.Holat.BERILDI, qaytarish__gte=timezone.localdate())
         elif holat:
             qs = qs.filter(holat=holat)
+        tartib = TARTIBLAR.get(request.query_params.get('tartib'), tartib)
         if aniq is not None:  # «98» → #98 birinchi, keyin telefonida 98 bo'lganlar
             tartib = [Case(When(raqam=aniq, then=Value(0)), default=Value(1), output_field=IntegerField()), *tartib]
         qs = qs.order_by(*tartib)
@@ -444,18 +451,19 @@ def _oldinda(salon, bugun, kunlar=30, filial=None):
     from collections import Counter
     from datetime import timedelta
 
-    from apps.bookings.models import Bron
+    from apps.bookings.services import band_davrlar
     from apps.finance.statistika import bandlik
 
     oxiri = bugun + timedelta(days=kunlar - 1)
     band = Counter()
-    for b in (Bron.faol().filter(salon=salon, oraliq__overlap=(bugun, oxiri + timedelta(days=1)),
-                                 **({'libos__filial_id': filial} if filial else {})).select_related('zakaz')):
-        # zakaz sanalari (tozalash buferisiz): libos mijozda bo'lgan kunlar
-        dan = max(b.zakaz.olib_ketish if b.zakaz else b.oraliq.lower, bugun)
-        gacha = min(b.zakaz.qaytarish if b.zakaz else oxiri, b.oraliq.upper - timedelta(days=1), oxiri)  # erta qaytgan — bron qisqargan
-        for i in range((gacha - dan).days + 1):
-            band[dan + timedelta(days=i)] += 1
+    for davrlar in band_davrlar(salon, bugun, oxiri).values():
+        for d in davrlar:
+            if filial and d['bron'].libos.filial_id != int(filial):
+                continue
+            # tozalash kunisiz: libos mijozda bo'lgan kunlar (kalendardagi kun soni kabi)
+            dan = max(d['dan'], bugun)
+            for i in range((min(d['gacha'], oxiri) - dan).days + 1):
+                band[dan + timedelta(days=i)] += 1
     eng_band = [{'sana': k, 'liboslar': n} for k, n in sorted(band.items(), key=lambda x: (-x[1], x[0]))[:3]]
     return {'kunlar': kunlar, 'bandlik_foiz': bandlik(salon, bugun, oxiri, filial=filial)['jami'][2] or 0, 'eng_band_kunlar': eng_band}
 

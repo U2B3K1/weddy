@@ -8,10 +8,11 @@ from apps.bookings.tests import libos_yarat, salon_yarat
 from apps.cash.models import Tolov
 from apps.cash.services import smena_ochish, tolov_qabul
 from apps.notify.models import Xabar
-from apps.orders.rental import libos_berish
+from apps.orders.models import Zakaz
+from apps.orders.rental import libos_berish, libos_qaytarish
 from apps.orders.services import zakaz_yaratish
 from apps.tenants.auth import make_staff_token
-from apps.tenants.models import Xodim
+from apps.tenants.models import Filial, Xodim
 
 from .models import Libos, SanoqQatori
 from .sanoq import belgilash, sanoq_boshlash, sanoq_yakunlash
@@ -218,3 +219,56 @@ class AksessuarSanoqTests(TestCase):
         self.assertEqual([q['artikul'] for q in d], ['FT-01', 'FT-02', 'FT-03'])
         r = c.post('/api/sanoq/belgilash/', {'dona': d[1]['dona']}, format='json')
         self.assertEqual((r.status_code, r.data['artikul'], r.data['topildi']), (200, 'FT-02', True))
+
+
+class SanoqOrasidaOzgarganTests(TestCase):
+    """Sanoq bir necha soat davom etadi: shu orada narsa sotilishi, filialga o'tishi, qaytib yana berilishi mumkin (329)."""
+    berish = SanoqTests.berish
+
+    def setUp(self):
+        SanoqTests.setUp(self)
+
+    def yakun(self, s):
+        s = sanoq_yakunlash(salon=self.salon, xodim=self.malika, sanoq=s)
+        return s.kutilgan, s.topilgan, s.yoq, s.ortiqcha
+
+    def test_sanoq_orasida_sotilgan_yoq_hisoblanmaydi(self):
+        s = sanoq_boshlash(salon=self.salon, xodim=self.malika)
+        belgilash(salon=self.salon, xodim=self.malika, sanoq=s, artikul='A-1')
+        Libos.objects.filter(id=self.b.id).update(holat=Libos.Holat.SOTILDI)
+        self.assertEqual(self.yakun(s), (1, 1, 0, 0))
+        self.assertIn('Hammasi joyida', Xabar.objects.get(xodim=self.rahbar, tur='libos_sanogi').matn)
+
+    def test_topilgandan_keyin_sotilgan_libos_topilgan_qoladi(self):
+        s = sanoq_boshlash(salon=self.salon, xodim=self.malika)
+        for a in ('A-1', 'A-2'):
+            belgilash(salon=self.salon, xodim=self.malika, sanoq=s, artikul=a)
+        Libos.objects.filter(id=self.b.id).update(holat=Libos.Holat.SOTILDI)
+        self.assertEqual(self.yakun(s), (2, 2, 0, 0))
+
+    def test_boshqa_filialga_otgan_yoq_hisoblanmaydi(self):
+        f1, f2 = (Filial.objects.create(salon=self.salon, nomi=n) for n in ('F1', 'F2'))
+        Libos.objects.filter(id__in=[self.a.id, self.b.id]).update(filial=f1)
+        s = sanoq_boshlash(salon=self.salon, xodim=self.malika, filial=f1)
+        belgilash(salon=self.salon, xodim=self.malika, sanoq=s, artikul='A-1')
+        Libos.objects.filter(id=self.b.id).update(filial=f2)
+        self.assertEqual(self.yakun(s), (1, 1, 0, 0))
+
+    def test_qaytib_sanalgan_va_yana_berilgan_ortiqcha_emas(self):
+        z = self.berish(self.b)
+        s = sanoq_boshlash(salon=self.salon, xodim=self.malika)
+        libos_qaytarish(salon=self.salon, xodim=self.malika, zakaz=z)
+        Libos.objects.filter(id=self.b.id).update(holat=Libos.Holat.BOSH)
+        for a in ('A-1', 'A-2'):
+            belgilash(salon=self.salon, xodim=self.malika, sanoq=s, artikul=a)
+        Zakaz.objects.filter(id=z.id).update(holat='berildi')  # shu libos yana mijozga ketdi
+        self.assertEqual(self.yakun(s), (2, 2, 0, 0))
+
+    def test_tozalashda_sanalib_yana_berilgan_ortiqcha_emas(self):
+        z = self.berish(self.b)
+        s = sanoq_boshlash(salon=self.salon, xodim=self.malika)
+        libos_qaytarish(salon=self.salon, xodim=self.malika, zakaz=z)  # libos «tozalashda»
+        for a in ('A-1', 'A-2'):
+            belgilash(salon=self.salon, xodim=self.malika, sanoq=s, artikul=a)
+        Zakaz.objects.filter(id=z.id).update(holat='berildi')
+        self.assertEqual(self.yakun(s), (1, 1, 0, 0))

@@ -275,7 +275,7 @@ function Tasma({ s, onZakaz }) {
   const chet = `${b.dan < s.dan ? 'chap-ochiq' : ''} ${(turi === 'bufer' ? b.band_gacha : b.gacha) > s.gacha ? 'ong-ochiq' : ''}`
   if (turi === 'bufer') return <span className={`bufer-tasma ${chet}`} title={`${t('Tozalash')} · #${b.zakaz_raqami ?? ''}`} />
   const nom = b.zakaz_raqami ? `#${b.zakaz_raqami} ${b.mijoz ?? ''}` : t('band')
-  const sarlavha = `${nom} · ${davrNomi(b.dan, b.gacha)}${turi === 'vaqtinchalik' ? ` · ${t('vaqtinchalik')}` : ''}`
+  const sarlavha = `${nom} · ${davrNomi(b.dan, b.gacha)}${turi === 'vaqtinchalik' ? ` · ${t('vaqtinchalik')}` : ''}${b.kechikkan ? ` · ${t('kechikdi')}` : ''}`
   if (!b.zakaz_id) return <span className={`bron-tasma k-${turi} ${chet}`} title={sarlavha}>{nom}</span>
   return <button type="button" className={`bron-tasma k-${turi} ${chet}`} title={sarlavha} onClick={() => onZakaz(b.zakaz_id)}>{nom}</button>
 }

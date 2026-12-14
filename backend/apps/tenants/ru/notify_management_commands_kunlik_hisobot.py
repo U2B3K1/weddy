@@ -9,12 +9,16 @@ RU = {
         ', последний день месяца',
     "{OY_NOMLARI[r['oy'] - 1].capitalize()} rejasi: {r['foiz']}% ({som(r['kirdi'])[:-5]} / {som(r['reja'])}){qoldi}\n":
         "План на {OY_NOMLARI[r['oy'] - 1].capitalize()}: {r['foiz']}% ({som(r['kirdi'])[:-5]} / {som(r['reja'])}){qoldi}\n",
+    'Kunlik hisobot':
+        'Ежедневный отчёт',
     'Kassa farqi: {som(farq)}':
         'Разница в кассе: {som(farq)}',
     'Diqqat: smena hali ochiq.':
         'Внимание: смена ещё открыта.',
     'Kassa farqi: smena hali yopilmagan':
         'Разница в кассе: смена ещё не закрыта',
+    "Kassa farqi: smena o'zi yopilgan, pul sanalmagan":
+        'Разница в кассе: смена закрылась сама, деньги не пересчитаны',
     'Kassa: bugun smena ochilmagan':
         'Касса: сегодня смена не открывалась',
     'Tushum: {som(tushum)}':
@@ -33,8 +37,6 @@ RU = {
         'Возвращено: {qaytgan}',
     "Bekor qilingan zakazlar: {r['bekor']}":
         "Отменённые заказы: {r['bekor']}",
-    'Kunlik hisobot':
-        'Ежедневный отчёт',
     'Yanvar':
         'январь',
     'Fevral':

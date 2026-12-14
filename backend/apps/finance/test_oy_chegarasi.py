@@ -22,7 +22,7 @@ from apps.tenants.models import Xodim
 
 from . import reports, statistika
 from .models import DoimiyXarajat, Xarajat
-from .services import (XarajatXatosi, bank_holati, bank_solishtirish, oyni_ochish, oyni_yopish, xarajat_kiritish,
+from .services import (XarajatXatosi, bank_holati, oyni_yopish, xarajat_kiritish,
                        xarajat_qarori, xarajatni_tuzatish)
 
 TOSHKENT = ZoneInfo('Asia/Tashkent')
@@ -107,8 +107,6 @@ class OyAlmashinuviTests(OyChegarasiBase):
 
         # --- 1-noyabr, 09:00: oktyabrni yopish ---
         self.vaqt(11, 1, 9)
-        with self.assertRaisesMessage(XarajatXatosi, 'tasdiq kutmoqda'):
-            oyni_yopish(salon=self.salon, rahbar=self.rahbar, yil=2026, oy=10)
         xarajat_qarori(salon=self.salon, rahbar=self.rahbar, xarajat=x_sotuvchi, tasdiqlash=True)
         nusxa = oyni_yopish(salon=self.salon, rahbar=self.rahbar, yil=2026, oy=10).hisobot
         self.assertEqual(nusxa['togridan_togri_xarajat'] + nusxa['operatsion_xarajat'], 300_000)
@@ -120,9 +118,6 @@ class OyAlmashinuviTests(OyChegarasiBase):
                              kassadan=False)
         with self.assertRaisesMessage(XarajatXatosi, 'yopilgan'):
             xarajatni_tuzatish(salon=self.salon, rahbar=self.rahbar, xarajat=x_sotuvchi, summa=1)
-        with self.assertRaisesMessage(XarajatXatosi, 'yopilgan'):
-            bank_solishtirish(salon=self.salon, rahbar=self.rahbar, yil=2026, oy=10, usul='karta',
-                              kochirma_summa=2_970_000, komissiya=30_000)
         zakazni_bekor_qilish(salon=self.salon, xodim=self.sotuvchi, zakaz=z1, sabab='to\'y qoldirildi', qoida=[(0, 0)])
         self.tola(z2, 1_500_000, T.QOLDIQ)
         z3 = libosni_almashtirish(salon=self.salon, xodim=self.sotuvchi, zakaz=z3, eski_libos=c, yangi_libos=q)
@@ -141,17 +136,6 @@ class OyAlmashinuviTests(OyChegarasiBase):
         # Oylik taqqoslash ham shu ta'rifdan: oktyabr nusxadagi bilan bir xil
         qator = {q['oy']: q for q in reports.oylik_qator(self.salon, 2026, 11, soni=2)}
         self.assertEqual((qator['2026-10']['tushum'], qator['2026-11']['tushum']), (4_500_000, 4_000_000))
-
-    def test_oyni_qayta_ochish_va_tuzatish(self):
-        self.vaqt(10, 31, 12)
-        xarajat_kiritish(salon=self.salon, xodim=self.rahbar, modda='bino', summa=200_000, kassadan=False)
-        self.vaqt(11, 1, 9)
-        oyni_yopish(salon=self.salon, rahbar=self.rahbar, yil=2026, oy=10)
-        oyni_ochish(salon=self.salon, rahbar=self.rahbar, yil=2026, oy=10)
-        xarajat_kiritish(salon=self.salon, xodim=self.rahbar, modda='kommunal', summa=30_000, sana=date(2026, 10, 31),
-                         kassadan=False)
-        nusxa = oyni_yopish(salon=self.salon, rahbar=self.rahbar, yil=2026, oy=10).hisobot
-        self.assertEqual(nusxa['togridan_togri_xarajat'] + nusxa['operatsion_xarajat'], 230_000)
 
 
 class DoimiyXarajatOyAlmashinuviTests(OyChegarasiBase):

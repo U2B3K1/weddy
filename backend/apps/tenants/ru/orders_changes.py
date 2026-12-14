@@ -23,6 +23,8 @@ RU = {
         'Заказ #{zakaz.raqam}: цена снизилась — разница возвращена',
     '«{zakaz.promokod.kod}» promokodi yangi sanaga amal qilmaydi: {e}.':
         'Промокод «{zakaz.promokod.kod}» не действует на новую дату: {e}.',
+    "Rahbar tasdig'ini kutayotgan promokod yangi sanaga amal qilmaydi: {e}.":
+        'Промокод, ожидающий подтверждения руководителя, не действует на новую дату: {e}.',
     "O'tgan sanaga ko'chirib bo'lmaydi.":
         'Нельзя перенести на прошедшую дату.',
     "Sanalar o'zgarmadi.":

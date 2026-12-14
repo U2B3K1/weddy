@@ -10,6 +10,7 @@ import Oyna from '../components/Oyna'
 import Tasdiq from '../components/Tasdiq'
 import SmenaTugma from '../components/SmenaTugma'
 import AmalToast from '../components/AmalToast'
+import PulOlish from '../components/PulOlish'
 import {
   inkassatsiyaQil, kassaZaloglar, smenaChiqish, smenaHolati, smenaOchishIzoh, smenaQoshilish, smenaYopish, smenalarRoyxat, som, sozlamalar,
   otkazmaTasdiq, tolovQabul, topshiriqQabul, xarajatModdalari, xarajatYarat, xarajatlar, tolovKutayotganlar, xatoMatni, zalogBelgila,
@@ -75,7 +76,7 @@ const posGuruhi = (x, bugun) => (!['vaqtinchalik', 'bron'].includes(x.holat) ? '
 // Smena ochiq bo'lishini talab qiladigan bo'limlar (yangi zakaz va tarix — talab qilmaydi)
 const SMENA_KERAK = ['tolov', 'xarajat', 'inkassatsiya', 'zalog', 'hisobot']
 // planshet va kompyuterda «dastur kabi» bitta ekranga sig'adigan bo'limlar (egasi, 2026-12-08: «Bir sahifaga sig'ishi kerak. Dastur kabi statik tursin»)
-const STATIK = ['xarajat', 'tolov', 'inkassatsiya', 'hisobot', 'yangi', 'tarix', 'zalog']  // hisobot — egasi, 2026-12-08: «smena hisoboti sig'magan»
+const STATIK = ['xarajat', 'tolov', 'inkassatsiya', 'hisobot', 'yangi', 'tarix', 'zalog', 'olish']  // hisobot — egasi, 2026-12-08: «smena hisoboti sig'magan»
 
 // 4.12: Kassa — POS ish joyi. Tepada smena paneli (holat, kim ishlayapti, kassadagi naqd, smena amallari),
 // ostida ichki bo'limlar (App'dagi segment): yangi zakaz, to'lov qabul qilish, xarajat, inkassatsiya, garovlar,
@@ -136,7 +137,7 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
     const kirim = Object.values(s.usullar || {}).reduce((a, b) => a + b, 0)
     const usullar = Object.entries(s.usullar || {}).filter(([, v]) => v > 0)
     const qatorlar = [['hisobot', t('Smena hisoboti'), 'hujjat'], ['yangi', t('Yangi zakaz'), 'yangi'], ['inkassatsiya', t('Pul topshirish'), 'seyf'],
-      ['zalog', t('Garovlar'), 'qalqon'], ...(rahbar ? [['tarix', t('Smenalar tarixi'), 'tarix']] : [])]
+      ['zalog', t('Garovlar'), 'qalqon'], ...(rahbar ? [['olish', t('Pul olish'), 'hamyon'], ['tarix', t('Smenalar tarixi'), 'tarix']] : [])]
     const ot = (id) => { onBolim(id); window.scrollTo(0, 0) }
     return (
       <div className="pos kassa-tel kassa-uy">
@@ -170,7 +171,7 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
         ))}
         {oyna === 'ochish' && (
           <Oyna sarlavha={t('Smenani ochish')} onYop={yopOyna}>
-            <SmenaOchish seyfda={s.seyfda} xato={oynaXato} onYuborish={oynada((q, izoh) => smenaOchishIzoh(q, izoh), t('Smena ochildi.'))} />
+            <SmenaOchish seyfda={s.seyfda} avto={s.oldingi_avtomatik} xato={oynaXato} onYuborish={oynada((q, izoh) => smenaOchishIzoh(q, izoh), t('Smena ochildi.'))} />
           </Oyna>
         )}
       </div>
@@ -246,13 +247,14 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
               <PulHarakatlari royxat={s.harakatlar || []} />
             </div>
           )}
+          {bolim === 'olish' && rahbar && <PulOlish onOlindi={yukla} />}
           {bolim === 'tarix' && rahbar && <YopilganSmenalar />}
         </>
       )}
 
       {oyna === 'ochish' && (
         <Oyna sarlavha={t('Smenani ochish')} onYop={yopOyna}>
-          <SmenaOchish seyfda={s.seyfda} xato={oynaXato}
+          <SmenaOchish seyfda={s.seyfda} avto={s.oldingi_avtomatik} xato={oynaXato}
             onYuborish={oynada((q, izoh) => smenaOchishIzoh(q, izoh), t('Smena ochildi.'))} />
         </Oyna>
       )}
@@ -539,14 +541,16 @@ const Summa = ({ qiymat, izoh }) => (
 
 // Smenani ochish (C-11): seyfdagi naqd sanaladi; oldingi smena qoldirgan summadan farq jonli ko'rinadi,
 // farq bo'lsa sababi yoziladi (smenada saqlanadi, hisobotlarda va rahbar xabarida chiqadi)
-function SmenaOchish({ seyfda, xato, onYuborish }) {
+function SmenaOchish({ seyfda, avto, xato, onYuborish }) {
   const [summa, setSumma] = useState('')
   const [izoh, setIzoh] = useState('')
   const farq = summa === '' || seyfda == null ? null : Number(summa) - seyfda
   const [band, ishla] = useBand()
   return (
     <div className="stack">
-      <span className="malumot">{seyfda != null
+      <span className="malumot">{avto && seyfda != null
+        ? belgili(t("Oldingi smena yopilmay qolgan va o'zi yopilgan, pul sanalmagan. Hisob bo'yicha seyfda *{s}* bo'lishi kerak. Seyfdagi naqd pulni sanab kiriting — farq bo'lsa, rahbar biladi.", { s: som(seyfda) }))
+        : seyfda != null
         ? belgili(t('Oldingi smena yopilganda seyfda *{s}* qolgan. Seyfdagi naqd pulni sanab kiriting.', { s: som(seyfda) }))
         : t("Boshlang'ich qoldiq — seyfdagi naqd pul")}</span>
       <Summa qiymat={summa} />
@@ -1333,6 +1337,8 @@ function ZalogTekshiruvi({ onOzgardi, onZakaz }) {
 const farqBelgi = (f) => (f == null ? ['—', ''] : f === 0 ? [t("Farq yo'q"), 'yashil'] : f < 0 ? [som(f), 'qizil'] : [`+${som(f)}`, 'ogoh'])
 // «7 noyabr» (shu yil), «30 dekabr 2025» (boshqa yil)
 const kunOyMatni = (iso) => { const [y, m, d] = String(iso).split('-').map(Number); return `${d} ${oyKunli(m - 1)}${y !== new Date().getFullYear() ? ` ${y}` : ''}` }
+// Tizim o'zi yopgan smena (335): pul sanalmagan, farqi keyingi ochishda chiqadi (`keyin`)
+const sanalmagan = (s) => s.avtomatik && s.fakt_qoldiq == null
 function YopilganSmenalar() {
   const [royxat, setRoyxat] = useState(null)
   const [farqli, setFarqli] = useState(false)
@@ -1370,7 +1376,8 @@ function YopilganSmenalar() {
                   <thead><tr><th>{t('Sana')}</th><th>{t('Xodim')}</th><th>{t('Vaqt')}</th><th className="ong">{t('Hisobda')}</th><th className="ong">{t('Sanaldi')}</th><th>{t('Farq')}</th><th>{t('Holat')}</th></tr></thead>
                   <tbody>
                     {qism.map((s) => {
-                      const [fm, fc] = farqBelgi(s.yopilgan || s.jami_farq ? s.jami_farq : null)
+                      const [fm, fc] = sanalmagan(s) ? (s.keyin ? farqBelgi(s.keyin.farq) : [t('Sanalmagan'), 'ogoh'])
+                        : farqBelgi(s.yopilgan || s.jami_farq ? s.jami_farq : null)
                       return (
                         <tr key={s.id} className={`bosiladi${sm?.id === s.id ? ' tanlandi' : ''}`} onClick={() => setTanlangan(s.id)}>
                           <td><button type="button" className="tarix-sana" aria-pressed={sm?.id === s.id}>{kunOyMatni(s.sana)}</button></td>
@@ -1379,7 +1386,7 @@ function YopilganSmenalar() {
                           <td className="ong">{s.hisobdagi_qoldiq == null ? '—' : guruhla(s.hisobdagi_qoldiq)}</td>
                           <td className="ong">{s.fakt_qoldiq == null ? '—' : guruhla(s.fakt_qoldiq)}</td>
                           <td>{fc ? <span className={`kassa-pill ${fc}`}>{fm}</span> : <span className="malumot">—</span>}</td>
-                          <td><span className={`holat ${s.yopilgan ? 'yopilgan' : 'vaqtinchalik'}`}>{s.yopilgan ? t('Yopilgan') : t('Ochiq')}</span></td>
+                          <td><span className={`holat ${s.yopilgan ? 'yopilgan' : 'vaqtinchalik'}`}>{sanalmagan(s) ? t("O'zi yopilgan") : s.yopilgan ? t('Yopilgan') : t('Ochiq')}</span></td>
                         </tr>
                       )
                     })}
@@ -1392,14 +1399,21 @@ function YopilganSmenalar() {
         {sm && (
           <section className="blok kassa-panel" aria-label={t('Smena tafsiloti')}>
             <div className="kassa-panel-bosh"><h3><NavIkona nom="kalendar" className="tugma-ikon" />{kunOyMatni(sm.sana)} · {sm.ochgan}</h3>
-              <span className={`holat ${sm.yopilgan ? 'yopilgan' : 'vaqtinchalik'}`}>{sm.yopilgan ? t('Yopilgan') : t('Ochiq')}</span></div>
+              <span className={`holat ${sm.yopilgan ? 'yopilgan' : 'vaqtinchalik'}`}>{sanalmagan(sm) ? t("O'zi yopilgan") : sm.yopilgan ? t('Yopilgan') : t('Ochiq')}</span></div>
             <div className="kassa-satr"><span>{t('Vaqt')}</span><b>{soatMatni(sm.ochilgan)} – {sm.yopilgan ? soatMatni(sm.yopilgan) : t('hozir')}</b></div>
             <div className="kassa-satr"><span>{t('Kun boshida')}</span><b>{som(sm.boshlangich_qoldiq)}</b></div>
             {sm.yopilgan && <>
               <div className="kassa-satr"><span>{t('Hisobda')}</span><b>{som(sm.hisobdagi_qoldiq)}</b></div>
+              {sanalmagan(sm) ? <>
+                <div className="kassa-satr"><span>{t('Yopishda sanaldi')}</span><b className="kassa-ogoh">{t('sanalmagan')}</b></div>
+                <div className="kassa-satr"><span>{sm.keyin ? t('Ertasiga {ism} sanadi', { ism: sm.keyin.kim }) : t('Keyingi ochishda')}</span><b>{sm.keyin ? som(sm.keyin.sanaldi) : t('hali sanalmagan')}</b></div>
+                {sm.keyin?.farq != null && <div className="kassa-satr"><span>{t('Farq')}</span><b className={sm.keyin.farq < 0 ? 'kassa-chiqim' : sm.keyin.farq > 0 ? 'kassa-ogoh' : 'kassa-kirim'}>{sm.keyin.farq ? som(sm.keyin.farq) : t("farq yo'q")}</b></div>}
+              </> : <>
               <div className="kassa-satr"><span>{t('Sanaldi')}</span><b>{som(sm.fakt_qoldiq)}</b></div>
               <div className="kassa-satr"><span>{t('Farq')}</span><b className={sm.farq < 0 ? 'kassa-chiqim' : sm.farq > 0 ? 'kassa-ogoh' : 'kassa-kirim'}>{sm.farq ? som(sm.farq) : t("farq yo'q")}</b></div>
+              </>}
             </>}
+            {sm.olingan > 0 && <div className="kassa-satr"><span>{t('Rahbar kassadan oldi')}</span><b>{som(sm.olingan)}</b></div>}
             {(sm.chiqqanlar || []).map((c, i) => (
               <div key={i} className="kassa-satr"><span>{t('{ism} topshirishda', { ism: c.xodim })}</span><b className={c.farq < 0 ? 'kassa-chiqim' : 'kassa-ogoh'}>{som(c.farq)}</b></div>
             ))}

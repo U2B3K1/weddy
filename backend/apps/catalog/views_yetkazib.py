@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 from apps.tenants.permissions import IsRahbar, SalonYozishRuxsati
 
 from .models import AksessuarPartiya, Libos, YetkazibBeruvchi, YetkazibBeruvchiTolov
-from .yetkazib import (YetkazibXatosi, holati, partiya_json, saqlash, tolov_qilish, tolovni_ochirish,
+from .yetkazib import (YetkazibXatosi, holati, partiya_json, saqlash, tolov_qilish, tolovni_bekor_qilish,
                        yetkazib_beruvchi_json)
 
 
@@ -59,9 +59,18 @@ class YetkazibBeruvchiView(_Ruxsat, APIView):
                               'nomi': p.aksessuar.nomi}
                              for p in AksessuarPartiya.objects.filter(salon=request.salon, yetkazib_beruvchi=yb)
                              .select_related('aksessuar').order_by('-sana', '-id')]
-        d['tolovlar'] = [{'id': t.id, 'sana': t.sana, 'summa': t.summa, 'izoh': t.izoh,
+        from apps.finance.models import YopilganOy
+        from apps.finance.reports import birinchi_ochiq_oy
+        yopiq = set(YopilganOy.objects.filter(salon=request.salon).values_list('yil', 'oy'))
+        ochiq = birinchi_ochiq_oy(request.salon)
+        # yopilgan oydagi to'lov bekor qilinsa, farq shu oyga yoziladi (335) — oyna buni oldindan aytadi
+        d['farq_oyi'] = f'{ochiq[0]}-{ochiq[1]:02d}' if ochiq else None
+        d['tolovlar'] = [{'yopilgan_oy': (t.sana.year, t.sana.month) in yopiq,
+                          'bekor': {'vaqt': t.bekor_vaqti, 'kim': t.bekor_qilgan.ism if t.bekor_qilgan_id else None,
+                                    'sabab': t.bekor_sababi} if t.bekor_vaqti else None,
+                          'id': t.id, 'sana': t.sana, 'summa': t.summa, 'izoh': t.izoh,
                           'kiritgan': t.kiritgan.ism if t.kiritgan_id else None}
-                         for t in yb.tolovlar.select_related('kiritgan')]
+                         for t in yb.tolovlar.select_related('kiritgan', 'bekor_qilgan')]
         return Response(d)
 
     def patch(self, request, pk):
@@ -96,5 +105,8 @@ class YbTolovView(_Ruxsat, APIView):
         t = YetkazibBeruvchiTolov.objects.filter(salon=request.salon, id=pk).select_related('yetkazib_beruvchi').first()
         if not t:
             raise NotFound("To'lov topilmadi.")
-        tolovni_ochirish(salon=request.salon, rahbar=request.user, tolov=t)
+        try:
+            tolovni_bekor_qilish(salon=request.salon, rahbar=request.user, tolov=t, sabab=request.data.get('sabab', ''))
+        except YetkazibXatosi as e:
+            return Response({'detail': str(e)}, status=409)
         return Response(status=204)

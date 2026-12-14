@@ -167,11 +167,14 @@ def _rahbarlarga(salon, matn, kalit):
     transaction.on_commit(yubor)
 
 
+@transaction.atomic
 def tolov_sorovi(salon, xodim=None, chek_fayl='', chek_tur='', izoh='', tarif=None):
     """Rahbar to'laganini bildirdi. Salonda bitta ochiq so'rov bo'ladi: chek keyin kelsa — o'shanga biriktiriladi
     (ikki so'rov ikki marta qabul qilinib, muddat ikki marta uzayib ketmasin). `tarif` — rahbar yangi tarif uchun
     to'lagan bo'lsa (chek bilan keladi; oxirgi chek nima uchun ekanini belgilaydi)."""
-    t = ObunaTolovi.objects.filter(salon=salon, holat=H.KUTILMOQDA).order_by('-id').first()
+    # Salon qulfi: «to'ladim» va chek bir vaqtda kelsa ikkita ochiq so'rov ochilib, muddat ikki marta uzayardi (329)
+    Salon.objects.select_for_update(no_key=True).filter(id=salon.id).first()
+    t = ObunaTolovi.objects.select_for_update().filter(salon=salon, holat=H.KUTILMOQDA).order_by('-id').first()
     if not t:
         return ObunaTolovi.objects.create(salon=salon, xodim=xodim, manba=ObunaTolovi.Manba.BOT, chek_fayl=chek_fayl,
                                           chek_tur=chek_tur, izoh=izoh[:300], tarif=tarif)
@@ -265,12 +268,14 @@ def tolov_rad(tolov_id, kim):
 @transaction.atomic
 def tolov_bekor(tolov_id, kim):
     """Xato qabul qilingan to'lovni bekor qiladi: muddat avvalgi sanaga qaytadi. Faqat salonning oxirgi to'lovi."""
+    # Qulf tartibi qabul qilishdagi kabi: avval salon, keyin to'lov
+    s = Salon.objects.select_for_update(no_key=True).filter(
+        id__in=ObunaTolovi.objects.filter(id=tolov_id).values('salon')).first()
     t = ObunaTolovi.objects.select_for_update().filter(id=tolov_id).first()
-    if not t:
+    if not s or not t:
         raise ObunaXatosi("To'lov topilmadi.")
     if t.holat != H.QABUL:
         raise ObunaXatosi("Faqat qabul qilingan to'lov bekor qilinadi.")
-    s = Salon.objects.select_for_update(no_key=True).get(id=t.salon_id)
     oxirgi = ObunaTolovi.objects.filter(salon=s, holat=H.QABUL).order_by('-qaror_vaqt', '-id').first()
     if oxirgi.id != t.id:
         raise ObunaXatosi("Faqat salonning oxirgi to'lovi bekor qilinadi.")

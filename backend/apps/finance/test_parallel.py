@@ -12,10 +12,13 @@ from django.db import connection, transaction
 from django.db.models import Sum
 from django.test import TransactionTestCase
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from apps.bookings.models import AksessuarBron, Bron
 from apps.bookings.tests import libos_yarat, salon_yarat
-from apps.cash.models import Smena, Tolov
+from apps.cash import pul_olish
+from apps.cash.avtomatik import smenalarni_yop
+from apps.cash.models import PulOlish, Smena, Tolov
 from apps.cash.services import (hamkasbga_berish, inkassatsiya, kassa_hisobot, otkazma_tasdiqlash, smena_chiqish, smena_ochish,
                                 smena_yopish, smenaga_qoshilish, tolangan_summa, tolov_qabul, tolov_tuzatish,
                                 topshiriqni_qabul, xodim_qoldigi)
@@ -26,9 +29,13 @@ from apps.catalog.tamir import tamirga_berish
 from apps.orders.changes import libosni_almashtirish, sanani_kochirish, zakazni_bekor_qilish
 from apps.orders.discounts import chegirma_qarori, chegirma_sorash, chegirmani_olib_tashlash
 from apps.orders.models import ChegirmaSorovi, Zakaz
-from apps.orders.rental import libos_berish, libos_qaytarish
+from apps.orders.promo import promokod_qollash, promokod_yaratish
+from apps.orders.rental import libos_berish, libos_qaytarish, tozalash_tugadi
 from apps.orders.services import zakaz_yaratish
-from apps.tenants.models import Xodim, sozlama
+from apps.tenants import obuna
+from apps.tenants.auth import make_platform_token, make_staff_token
+from apps.tenants.models import ObunaTolovi, PlatformaAdmini, Xodim, sozlama
+from apps.tenants.models import Salon as SalonModeli
 
 from .models import YopilganOy
 from .reports import foyda_zarar
@@ -259,10 +266,141 @@ class Chegirma(Salon):
         return xato
 
 
+class Boshqaruv(Salon):
+    """Pul bo'lmagan boshqaruv amallari: salon yozuvi, obuna, xodimlar, sozlamalar, libos va dona holati, promokod limiti."""
+    def __init__(self, n, holat):
+        super().__init__(n, 'yangi')
+        self.rahbar2 = Xodim.objects.create(salon=self.salon, ism='Rahbar2', rol=Xodim.Rol.RAHBAR)
+        admin = PlatformaAdmini.objects.create(login=f'ega{n}', ism='Ega', parol='x')
+        self.ega = APIClient()
+        self.ega.credentials(HTTP_AUTHORIZATION='Bearer ' + make_platform_token(admin))
+        self.r1, self.r2 = APIClient(), APIClient()
+        for c, x in ((self.r1, self.rahbar), (self.r2, self.rahbar2)):
+            c.credentials(HTTP_AUTHORIZATION='Bearer ' + make_staff_token(x))
+        self.arzon.holat = 'tozalashda'
+        self.arzon.save()
+        kat = Kategoriya.objects.create(salon=self.salon, nomi='Fata', turi=Kategoriya.Turi.AKSESSUAR)
+        self.aks = aksessuar_qoshish(salon=self.salon, xodim=self.rahbar, nomi='Fata', kod='FT', kategoriya=kat,
+                                     ijara_narxi=10, tannarx=5, soni=1)
+        self.dona = self.aks.donalar.get()
+        promokod_yaratish(salon=self.salon, rahbar=self.rahbar, kod='BIR', qiymat=10, limit=1)
+        self.z2 = zakaz_yaratish(salon=self.salon, xodim=self.x, telefon='+998907654321', olib_ketish=self.bugun,
+                                 qaytarish=self.bugun + timedelta(days=2), libos_idlari=[self.qimmat.id])
+        self.bajarildi = set()
+
+    def sorov(self, javob, kutilgan=200):
+        if javob.status_code >= 500:
+            raise RuntimeError(f'server xatosi {javob.status_code}')
+        return javob.status_code == kutilgan
+
+    def belgi(self, nom, ok=True):
+        if ok:
+            self.bajarildi.add(nom)
+
+    def rekvizit(self): self.belgi('rekvizit', self.sorov(self.r1.patch('/api/salon/', {'manzil': 'Yangi'}, format='json')))
+    def ega_parol(self):
+        self.belgi('ega_parol', self.sorov(self.ega.patch(f'/api/platforma/salonlar/{self.salon.id}/', {'parol': 'yangi-parol-1'}, format='json')))
+
+    def obuna_tolov(self):
+        obuna.tolov_qabul(self.salon.id, 1, 'ega', summa=5)
+        self.belgi('obuna_tolov')
+
+    def toladim(self): obuna.tolov_sorovi(self.salon, self.rahbar)
+    def chek(self): obuna.tolov_sorovi(self.salon, self.rahbar, 'FAYL', 'photo')
+    def r1_ketdi(self): self.sorov(self.r1.patch(f'/api/xodimlar-boshqaruv/{self.rahbar.id}/', {'faol': False}, format='json'))
+    def r2_ketdi(self): self.sorov(self.r2.patch(f'/api/xodimlar-boshqaruv/{self.rahbar2.id}/', {'faol': False}, format='json'))
+    def soz1(self): self.belgi('soz1', self.sorov(self.r1.patch('/api/sozlamalar/', {'bufer_kun': 7}, format='json')))
+    def soz2(self): self.belgi('soz2', self.sorov(self.r2.patch('/api/sozlamalar/', {'oylik_reja': 777}, format='json')))
+    def tozalandi(self): tozalash_tugadi(salon=self.salon, libos=self.arzon)
+    def tamir(self): tamirga_berish(salon=self.salon, xodim=self.x, libos=self.arzon, ish_turi='x')
+    def dona_yoq(self): self.sorov(self.r1.patch(f'/api/donalar/{self.dona.id}/', {'holat': 'yoqolgan'}, format='json'))
+    def dona_tamir(self): donani_tamirga_berish(salon=self.salon, xodim=self.x, dona=self.dona, ish_turi='x')
+
+    def dona_bron(self):
+        zakaz_yaratish(salon=self.salon, xodim=self.x, telefon='+998901112233', olib_ketish=self.bugun + timedelta(days=20),
+                       qaytarish=self.bugun + timedelta(days=21), libos_idlari=[self.a.id], aksessuar_idlari=[self.aks.id])
+
+    def promo1(self): promokod_qollash(salon=self.salon, xodim=self.rahbar, zakaz=self.z, kod='BIR')
+    def promo2(self): promokod_qollash(salon=self.salon, xodim=self.rahbar, zakaz=self.z2, kod='BIR')
+
+    def xatolar(self):
+        xato, s = [], SalonModeli.objects.get(id=self.salon.id)
+        soz = sozlama(s)
+        t = ObunaTolovi.objects.filter(salon=s, holat='qabul').order_by('-id').first()
+        if t and s.obuna_tugaydi != t.yangi_obuna:
+            xato.append(f"obuna to'langan ({t.yangi_obuna}), salonda {s.obuna_tugaydi}")
+        if ObunaTolovi.objects.filter(salon=s, holat='kutilmoqda').count() > 1:
+            xato.append("ikkita ochiq obuna so'rovi")
+        if not Xodim.objects.filter(salon=s, rol='rahbar', faol=True).exists():
+            xato.append('salon rahbarsiz qoldi')
+        for nom, ok in (('rekvizit', s.manzil == 'Yangi'), ('ega_parol', s.check_parol('yangi-parol-1')),
+                        ('soz1', soz.bufer_kun == 7), ('soz2', soz.oylik_reja == 777)):
+            if nom in self.bajarildi and not ok:
+                xato.append(f"{nom}: saqlangan o'zgarish yo'qoldi")
+        self.arzon.refresh_from_db()
+        self.dona.refresh_from_db()
+        if self.arzon.tamirlar.filter(tugagan=None).exists() and self.arzon.holat != 'tamirda':
+            xato.append(f"ta'mirdagi libos «{self.arzon.holat}» bo'lib qoldi")
+        if self.dona.holat != 'bosh' and AksessuarBron.objects.filter(dona=self.dona).exists() and self.birinchi != 'dona_bron':
+            xato.append(f'«{self.dona.holat}» donaga bron yozildi')
+        if self.dona.holat == 'yoqolgan' and (AksessuarBron.objects.filter(dona=self.dona).exists()
+                                              or self.dona.tamirlar.filter(tugagan=None).exists()):
+            xato.append("yo'qolgan donada bron yoki ochiq ta'mir bor")
+        if sum(Zakaz.objects.get(id=z.id).promokod_chegirma > 0 for z in (self.z, self.z2)) > 1:
+            xato.append('promokod limitdan ortiq ishlatildi')
+        return xato
+
+
+BOSHQARUV = (['rekvizit', 'ega_parol', 'obuna_tolov'], ['toladim', 'chek', 'obuna_tolov'], ['r1_ketdi', 'r2_ketdi'],
+             ['soz1', 'soz2'], ['tozalandi', 'tamir'], ['dona_yoq', 'dona_tamir', 'dona_bron'], ['promo1', 'promo2'])
 CHEGIRMA = ['tasdiq', 'rad', 'qaytib_ol', 'zakaz_bekor']
 KATALOG = (['arxiv', 'tamir', 'dona_tamir', 'bron', 'yangi_mijoz'], ['a_tamir', 'berish'])
 KASSA = ['ink_kam', 'ham_kam', 'x_chiq', 'y_chiq', 'x_ber', 'x_ink', 'tuzat']
 OY = ['oy_yop', 'otgan_xarajat']
+
+
+class PulOlishi:
+    """Rahbar kassadagi pulni olayotganda (336): ikkinchi rahbar, to'lov, smena ochilishi yoki yopilishi. Ekrandagi hisob eski."""
+    def __init__(self, n, holat):
+        self.salon, self.x, _ = salon_yarat(f'olish{n}')
+        self.r1, self.r2 = (Xodim.objects.create(salon=self.salon, ism=i, rol=Xodim.Rol.RAHBAR) for i in ('R1', 'R2'))
+        smena_ochish(salon=self.salon, xodim=self.x, boshlangich_qoldiq=1000)
+        if holat == 'yopiq':
+            self.yop()
+        self.h = pul_olish.holat(self.salon)
+        self.bajarildi = []
+
+    def yop(self): smenalarni_yop(timezone.now() + timedelta(days=2))
+
+    def _ol(self, kim, summa):
+        pul_olish.pul_ol(salon=self.salon, rahbar=kim, filial=None, summa=summa, eski=self.h['eski'], oxirgi_id=0)
+        self.bajarildi.append(summa)
+
+    def ol1(self): self._ol(self.r1, 1000)
+    def ol2(self): self._ol(self.r2, 700)
+    def tolov(self): tolov_qabul(salon=self.salon, xodim=self.x, tur=T.JARIMA, summa=300)
+    def ber(self): inkassatsiya(salon=self.salon, xodim=self.x, rahbar=self.r1, summa=600)
+    def och(self): smena_ochish(salon=self.salon, xodim=self.x, boshlangich_qoldiq=1000)
+
+    def xatolar(self):
+        xato = []
+        if len(self.bajarildi) > 1 or PulOlish.objects.filter(salon=self.salon).count() != len(self.bajarildi):
+            xato.append(f'pul ikki marta olindi: {self.bajarildi}')
+        oxirgi = Smena.objects.filter(salon=self.salon).order_by('-id').first()
+        if oxirgi.seyfda_edi is not None:
+            oldingi = Smena.objects.filter(salon=self.salon).order_by('id').first()
+            if oldingi.seyfda != oxirgi.seyfda_edi:
+                xato.append(f'ochishda seyf {oxirgi.seyfda_edi} deb o\'qilgan, aslida {oldingi.seyfda}')
+        if oxirgi.yopilgan is None:
+            kassada = kassa_hisobot(oxirgi)['hisobdagi_qoldiq']
+            if kassada < 0 or kassada != xodim_qoldigi(oxirgi, self.x):
+                xato.append(f'kassada {kassada}, xodimda {xodim_qoldigi(oxirgi, self.x)}')
+        elif oxirgi.seyfda < 0 or oxirgi.seyfda > oxirgi.hisobdagi_qoldiq:
+            xato.append(f'yopiq kassada {oxirgi.seyfda}, hisobda {oxirgi.hisobdagi_qoldiq}')
+        return xato
+
+
+PUL_OLISH = {'ochiq': ['ol1', 'ol2', 'tolov', 'ber', 'yop'], 'yopiq': ['ol1', 'ol2', 'och']}
 
 
 class ParallelTests(TransactionTestCase):
@@ -310,8 +448,14 @@ class ParallelTests(TransactionTestCase):
     def test_kassa(self):
         self.tekshir((Kassa, 'kassa', a, b) for amallar in (KASSA, OY) for a, b in itertools.product(amallar, amallar))
 
+    def test_pul_olish(self):
+        self.tekshir((PulOlishi, holat, a, b) for holat, amallar in PUL_OLISH.items() for a, b in itertools.product(amallar, amallar))
+
     def test_chegirma(self):
         self.tekshir((Chegirma, 'chegirma', a, b) for a, b in itertools.product(CHEGIRMA, CHEGIRMA))
 
     def test_katalog(self):
         self.tekshir((Katalog, 'katalog', a, b) for amallar in KATALOG for a, b in itertools.product(amallar, amallar))
+
+    def test_boshqaruv(self):
+        self.tekshir((Boshqaruv, 'boshqaruv', a, b) for amallar in BOSHQARUV for a, b in itertools.product(amallar, amallar))

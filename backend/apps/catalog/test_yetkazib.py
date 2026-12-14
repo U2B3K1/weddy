@@ -66,11 +66,41 @@ class YetkazibBeruvchiTests(TestCase):
         self.assertEqual(self.c.patch(f"/api/liboslar/{l['id']}/", {'yetkazib_beruvchi': self.yb['id']}, format='json').status_code, 200)
         self.assertEqual(self.holat()['qarz'], 3_000_000)  # keyin biriktirilgan — to'lov yozilmaydi
         t = self.c.post(f"/api/yetkazib-beruvchilar/{self.yb['id']}/tolovlar/", {'summa': 1_000_000}).data
-        self.assertEqual(self.c.delete(f"/api/yetkazib-tolovlari/{t['id']}/").status_code, 204)
+        yol = f"/api/yetkazib-tolovlari/{t['id']}/"
+        self.assertEqual(self.c.delete(yol).status_code, 409)  # (335) sababsiz bekor qilinmaydi
+        self.assertEqual(self.c.delete(yol, {'sabab': 'Xato summa'}).status_code, 204)
+        self.assertEqual(self.c.delete(yol, {'sabab': 'Xato summa'}).status_code, 409)  # ikkinchi marta
         self.assertEqual(self.holat()['qarz'], 3_000_000)
-        self.assertTrue(Jurnal.objects.filter(harakat='yetkazib_beruvchi_tolovi_ochirildi').exists())
+        r = self.c.get(f"/api/yetkazib-beruvchilar/{self.yb['id']}/").data['tolovlar']  # yozuv yo'qolmaydi
+        self.assertEqual([(x['summa'], x['bekor']['kim'], x['bekor']['sabab']) for x in r], [(1_000_000, self.rahbar.ism, 'Xato summa')])
+        self.assertTrue(Jurnal.objects.filter(harakat='yetkazib_beruvchi_tolovi_bekor').exists())
         self.c.patch(f"/api/liboslar/{l['id']}/", {'yetkazib_beruvchi': None}, format='json')
         self.assertIsNone(Libos.objects.get(id=l['id']).yetkazib_beruvchi_id)
+
+    def test_yopilgan_oy_tolovi_bekor_qilinsa_farq_ochiq_oyga(self):
+        """(332, 335) Yopilgan oyga to'lov yozilmaydi. Undagi xato to'lov bekor qilinadi: oy raqami qoladi, farq ochiq oyga o'tadi."""
+        from apps.finance.reports import foyda_zarar
+        from apps.finance.services import oyni_yopish
+        from .models import YetkazibBeruvchiTolov
+        self.salon.yaratilgan = timezone.now() - timedelta(days=400)
+        self.salon.save(update_fields=['yaratilgan'])
+        bugun = timezone.localdate()
+        eski = bugun.replace(day=1) - timedelta(days=3)
+        yol = f"/api/yetkazib-beruvchilar/{self.yb['id']}/tolovlar/"
+        t = self.c.post(yol, {'summa': 1_000_000, 'sana': eski}).data
+        oyni_yopish(salon=self.salon, yil=eski.year, oy=eski.month)
+
+        def xarid(d):
+            return foyda_zarar(self.salon, d.year, d.month)['libos_xaridi']
+        oldin = xarid(bugun)
+        self.assertEqual(xarid(eski), 1_000_000)
+        self.assertEqual(self.c.post(yol, {'summa': 5, 'sana': eski}).status_code, 409)
+        self.assertEqual(self.c.post(yol, {'summa': 5}).status_code, 201)  # bugungi sana bilan — mumkin
+        d = self.c.get(f"/api/yetkazib-beruvchilar/{self.yb['id']}/").data
+        self.assertEqual((d['farq_oyi'], {x['id']: x['yopilgan_oy'] for x in d['tolovlar']}[t['id']]), (f'{bugun:%Y-%m}', True))
+        self.assertEqual(self.c.delete(f"/api/yetkazib-tolovlari/{t['id']}/", {'sabab': 'Xato'}).status_code, 204)
+        self.assertEqual((xarid(eski), xarid(bugun) - oldin), (1_000_000, 5 - 1_000_000))
+        self.assertEqual(YetkazibBeruvchiTolov.objects.count(), 2)  # o'chirilmaydi
 
     def test_cheklovlar(self):
         self.assertEqual(api(self.malika).get('/api/yetkazib-beruvchilar/').status_code, 403)  # sotuvchi ko'rmaydi

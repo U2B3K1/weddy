@@ -184,7 +184,7 @@ function TelefonZakazlar({ boshTab, onOch, onYangi, yangiYopiq, onBandlik }) {
   useEffect(() => {
     let bekor = false
     const sorov = tab === 'bugun'
-      ? Promise.all(['bugun_olib', 'bugun_qaytar'].map((h) => zakazlarSahifa({ holat: h, limit: 50, offset: 0 })))
+      ? Promise.all(['bugun_olib', 'bugun_qaytar'].map((h) => zakazlarSahifa({ holat: h, limit: 200, offset: 0 })))
         .then(([a, b]) => { const royxat = [...a.natija, ...b.natija.filter((z) => !a.natija.some((x) => x.id === z.id))]; return { royxat, jami: royxat.length } })
       : zakazlarSahifa({ holat: tab, limit: soni, offset: 0 }).then((d) => ({ royxat: d.natija, jami: d.jami }))
     sorov.then((d) => { if (!bekor) { setR(d); setXato('') } }).catch((e) => { if (!bekor) setXato(xatoMatni(e)) })
@@ -395,32 +395,33 @@ function bugunSarlavha(iso) {
 
 // O'ng ustun — bugungi kun tartibi bir qarashda: kim olib ketadi (qoldig'i bilan), kim qaytaradi, kim kechikdi.
 // Qator bosilsa zakaz kartasi; ro'yxatning o'zi esa o'z filtrida qoladi.
+const BOSH_BUGUN = { olib: { natija: [], jami: 0 }, qaytar: { natija: [], jami: 0 }, kech: { natija: [], jami: 0 } }
 function BugunUstuni({ onOch }) {
   const [d, setD] = useState(null)
   useEffect(() => {
     let bekor = false
-    Promise.all(['bugun_olib', 'bugun_qaytar', 'kechikkan'].map((h) => zakazlarSahifa({ holat: h, limit: 20, offset: 0 }).then((r) => r.natija)))
+    Promise.all(['bugun_olib', 'bugun_qaytar', 'kechikkan'].map((h) => zakazlarSahifa({ holat: h, tartib: 'qaytarish', limit: 200, offset: 0 })))
       .then(([olib, qaytar, kech]) => { if (!bekor) setD({ olib, qaytar, kech }) })
-      .catch(() => { if (!bekor) setD({ olib: [], qaytar: [], kech: [] }) })
+      .catch(() => { if (!bekor) setD(BOSH_BUGUN) })
     return () => { bekor = true }
   }, [])
   const bugun = bugunIso()
   const guruhlar = d ? [
-    { k: 'olib', nom: t('Olib ketadi'), ikon: 'chiqdi', royxat: d.olib,
+    { k: 'olib', nom: t('Olib ketadi'), ikon: 'chiqdi', ...d.olib,
       ong: (z) => (z.qoldiq > 0 ? <><b>{som(z.qoldiq)}</b><span className="holat-pill vaqt">{t('qoldiq')}</span></> : <span className="holat-pill bron">{t("To'langan")}</span>) },
-    { k: 'qaytar', nom: t('Qaytaradi'), ikon: 'qaytdi', royxat: d.qaytar, ong: () => <span className="holat-pill kok">{t('mijozda')}</span> },
-    { k: 'kech', nom: t('Kechikkan'), ikon: 'soat', royxat: d.kech,
+    { k: 'qaytar', nom: t('Qaytaradi'), ikon: 'qaytdi', ...d.qaytar, ong: () => <span className="holat-pill kok">{t('mijozda')}</span> },
+    { k: 'kech', nom: t('Kechikkan'), ikon: 'soat', ...d.kech,
       ong: (z) => <span className="holat-pill qarz">{tn(Math.max(1, kunFarqi(z.qaytarish, bugun)), '{n} kun')}</span> },
-  ].filter((g) => g.royxat.length > 0) : []
+  ].filter((g) => g.jami > 0) : []  // son — serverdagi jami
   return (
     <aside className="blok dash-karta zakaz-bugun" aria-label={t('Bugun')}>
       <div className="dash-karta-bosh"><h3><Belgi nom="kun" />{t('Bugun')}</h3><span className="malumot">{bugunSarlavha(bugun)}</span></div>
       {!d ? <p className="malumot">{t('Yuklanmoqda…')}</p> : guruhlar.length === 0 ? (
         <p className="zakaz-bugun-bosh"><Belgi nom="bajarildi" />{t("Bugun olib ketish ham, qaytarish ham yo'q.")}</p>
       ) : guruhlar.map((g) => (
-        <section key={g.k} className={`zakaz-bugun-guruh${g.k === 'kech' ? ' xavf' : ''}`} aria-label={`${g.nom}: ${g.royxat.length}`}>
-          <h4><Belgi nom={g.ikon} />{g.nom}<span className="ish-son">{g.royxat.length}</span></h4>
-          <Qatorlar royxat={g.royxat} onZakaz={onOch} ong={g.ong} kop={5} />
+        <section key={g.k} className={`zakaz-bugun-guruh${g.k === 'kech' ? ' xavf' : ''}`} aria-label={`${g.nom}: ${g.jami}`}>
+          <h4><Belgi nom={g.ikon} />{g.nom}<span className="ish-son">{g.jami}</span></h4>
+          <Qatorlar royxat={g.natija} onZakaz={onOch} ong={g.ong} kop={5} />
         </section>
       ))}
     </aside>
@@ -1297,8 +1298,9 @@ function OlchamForma({ z, bajar }) {
   const [f, setF] = useState({})
   const q = (k) => f[k] ?? z.olchamlar?.[k] ?? ''
   const tana = () => {
-    const b = { kiyim_olchami: String(q('kiyim_olchami')) }
-    for (const [k] of OLCHAMLAR) b[k] = q(k) === '' ? null : Number(q(k))
+    const b = {}  // faqat shu yerda yozilganlari
+    if ('kiyim_olchami' in f) b.kiyim_olchami = String(q('kiyim_olchami'))
+    for (const [k] of OLCHAMLAR) if (k in f) b[k] = q(k) === '' ? null : Number(q(k))
     return b
   }
   return (

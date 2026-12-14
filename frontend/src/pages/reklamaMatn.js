@@ -66,7 +66,7 @@ const uz = {
       { nom: 'Kassa', obraz: 'Xorazm libosi va taxya', joy: 'Gumbazli zal', shior: "Kun oxirida kassa to'g'ri chiqadi",
         qatorlar: ['Smena ochish va yopish', 'Naqd, karta, Click, Payme', 'Garov tekshiruvi: har biri «joyida» deb belgilanadi', 'Inkassatsiya'] },
       { nom: 'Foyda', obraz: "Atlas ko'ylak va kashtali nimcha", joy: 'Peshtoq', shior: 'Oy oxirida foyda qancha',
-        qatorlar: ["Oylik foyda-zarar o'zi chiqadi: tushum va xarajat", '16 ta hisobot', 'Sotuvchi bonusi', 'Oyni yopish'] },
+        qatorlar: ["Oylik foyda-zarar o'zi chiqadi: tushum va xarajat", '16 ta hisobot', 'Sotuvchi bonusi', "Kun va oy o'zi yopiladi"] },
       { nom: 'Mijozlar', obraz: 'Surxon libosi, kelin salom', joy: 'Madrasa hovlisi', shior: 'Har kelin — tanish mijoz',
         qatorlar: ["Mijoz kartasi va o'lchamlari", 'Salonchilar statistikasi', 'Promokod va chegirma', "Qora ro'yxat"] },
       { nom: 'Eslatmalar', obraz: "Farg'ona libosi va ko'zgu", joy: 'Sharqona ayvon', shior: 'Hech bir sana esdan chiqmaydi',

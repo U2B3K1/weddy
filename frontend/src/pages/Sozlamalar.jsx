@@ -1,4 +1,7 @@
-import { Fragment, useCallback, useEffect, useState } from 'react'
+import { faqatOzgargan } from '../ozgargan'
+import Tasir from '../components/Tasir'
+import { bonusTasiri } from '../tasir'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import Integratsiyalar from '../components/Integratsiyalar'
 import DasturKorinishi from '../components/DasturKorinishi'
 import { brend } from '../brend'
@@ -81,9 +84,14 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
   const [qidiruv, setQidiruv] = useState('')
   const [chiqarSurov, setChiqarSurov] = useState(null)  // ro'yxatdan chiqariladigan qurilma
 
+  const tahrir = useRef({})
+  useEffect(() => { tahrir.current = { s, asl: asl && JSON.parse(asl), rek, rekAsl: rekAsl && JSON.parse(rekAsl) } }, [s, asl, rek, rekAsl])
   const yukla = useCallback(async () => {
     const [a, b, c, d, f] = await Promise.all([sozlamalar(), xodimlarBoshqaruv(), salonRekvizit(), qurilmalar(), filiallar(true)])
-    setS(a); setAsl(JSON.stringify(a)); setXodimlar(b); setRek(c); setRekAsl(JSON.stringify(c)); setQur(d); setFil(f.filiallar)
+    // Boshqa amaldan keyin (xodim, filial, qurilma) sahifa yangilansa, hali saqlanmagan o'zgarishlar yo'qolmaydi (329)
+    const e = tahrir.current
+    setS(e.s ? { ...a, ...faqatOzgargan(e.s, e.asl) } : a); setAsl(JSON.stringify(a)); setXodimlar(b)
+    setRek(e.rek ? { ...c, ...faqatOzgargan(e.rek, e.rekAsl) } : c); setRekAsl(JSON.stringify(c)); setQur(d); setFil(f.filiallar)
   }, [])
   useEffect(() => { yukla().catch((e) => setXabar({ turi: 'xato', matn: xatoMatni(e) })) }, [yukla])
 
@@ -126,16 +134,22 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
   // B-37: har bo'limda bitta usul — maydon va almashtirgichlar (rekvizitlar ham) pastdagi umumiy panel orqali saqlanadi;
   // ro'yxat elementlari (qoida, filial, xodim, qurilma) — har biri o'z tugmasi bilan
   const sOzgardi = JSON.stringify(s) !== asl
+  const bonusOzgardi = Boolean(s && asl) && ['bonus_foiz', 'sotuvchi_bonusi'].some((k) => String(s[k]) !== String(JSON.parse(asl)[k]))
   const rekOzgardi = rek !== null && JSON.stringify(rek) !== rekAsl
   const saqlash = () => (rekOzgardi && !String(rek.nomi || '').trim()
     ? setXabar({ turi: 'xato', matn: t("Salon nomi bo'sh bo'lmasligi kerak (Rekvizitlar).") })
     : bajar(async () => {
-    if (sOzgardi) await sozlamaSaqla({ ...faqatSozlama(s), shartnoma_bandlari: bandlar.filter((b) => b.sarlavha.trim() || b.matn.trim()) })
+    if (sOzgardi) {
+      const b = faqatOzgargan(faqatSozlama(s), JSON.parse(asl))
+      if (b.shartnoma_bandlari) b.shartnoma_bandlari = b.shartnoma_bandlari.filter((x) => x.sarlavha.trim() || x.matn.trim())
+      await sozlamaSaqla(b)
+    }
     // faqat o'zgargan maydonlar: bo'sh qolgan boshqa maydon («yuridik nom» va h.k.) saqlashni to'xtatmasin
     if (rekOzgardi) {
       const a = JSON.parse(rekAsl)
       await salonRekvizitSaqla(Object.fromEntries(Object.entries(rek).filter(([k, v]) => v !== a[k])))
     }
+    tahrir.current = {}  // saqlandi — endi serverdagi qiymatlar ko'rsatiladi
   }, rekOzgardi && !sOzgardi ? t('Rekvizitlar saqlandi.') : t('Sozlamalar saqlandi.')))
 
   // Almashtirgichli qator (bitta sozlama maydoni)
@@ -330,6 +344,11 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
         </div>
         {almashQator('otkazma_tasdigi', t("O'tkazmani rahbar tasdiqlaydi"), t("Telegramda «Hisobingizga tushdimi?» — Keldi / Kelmadi. «Kelmadi» bo'lsa, to'lov hisobdan chiqadi va qoldiq qayta chiqadi. Tasdiqlanmaguncha libos berilmaydi — rahbar aloqada bo'lmasa mijoz kutib qoladi."))}
         {almashQator('terminal_sverkasi', t('Smena yopishda terminal hisobotini solishtirish'), t("Terminal chiqargan kunlik summa kiritiladi; farq bo'lsa rahbarga xabar."))}
+        <SQator nomi={t("Kun qachon o'zi yopiladi")}
+          izoh={t("Xodim smenani yopmasa, shu soatda tizim o'zi yopadi va ertalab smenani ochgan xodim pulni sanaydi — farq bo'lsa, sizga xabar keladi. Oy ham o'zi yopiladi: keyingi oyning 5-kuni oxirida.")}>
+          <input type="time" className="soz-tanlov" aria-label={t("Kun o'zi yopiladigan soat")} value={vaqt('kun_yopish_vaqti')}
+            onChange={(e) => e.target.value && set('kun_yopish_vaqti', e.target.value)} />
+        </SQator>
       </SPanel>
     ),
     bonus: () => (
@@ -340,6 +359,7 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
           <Qadam qiymat={s.bonus_foiz} kasr qadam={0.5} max={100} birlik="%" nomi={t('Bonus, zakazlar summasidan %')} disabled={!s.sotuvchi_bonusi}
             onChange={(v) => set('bonus_foiz', v)} />
         </SQator>
+        {bonusOzgardi && <Tasir r={bonusTasiri()} />}
       </SPanel>
     ),
     rekvizitlar: () => (

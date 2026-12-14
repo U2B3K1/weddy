@@ -379,6 +379,10 @@ class SalonSozlamalari(models.Model):
     # Qaytarish kuni «Qaytarildi» deb qabul qilinmagan libos haqida shu vaqtdan keyin eslatma (salon yopilishidan oldin)
     qaytarish_tekshiruv_vaqti = models.TimeField(default=datetime.time(18, 0))
     terminal_sverkasi = models.BooleanField(default=True)
+    # Kun yopiladigan soat (335): shu paytda ochiq qolgan smenani tizim o'zi yopadi; oy ham shu soatda yopiladi (finance/avtomatik.py)
+    kun_yopish_vaqti = models.TimeField(default=datetime.time(0, 0))
+    # Oylar o'zi yopila boshlagani haqida rahbarga birinchi aytilgan kun: eski ochiq oylar shundan 5 kun keyin yopiladi
+    oy_yopish_boshlandi = models.DateField(null=True, blank=True)
     # Libos artikuli: prefiks + raqam (L-0001). Avto yoqilsa, bo'sh qoldirilgan artikulga keyingi raqam beriladi
     artikul_prefiks = models.CharField(max_length=10, blank=True, default='')
     artikul_avto = models.BooleanField(default=False)

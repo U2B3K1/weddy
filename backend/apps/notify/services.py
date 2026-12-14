@@ -33,7 +33,7 @@ KIRISH_KODI_URINISH = 5
 # tinch vaqtga kirmaydi (darhol ketadi), yashirin rejimda ham to'liq matn, ovozsiz (hech kimni bezovta qilmaydi).
 ARXIV_TURLAR = {'yangi_zakaz', 'zakaz_ozgardi'}
 ARXIV_KUN = 7  # yuborilmay qolgan arxiv xabari shuncha kun navbatda kutadi (eslatmalar — 1 kun)
-JIM_TURLAR = ARXIV_TURLAR
+JIM_TURLAR = ARXIV_TURLAR | {'smena_avtomatik'}  # kun yarim tunda o'zi yopiladi — rahbarni uyg'otmasin
 # Maxfiy rejimda ham mazmuni bilan ketadi: arxiv va platforma yangiligi (salon siri emas; rasmli bo'lishi mumkin)
 MAXFIYSIZ_TURLAR = ARXIV_TURLAR | {'platforma_elon'}
 # «Yangi zakaz» xabari avans olinguncha shuncha kutadi (egasi, 2026-12-08: avans olingan zakaz chatga «Vaqtinchalik
@@ -50,7 +50,7 @@ XABAR_GURUHLARI = {
     'kunlik': ('Kunlik hisobot', {'kunlik_hisobot'}, (_R,)),
     'haftalik': ('Haftalik xulosa (dushanba)', {'haftalik_xulosa'}, (_R,)),
     'kassa': ('Kassa farqlari va tuzatishlar', {'kassa_farqi', 'seyf_farqi', 'terminal_farqi', 'kassa_topshirish_farqi',
-                                               'tolov_tuzatildi'}, (_R,)),
+                                               'tolov_tuzatildi', 'smena_avtomatik'}, (_R,)),
     'libos': ('Yangi libos va sanoq', {'yangi_libos', 'libos_sanogi'}, (_R,)),
 }
 _TUR_GURUHI = {tur: kalit for kalit, (_, turlar, _) in XABAR_GURUHLARI.items() for tur in turlar}
@@ -65,7 +65,7 @@ def xabar_ochirilganmi(xodim, tur):
 MUHIM_TOIFALAR = {
     'qaror': ("Qaror so'rovlari va javoblari", {
         'chegirma_sorovi', 'xarajat_tasdiq', 'xarajat_rad', 'otkazma_tasdiq', 'otkazma_keldi', 'otkazma_kelmadi',
-        'kassa_topshirish', 'kassa_topshirish_kutilmoqda', 'kassa_topshirish_qabul'}, (_R, _S, _K)),
+        'kassa_topshirish', 'kassa_topshirish_kutilmoqda', 'kassa_topshirish_qabul', 'pul_olindi'}, (_R, _S, _K)),
     'nazorat': ('Qaytmagan libos, zalog va kassa ogohlantirishlari', {
         'libos_qaytmadi', 'manfiy_hisob', 'zalog_tekshirilmadi', 'zalog_yoq', 'aksessuar_yoqoldi'}, (_R, _S, _K)),
     'obuna': ("Obuna muddati va to'lovi", {'obuna_muddati', 'obuna_tolovi'}, (_R,)),
@@ -127,6 +127,11 @@ def _yubor(xabar_id):
         xabar = (Xabar.objects.select_for_update(skip_locked=True, of=('self',)).select_related('xodim__salon')
                  .filter(id=xabar_id, holat=Xabar.Holat.KUTILMOQDA).first())
         if not xabar or (xabar.keyin and xabar.keyin > timezone.now()):
+            return None
+        if not xabar.xodim.faol or not xabar.xodim.telegram_id:
+            # Xabar navbatda turganda xodim ishdan ketgan yoki Telegramini uzgan: mijoz ma'lumoti unga ketmaydi (332)
+            xabar.holat = Xabar.Holat.ULANMAGAN
+            xabar.save(update_fields=['holat'])
             return None
         if xabar.tur == 'yangi_zakaz':
             _yangi_zakaz_matnini_yangila(xabar)

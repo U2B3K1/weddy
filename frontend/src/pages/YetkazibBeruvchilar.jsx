@@ -8,10 +8,11 @@ import KpiFiltr from '../components/KpiFiltr'
 import { BoshAmal } from '../components/BoshJoy'
 import { Belgi } from '../components/ZakazQatorlari'
 import { oyKunli } from '../components/kalendar/sana'
+import OyTanlash from '../components/OyTanlash'
 import { t, tn } from '../lugat'
 import { serverNomi } from '../nomlar'
 import {
-  guruhla, som, xatoMatni, yetkazibBeruvchi, yetkazibBeruvchilar, yetkazibOzgartir, yetkazibTolov, yetkazibTolovOchir,
+  guruhla, som, xatoMatni, yetkazibBeruvchi, yetkazibBeruvchilar, yetkazibOzgartir, yetkazibTolov, yetkazibTolovBekor,
   yetkazibYarat,
 } from '../api'
 
@@ -104,6 +105,7 @@ function Tafsilot({ id, bajar, xabar, onYop }) {
   const [f, setF] = useState({ summa: '', izoh: '' })
   const [xato, setXato] = useState('')
   const [ochirSurov, setOchirSurov] = useState(null)
+  const [bekorSabab, setBekorSabab] = useState('')
   const [tahrir, setTahrir] = useState(false)
   const [toliq, setToliq] = useState({})
   const yukla = useCallback(() => yetkazibBeruvchi(id).then(setD), [id])
@@ -146,7 +148,7 @@ function Tafsilot({ id, bajar, xabar, onYop }) {
           <small>{t('Qisman ham yozish mumkin')} · <button type="button" className="havola" onClick={() => setF({ ...f, summa: String(d.qarz) })}>{t("qarzni to'liq yopish")}</button></small>
         )}
       </div>
-      <p className="aks-t-izoh"><NavIkona nom="yordam" className="tugma-ikon" />{t("Bu to'lov kassadan chiqmaydi va oylik foydaga kirmaydi — libos sarmoya, u ijaradan o'zini qaytaradi.")}</p>
+      <p className="aks-t-izoh"><NavIkona nom="yordam" className="tugma-ikon" />{t("Bu to'lov kassadan chiqmaydi va oylik foydaga kirmaydi — libos sarmoya, u ijaradan o'zini qaytaradi. Hisobotda shu oy xaridiga qo'shiladi: «Qo'lingizda qolgan pul» shuncha kamayadi.")}</p>
 
       <div className="yb-bolim-bosh"><h4>{t('Olingan liboslar')}</h4><small>{tn(d.liboslar.length, '{n} ta')}</small></div>
       {d.liboslar.length === 0 ? <p className="soz-izoh">{t("Libos qo'shishda yoki libos kartasida «Qayerdan olingan» ni tanlang.")}</p> : (
@@ -194,9 +196,10 @@ function Tafsilot({ id, bajar, xabar, onYop }) {
           <thead><tr><th>{t('Sana')}</th><th className="ong">{t('Summa')}</th><th>{t('Izoh')}</th><th aria-label={t('Amallar')} /></tr></thead>
           <tbody>
             {tolovlar.map((x) => (
-              <tr key={x.id}>
-                <td className="soz-mute">{sanaQisqa(x.sana)}</td><td className="ong"><b>{guruhla(x.summa)}</b></td><td>{x.izoh || '—'}</td>
-                <td className="ong"><button type="button" className="havola soz-mute-havola" onClick={() => setOchirSurov(x)}>{t("O'chirish")}</button></td>
+              <tr key={x.id} className={x.bekor ? 'yb-bekor' : undefined}>
+                <td className="soz-mute">{sanaQisqa(x.sana)}</td><td className="ong"><b>{guruhla(x.summa)}</b></td>
+                <td>{x.bekor ? <small>{t('Bekor qilingan')}: {x.bekor.sabab}{x.bekor.kim ? ` · ${x.bekor.kim}` : ''}</small> : x.izoh || '—'}</td>
+                <td className="ong">{!x.bekor && <button type="button" className="havola soz-mute-havola" onClick={() => { setBekorSabab(''); setOchirSurov(x) }}>{t('Bekor qilish')}</button>}</td>
               </tr>
             ))}
           </tbody>
@@ -206,10 +209,18 @@ function Tafsilot({ id, bajar, xabar, onYop }) {
         <p className="sanoq-yana"><button type="button" className="havola" onClick={() => setToliq({ ...toliq, tolov: true })}>{t("hamma to'lovlar ({n})", { n: d.tolovlar.length })}</button></p>
       )}
       {ochirSurov && (
-        <Tasdiq sarlavha={t("To'lov o'chirilsinmi?")} tugma={t("Ha, o'chirish")}
-          matn={t("{sana}dagi {s} to'lov o'chadi — yetkazib beruvchiga qarz shuncha oshadi. Qaytarib bo'lmaydi.", { sana: sanaQisqa(ochirSurov.sana), s: som(ochirSurov.summa) })}
+        <Tasdiq sarlavha={t("To'lov bekor qilinsinmi?")} tugma={t('Ha, bekor qilish')} tayyor={!!bekorSabab.trim()}
+          matn={[
+            t("{sana}dagi {s} to'lov bekor qilinadi: yetkazib beruvchiga qarz shuncha oshadi. Sof foyda o'zgarmaydi.", { sana: sanaQisqa(ochirSurov.sana), s: som(ochirSurov.summa) }),
+            ochirSurov.yopilgan_oy
+              ? t("O'sha oy yopilgan, hisoboti o'zgarmaydi. Farq {oy}ga yoziladi: xarid kamayadi, «Qo'lingizda qolgan pul» ko'payadi.", { oy: OyTanlash.nomi(d.farq_oyi) })
+              : t("O'sha oyning xaridi shuncha kamayadi, «Qo'lingizda qolgan pul» ko'payadi."),
+            t("Yozuv ro'yxatda ustidan chizilgan holda qoladi."),
+          ].join(' ')}
           onYop={() => setOchirSurov(null)}
-          onTasdiq={() => { const x = ochirSurov; setOchirSurov(null); amal(() => yetkazibTolovOchir(x.id), t("To'lov o'chirildi.")) }} />
+          onTasdiq={() => { const x = ochirSurov; setOchirSurov(null); amal(() => yetkazibTolovBekor(x.id, bekorSabab.trim()), t("To'lov bekor qilindi.")) }}>
+          <label>{t('Sababi')}<input value={bekorSabab} maxLength={300} placeholder={t("masalan: summa xato yozilgan")} onChange={(e) => setBekorSabab(e.target.value)} /></label>
+        </Tasdiq>
       )}
     </section>
   )

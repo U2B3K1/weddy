@@ -5,7 +5,9 @@ from apps.cash.models import Tolov
 from apps.cash.services import tolov_qabul
 from apps.tenants.models import Xodim, jurnalga_yoz
 
-from .models import BankSolishtirish, Xarajat, YopilganOy
+from .models import BankSolishtirish, Tuzatish, Xarajat, YopilganOy
+
+OY_YOPIQ = "Bu oy yopilgan va o'zgarmaydi. Xatoni Hisobotlar → Oylik foyda → «Tuzatish» orqali yozing."
 
 
 class XarajatXatosi(Exception):
@@ -29,8 +31,7 @@ def xarajat_kiritish(*, salon, xodim, modda, summa, sana=None, usul='naqd', izoh
     if xsana > timezone.localdate():
         raise XarajatXatosi("Xarajat sanasi kelajakda bo'lishi mumkin emas.")
     if oy_yopilgan(salon, xsana.year, xsana.month):  # tuzatish va bekor qilishdagi qoida bilan bir xil
-        raise XarajatXatosi("Bu oy yopilgan: avval oyni oching." if rahbar
-                            else "Bu oy yopilgan: uni faqat rahbar o'zgartira oladi.")
+        raise XarajatXatosi("Bu oy yopilgan: xarajatni bugungi sana bilan yozing.")
     if kassadan is None or not rahbar:
         kassadan = True if not rahbar else False
     tolov = None
@@ -79,7 +80,14 @@ def xarajat_qarori(*, salon, rahbar, xarajat, tasdiqlash, summa=None):
             raise XarajatXatosi("Summa musbat bo'lishi kerak.")
         xarajat.summa = summa
     xarajat.holat = Xarajat.Holat.TASDIQLANDI if tasdiqlash else Xarajat.Holat.RAD
-    xarajat.tasdiqlagan = rahbar
+    xarajat.tasdiqlagan, xarajat.qaror_vaqti = rahbar, timezone.now()
+    if tasdiqlash and oy_yopilgan(salon, xarajat.sana.year, xarajat.sana.month):
+        # Oy xarajat tasdig'ini kutmay yopilgan (335): yopilgan oy foydasi o'zgarmaydi — xarajat tasdiqlangan kunga yoziladi
+        eski = xarajat.sana
+        xarajat.sana = timezone.localdate()
+        xarajat.izoh = (f'{xarajat.izoh} ' if xarajat.izoh else '')[:270] + f'(asl sanasi {eski:%d.%m.%Y})'
+        jurnalga_yoz(salon, rahbar, 'xarajat_tuzatildi', f'xarajat #{xarajat.id}', f'{eski} {xarajat.modda} {xarajat.summa}',
+                     f'{xarajat.sana} {xarajat.modda} {xarajat.summa}')
     xarajat.save()
     if not tasdiqlash and xarajat.tolov_id and xarajat.kiritgan_id:
         from apps.notify.services import som, xabar_yoz
@@ -100,7 +108,7 @@ def rad_xarajatlar(salon, dan, gacha):
 def _tuzatsa_boladimi(salon, xarajat):
     """Tuzatish va bekor qilish uchun umumiy cheklovlar: yopilgan oy va bank solishtiruvi yozuvi."""
     if oy_yopilgan(salon, xarajat.sana.year, xarajat.sana.month):
-        raise XarajatXatosi("Bu oy yopilgan: avval oyni oching.")
+        raise XarajatXatosi(OY_YOPIQ)
     if BankSolishtirish.objects.filter(xarajat=xarajat).exists():
         raise XarajatXatosi("Bank komissiyasi bank solishtiruvi orqali o'zgartiriladi.")
 
@@ -148,8 +156,8 @@ def xarajatni_bekor_qilish(*, salon, rahbar, xarajat):
     if xarajat.tolov_id:
         raise XarajatXatosi("Kassadan to'langan xarajat bekor qilinmaydi: pul kassadan chiqqan.")
     eski = xarajat.holat
-    xarajat.holat, xarajat.tasdiqlagan = Xarajat.Holat.RAD, rahbar
-    xarajat.save(update_fields=['holat', 'tasdiqlagan'])
+    xarajat.holat, xarajat.tasdiqlagan, xarajat.qaror_vaqti = Xarajat.Holat.RAD, rahbar, timezone.now()
+    xarajat.save(update_fields=['holat', 'tasdiqlagan', 'qaror_vaqti'])
     jurnalga_yoz(salon, rahbar, 'xarajat_bekor_qilindi', f'xarajat #{xarajat.id}', eski,
                  f'{xarajat.modda} {xarajat.summa}')
     return xarajat
@@ -170,38 +178,40 @@ def oy_yopilgan(salon, yil, oy):
 
 
 @transaction.atomic
-def oyni_yopish(*, salon, rahbar, yil, oy):
-    """Oyni yopadi (FT-18.4). Barcha tannarxlar kiritilmaguncha yopib bo'lmaydi (FT-18.6, S13)."""
+def oyni_yopish(*, salon, yil, oy, rahbar=None):
+    """Oyni yopadi (FT-18.4). Uni tizim o'zi chaqiradi (335, `avtomatik.py`) va oy qayta ochilmaydi. Tannarxsiz libos va
+    tasdiqlanmagan xarajat yopishni to'xtatmaydi: xarajat tasdiqlangan kunga, libos puli birinchi ochiq oyga yoziladi."""
     from . import reports  # reports -> models; aylanma importdan qochish
 
-    if rahbar.rol != Xodim.Rol.RAHBAR:
-        raise XarajatXatosi('Oyni faqat rahbar yopadi.')
     _, oxiri = reports.oy_chegaralari(yil, oy)
     if oxiri >= timezone.localdate():
         raise XarajatXatosi("Tugamagan oyni yopib bo'lmaydi.")
     _oy_qulfi(salon, yopish=True)
     if oy_yopilgan(salon, yil, oy):
-        raise XarajatXatosi('Bu oy allaqachon yopilgan.')
+        return None
     hisobot = reports.foyda_zarar(salon, yil, oy)
-    if hisobot['tannarxsiz_liboslar']:
-        raise XarajatXatosi(f"{hisobot['tannarxsiz_liboslar']} ta libosning tannarxi kiritilmagan: "
-                            "barcha tannarxlar kiritilmaguncha oyni yopib bo'lmaydi.")
-    if hisobot['tasdiqlanmagan_xarajatlar']:
-        raise XarajatXatosi(f"{hisobot['tasdiqlanmagan_xarajatlar']} ta xarajat tasdiq kutmoqda: avval ularni "
-                            "tasdiqlang yoki rad eting.")
     yozuv = YopilganOy.objects.create(salon=salon, yil=yil, oy=oy, yopgan=rahbar, hisobot=hisobot)
     jurnalga_yoz(salon, rahbar, 'oy_yopildi', f'{yil}-{oy:02d}', '', f"sof foyda {hisobot['sof_foyda']}")
     return yozuv
 
 
 @transaction.atomic
-def oyni_ochish(*, salon, rahbar, yil, oy):
+def tuzatish_kiritish(*, salon, rahbar, yil, oy, summa, sabab):
+    """Yopilgan oydagi xato uchun tuzatish (335): `summa` musbat — foydaga qo'shiladi, manfiy — ayiriladi. Bugungi sana
+    bilan yoziladi, yopilgan oy raqamlari o'zgarmaydi."""
     if rahbar.rol != Xodim.Rol.RAHBAR:
-        raise XarajatXatosi('Oyni faqat rahbar qayta ochadi.')
-    n, _ = YopilganOy.objects.filter(salon=salon, yil=yil, oy=oy).delete()
-    if not n:
-        raise XarajatXatosi('Bu oy yopilmagan.')
-    jurnalga_yoz(salon, rahbar, 'oy_qayta_ochildi', f'{yil}-{oy:02d}')
+        raise XarajatXatosi('Tuzatishni faqat rahbar kiritadi.')
+    sabab = (sabab or '').strip()
+    if not summa:
+        raise XarajatXatosi('Summani kiriting.')
+    if not sabab:
+        raise XarajatXatosi('Tuzatish sababini yozing.')
+    if not oy_yopilgan(salon, yil, oy):
+        raise XarajatXatosi("Bu oy hali yopilmagan: xatoni o'sha yozuvning o'zida tuzating.")
+    t = Tuzatish.objects.create(salon=salon, yil=yil, oy=oy, sana=timezone.localdate(), summa=summa, sabab=sabab[:300],
+                                kiritgan=rahbar)
+    jurnalga_yoz(salon, rahbar, 'tuzatish_kiritildi', f'{yil}-{oy:02d}', '', f'{summa:+d} · {sabab}')
+    return t
 
 
 BANK_USULLARI = ('karta', 'otkazma', 'click', 'payme')
@@ -263,14 +273,17 @@ def bank_solishtirish(*, salon, rahbar, yil, oy, usul, kochirma_summa, komissiya
     boshi, oxiri = reports.oy_chegaralari(yil, oy)
     if boshi > timezone.localdate():
         raise XarajatXatosi("Kelgusi oy uchun bank solishtiruvi kiritilmaydi.")
-    if oy_yopilgan(salon, yil, oy):  # komissiya xarajati yopilgan oyning P&L ini o'zgartirardi
-        raise XarajatXatosi("Bu oy yopilgan: avval oyni oching.")
+    yopiq = oy_yopilgan(salon, yil, oy)
     b, _ = BankSolishtirish.objects.select_for_update().get_or_create(
         salon=salon, yil=yil, oy=oy, usul=usul, defaults={'kochirma_summa': kochirma_summa, 'kiritgan': rahbar})
     b.kochirma_summa, b.komissiya, b.kiritgan = kochirma_summa, komissiya, rahbar
     # Komissiya xarajati: qayta kiritilganda eski yozuv yangilanadi, ikki marta yozilmaydi.
     # Xarajat o'chirilmaydi — boshqa xarajatlar kabi «rad etildi» bo'lib tarixda qoladi.
     eski = Xarajat.objects.filter(id=b.xarajat_id).first() if b.xarajat_id else None
+    if eski and eski.holat == Xarajat.Holat.RAD and oy_yopilgan(salon, eski.sana.year, eski.sana.month):
+        eski = b.xarajat = None  # bekor qilingan eski komissiya yopilgan oyda qoladi, yangisi bugungi sana bilan yoziladi
+    elif eski and eski.summa != komissiya and oy_yopilgan(salon, eski.sana.year, eski.sana.month):
+        raise XarajatXatosi(OY_YOPIQ)  # komissiya xarajati yopilgan oy foydasiga kirgan
     if eski and komissiya:
         if eski.summa != komissiya or eski.holat != Xarajat.Holat.TASDIQLANDI:
             jurnalga_yoz(salon, rahbar, 'xarajat_tuzatildi', f'xarajat #{eski.id}', eski.summa, komissiya)
@@ -282,7 +295,8 @@ def bank_solishtirish(*, salon, rahbar, yil, oy, usul, kochirma_summa, komissiya
         jurnalga_yoz(salon, rahbar, 'xarajat_bekor_qilindi', f'xarajat #{eski.id}', eski.summa, 'komissiya 0')
     elif komissiya:
         b.xarajat = Xarajat.objects.create(
-            salon=salon, sana=min(oxiri, timezone.localdate()),
+            # ko'chirma oy yopilgach kelsa, komissiya bugungi kunga yoziladi (335)
+            salon=salon, sana=timezone.localdate() if yopiq else min(oxiri, timezone.localdate()),
             modda=Xarajat.Modda.BANK, summa=komissiya, usul=usul,
             izoh=f'Bank komissiyasi ({usul}), {yil}-{oy:02d}', kiritgan=rahbar, tasdiqlagan=rahbar,
             holat=Xarajat.Holat.TASDIQLANDI)

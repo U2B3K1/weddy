@@ -154,6 +154,9 @@ class PlatformaSalonView(PlatformaView):
         ser = S(data=request.data)
         ser.is_valid(raise_exception=True)
         d = ser.validated_data
+        # Salon qulflanib qayta o'qiladi: shu payt qabul qilingan to'lov yoki rahbar o'zgarishi ustidan yozilmasin (329)
+        if not Salon.objects.select_for_update(no_key=True).filter(id=pk).first():
+            raise NotFound('Salon topilmadi.')
         s = self._salon(pk)
         eski_tarif = s.tarif
         if 'tarif' in d:
@@ -420,7 +423,8 @@ class PlatformaSozlamaView(PlatformaView):
                 s.telegram_token, s.telegram_bot_nomi = '', ''
         if 'telegram_bot_nomi' in d and d['telegram_bot_nomi']:  # qo'lda tuzatish uchun
             s.telegram_bot_nomi = d['telegram_bot_nomi'][:32]
-        s.save()
+        # faqat shu ikkisi: token tekshirilguncha saqlangan to'lov ma'lumoti yoki egasining ulanishi o'chib ketmasin (332)
+        s.save(update_fields=['telegram_token', 'telegram_bot_nomi'])
         return Response(platforma_sozlama_json())
 
 

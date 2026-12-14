@@ -1,3 +1,4 @@
+import { faqatOzgargan } from '../ozgargan'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import NavIkona from '../components/NavIkona'
 import Tasma from '../components/Tasma'
@@ -13,6 +14,7 @@ import { t, tn } from '../lugat'
 // Kanvas (MijozSalonchiShisha): rahbarga — 3 ko'rsatkich, chapda «Kim ko'p mijoz olib keladi» reytingi, o'ngda tanlangan salonchi
 // (statistika, aloqa, olib kelgan mijozlari). Sotuvchiga — faqat ro'yxat; bosilsa tahrir oynasi. Qo'shish va tahrir — `Oyna` da.
 const BOSH_FORMA = { ism: '', telefon: '', instagram: '', salon_nomi: '', manzil: '', izoh: '' }
+const salonchiForma = (s) => Object.fromEntries(Object.keys(BOSH_FORMA).map((k) => [k, s[k] || '']))
 const boshHarf = (ism) => String(ism || '?').trim().split(/\s+/).slice(0, 2).map((s) => s.charAt(0).toUpperCase()).join('')
 const kunOy = (s) => { if (!s) return '—'; const [, m, d] = String(s).split('-'); return `${Number(d)} ${oyKunli(Number(m) - 1)}` }
 const oraliq = (a, b) => { if (!a) return ''; const [, m1, d1] = a.split('-'); const [, m2, d2] = (b || a).split('-'); return m1 === m2 ? `${Number(d1)} – ${Number(d2)} ${oyKunli(Number(m1) - 1)}` : `${kunOy(a)} – ${kunOy(b)}` }
@@ -127,8 +129,8 @@ export default function Salonchilar({ rahbar }) {
       {oyna && oyna !== 'yangi' && (
         <Oyna sarlavha={oyna.ism} onYop={() => setOyna(null)}>
           <SalonchiMaydonlar tugma={t('Saqlash')}
-            boshlangich={{ ism: oyna.ism, telefon: oyna.telefon || '', instagram: oyna.instagram || '', salon_nomi: oyna.salon_nomi || '', manzil: oyna.manzil || '', izoh: oyna.izoh || '' }}
-            onSaqla={(b) => bajar(() => salonchiOzgartir(oyna.id, b), t('Salonchi saqlandi.')).then((ok) => { if (ok) setOyna(null); return ok })} />
+            boshlangich={salonchiForma(oyna)}
+            onSaqla={(b) => bajar(() => salonchiOzgartir(oyna.id, faqatOzgargan(b, salonchiForma(oyna))), t('Salonchi saqlandi.')).then((ok) => { if (ok) setOyna(null); return ok })} />
           <div className="qator r2s-qoshimcha">
             {oyna.instagram && <a className="tugma-havola" href={oyna.instagram} target="_blank" rel="noreferrer">Instagram</a>}
             <button type="button" className="ikkinchi kichik"

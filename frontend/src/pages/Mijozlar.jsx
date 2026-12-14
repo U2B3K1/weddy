@@ -1,3 +1,4 @@
+import { faqatOzgargan } from '../ozgargan'
 import { useCallback, useEffect, useState } from 'react'
 import Salonchilar from './Salonchilar'
 import NavIkona from '../components/NavIkona'
@@ -286,7 +287,7 @@ function YaqinToylar({ bugun, onOch }) {
   const [r, setR] = useState(null)
   useEffect(() => {
     mijozlarSahifa(sorov('', 'toy', 0))
-      .then((d) => setR([...d.natija].sort((a, b) => String(a.toy_sanasi).localeCompare(String(b.toy_sanasi))).slice(0, 5)))
+      .then((d) => setR(d.natija.slice(0, 5))  /* server eng yaqinidan beradi */)
       .catch(() => setR([]))
   }, [])
   if (!r || r.length === 0) return null
@@ -337,11 +338,12 @@ function Karta({ id, rahbar, onOrqaga, onZakaz, onYangiZakaz }) {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   // Ro'yxatda yo'q eski qiymat o'zgartirilmagan bo'lsa yuborilmaydi (server rad etardi, boshqa maydonlar ham saqlanmasdi)
   const manbaYuboriladi = f.manba !== m.manba || !m.manba || MANBA[m.manba]
-  const saqla = () => bajar(() => mijozOzgartir(id, {
-    fio: f.fio || '', qoshimcha_telefon: f.qoshimcha_telefon || '', toy_sanasi: f.toy_sanasi || null,
-    ...(manbaYuboriladi ? { manba: f.manba || '' } : {}),
-    izoh: f.izoh || '', kiyim_olchami: f.kiyim_olchami || '', ...Object.fromEntries(OLCHAMLAR.map(([k]) => [k, f[k] === '' || f[k] == null ? null : Number(f[k])])),
-  }), t('Saqlandi.'))
+  const tana = (x) => ({
+    fio: x.fio || '', qoshimcha_telefon: x.qoshimcha_telefon || '', toy_sanasi: x.toy_sanasi || null,
+    ...(manbaYuboriladi ? { manba: x.manba || '' } : {}),
+    izoh: x.izoh || '', kiyim_olchami: x.kiyim_olchami || '', ...Object.fromEntries(OLCHAMLAR.map(([k]) => [k, x[k] === '' || x[k] == null ? null : Number(x[k])])),
+  })
+  const saqla = () => bajar(() => mijozOzgartir(id, faqatOzgargan(tana(f), tana(m))), t('Saqlandi.'))
   const faol = m.tarix.filter((z) => z.holat !== 'bekor')
   const olchamlar = [...(m.kiyim_olchami ? [[t("Kiyim o'lchami"), m.kiyim_olchami]] : []),
     ...OLCHAMLAR.filter(([k]) => m[k] != null).map(([k, nom]) => [nom, k === 'oyoq_olchami' ? m[k] : t('{n} sm', { n: m[k] })])]

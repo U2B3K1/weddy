@@ -83,6 +83,18 @@ class YuborishTests(Base):
         x.refresh_from_db()
         self.assertEqual(x.holat, 'yuborildi')
 
+    def test_ishdan_ketgan_xodimga_navbatdagi_xabar_ketmaydi(self):
+        """(332) Xabar tinch vaqtda yoki avans kutib tursa, shu orada o'chirilgan xodimga mijoz ma'lumoti ketardi."""
+        Xodim.objects.filter(id=self.malika.id).update(telegram_id=222)
+        self.malika.refresh_from_db()
+        x = services.xabar_yoz(self.malika, 'sinov', 'Mijoz telefoni', darhol=False)
+        uzilgan = services.xabar_yoz(self.rahbar, 'sinov', 'Salom', darhol=False)
+        Xodim.objects.filter(id=self.malika.id).update(faol=False)
+        Xodim.objects.filter(id=self.rahbar.id).update(telegram_id=None)
+        services.kutayotganlarni_yubor()
+        x.refresh_from_db(); uzilgan.refresh_from_db()
+        self.assertEqual((self.yuborilgan, x.holat, uzilgan.holat), ([], 'ulanmagan', 'ulanmagan'))
+
     def test_limit_berilsa_xabarlar_navbatda_qolib_ketadi(self):
         """429: bitta botning limiti butun platformaga umumiy — xabar `xato` bo'lib yo'qolmasligi kerak."""
         with override_settings(TELEGRAM_BOT_TOKEN=''):

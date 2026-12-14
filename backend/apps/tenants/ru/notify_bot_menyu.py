@@ -229,6 +229,8 @@ RU = {
         'Цена проката не указана. Напишите два числа: цену проката и себестоимость (через запятую).',
     'Masalan: 2500000, 1500000':
         'Например: 2500000, 1500000',
+    "Narxi yo'q: {sum(not o.ijara_narxi for o in toplam)} ta, ijara narxi faqat shularga yoziladi.":
+        'Без цены: {sum(not o.ijara_narxi for o in toplam)} шт., цена проката запишется только им.',
     'Ijara narxi, tannarx':
         'Цена проката, себестоимость',
     'Ijara narxi: {som(narxlar.pop())}.':

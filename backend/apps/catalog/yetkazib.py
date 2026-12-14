@@ -29,7 +29,7 @@ def holati(salon, yb_idlar=None):
     """{id: {'liboslar_soni', 'aksessuar_donalar', 'xarid', 'tolangan', 'qarz'}} — manfiy qarz: oldindan to'langan."""
     liboslar = Libos.objects.filter(salon=salon, yetkazib_beruvchi__isnull=False)
     partiyalar = AksessuarPartiya.objects.filter(salon=salon, yetkazib_beruvchi__isnull=False)
-    tolovlar = YetkazibBeruvchiTolov.objects.filter(salon=salon)
+    tolovlar = YetkazibBeruvchiTolov.objects.filter(salon=salon, bekor_vaqti=None)  # bekor qilingani hisobga kirmaydi (335)
     if yb_idlar is not None:
         liboslar, partiyalar, tolovlar = (q.filter(yetkazib_beruvchi__in=yb_idlar) for q in (liboslar, partiyalar, tolovlar))
     natija = {}
@@ -82,6 +82,14 @@ def saqlash(*, salon, rahbar, yb=None, nomi, telefon='', izoh=''):
     return yb
 
 
+def _oy_ochiqmi(salon, sana):
+    """Yopilgan oydagi to'lov o'zgarmaydi (332): u oyning «libos xaridi» va «qo'lingizda qolgan pul» qatoriga kiradi."""
+    from apps.finance.services import oy_yopilgan
+    if oy_yopilgan(salon, sana.year, sana.month):
+        raise YetkazibXatosi("Bu oy yopilgan: to'lovni bugungi sana bilan yozing.")
+
+
+@transaction.atomic
 def tolov_qilish(*, salon, rahbar, yb, summa, sana=None, izoh=''):
     _rahbarmi(rahbar)
     if yb.salon_id != salon.id:
@@ -91,18 +99,30 @@ def tolov_qilish(*, salon, rahbar, yb, summa, sana=None, izoh=''):
     sana = sana or timezone.localdate()
     if sana > timezone.localdate():
         raise YetkazibXatosi("To'lov sanasi kelajakda bo'lishi mumkin emas.")
+    _oy_ochiqmi(salon, sana)
     t = YetkazibBeruvchiTolov.objects.create(salon=salon, yetkazib_beruvchi=yb, sana=sana, summa=summa,
                                              izoh=izoh.strip()[:300], kiritgan=rahbar)
     jurnalga_yoz(salon, rahbar, 'yetkazib_beruvchiga_tolov', yb.nomi, '', f'{summa} ({sana})')
     return t
 
 
-def tolovni_ochirish(*, salon, rahbar, tolov):
-    """Xato kiritilgan to'lovni rahbar o'chiradi (jurnalda qoladi)."""
+@transaction.atomic
+def tolovni_bekor_qilish(*, salon, rahbar, tolov, sabab):
+    """Xato kiritilgan to'lov o'chirilmaydi (335): bekor qilingan deb belgilanadi, kim va nega — yozuvda qoladi, qarz va
+    xarid hisobidan chiqadi. Oyi yopilgan bo'lsa ham bo'ladi: u oy o'zgarmaydi, farq birinchi ochiq oyga yoziladi."""
     _rahbarmi(rahbar)
-    jurnalga_yoz(salon, rahbar, 'yetkazib_beruvchi_tolovi_ochirildi', tolov.yetkazib_beruvchi.nomi,
-                 f'{tolov.summa} ({tolov.sana})', '')
-    tolov.delete()
+    sabab = (sabab or '').strip()
+    if not sabab:
+        raise YetkazibXatosi("Nega bekor qilinayotganini yozing.")
+    from apps.finance.services import oy_yopilgan
+    oy_yopilgan(salon, tolov.sana.year, tolov.sana.month)  # shu payt oy yopilayotgan bo'lsa — tugashini kutadi
+    t = YetkazibBeruvchiTolov.objects.select_for_update(of=('self',)).select_related('yetkazib_beruvchi').get(id=tolov.id, salon=salon)
+    if t.bekor_vaqti:
+        raise YetkazibXatosi("Bu to'lov allaqachon bekor qilingan.")
+    t.bekor_vaqti, t.bekor_qilgan, t.bekor_sababi = timezone.now(), rahbar, sabab[:300]
+    t.save(update_fields=['bekor_vaqti', 'bekor_qilgan', 'bekor_sababi'])
+    jurnalga_yoz(salon, rahbar, 'yetkazib_beruvchi_tolovi_bekor', t.yetkazib_beruvchi.nomi, f'{t.summa} ({t.sana})', sabab)
+    return t
 
 
 def xarid_yoz(*, salon, rahbar, obyekt, yb, jami, izoh, tolandi=None):

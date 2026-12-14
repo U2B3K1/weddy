@@ -411,6 +411,34 @@ class XaridTests(KatalogBase):
         eski = bugun - timedelta(days=200)
         self.assertEqual(libos_xaridi(self.salon, eski - timedelta(days=5), eski + timedelta(days=5))['libos_xaridi'], 0)
 
+    def test_xarid_yopilgan_oyga_yozilmaydi(self):
+        """(332) Xarid sanasi yopilgan oyga qo'yilsa (yoki undan olinsa), o'sha oyning «liboslarga ketgan pul»i o'zgarardi."""
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.finance.models import YopilganOy
+        from .services import KatalogXatosi
+        from .xaridlar import xarid_qilish, xaridni_ozgartirish
+        bugun = timezone.localdate()
+        eski = bugun.replace(day=1) - timedelta(days=3)
+        kw = dict(salon=self.salon, rahbar=self.rahbar, nomi='X', jami_summa=9_000_000)
+        with self.assertRaisesMessage(KatalogXatosi, 'kelajakda'):
+            xarid_qilish(**kw, idlar=self.ids, sana=bugun + timedelta(days=1))
+        oy = YopilganOy.objects.create(salon=self.salon, yil=eski.year, oy=eski.month, yopgan=self.rahbar)
+        with self.assertRaisesMessage(KatalogXatosi, 'yopilgan'):
+            xarid_qilish(**kw, idlar=self.ids, sana=eski)
+        tp = xarid_qilish(**kw, idlar=self.ids)
+        with self.assertRaisesMessage(KatalogXatosi, 'yopilgan'):
+            xaridni_ozgartirish(salon=self.salon, rahbar=self.rahbar, toplam=tp, sana=eski)
+        oy.delete()
+        tp.refresh_from_db()
+        xaridni_ozgartirish(salon=self.salon, rahbar=self.rahbar, toplam=tp, sana=eski)
+        YopilganOy.objects.create(salon=self.salon, yil=eski.year, oy=eski.month, yopgan=self.rahbar)
+        with self.assertRaisesMessage(KatalogXatosi, 'yopilgan'):
+            xaridni_ozgartirish(salon=self.salon, rahbar=self.rahbar, toplam=tp, sana=bugun)
+        xaridni_ozgartirish(salon=self.salon, rahbar=self.rahbar, toplam=tp, nomi='Yangi nom', sana=eski)  # sana o'zgarmadi
+
     def test_xarid_tafsiloti_butun_vaqt(self):
         """«Xaridlar» hisobot qatori butun vaqt bo'yicha — tafsilot ham (davr berilsa ham)."""
         from datetime import date

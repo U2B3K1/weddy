@@ -54,13 +54,12 @@ def _pul_olishi_shart(salon, xodim):
         raise KassaXatosi('Salonda pulni kassir qabul qiladi: mijozni kassaga yuboring.', kod='kassir')
 
 
-def seyf_qoldigi(salon, filial, hozirgi=None):
-    """Shu kassaning oxirgi yopilgan smenasidan seyfda qolgan naqd (ma'lum bo'lmasa None)."""
+def oxirgi_yopilgan(salon, filial, hozirgi=None):
+    """Shu kassaning oxirgi yopilgan smenasi."""
     qs = Smena.objects.filter(salon=salon, filial=filial, yopilgan__isnull=False)
     if hozirgi:
         qs = qs.exclude(id=hozirgi.id)
-    s = qs.order_by('-yopilgan').first()
-    return s.seyfda if s else None
+    return qs.order_by('-yopilgan').first()
 
 
 @transaction.atomic
@@ -72,6 +71,9 @@ def smena_ochish(*, salon, xodim, boshlangich_qoldiq, filial=None, izoh=''):
     boshqa = xodim_smenasi(salon, xodim)
     if boshqa and boshqa.filial_id != (filial.id if filial else None):
         raise KassaXatosi('Siz boshqa kassaning ochiq smenasidasiz: avval undan chiqing.')
+    # Oldingi smena qulflanadi (336): shu payt rahbar seyfdagi pulni olayotgan bo'lsa, `seyfda` yangisi o'qiladi
+    if (oldingi_smena := oxirgi_yopilgan(salon, filial)):
+        Smena.objects.select_for_update(of=('self',)).get(id=oldingi_smena.id)
     try:
         with transaction.atomic():
             smena = Smena.objects.create(salon=salon, sana=timezone.localdate(), ochgan=xodim,
@@ -79,17 +81,28 @@ def smena_ochish(*, salon, xodim, boshlangich_qoldiq, filial=None, izoh=''):
     except IntegrityError:
         raise KassaXatosi('Smena allaqachon ochiq. Unga qo\'shiling.')
     SmenaIshtirokchi.objects.create(salon=salon, smena=smena, xodim=xodim)
-    oldingi = seyf_qoldigi(salon, filial, smena)
+    oldingi_smena = oxirgi_yopilgan(salon, filial, smena)
+    oldingi = oldingi_smena.seyfda if oldingi_smena else None
     if oldingi is not None:
         smena.seyfda_edi, smena.seyf_farq = oldingi, boshlangich_qoldiq - oldingi
         smena.ochish_izohi = izoh.strip()[:300] if smena.seyf_farq else ''
         smena.save(update_fields=['seyfda_edi', 'seyf_farq', 'ochish_izohi'])
     if oldingi is not None and oldingi != boshlangich_qoldiq:
         from apps.notify.services import rahbarlarga, som
+        izohi = f"{chr(10)}Izoh: {smena.ochish_izohi}" if smena.ochish_izohi else ''
+        if oldingi_smena.avtomatik:  # (335) oldingi smena o'zi yopilgan — bu farq o'sha smenada ishlaganlarning kassa farqi
+            joy = f' · {filial.nomi}' if filial else ''
+            ismlar = ', '.join(dict.fromkeys(oldingi_smena.ishtirokchilar.order_by('id').values_list('xodim__ism', flat=True)))
+            rahbarlarga(salon, 'kassa_farqi',
+                        f"Kassa farqi: {som(boshlangich_qoldiq - oldingi)}{joy}\n"
+                        f"Smena {oldingi_smena.sana:%d.%m.%Y} o'zi yopilgan, pul sanalmagan edi.\n"
+                        f"Hisobda {som(oldingi)}, {xodim.ism} ochishda {som(boshlangich_qoldiq)} sanadi.\n"
+                        f"O'sha smenada ishlagan: {ismlar}.{izohi}", ozidan_tashqari=xodim)
+            return smena
         rahbarlarga(salon, 'seyf_farqi',
                     f"Seyf farqi{' · ' + filial.nomi if filial else ''}: oldingi smena yopilganda seyfda {som(oldingi)} "
                     f"qolgan, {xodim.ism} ochishda {som(boshlangich_qoldiq)} sanadi (farq {som(boshlangich_qoldiq - oldingi)})."
-                    + (f"{chr(10)}Izoh: {smena.ochish_izohi}" if smena.ochish_izohi else ''), ozidan_tashqari=xodim)
+                    + izohi, ozidan_tashqari=xodim)
     return smena
 
 
@@ -227,7 +240,11 @@ def _manfiy_hisob_xabari(smena, xodim):
     if qoldiq >= 0:
         return
     from apps.notify.services import rahbarlarga, som
-    if smena.ishtirokchilar.exclude(xodim=xodim).exists():
+    from .models import PulOlish
+    olingan = PulOlish.objects.filter(salon=smena.salon, filial=smena.filial).select_related('smena').order_by('-id').first()
+    if olingan and (olingan.smena_id == smena.id or olingan.smena == oxirgi_yopilgan(smena.salon, smena.filial, smena)):
+        sabab = "rahbar kassadagi pulni olgan, qaytariladigan pulga naqd yetmadi"
+    elif smena.ishtirokchilar.exclude(xodim=xodim).exists():
         sabab = "o'zida bo'lmagan naqdni bergan — boshqa xodim pulidan olgan bo'lishi mumkin"
     else:
         sabab = "kassada yozilganidan ko'p naqd bergan — kassaga tizimga yozilmagan pul qo'shilgan bo'lishi mumkin"
@@ -726,7 +743,9 @@ def _kech_farq(t, kam):
     ish = ishlari.order_by('-chiqqan', '-id').first()
     if not ish:
         return
-    if ish.farq is None:  # smenani o'zi yopgan
+    if smena.avtomatik and ish.farq is None:  # smena o'zi yopilgan (335): farqi yo'q, kamomad shu xodimning o'ziga yoziladi
+        SmenaIshtirokchi.objects.filter(id=ish.id).update(farq=-kam)
+    elif ish.farq is None:  # smenani o'zi yopgan
         Smena.objects.filter(id=smena.id).update(farq=F('farq') - kam, hisobdagi_qoldiq=F('hisobdagi_qoldiq') + kam)
     else:
         SmenaIshtirokchi.objects.filter(id=ish.id).update(farq=F('farq') - kam)
