@@ -130,7 +130,7 @@ def tarif_tahrir(tarif_id, d):
 @transaction.atomic
 def tarif_almashtir(salon_id, tarif_id, kim=''):
     """Platforma egasi salon tarifini almashtiradi (botdagi salon kartasi va Mini App)."""
-    s = Salon.objects.select_for_update(of=('self',)).select_related('tarif').filter(id=salon_id).first()
+    s = Salon.objects.select_for_update(of=('self',), no_key=True).select_related('tarif').filter(id=salon_id).first()
     if not s:
         raise ObunaXatosi('Salon topilmadi.')
     t = Tarif.objects.filter(id=tarif_id, faol=True).first()
@@ -190,7 +190,7 @@ def tolov_qabul(salon_id, oylar, kim, tolov_id=None, summa=None, manba=ObunaTolo
     `tarif_id` — egasi bosgan tugmadagi so'ralgan tarif (0 — tarifsiz): so'rov keyin o'zgargan bo'lsa qabul qilinmaydi."""
     if not 1 <= oylar <= MAKS_OY:
         raise ObunaXatosi(f"Oy soni 1 dan {MAKS_OY} gacha bo'lishi kerak.")
-    s = Salon.objects.select_for_update(of=('self',)).select_related('tarif').filter(id=salon_id).first()
+    s = Salon.objects.select_for_update(of=('self',), no_key=True).select_related('tarif').filter(id=salon_id).first()
     if not s:
         raise ObunaXatosi('Salon topilmadi.')
     if tolov_id is None:
@@ -270,7 +270,7 @@ def tolov_bekor(tolov_id, kim):
         raise ObunaXatosi("To'lov topilmadi.")
     if t.holat != H.QABUL:
         raise ObunaXatosi("Faqat qabul qilingan to'lov bekor qilinadi.")
-    s = Salon.objects.select_for_update().get(id=t.salon_id)
+    s = Salon.objects.select_for_update(no_key=True).get(id=t.salon_id)
     oxirgi = ObunaTolovi.objects.filter(salon=s, holat=H.QABUL).order_by('-qaror_vaqt', '-id').first()
     if oxirgi.id != t.id:
         raise ObunaXatosi("Faqat salonning oxirgi to'lovi bekor qilinadi.")

@@ -1358,6 +1358,9 @@ class UchinchiVariantTests(Base):
         m = bot_menyu.bugun_matni(self.malika)
         self.assertIn(f'15:30 · #{z.raqam} · Dilnoza', m)
         self.assertIn('Bugun olib ketiladi', m)
+        z.holat = 'bekor'  # bekor qilingan zakaz primerkasi ilovada yo'q — botda ham chiqmasin (328)
+        z.save(update_fields=['holat'])
+        self.assertNotIn('15:30', bot_menyu.bugun_matni(self.malika))
 
     def test_arxiv_filialning_barcha_sotuvchilariga(self):
         from apps.orders.models import Zakaz

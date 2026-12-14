@@ -259,6 +259,9 @@ def otkazma_tasdiqlash(*, salon, rahbar, tolov, keldi):
     chiqadi (mijozdan olinishi kerak), tushumga kirmaydi; qabul qilgan xodimga xabar boradi."""
     if rahbar.rol != Xodim.Rol.RAHBAR or rahbar.salon_id != salon.id:
         raise KassaXatosi("O'tkazmani faqat rahbar tasdiqlaydi.")
+    # Avval zakaz qulfi (tolov_qabul bilan bir xil tartib, 328): kassir shu payt qoldiqni yozayotgan bo'lsa, u kelmagan
+    # o'tkazmani hisobga olib zakazni «to'liq to'langan» deb belgilab qo'yardi
+    Zakaz.objects.select_for_update().filter(id=tolov.zakaz_id, salon=salon).first()
     t = Tolov.objects.select_for_update(of=('self',)).select_related('xodim', 'zakaz').get(id=tolov.id, salon=salon)
     if t.tasdiq != Tolov.Tasdiq.KUTILMOQDA:
         raise KassaXatosi("Bu to'lov allaqachon tasdiqlangan." if t.tasdiq else "Bu to'lov tasdiq talab qilmaydi.")
@@ -323,6 +326,10 @@ def tolov_tuzatish(*, salon, rahbar, tolov, usul=None, summa=None, sabab=''):
         raise KassaXatosi("To'lovni faqat rahbar tuzatadi.")
     if not sabab.strip():
         raise KassaXatosi('Tuzatish sababini yozing.')
+    # Qulf tartibi: zakaz → smena → to'lov (328). Smena qulfisiz tuzatish shu payt yopilayotgan smenaga tushib, uning
+    # saqlangan qoldig'i va farqi to'lovlarga mos kelmay qolardi
+    zakaz = Zakaz.objects.select_for_update().filter(id=tolov.zakaz_id, salon=salon).first()
+    Smena.objects.select_for_update().filter(id=tolov.smena_id, salon=salon).first()
     t = Tolov.objects.select_for_update(of=('self',)).select_related('smena', 'xodim').get(id=tolov.id, salon=salon)
     if t.tur not in (Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ) or not t.zakaz_id:
         raise KassaXatosi("Faqat zakazning avans yoki qoldiq to'lovi tuzatiladi.")
@@ -340,7 +347,6 @@ def tolov_tuzatish(*, salon, rahbar, tolov, usul=None, summa=None, sabab=''):
         raise KassaXatosi("Summa musbat bo'lishi kerak.")
     if (usul, summa) == (t.usul, t.summa):
         raise KassaXatosi("Hech narsa o'zgarmadi.")
-    zakaz = Zakaz.objects.select_for_update().get(id=t.zakaz_id, salon=salon)
     if zakaz.holat == Zakaz.Holat.BEKOR:
         # qaytarilgan va ushlab qolingan pul bekor qilish paytidagi summadan hisoblangan — keyin tuzatilsa mos kelmay qolardi
         raise KassaXatosi("Zakaz bekor qilingan: uning to'lovi endi tuzatilmaydi.")

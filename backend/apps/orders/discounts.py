@@ -147,10 +147,11 @@ def chegirma_qarori(*, salon, rahbar, sorov, tasdiqlash, foiz=None, summa=None, 
     """Rahbar tasdiqlaydi (so'ralganini o'zgartirishi mumkin, FT-11.4) yoki rad etadi (FT-11.3)."""
     if rahbar.rol != Xodim.Rol.RAHBAR:
         raise ChegirmaXatosi('Chegirmani faqat rahbar tasdiqlaydi.')
+    # avval zakaz, keyin so'rov (328): bekor qilish va so'rovni qaytarib olish ham shu tartibda — ikki qurilma bir-birini kutib qolmasin
+    zakaz = Zakaz.objects.select_for_update().get(id=sorov.zakaz_id, salon=salon)
     sorov = ChegirmaSorovi.objects.select_for_update().get(id=sorov.id, salon=salon)
     if sorov.holat != Holat.KUTILMOQDA:
         raise ChegirmaXatosi("Bu so'rovga qaror allaqachon qabul qilingan.")
-    zakaz = Zakaz.objects.select_for_update().get(id=sorov.zakaz_id)
     oldingi = zakaz.chegirma  # promokod so'rovida: avval berilgan chegirma saqlanadi (birga qo'llash)
     if tasdiqlash:
         if foiz is not None and summa is not None:

@@ -290,9 +290,10 @@ def _ishlar(x):
 
 def _primerkalar(x):
     """Bugungi primerkalar (vaqti bilan); filialga biriktirilgan xodimga — faqat o'z filiali."""
-    from apps.orders.models import Primerka
+    from apps.orders.models import Primerka, Zakaz
     qs = Primerka.objects.filter(salon=x.salon, vaqt__date=timezone.localdate(),
-                                 holat=Primerka.Holat.REJALASHTIRILGAN).select_related('zakaz__mijoz').order_by('vaqt')
+                                 holat=Primerka.Holat.REJALASHTIRILGAN,  # ilovadagi «Bugun» bilan bir xil shart
+                                 zakaz__holat__in=[Zakaz.Holat.BRON, Zakaz.Holat.VAQTINCHALIK]).select_related('zakaz__mijoz').order_by('vaqt')
     if oz_filiali(x):
         from django.db.models import Q
         qs = qs.filter(Q(zakaz__filial_id=x.filial_id) | Q(zakaz__filial__isnull=True))

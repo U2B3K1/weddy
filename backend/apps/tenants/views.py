@@ -151,7 +151,7 @@ class QurilmaTasdiqView(OchiqView):
         # Salon qatori qulflanadi: parallel so'rovlar tekshiruv va xato yozuvi orasidan o'tib, sutkalik
         # chegaradan ortiq PIN sinab ko'ra olmasin.
         with transaction.atomic():
-            Salon.objects.select_for_update().filter(id=salon.id).first()
+            Salon.objects.select_for_update(no_key=True).filter(id=salon.id).first()
             if cheklov.sutkalik_oshdimi('qurilma_pin', str(salon.id), QURILMA_PIN_XATO_SUTKADA):
                 raise PermissionDenied("Bugun PIN ko'p marta xato kiritildi. Rahbar Telegramni ulab ruxsat bersin "
                                        "yoki platforma egasiga murojaat qiling.")

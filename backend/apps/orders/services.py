@@ -70,7 +70,9 @@ def zakaz_yaratish(*, salon, xodim, telefon, olib_ketish, qaytarish, libos_idlar
 
     # Salon ichida ketma-ket raqam. Salon qatori qulflanadi — bir vaqtda saqlagan ikki sotuvchidan biri
     # «raqam to'qnashdi» xatosini olmasin; (salon, raqam) noyob cheklovi yakuniy himoya.
-    Salon.objects.select_for_update().filter(id=salon.id).first()
+    # `no_key` (328): salon qatoriga bog'langan yozuvlar (jurnal, to'lov, mijoz) bu qulfni kutmaydi — aks holda yangi zakaz va
+    # boshqa qurilmadagi amal bir-birini kutib (deadlock), bittasi xato bilan yiqilardi
+    Salon.objects.select_for_update(no_key=True).filter(id=salon.id).first()
     oxirgi = Zakaz.objects.filter(salon=salon).aggregate(m=Max('raqam'))['m'] or 0
     asosiy = (sum(l.ijara_narxi for l in liboslar)
               + sum(aksessuarlar[i].ijara_narxi * n for i, n in aks_soni.items()))
@@ -86,6 +88,8 @@ def zakaz_yaratish(*, salon, xodim, telefon, olib_ketish, qaytarish, libos_idlar
         # QA-17 (b): bekor qilish qoidasi shu paytdagi sozlamadan qotiriladi (shartnoma shu qoida bilan chop etiladi)
         qaytarish_qoidasi=soz.qaytarish_qoidasi, qaytarish_asosi=soz.qaytarish_asosi, avans_foizi=soz.avans_foizi,
         hujjat_tili=hujjat_tili if hujjat_tili in ('uz', 'ru') else 'uz')
+    # bir xil tartibda qulflanadi: ikki zakazda bir necha umumiy libos bo'lsa, bir-birini kutib qolmasin
+    list(Libos.objects.select_for_update(no_key=True).filter(id__in=libos_idlari).order_by('id').values_list('id'))
     for l in liboslar:
         ZakazPozitsiya.objects.create(salon=salon, zakaz=zakaz, libos=l, narx=l.ijara_narxi, zalog=l.zalog)
         bron_qilish(salon=salon, libos=l, olib_ketish=olib_ketish, qaytarish=qaytarish,

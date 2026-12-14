@@ -144,7 +144,10 @@ def bron_qilish(*, salon, libos, olib_ketish, qaytarish, xodim, avans_bor=False,
     """
     if qaytarish < olib_ketish:
         raise BandlikXatosi('Qaytarish sanasi olib ketishdan oldin bo\'lishi mumkin emas.')
-    if libos.salon_id != salon.id or libos.holat not in (QAYTA_BRONLANADI if qayta else (Libos.Holat.BOSH,)):
+    # Libos qulflanib, holati qayta o'qiladi (328): shu payt boshqa qurilmada sotilayotgan, arxivlanayotgan yoki ta'mirga
+    # berilayotgan libosga eski holat bo'yicha bron yozilib qolmasin
+    holat = (Libos.objects.select_for_update(no_key=True).filter(id=libos.id, salon=salon).values_list('holat', flat=True).first())
+    if holat not in (QAYTA_BRONLANADI if qayta else (Libos.Holat.BOSH,)):
         raise BandlikXatosi('Libos mavjud emas yoki bron qilib bo\'lmaydi.')
 
     oraliq = bron_oraliq(libos, olib_ketish, qaytarish)
@@ -288,7 +291,12 @@ def aksessuar_bron_qilish(*, salon, aksessuar, soni, olib_ketish, qaytarish, ava
                               zakaz)
     avvalgi = {d.id for d in avvalgi}
     donalar.sort(key=lambda d: d.id not in avvalgi)  # barqaror saralash: filial tartibi saqlanadi
+    holatlar = QAYTA_BRONLANADI_DONA if qayta else (AksessuarDona.Holat.BOSH,)
     for dona in donalar:
+        # libosdagi kabi: shu lahzada ta'mirga berilgan yoki yo'qolgan dona olinmaydi
+        if (AksessuarDona.objects.select_for_update(no_key=True).filter(id=dona.id).values_list('holat', flat=True).first()
+                not in holatlar):
+            continue
         try:
             with transaction.atomic():
                 AksessuarBron.objects.create(

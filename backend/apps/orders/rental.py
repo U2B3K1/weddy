@@ -45,6 +45,9 @@ def libos_berish(*, salon, xodim, zakaz, zaloglar, usul=Tolov.Usul.NAQD, erta=Tr
                                "Libosni oldinroq berishni tasdiqlaysizmi?")
     from apps.catalog.services import tozalashni_yakunla
     tozalashni_yakunla(salon)
+    # Liboslar qulflanadi (328): shu payt boshqa qurilmada ta'mirga berilayotgan libos «berildi» bo'lib ketmasin
+    list(Libos.objects.select_for_update(no_key=True).filter(id__in=zakaz.pozitsiyalar.values('libos'))
+         .order_by('id').values_list('id'))
     for p in zakaz.pozitsiyalar.select_related('libos'):  # libos jismonan salonda va berishga tayyor bo'lsin
         if p.libos.holat in (Libos.Holat.TOZALASHDA, Libos.Holat.TAMIRDA):
             raise BerishXatosi(f"«{p.libos.nomi}» hozir {p.libos.get_holat_display().lower()} — avval «bo'sh» qiling.")

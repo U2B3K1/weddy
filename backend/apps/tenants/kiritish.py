@@ -64,13 +64,17 @@ def xato_ishlovchi(exc, context):
     """
     import logging
 
-    from django.db import DataError
+    from django.db import DataError, OperationalError
     from rest_framework.response import Response
     from rest_framework.views import exception_handler
 
     if isinstance(exc, DataError):
         logging.getLogger(__name__).warning("Bazaga sig'maydigan qiymat: %s", str(exc)[:200])
         return Response({'detail': "Kiritilgan qiymat juda katta yoki juda uzun. Tekshirib, qayta kiriting."}, status=400)
+    if isinstance(exc, OperationalError) and getattr(exc.__cause__, 'sqlstate', None) in ('40P01', '40001'):
+        # ikki qurilma bir-birini kutib qoldi (deadlock): baza bittasini bekor qildi, hech narsa yozilmagan — qayta bosish yetarli
+        logging.getLogger(__name__).warning('Bir vaqtda ikki amal: %s', str(exc)[:200])
+        return Response({'detail': "Shu payt boshqa qurilmada ham amal bajarildi. Qayta bosing."}, status=409)
     javob = exception_handler(exc, context)
     if javob is not None and 400 <= javob.status_code < 500:
         javob.data = _ozbekcha(javob.data)

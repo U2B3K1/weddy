@@ -5,6 +5,8 @@ RU = {
         'В запросе недопустимый символ.',
     "So'rov tanasi JSON obyekt bo'lishi kerak.":
         'Тело запроса должно быть JSON-объектом.',
+    'Shu payt boshqa qurilmada ham amal bajarildi. Qayta bosing.':
+        'В этот момент действие выполнялось и на другом устройстве. Нажмите ещё раз.',
     'Kiritilgan qiymat juda katta yoki juda uzun. Tekshirib, qayta kiriting.':
         'Введённое значение слишком большое или слишком длинное. Проверьте и введите заново.',
     "Bu maydon to'ldirilishi shart.":

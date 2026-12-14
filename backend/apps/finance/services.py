@@ -1,4 +1,4 @@
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.cash.models import Tolov
@@ -155,7 +155,17 @@ def xarajatni_bekor_qilish(*, salon, rahbar, xarajat):
     return xarajat
 
 
+def _oy_qulfi(salon, yopish=False):
+    """Oyni yopish va o'tgan oyga yozish navbat bilan bajariladi (328): aks holda foyda hisoblanib bo'lgach, boshqa qurilmadan
+    kiritilgan xarajat yopilgan oyga tushib qolardi. Yozuvchilar bir-birini kutmaydi (umumiy qulf), yopish hammasini kutadi."""
+    with connection.cursor() as c:
+        c.execute(f"SELECT pg_advisory_xact_lock{'' if yopish else '_shared'}(328, %s)", [getattr(salon, 'id', salon)])
+
+
 def oy_yopilgan(salon, yil, oy):
+    bugun = timezone.localdate()
+    if (yil, oy) < (bugun.year, bugun.month):  # tugamagan oy yopilmaydi — qulf kerak emas
+        _oy_qulfi(salon)
     return YopilganOy.objects.filter(salon=salon, yil=yil, oy=oy).exists()
 
 
@@ -169,6 +179,7 @@ def oyni_yopish(*, salon, rahbar, yil, oy):
     _, oxiri = reports.oy_chegaralari(yil, oy)
     if oxiri >= timezone.localdate():
         raise XarajatXatosi("Tugamagan oyni yopib bo'lmaydi.")
+    _oy_qulfi(salon, yopish=True)
     if oy_yopilgan(salon, yil, oy):
         raise XarajatXatosi('Bu oy allaqachon yopilgan.')
     hisobot = reports.foyda_zarar(salon, yil, oy)

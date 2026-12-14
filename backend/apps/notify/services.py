@@ -817,7 +817,7 @@ def qurilma_chiqar(q, rahbar, manba=''):
     o'tib, salonni ishonchli qurilmasiz qoldirib qo'ymasin.
     """
     with transaction.atomic():
-        Salon.objects.select_for_update().filter(id=q.salon_id).first()
+        Salon.objects.select_for_update(no_key=True).filter(id=q.salon_id).first()
         q = IshonchliQurilma.objects.filter(id=q.id, faol=True).first()
         if not q:
             return "Qurilma allaqachon ro'yxatdan chiqarilgan."
