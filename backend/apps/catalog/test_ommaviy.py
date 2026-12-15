@@ -222,6 +222,22 @@ class ToplamTests(KatalogBase):
         d = self.yubor(self.rahbar, ijara_narxi=1_000_000, tannarx=1_000_000).json()
         self.assertEqual((d['qoshildi'], d['otkazildi']), (4, ['LB102']))
 
+    def test_tasdiqda_yetkazib_beruvchi_va_tolov_xaridga_yoziladi(self):
+        """(344) Sotuvchi qo'shgan to'plam: rahbar tasdiqda yetkazib beruvchi va to'lovni kiritsa, «Xaridlar»da ham ko'rinsin."""
+        from .models import LibosToplami, YetkazibBeruvchi
+        from .xaridlar import xaridlar_holati
+        self.yubor(self.malika, ijara_narxi=1_000_000)
+        yb = YetkazibBeruvchi.objects.create(salon=self.salon, nomi='Ali aka')
+        ids = list(Libos.objects.order_by('artikul').values_list('id', flat=True))
+        r = self.api(self.rahbar).post('/api/liboslar/tasdiq-kop/', {
+            'qatorlar': [{'id': i, 'ijara_narxi': 1_000_000} for i in ids], 'jami_tannarx': 5_000_000,
+            'yetkazib_beruvchi': yb.id, 'tolandi': 2_000_000}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        t = LibosToplami.objects.get()
+        self.assertEqual((t.yetkazib_beruvchi_id, t.tolandi, t.jami_summa), (yb.id, 2_000_000, 5_000_000))
+        x = xaridlar_holati(self.salon)[0]
+        self.assertEqual((x['yetkazib_beruvchi'], x['xarid'], x['tolandi']), ('Ali aka', 5_000_000, 2_000_000))
+
     def test_toplamlar_royxatida_rad_etilgani_sanalmaydi(self):
         self.yubor(self.malika, ijara_narxi=1_000_000)
         ids = list(Libos.objects.order_by('artikul').values_list('id', flat=True))

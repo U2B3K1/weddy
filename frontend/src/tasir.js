@@ -44,11 +44,6 @@ export const narxTasiri = () => ({
   ozgarmaydi: [t("Oldin yozilgan zakazlar summasi va qarzi, o'tgan tushum va foyda")],
 })
 
-export const garovTasiri = () => ({
-  ozgaradi: [t("Libos berilayotganda taklif qilinadigan garov (hali berilmagan zakazlarda ham)")],
-  ozgarmaydi: [t('Allaqachon olingan garovlar'), t('Foyda — garov daromad emas')],
-})
-
 export const kategoriyaTasiri = () => ({
   ozgaradi: [t("«Kategoriyalar» hisoboti: libosning o'tgan davrdagi tushumi ham yangi kategoriyaga o'tadi"),
     t("Tozalash kunlari — yangi kategoriyaniki bo'yicha (libosning o'ziniki belgilanmagan bo'lsa)")],

@@ -115,6 +115,10 @@ class Zakaz(SalonModel):
     # Mijozga beriladigan hujjatlar (shartnoma, kvitansiya, garov dalolatnomasi) tili — zakaz ochilganda tanlanadi,
     # xodimning ilova tilidan alohida (docs/TIL_TZ.md, 4-bosqich)
     hujjat_tili = models.CharField(max_length=2, choices=[('uz', "O'zbekcha"), ('ru', 'Русский')], default='uz')
+    # Kelishilgan pul garovi (egasi, 2026-12-15: «ijara kunlari belgilanganda ixtiyoriy summa»). Bu faqat kelishuv — pul
+    # kassaga libos berilganda (`Zalog`) kiradi, berish formasida shu summa qo'yiladi. None — bu maydondan oldingi zakaz:
+    # garov liboslardan olinardi (`ZakazPozitsiya.zalog`)
+    garov_summa = models.PositiveIntegerField(null=True, blank=True)
     yaratilgan = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -125,6 +129,13 @@ class Zakaz(SalonModel):
 
     def __str__(self):
         return f'#{self.raqam}'
+
+    @property
+    def kelishilgan_garov(self):
+        """Berishda olinadigan pul garovi summasi: zakazda yozilgani, eski zakazda — liboslarnikidan."""
+        if self.garov_summa is not None:
+            return self.garov_summa
+        return sum(p.zalog for p in self.pozitsiyalar.all())
 
 
 class ZakazPozitsiya(SalonModel):

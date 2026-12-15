@@ -105,23 +105,31 @@ def tasdiq_toplami(tur, dan_id, gacha_id, xodim_id, salon_id=None):
 
 
 @transaction.atomic
-def toplamni_tasdiqlash(*, salon, rahbar, tur, dan_id, gacha_id, xodim_id, tannarx, ijara_narxi=None):
-    """To'plamni bitta tannarx bilan tasdiqlaydi; ijara narxi — sotuvchi kiritgani; `ijara_narxi` faqat
-    narxi yo'qlariga (bunda majburiy).
-    Tasdiqlanganlar sonini qaytaradi (boshqa yo'l bilan allaqachon hal bo'lganlar kirmaydi)."""
+def toplamni_tasdiqlash(*, salon, rahbar, tur, dan_id, gacha_id, xodim_id, tannarx, ijara_narxi=None, jami=False):
+    """To'plamni Telegram'dan tasdiqlaydi: `tannarx` — bittasiniki (hammasiga bir xil) yoki `jami=True` bo'lsa butun
+    to'plamniki (ijara narxiga qarab bo'linadi, ilovadagi kabi). Ijara narxi — sotuvchi kiritgani; `ijara_narxi` faqat
+    narxi yo'qlariga (bunda majburiy). Tasdiqlanganlar sonini qaytaradi (boshqa yo'l bilan hal bo'lganlar kirmaydi)."""
     if not _rahbar(rahbar):
         raise KatalogXatosi('Faqat rahbar tasdiqlaydi.')
     if not tannarx or tannarx <= 0:
         raise KatalogXatosi('Tannarxni kiriting.')
     toplam = tasdiq_toplami(tur, dan_id, gacha_id, xodim_id, salon.id)
-    for obj in toplam:
-        narx = obj.ijara_narxi or ijara_narxi  # sotuvchi yozgan narx ustidan yozilmaydi (331)
-        if not narx or narx <= 0:
-            raise KatalogXatosi('Ijara narxi kiritilmagan.')
+    narxlar = [obj.ijara_narxi or ijara_narxi for obj in toplam]  # sotuvchi yozgan narx ustidan yozilmaydi (331)
+    if any(not n or n <= 0 for n in narxlar):
+        raise KatalogXatosi('Ijara narxi kiritilmagan.')
+    tannarxlar = bolib_chiq(tannarx, narxlar) if jami and toplam else [tannarx] * len(toplam)
+    for obj, narx, tn in zip(toplam, narxlar, tannarxlar):
         if tur == 'l':
-            libosni_tasdiqlash(salon=salon, rahbar=rahbar, libos=obj, ijara_narxi=narx, tannarx=tannarx)
+            libosni_tasdiqlash(salon=salon, rahbar=rahbar, libos=obj, ijara_narxi=narx, tannarx=tn, jurnal=len(toplam) == 1)
         else:
-            aksessuarni_tasdiqlash(salon=salon, rahbar=rahbar, aksessuar=obj, ijara_narxi=narx, tannarx=tannarx)
+            aksessuarni_tasdiqlash(salon=salon, rahbar=rahbar, aksessuar=obj, ijara_narxi=narx, tannarx=tn)
+    if tur == 'l' and len(toplam) > 1:  # 100 ta libos — jurnalda 100 qator emas, bitta (ilovadagi kabi)
+        jurnalga_yoz(salon, rahbar, 'libos_tasdiqlandi', f'{len(toplam)} ta libos (Telegram)', '',
+                     f'{_oraliq(toplam)}, tannarx jami {sum(tannarxlar)}'[:300])
+        if jami:
+            tp_id = {o.toplam_id for o in toplam if o.toplam_id}
+            if len(tp_id) == 1:
+                LibosToplami.objects.filter(id=tp_id.pop(), jami_summa__isnull=True).update(jami_summa=tannarx)
     return len(toplam)
 
 
@@ -376,10 +384,23 @@ def liboslarni_kop_tasdiqlash(*, salon, rahbar, qatorlar, jami_tannarx=None, yet
     for l in qs:
         libosni_tasdiqlash(salon=salon, rahbar=rahbar, libos=l, ijara_narxi=qiymat[l.id]['ijara_narxi'],
                            tannarx=tannarxlar[l.id], jurnal=False)
+    tolangan = 0
     if yetkazib_beruvchi is not None:
         Libos.objects.filter(id__in=[l.id for l in qs]).update(yetkazib_beruvchi=yetkazib_beruvchi)
-        _xarid_tolovi(salon=salon, rahbar=rahbar, yb=yetkazib_beruvchi, xarid=yangi_xarid, tolandi=tolandi,
-                      izoh=f"liboslar {_oraliq(qs)} xaridi ({len(qs)} ta)")
+        tolangan = _xarid_tolovi(salon=salon, rahbar=rahbar, yb=yetkazib_beruvchi, xarid=yangi_xarid, tolandi=tolandi,
+                                 izoh=f"liboslar {_oraliq(qs)} xaridi ({len(qs)} ta)")
+    # Sotuvchi qo'shgan to'plam yetkazib beruvchisiz va to'lovsiz yaratiladi — rahbar tasdiqda kiritganlari «Xaridlar»da
+    # ham ko'rinsin (avval liboslarga yozilib, xarid «yetkazib beruvchi yo'q, to'langan 0» bo'lib qolardi)
+    toplamlar = {l.toplam_id for l in qs if l.toplam_id}
+    if len(toplamlar) == 1:
+        tp = LibosToplami.objects.select_for_update().get(id=toplamlar.pop())
+        if yetkazib_beruvchi is not None and tp.yetkazib_beruvchi_id is None:
+            tp.yetkazib_beruvchi = yetkazib_beruvchi
+        if tp.yetkazib_beruvchi_id == getattr(yetkazib_beruvchi, 'id', None):
+            tp.tolandi += tolangan
+        if jami_tannarx is not None and tp.jami_summa is None:  # belgi: xarid jami summa bilan kiritilgan
+            tp.jami_summa = jami_tannarx
+        tp.save(update_fields=['yetkazib_beruvchi', 'tolandi', 'jami_summa'])
     jurnalga_yoz(salon, rahbar, 'libos_tasdiqlandi', f'{len(qs)} ta libos (birdan)', '',
                  (f'{_oraliq(qs)}, tannarx jami {sum(tannarxlar.values())}'
                   + (f', yetkazib beruvchi {yetkazib_beruvchi.nomi}' if yetkazib_beruvchi else ''))[:300])

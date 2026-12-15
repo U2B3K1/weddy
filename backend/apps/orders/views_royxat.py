@@ -332,7 +332,8 @@ class ZakazTafsilotView(APIView):
             'libos_qatorlari': [{'id': p.libos_id, 'artikul': p.libos.artikul, 'nomi': p.libos.nomi, 'narx': p.narx,
                                  'olcham': p.libos.olcham, 'rasm': _libos_rasmi(request, p.libos)}
                                 for p in z.pozitsiyalar.all()],
-            'libos_zalogi': sum(p.libos.zalog for p in z.pozitsiyalar.all()),  # berishda pul garovi shundan to'ladi
+            'libos_zalogi': z.kelishilgan_garov,  # berishda pul garovi shundan to'ladi (zakazda kelishilgan summa)
+            'garov_summa': z.kelishilgan_garov,
             'qarz': akt.qarz if akt else 0,
             'bekor_sabab': z.bekor_sabab,
             'xizmatlar': z.xizmatlar,

@@ -247,10 +247,14 @@ RU = {
         'Запрос не найден. Нажмите кнопку «✅ Подтвердить» под сообщением ещё раз.',
     "Son tushunilmadi. So'rovga yana javob qilib yozing. Masalan: {misol}":
         'Число не распознано. Напишите ещё раз ответом на запрос. Например: {misol}',
-    'Ijara narxi: {som(narx)}, tannarx: {som(tannarx)}.':
-        'Цена проката: {som(narx)}, себестоимость: {som(tannarx)}.',
-    'Tannarx: {som(tannarx)}.':
-        'Себестоимость: {som(tannarx)}.',
+    'Ijara narxi: {som(narx)}, tannarx: {tn_matn}.':
+        'Цена проката: {som(narx)}, себестоимость: {tn_matn}.',
+    'Tannarx: {tn_matn}.':
+        'Себестоимость: {tn_matn}.',
+    "jami {som(tannarx)} (ijara narxiga qarab bo'lindi)":
+        'всего {som(tannarx)} (разделено по цене проката)',
+    "Butun to'plamga to'langan summa bo'lsa — oldiga «jami» yozing: jami 30000000. U ijara narxiga qarab liboslarga bo'linadi.":
+        'Если сумма уплачена за всю партию — напишите перед ней «всего»: всего 30000000. Она разделится между платьями по цене проката.',
     '✅ Tasdiqlandi va katalogga chiqdi: {nomi}.':
         '✅ Подтверждено и добавлено в каталог: {nomi}.',
 }

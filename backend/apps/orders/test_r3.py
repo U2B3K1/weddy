@@ -322,10 +322,34 @@ class HujjatlarTests(Base):
         g = self.api().get(f'/api/zakazlar/{z.id}/').json()['zaloglar'][0]
         self.assertEqual((g['summa'], g['ushlandi']), (1_000_000, 200_000))
 
-    def test_shartnoma_zalog_olinmagan_libos_zalogi(self):
-        Libos.objects.filter(id=self.libos.id).update(zalog=700_000)
+    def test_shartnoma_zalog_olinmagan_kelishilgan_garov(self):
+        """(343) Garov zakazda kelishiladi; libosdagi eski summa ishlatilmaydi. Eski zakaz (garov_summa yo'q) — liboslarniki."""
+        from .models import ZakazPozitsiya
+        Libos.objects.filter(id=self.libos.id).update(zalog=900_000)
         z = self.zakaz()
-        self.assertIn("pul — 700 000 so'm", next(b['matn'] for b in shartnoma(z)['bandlar'] if b['sarlavha'] == 'Garov'))
+        self.assertEqual((z.garov_summa, z.kelishilgan_garov), (0, 0))
+        type(z).objects.filter(id=z.id).update(garov_summa=700_000)
+        z.refresh_from_db()
+        garov = lambda: next(b['matn'] for b in shartnoma(z)['bandlar'] if b['sarlavha'] == 'Garov')  # noqa: E731
+        self.assertIn("pul — 700 000 so'm", garov())
+        self.assertEqual(self.api().get(f'/api/zakazlar/{z.id}/').json()['libos_zalogi'], 700_000)
+        # bu maydondan oldingi zakaz — garov zakaz ochilgandagi libos summasidan
+        type(z).objects.filter(id=z.id).update(garov_summa=None)
+        ZakazPozitsiya.objects.filter(zakaz=z).update(zalog=300_000)
+        z.refresh_from_db()
+        self.assertIn("pul — 300 000 so'm", garov())
+        self.assertEqual(self.api().get(f'/api/zakazlar/{z.id}/').json()['libos_zalogi'], 300_000)
+
+    def test_zakaz_ochishda_garov_ixtiyoriy(self):
+        c = self.api()
+        r = c.post('/api/zakazlar/', {'telefon': '+998909998871', 'dan': kun(30), 'gacha': kun(31), 'liboslar': [self.libos.id],
+                                      'garov_summa': 1_500_000}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        from .models import Zakaz
+        self.assertEqual(Zakaz.objects.get(id=r.json()['id']).garov_summa, 1_500_000)
+        r = c.post('/api/zakazlar/', {'telefon': '+998909998872', 'dan': kun(40), 'gacha': kun(41), 'liboslar': [self.libos.id],
+                                      'garov_summa': -5}, format='json')
+        self.assertEqual(r.status_code, 400)
 
 
 class FaqatKorishTests(Base):

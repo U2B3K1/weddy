@@ -21,7 +21,7 @@ def bronli_zakaz(m):
     l = katalog(m)
     bugun = timezone.localdate()
     z = zakaz_yaratish(salon=m.salon, xodim=m.xodim, telefon=MIJOZ_TELEFON, fio=MIJOZ_FIO, olib_ketish=bugun,
-                       qaytarish=bugun + timedelta(days=2), libos_idlari=[l['togri'].id])
+                       qaytarish=bugun + timedelta(days=2), libos_idlari=[l['togri'].id], garov_summa=GAROV)  # zakazda kelishilgan — berishda o'zi qo'yiladi
     smena_ochish(salon=m.salon, xodim=m.xodim, boshlangich_qoldiq=0)
     tolov_qabul(salon=m.salon, xodim=m.xodim, tur=Tolov.Tur.AVANS, summa=AVANS, zakaz=z)
     return z

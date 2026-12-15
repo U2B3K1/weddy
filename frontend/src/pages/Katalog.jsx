@@ -15,7 +15,7 @@ import ToplamTasdiq, { jamiBolinadi } from '../components/ToplamTasdiq'
 import LibosKopAmal from '../components/LibosKopAmal'
 import Xaridlar from '../components/Xaridlar'
 import Tasir, { useXaridOylari } from '../components/Tasir'
-import { birlashtir, filialTasiri, garovTasiri, holatTasiri, kategoriyaTasiri, narxTasiri, tannarxTasiri, yetkazibTasiri } from '../tasir'
+import { birlashtir, filialTasiri, holatTasiri, kategoriyaTasiri, narxTasiri, tannarxTasiri, yetkazibTasiri } from '../tasir'
 import XaridTolovi, { TOLOV_BOSH, tolovQiymati } from '../components/XaridTolovi'
 import {
   filiallar, kategoriyalar, kategoriyaOchir, kategoriyaOzgartir, kategoriyaYarat, keyingiArtikul, libosOzgartir, libosPasport, libosRad, libosTasdiq, libosYarat, liboslar, liboslarOmmaviy, liboslarOmmaviyBor, libosToplamlari, rasmYukla, som, xatoMatni, yetkazibBeruvchilar, guruhla,
@@ -70,12 +70,12 @@ const yaqinBron = (sana) => Boolean(sana) && kunlarSoni(bugunIso(), sana) <= 1
 // O'lchamlar: raqamlilari o'sish tartibida, keyin harfli (S, M, L…)
 const olchamTartib = (a, b) => (Number.isNaN(+a) - Number.isNaN(+b)) || (+a - +b) || a.localeCompare(b)
 // «i» matnlari: qo'shish va tahrirlash formalarida bir xil
-const ZALOG_INFO = t("Libos berilganda mijozdan olinadigan garov. Berishda pul garovi summasiga shu son o'zi qo'yiladi. Libos butun qaytsa, garov to'liq qaytariladi; jarima bo'lsa, avval shundan ushlanadi.")
+// Garov libosda yozilmaydi (egasi, 2026-12-15): summa zakaz ochilganda kelishiladi (YangiZakaz), pul berishda olinadi
 const TANNARX_INFO = t("Libosni sotib olishga ketgan pul. Faqat rahbarga ko'rinadi. «Libos samaradorligi» hisobotidagi qoplash (tushum ÷ tannarx) va yetkazib beruvchiga qarz shundan hisoblanadi.")
 // Juda kichik narx (masalan, 5 so'm) odatda nol tushib qolgani — saqlashni to'xtatmaydi, faqat ko'zga tashlanadi
 // (jonli sinov, 2026-11-30: «5» yozilib, libos 5 so'mlik bo'lib qoldi)
 function KichikNarx({ f }) {
-  const kichik = [['ijara_narxi', t('ijara narxi')], ['tannarx', t('tannarx')], ['zalog', t('garov')]]
+  const kichik = [['ijara_narxi', t('ijara narxi')], ['tannarx', t('tannarx')]]
     .filter(([k]) => Number(f[k]) > 0 && Number(f[k]) < 1000).map(([, nom]) => nom)
   if (!kichik.length) return null
   return <p className="ogoh-matn" role="status">{t("Juda kichik summa: {nima} 1 000 so'mdan kam. Nol tushib qolmadimi?", { nima: kichik.join(', ') })}</p>
@@ -165,7 +165,7 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
   const [qoshishRejimi, setQoshishRejimi] = useState('bitta') // «Libos qo'shish» oynasida: 'bitta' | 'kop' (oraliq)
   const [kutayotganHammasi, setKutayotganHammasi] = useState(false) // «Tasdiq kutmoqda» to'liq ochilganmi
   const [kutayotganOchiq, setKutayotganOchiq] = useState(false) // sotuvchida «Rahbar tasdig'ini kutmoqda» ro'yxati ochiqmi
-  // Belgilash rejimi (rahbar): kartalarni belgilab, ularga bitta amal — narx, garov, kategoriya, holat, filial, yetkazib beruvchi
+  // Belgilash rejimi (rahbar): kartalarni belgilab, ularga bitta amal — narx, kategoriya, holat, filial, yetkazib beruvchi
   const [belgiRejim, setBelgiRejim] = useState(false)
   const [belgi, setBelgi] = useState(() => new Set())
   const [amalOyna, setAmalOyna] = useState(false)
@@ -517,7 +517,7 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
 }
 
 function Tafsilot({ l, rahbar, onSaqla, onRasm, onYashirildi, onZakaz, fil = [], ybs = [], kats = [] }) {
-  const narxlar = { ijara_narxi: l.ijara_narxi, zalog: l.zalog, tannarx: l.tannarx ?? '' }
+  const narxlar = { ijara_narxi: l.ijara_narxi, tannarx: l.tannarx ?? '' }
   const [f, setF] = useState(narxlar)
   // Narx boshqa joydan o'zgarsa (ko'plab narx o'zgartirish, boshqa qurilma) forma yangisini ko'rsatadi: aks holda
   // «Narxlarni saqlash» eski narxni qaytarib yuborardi (329)
@@ -525,7 +525,7 @@ function Tafsilot({ l, rahbar, onSaqla, onRasm, onYashirildi, onZakaz, fil = [],
   const [nOldin, setNOldin] = useState(nAsl)
   if (nOldin !== nAsl) { setNOldin(nAsl); setF({ ...narxlar, ...faqatOzgargan(f, JSON.parse(nOldin)) }) }
   const narxTana = faqatOzgargan({
-    ijara_narxi: Number(f.ijara_narxi), zalog: Number(f.zalog), ...(f.tannarx !== '' ? { tannarx: Number(f.tannarx) } : {}),
+    ijara_narxi: Number(f.ijara_narxi), ...(f.tannarx !== '' ? { tannarx: Number(f.tannarx) } : {}),
   }, l)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   // Joyi va holati — bitta «Saqlash» bilan (avval har select darhol saqlanardi, B-06)
@@ -551,7 +551,7 @@ function Tafsilot({ l, rahbar, onSaqla, onRasm, onYashirildi, onZakaz, fil = [],
   const ybNomi = (id) => ybs.find((y) => String(y.id) === String(id))?.nomi || ''
   const narxIzohi = birlashtir(
     tannarxOzgardi && tannarxTasiri({ eski: l.tannarx, yangi: narxTana.tannarx, toplam: l.toplam, yb: l.yetkazib_beruvchi && ybNomi(l.yetkazib_beruvchi), x: xmap[l.id] }),
-    narxTana.ijara_narxi !== undefined && narxTasiri(), narxTana.zalog !== undefined && garovTasiri())
+    narxTana.ijara_narxi !== undefined && narxTasiri())
   const joyIzohi = birlashtir(
     ybOzgardi && yetkazibTasiri({ ls: [l], yangi: j.yetkazib_beruvchi, nomi: ybNomi, xmap }),
     String(j.filial) !== String(l.filial || '') && filialTasiri(),
@@ -576,7 +576,6 @@ function Tafsilot({ l, rahbar, onSaqla, onRasm, onYashirildi, onZakaz, fil = [],
         <>
           <div className="libos-narxlar">
             <label>{t('Ijara narxi')}<SummaInput value={f.ijara_narxi} onChange={set('ijara_narxi')} /></label>
-            <label>{t('Garov')}<SummaInput value={f.zalog} onChange={set('zalog')} /><Info nom={t('Garov')}>{ZALOG_INFO}</Info></label>
             <label>{t('Tannarx')}<SummaInput value={f.tannarx} onChange={set('tannarx')} /><Info nom={t('Tannarx')}>{TANNARX_INFO}</Info></label>
           </div>
           <Tasir r={narxIzohi} />
@@ -631,9 +630,7 @@ function Tafsilot({ l, rahbar, onSaqla, onRasm, onYashirildi, onZakaz, fil = [],
           <MalumotTahrir key={`${l.artikul}|${l.nomi}|${l.kategoriya_id}|${l.olcham}|${l.rang}`} l={l} kats={kats}
             onSaqla={(b) => onSaqla(b, t("Libos ma'lumoti saqlandi."))} />
         </>
-      ) : (
-        <p>Garov: {som(l.zalog)}</p>
-      )}
+      ) : null}
     </div>
   )
 }
@@ -738,7 +735,7 @@ function LibosForma({ kats, rahbar, ybs = [], onYuborish, onBekor, olchamlar = [
   const yubor = async () => {
     const body = {
       artikul, nomi: f.nomi, kategoriya: Number(f.kategoriya || kats[0].id), olcham: f.olcham || '',
-      rang: f.rang || '', ijara_narxi: Number(f.ijara_narxi || 0), zalog: Number(f.zalog || 0),
+      rang: f.rang || '', ijara_narxi: Number(f.ijara_narxi || 0),
       ...(rahbar && tannarxBor ? { tannarx: Number(f.tannarx) } : {}),
       // bo'sh qoldirilsa — tannarx to'liq to'langan; kami — yetkazib beruvchiga qarz
       ...(rahbar && f.yetkazib_beruvchi ? { yetkazib_beruvchi: Number(f.yetkazib_beruvchi), ...(f.tolandi !== undefined && f.tolandi !== '' ? { tolandi: Number(f.tolandi) } : {}) } : {}),
@@ -805,7 +802,6 @@ function LibosForma({ kats, rahbar, ybs = [], onYuborish, onBekor, olchamlar = [
         <legend>{t('Narx')}</legend>
         <div className="libos-narxlar">
           <label>Ijara narxi{rahbar ? ' *' : ''}<SummaInput value={f.ijara_narxi || ''} onChange={set('ijara_narxi')} /></label>
-          <label>{t('Tavsiya etilgan garov')}<SummaInput value={f.zalog || ''} onChange={set('zalog')} /><Info nom={t('Garov')}>{ZALOG_INFO}</Info></label>
           {rahbar && (
             <label className="lf-tannarx">{t('Tannarx')} *<SummaInput value={f.tannarx ?? ''} onChange={set('tannarx')} /><Info nom={t('Tannarx')}>{TANNARX_INFO}</Info>
               <small className="soz-mute">{t("faqat rahbar ko'radi")}</small>
@@ -874,7 +870,7 @@ function LibosForma({ kats, rahbar, ybs = [], onYuborish, onBekor, olchamlar = [
 // rahbar ijara narxi va tannarxni kiritmasa, liboslar «Tasdiq kutmoqda» ga tushadi (tannarxsiz libos katalogga chiqmaydi).
 const OMMAVIY_MAKS = 500
 // Ko'plab qo'shish — «bitta xarid» tartibida (egasi, 2026-12-15): to'plam nomi → kategoriya → filial → artikullar
-// (bor artikullar shu yerda, saqlashdan oldin ko'rinadi) → libos nomi → narx va garov → tannarx → yetkazib beruvchi → izoh → jadval
+// (bor artikullar shu yerda, saqlashdan oldin ko'rinadi) → libos nomi → narx → tannarx → yetkazib beruvchi → izoh → jadval
 function OmmaviyForma({ kats, rahbar, ybs = [], fil = [], joriyFil = null, onYuborish, onBekor, serverXato = '' }) {
   const [f, setF] = useState({ prefiks: '', dan: '', gacha: '', kategoriya: '', nomi: '', tnTur: 'jami', filial: joriyFil == null ? '' : String(joriyFil) })
   const [qatorlar, setQatorlar] = useState({})  // {artikul: {olcham, rang, ijara_narxi, tannarx}} — bo'sh maydon = umumiy qiymat
@@ -933,7 +929,7 @@ function OmmaviyForma({ kats, rahbar, ybs = [], fil = [], joriyFil = null, onYub
     try {
       await onYuborish({
         prefiks, dan, gacha, xona, kategoriya: Number(katId), nomi: f.nomi.trim(),
-        ijara_narxi: Number(f.ijara_narxi || 0), zalog: Number(f.zalog || 0),
+        ijara_narxi: Number(f.ijara_narxi || 0),
         ...(filTanlov ? { filial: f.filial === '' ? null : Number(f.filial) } : {}),
         ...(rahbar && tannarxBor ? (jamiTur ? { jami_tannarx: Number(f.jami_tannarx) } : { tannarx: Number(f.tannarx) }) : {}),
         ...(rahbar ? { toplam_nomi: (f.toplam_nomi || '').trim(), izoh: (f.izoh || '').trim() } : {}),
@@ -1002,7 +998,6 @@ function OmmaviyForma({ kats, rahbar, ybs = [], fil = [], joriyFil = null, onYub
         </label>
         <div className="libos-narxlar">
           <label>{t('Standart narx')}<SummaInput value={f.ijara_narxi || ''} onChange={set('ijara_narxi')} /></label>
-          <label>{t('Tavsiya etilgan garov')}<SummaInput value={f.zalog || ''} onChange={set('zalog')} /><Info nom={t('Garov')}>{ZALOG_INFO}</Info></label>
         </div>
         {rahbar && (
           <>

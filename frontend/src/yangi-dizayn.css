@@ -993,6 +993,8 @@
 .yz-bosh { margin: 0; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(98, 212, 163, .45); background: rgba(98, 212, 163, .10);
   color: #BFF2DA; font: 600 15px/1.35 var(--sans); }
 .yz-bosh.yoq { border-color: rgba(240, 128, 137, .45); background: rgba(240, 128, 137, .10); color: #F6C2C6; }
+.yz-garov { display: grid; gap: 6px; margin-top: 12px; }
+.yz-garov .soz-izoh { margin: 0; font-size: 12.5px; }
 /* kalendar kunida «N bo'sh» */
 .kuz-kun .kuz-bosh-son { display: block; margin-top: 2px; font-size: 11px; font-weight: 500; line-height: 1; color: var(--matn-3); }
 .kuz-kun[aria-pressed="true"] .kuz-bosh-son { color: inherit; opacity: .8; }

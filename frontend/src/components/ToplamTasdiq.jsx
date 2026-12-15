@@ -3,7 +3,7 @@ import Oyna from './Oyna'
 import RasmBlok from './RasmBlok'
 import SummaInput from './SummaInput'
 import XaridTolovi, { TOLOV_BOSH, tolovQiymati } from './XaridTolovi'
-import { liboslarRadKop, liboslarTasdiqKop, som } from '../api'
+import { guruhla, liboslarRadKop, liboslarTasdiqKop, som } from '../api'
 import { t, tn } from '../lugat'
 
 // Ko'plab qo'shilgan liboslar to'plamini birdan tasdiqlash (egasi, 2026-12-11). Avval har libosga alohida forma edi —
@@ -46,6 +46,10 @@ export default function ToplamTasdiq({ toplam, liboslar, ybs = [], onBajar, onRa
   const [band, setBand] = useState(false)
 
   const qator = (id) => qiymat[id] || { narx: '', tannarx: '' }
+  // bo'sh qatorga «belgilanganlarga» qiymati o'zi o'tadi: avval «Qo'llash» bosilmasa, yozilgan umumiy narx hisobga
+  // kirmay, «To'ldiring: ijara narxi (100 ta)» chiqardi. «Qo'llash» — to'ldirilgan qatorlar ustidan ham yozish uchun
+  const narxi = (id) => qator(id).narx || umumiy.narx
+  const tannarxi = (id) => (qator(id).tannarx !== '' ? qator(id).tannarx : umumiy.tannarx)
   const ozgar = (id, k) => (e) => setQiymat((q) => ({ ...q, [id]: { ...qator(id), [k]: e.target.value } }))
   const tanlanganlar = liboslar.filter((l) => belgi.has(l.id))
   const hammasi = tanlanganlar.length === liboslar.length
@@ -57,13 +61,13 @@ export default function ToplamTasdiq({ toplam, liboslar, ybs = [], onBajar, onRa
     }
     return n
   })
-  const narxsiz = tanlanganlar.filter((l) => !Number(qator(l.id).narx))
-  const tannarxsiz = tnTur === 'jami' ? [] : tanlanganlar.filter((l) => qator(l.id).tannarx === '')
+  const narxsiz = tanlanganlar.filter((l) => !Number(narxi(l.id)))
+  const tannarxsiz = tnTur === 'jami' ? [] : tanlanganlar.filter((l) => tannarxi(l.id) === '')
   const jamiYoq = tnTur === 'jami' && jami === ''
   const rasmsiz = tanlanganlar.filter((l) => !l.rasmlar_soni).length
   // yangi xarid: qo'shishda shu yetkazib beruvchiga tannarxi bilan yozilmaganlar (backend bilan bir xil)
-  const tnlar = tnTur === 'jami' ? (jami !== '' && tanlanganlar.length ? narxgaBolinadi(Number(jami), tanlanganlar.map((l) => Number(qator(l.id).narx || 0))) : tanlanganlar.map(() => 0))
-    : tanlanganlar.map((l) => Number(qator(l.id).tannarx || 0))
+  const tnlar = tnTur === 'jami' ? (jami !== '' && tanlanganlar.length ? narxgaBolinadi(Number(jami), tanlanganlar.map((l) => Number(narxi(l.id) || 0))) : tanlanganlar.map(() => 0))
+    : tanlanganlar.map((l) => Number(tannarxi(l.id) || 0))
   const xarid = yb ? tanlanganlar.reduce((s, l, i) => s + (l.tannarx == null || String(l.yetkazib_beruvchi) !== yb ? tnlar[i] : 0), 0) : 0
   const tolovXato = yb && tolov.tur === 'qisman' && Number(tolov.summa || 0) > xarid
   const tayyor = tanlanganlar.length > 0 && !narxsiz.length && !tannarxsiz.length && !jamiYoq && !band && !tolovXato
@@ -73,7 +77,7 @@ export default function ToplamTasdiq({ toplam, liboslar, ybs = [], onBajar, onRa
     setBand(true)
     try {
       await onBajar(() => liboslarTasdiqKop({
-        qatorlar: tanlanganlar.map((l) => ({ id: l.id, ijara_narxi: Number(qator(l.id).narx), ...(tnTur === 'bitta' ? { tannarx: Number(qator(l.id).tannarx) } : {}) })),
+        qatorlar: tanlanganlar.map((l) => ({ id: l.id, ijara_narxi: Number(narxi(l.id)), ...(tnTur === 'bitta' ? { tannarx: Number(tannarxi(l.id)) } : {}) })),
         ...(tnTur === 'jami' ? { jami_tannarx: Number(jami) } : {}),
         ...(yb ? { yetkazib_beruvchi: Number(yb), ...(xarid > 0 ? { tolandi: tolovQiymati(tolov, xarid) } : {}) } : {}),
       }), tn(tanlanganlar.length, '{n} ta libos tasdiqlandi va katalogga chiqdi.'))
@@ -116,7 +120,7 @@ export default function ToplamTasdiq({ toplam, liboslar, ybs = [], onBajar, onRa
                 <label>{t('Tannarx — belgilanganlarga')}<SummaInput value={umumiy.tannarx} onChange={(e) => setUmumiy({ ...umumiy, tannarx: e.target.value })} /></label>
               ) : (
                 <label>{t('Jami tannarx ({n} ta libos)', { n: tanlanganlar.length })} *<SummaInput value={jami} onChange={(e) => setJami(e.target.value)} />
-                  {birga != null && <small className="soz-mute">{new Set(tanlanganlar.map((l) => Number(qator(l.id).narx || 0))).size > 1
+                  {birga != null && <small className="soz-mute">{new Set(tanlanganlar.map((l) => Number(narxi(l.id) || 0))).size > 1
                     ? t("ijara narxiga qarab bo'linadi") : t('har biriga ≈ {s}', { s: som(birga) })}</small>}
                 </label>
               )}
@@ -153,8 +157,8 @@ export default function ToplamTasdiq({ toplam, liboslar, ybs = [], onBajar, onRa
                         {l.rasmlar_soni ? tn(l.rasmlar_soni, '{n} ta') : t("Qo'shish")}
                       </button>
                     </td>
-                    <td><SummaInput aria-label={t('{a} ijara narxi', { a: l.artikul })} value={qator(l.id).narx} onChange={ozgar(l.id, 'narx')} /></td>
-                    {tnTur === 'bitta' && <td><SummaInput aria-label={t('{a} tannarxi', { a: l.artikul })} value={qator(l.id).tannarx} onChange={ozgar(l.id, 'tannarx')} /></td>}
+                    <td><SummaInput aria-label={t('{a} ijara narxi', { a: l.artikul })} value={qator(l.id).narx} placeholder={umumiy.narx ? guruhla(umumiy.narx) : ''} onChange={ozgar(l.id, 'narx')} /></td>
+                    {tnTur === 'bitta' && <td><SummaInput aria-label={t('{a} tannarxi', { a: l.artikul })} value={qator(l.id).tannarx} placeholder={umumiy.tannarx ? guruhla(umumiy.tannarx) : ''} onChange={ozgar(l.id, 'tannarx')} /></td>}
                   </tr>
                 ))}
               </tbody>

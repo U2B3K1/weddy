@@ -5,7 +5,7 @@ import XaridTolovi, { TOLOV_BOSH, tolovQiymati } from './XaridTolovi'
 import { narxgaBolinadi, jamiBolinadi } from './ToplamTasdiq'
 import Tasir, { useXaridOylari } from './Tasir'
 import OyTanlash from './OyTanlash'
-import { filialTasiri, garovTasiri, holatTasiri, kategoriyaTasiri, narxTasiri, xaridTasiri, yetkazibTasiri } from '../tasir'
+import { filialTasiri, holatTasiri, kategoriyaTasiri, narxTasiri, xaridTasiri, yetkazibTasiri } from '../tasir'
 import { guruhla, liboslarAmal, xaridYarat } from '../api'
 import { t, tn } from '../lugat'
 
@@ -18,7 +18,6 @@ export default function LibosKopAmal({ liboslar, kats = [], fil = [], ybs = [], 
   const amallar = [
     ['ijara_narxi', t('Ijara narxi')],
     ['ijara_foiz', t('Narxni foizga')],
-    ['zalog', t('Garov')],
     ['kategoriya', t('Kategoriya')],
     ['holat', t('Holat')],
     ...(fil.length > 0 ? [['filial', t('Filial')]] : []),
@@ -36,7 +35,7 @@ export default function LibosKopAmal({ liboslar, kats = [], fil = [], ybs = [], 
   const tanla = (k) => { setAmal(k); setQiymat('') }
 
   const yuborilgan = amal === 'ijara_foiz' ? (qiymat === '' ? null : Number(`${ishora}${qiymat}`))
-    : ['ijara_narxi', 'zalog'].includes(amal) ? (qiymat === '' ? null : Number(qiymat))
+    : amal === 'ijara_narxi' ? (qiymat === '' ? null : Number(qiymat))
       : ['filial', 'yetkazib_beruvchi'].includes(amal) ? (qiymat === '' ? null : Number(qiymat))
         : qiymat || null
   // filial va yetkazib beruvchini olib tashlash ham amal (bo'sh — «biriktirilmagan»); qolganlarida qiymat shart
@@ -69,7 +68,7 @@ export default function LibosKopAmal({ liboslar, kats = [], fil = [], ybs = [], 
     }) : null)
       : amal === 'filial' ? (liboslar.some((l) => String(l.filial || '') !== String(qiymat)) ? filialTasiri() : null)
         : !qiymat ? null
-          : amal === 'zalog' ? garovTasiri() : amal === 'kategoriya' ? kategoriyaTasiri() : amal === 'holat' ? holatTasiri(qiymat) : narxTasiri()
+          : amal === 'kategoriya' ? kategoriyaTasiri() : amal === 'holat' ? holatTasiri(qiymat) : narxTasiri()
 
   const qolla = async () => {
     setBand(true)
@@ -103,7 +102,6 @@ export default function LibosKopAmal({ liboslar, kats = [], fil = [], ybs = [], 
           ))}
         </div>
         {amal === 'ijara_narxi' && <label>{t('Yangi ijara narxi')}<SummaInput value={qiymat} onChange={(e) => setQiymat(e.target.value)} /></label>}
-        {amal === 'zalog' && <label>{t('Yangi tavsiya etilgan garov')}<SummaInput value={qiymat} onChange={(e) => setQiymat(e.target.value)} /></label>}
         {amal === 'ijara_foiz' && (
           <>
             <div className="hisobot-chiplar" role="radiogroup" aria-label={t('Oshirish yoki kamaytirish')}>

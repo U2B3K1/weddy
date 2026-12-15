@@ -73,6 +73,7 @@ class ZakazYaratishSerializer(serializers.Serializer):
                                     error_messages={'invalid_choice': "«{input}» — noma'lum manba. Ro'yxatdan tanlang."})
     toy_sanasi = serializers.DateField(required=False, allow_null=True)
     hujjat_tili = serializers.ChoiceField(choices=['uz', 'ru'], required=False, default='uz')
+    garov_summa = serializers.IntegerField(min_value=0, max_value=1_000_000_000, required=False, allow_null=True)  # ixtiyoriy
 
 
 class ZakazlarView(APIView):
@@ -95,7 +96,8 @@ class ZakazlarView(APIView):
                                    salonchi=salonchi, manba=d.get('manba'), filial=joriy_filial(request),
                                    fio=d['fio'], olib_ketish=d['dan'], qaytarish=d['gacha'],
                                    libos_idlari=d['liboslar'], aksessuar_idlari=d['aksessuarlar'],
-                                   toy_sanasi=d.get('toy_sanasi'), hujjat_tili=d['hujjat_tili'])
+                                   toy_sanasi=d.get('toy_sanasi'), hujjat_tili=d['hujjat_tili'],
+                                   garov_summa=d.get('garov_summa') or 0)
         except BandlikXatosi as e:
             return Response({'detail': str(e)}, status=409)
         except IntegrityError:

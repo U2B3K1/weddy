@@ -112,7 +112,7 @@ def shartnoma(zakaz, tr=_ozi):
     turlar = olingan or soz.zalog_turlari()
     # C-29: pul garov summasi — olingan bo'lsa haqiqiysi, hali olinmagan bo'lsa liboslar garovi (oldindan ma'lum)
     pul_zalog = (sum(z.summa for z in zakaz.zaloglar.filter(turi=Zalog.Turi.PUL)) if 'pul' in olingan
-                 else sum(p.zalog for p in zakaz.pozitsiyalar.all()))
+                 else zakaz.kelishilgan_garov)
     if olingan:
         zalog_matni = ' '.join(_pul_zalog_matni(pul_zalog, tr) if t == 'pul' else tr(ZALOG_MATNI[t]) for t in turlar)
     else:

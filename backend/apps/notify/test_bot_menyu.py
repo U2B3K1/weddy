@@ -1533,6 +1533,25 @@ class LibosTasdiqTests(Base):
         self.assertEqual(dict(Libos.objects.filter(salon=self.salon, artikul__startswith='AR').values_list('artikul', 'ijara_narxi')),
                          {'AR1': 5_000_000, 'AR2': 800_000, 'AR3': 2_000_000})
 
+    def test_jami_tannarx_narxga_bolinadi_va_jurnalda_bitta_yozuv(self):
+        """(344) «jami 4000000» — butun to'plam narxi ijara narxiga qarab bo'linadi; 100 ta libos — jurnalda bitta qator."""
+        from apps.catalog.models import Libos, LibosToplami
+        from apps.catalog.services import liboslarni_ommaviy_qoshish
+        from apps.tenants.models import Jurnal
+        with self.captureOnCommitCallbacks(execute=True):
+            liboslarni_ommaviy_qoshish(salon=self.salon, xodim=self.malika, kategoriya=self.kat, prefiks='JM', dan=1, gacha=3,
+                                       ijara_narxi=1_000_000, qatorlar={'JM1': {'ijara_narxi': 2_000_000}})
+        self.bos(RAHBAR_CHAT, self.tugma())
+        _, sorov, _, _ = self.yuborilgan[-1]
+        self.assertIn('«jami»', sorov)
+        oldin = Jurnal.objects.filter(salon=self.salon, harakat='libos_tasdiqlandi').count()
+        self.javob_yoz(RAHBAR_CHAT, 'jami 4 000 000', sorov)
+        self.assertIn("jami 4 000 000 so'm", self.matnlar())
+        self.assertEqual(dict(Libos.objects.filter(salon=self.salon, artikul__startswith='JM').values_list('artikul', 'tannarx')),
+                         {'JM1': 2_000_000, 'JM2': 1_000_000, 'JM3': 1_000_000})
+        self.assertEqual(Jurnal.objects.filter(salon=self.salon, harakat='libos_tasdiqlandi').count() - oldin, 1)
+        self.assertEqual(LibosToplami.objects.get(salon=self.salon, birinchi='JM1').jami_summa, 4_000_000)
+
     def test_narxsiz_aksessuar_ikki_son_va_ruscha_sorov(self):
         from apps.catalog.models import Aksessuar, Kategoriya
         from apps.catalog.services import aksessuar_qoshish

@@ -371,7 +371,9 @@ def libosni_almashtirish(*, salon, xodim, zakaz, eski_libos, yangi_libos, sabab=
     avans_bor = zakaz.holat == Zakaz.Holat.BRON
     bron_qilish(salon=salon, libos=yangi, olib_ketish=zakaz.olib_ketish, qaytarish=zakaz.qaytarish,
                 xodim=xodim, avans_bor=avans_bor, zakaz=zakaz, muddati=muddati)
-    poz.libos, poz.narx, poz.zalog = yangi, yangi.ijara_narxi, yangi.zalog
+    poz.libos, poz.narx = yangi, yangi.ijara_narxi
+    if zakaz.garov_summa is None:  # eski zakaz: garov liboslardan hisoblanardi
+        poz.zalog = yangi.zalog
     poz.save()
     _narxni_hisobla(zakaz)
     qaytdi = _ortiqchani_qaytar(zakaz, xodim, usul)

@@ -291,15 +291,15 @@ class ZakazAksessuarAPITests(AksBase):
         r = c.get('/api/bronlar/bosh-aksessuarlar/?dan=2026-11-10&gacha=2026-11-12').json()
         self.assertEqual((r[0]['kod'], r[0]['bosh_soni']), ('FT', 3))
         r = c.post('/api/zakazlar/', {'telefon': '+998901', 'dan': '2026-11-10', 'gacha': '2026-11-12',
-                                      'liboslar': [self.libos.id], 'aksessuarlar': [self.fata.id, self.fata.id]},
-                   format='json')
+                                      'liboslar': [self.libos.id], 'aksessuarlar': [self.fata.id, self.fata.id],
+                                      'garov_summa': 500_000}, format='json')
         self.assertEqual(r.status_code, 201, r.content)
         self.assertEqual((r.json()['jami'], r.json()['aksessuarlar']), (2_600_000, ['FT-01', 'FT-02']))
         zid = r.json()['id']
-        type(self.libos).objects.filter(id=self.libos.id).update(zalog=500_000)
+        type(self.libos).objects.filter(id=self.libos.id).update(zalog=900_000)  # libosniki endi ishlatilmaydi
         d = c.get(f'/api/zakazlar/{zid}/').json()
         self.assertEqual(sorted(d['aksessuarlar']), ['Fata klassik (FT-01)', 'Fata klassik (FT-02)'])
-        self.assertEqual(d['libos_zalogi'], 500_000)  # berishda pul garovi shundan to'ladi
+        self.assertEqual(d['libos_zalogi'], 500_000)  # berishda pul garovi zakazda kelishilganidan to'ladi
         r = c.get('/api/bronlar/bosh-aksessuarlar/?dan=2026-11-10&gacha=2026-11-12').json()
         self.assertEqual(r[0]['bosh_soni'], 1)
         r = c.post('/api/zakazlar/', {'telefon': '+998902', 'dan': '2026-11-10', 'gacha': '2026-11-12',

@@ -1133,6 +1133,7 @@ def obuna_ogohlantirishi(bugun=None, hozir=None):
 # (javob rejimi, force_reply); rahbar javob yozadi — to'plam tasdiqlanadi. Bot holat saqlamaydi: to'plam belgisi
 # so'rov matnining o'zida («Belgi: l12-110-7»), u tarjima qilinmaydi — ruscha so'rovga javob ham shu yo'l bilan topiladi.
 TASDIQ_SORAV = "✍️ Tasdiqlash uchun shu xabarga javob qilib yozing."
+JAMI_SOZ = re.compile(r'\b(jami|всего)\b', re.IGNORECASE)
 TASDIQ_BELGI = re.compile(r'Belgi: ([la])(\d+)-(\d+)-(\d+)')
 TASDIQ_MAKS = 10 ** 11  # bitta narx: 100 mlrd so'mdan oshmasin (xato terishga qarshi)
 
@@ -1190,6 +1191,9 @@ def tasdiq_tugma(chat_id, data):
             qatorlar.append(f"Ijara narxi: {som(narxlar.pop())}.")
         qatorlar += ["Tannarxni yozing (bittasiniki, hammasiga bir xil).", "Masalan: 1500000"]
         ishora = 'Tannarx'
+    if tur == 'l' and len(toplam) > 1:  # butun to'plam bitta narxga olingan bo'lsa — bo'lib yozish shart emas
+        qatorlar.append("Butun to'plamga to'langan summa bo'lsa — oldiga «jami» yozing: jami 30000000. "
+                        "U ijara narxiga qarab liboslarga bo'linadi.")
     qatorlar.append(f"Belgi: {tur}{dan}-{gacha}-{x}")
     return [('\n'.join(qatorlar), {'force_reply': True, 'input_field_placeholder': ishora})]
 
@@ -1217,7 +1221,9 @@ def tasdiq_javobi(chat_id, matn, javobga):
     if rahbar is None:
         return [(toplam, None)]
     ikkita = any(not o.ijara_narxi for o in toplam)
-    sonlar = _sonlar(matn, 2 if ikkita else 1)
+    # «jami 30000000» — tannarx butun to'plamniki (faqat libos to'plamida)
+    jami = tur == 'l' and len(toplam) > 1 and bool(JAMI_SOZ.search(matn or ''))
+    sonlar = _sonlar(JAMI_SOZ.sub(' ', matn or ''), 2 if ikkita else 1)
     if sonlar is None:
         misol = "2500000, 1500000" if ikkita else "1500000"
         return [(f"Son tushunilmadi. So'rovga yana javob qilib yozing. Masalan: {misol}", None)]
@@ -1225,10 +1231,11 @@ def tasdiq_javobi(chat_id, matn, javobga):
     nomi = _toplam_nomi(tur, toplam)
     try:
         n = toplamni_tasdiqlash(salon=rahbar.salon, rahbar=rahbar, tur=tur, dan_id=dan, gacha_id=gacha, xodim_id=x,
-                                tannarx=tannarx, ijara_narxi=narx)
+                                tannarx=tannarx, ijara_narxi=narx, jami=jami)
     except KatalogXatosi as e:
         return [(str(e), None)]
     if not n:
         return [("Bu so'rov allaqachon ko'rib chiqilgan: tasdiq kutayotgani qolmagan.", None)]
-    narx_qatori = f"Ijara narxi: {som(narx)}, tannarx: {som(tannarx)}." if narx else f"Tannarx: {som(tannarx)}."
+    tn_matn = f"jami {som(tannarx)} (ijara narxiga qarab bo'lindi)" if jami else som(tannarx)
+    narx_qatori = f"Ijara narxi: {som(narx)}, tannarx: {tn_matn}." if narx else f"Tannarx: {tn_matn}."
     return [('\n'.join([f"✅ Tasdiqlandi va katalogga chiqdi: {nomi}.", narx_qatori]), None)]
