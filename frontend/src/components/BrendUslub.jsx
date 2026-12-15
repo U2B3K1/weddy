@@ -7,7 +7,7 @@ import { SQator } from './SozlamaUI'
 // Sozlama → «Dastur ko'rinishi» → «Rang va shrift» (premium, egasi 2026-12-11: «1a 2a 3a 4a»).
 // Rang: tayyor ranglardan yoki o'zi tanlaydi — qolgan tuslar (chet, nur, tugma) shu rangdan hisoblanadi (brendRang.js).
 // Shrift: tayyor ro'yxatdan, faqat sarlavha va salon nomiga. Saqlanmaguncha ilova o'zgarmaydi — namunada ko'rinadi.
-const NAMUNA_MATN = 'Abc ʻ «» Аб'
+const NAMUNA_MATN = "Abc ʻ' «» Аб Bugungi to'lovlar · Сегодняшние оплаты"
 
 export default function BrendUslub({ d, premium, band, bajar }) {
   const [rang, setRang] = useState(d.brend_rang || '')
@@ -72,8 +72,11 @@ export default function BrendUslub({ d, premium, band, bajar }) {
       {/* namuna: saqlashdan oldin qanday chiqishi — sarlavha, tugma, tanlangan chip va ma'noli ranglar yonma-yon */}
       <div className="bu-namuna" style={{ '--bu': asos.hex }} aria-label={t('Namuna')} role="img">
         <b className="bu-namuna-nom" style={oila ? { fontFamily: `'${oila}', var(--sans)` } : undefined}>{d.salon}</b>
+        {/* sahifa sarlavhasi ham shu shriftda — o'zbekcha tutuq belgisi va ruscha harflar qanday chiqishi ko'rinsin */}
+        <span className="bu-namuna-sarlavha" style={oila ? { fontFamily: `'${oila}', var(--sans)` } : undefined}>{"Bugungi to'lovlar · Сегодняшние оплаты"}</span>
         <span className="bu-namuna-qator">
-          <span className="bu-namuna-tugma">{t('Saqlash')}</span>
+          {/* namunadagi tugma pastdagi haqiqiy «Saqlash» bilan adashtirilmasin */}
+          <span className="bu-namuna-tugma">{t('Yangi zakaz')}</span>
           <span className="bu-namuna-chip">{t('Bugun')}</span>
           <span className="bu-namuna-son">1 250 000</span>
         </span>
@@ -90,6 +93,7 @@ export default function BrendUslub({ d, premium, band, bajar }) {
           <button type="button" className="ikkinchi" disabled={!premium || band}
             onClick={() => saqla('', '', t('Libosa standartiga qaytarildi.'))}>{t('Standartga qaytarish')}</button>
         )}
+        {ozgardi && <span className="soz-izoh bu-ogoh" role="status">{t("Tanlov hali saqlanmadi — ilovada «Saqlash» dan keyin o'zgaradi.")}</span>}
       </div>
     </>
   )

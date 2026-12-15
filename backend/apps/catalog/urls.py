@@ -6,6 +6,7 @@ urlpatterns = [
     path('liboslar/', views.LiboslarView.as_view()),
     path('liboslar/keyingi-artikul/', views.KeyingiArtikulView.as_view()),
     path('liboslar/ommaviy/', views.LiboslarOmmaviyView.as_view()),
+    path('liboslar/ommaviy/bor/', views.LiboslarOmmaviyBorView.as_view()),
     path('liboslar/tasdiq-kop/', views.LiboslarKopTasdiqView.as_view()),
     path('liboslar/rad-kop/', views.LiboslarKopRadView.as_view()),
     path('liboslar/amal/', views.LiboslarAmalView.as_view()),

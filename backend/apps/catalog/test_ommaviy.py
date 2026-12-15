@@ -116,6 +116,30 @@ class OmmaviyQoshishTests(KatalogBase):
             liboslarni_ommaviy_qoshish(salon=self.salon, xodim=self.rahbar, kategoriya=self.kat, prefiks='LB', dan=1, gacha=2)
 
 
+    def test_rahbar_filial_tanlaydi_sotuvchi_tanlay_olmaydi(self):
+        """(341) Formada filial: rahbar tanlaydi (null — biriktirilmagan), sotuvchida doim shu qurilma filiali."""
+        f = Filial.objects.create(salon=self.salon, nomi='Yunusobod')
+        r = self.yubor(self.rahbar, dan=1, gacha=2, filial=f.id)
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(set(Libos.objects.filter(artikul__in=['LB1', 'LB2']).values_list('filial_id', flat=True)), {f.id})
+        self.yubor(self.rahbar, dan=3, gacha=3, filial=None)
+        self.assertIsNone(Libos.objects.get(artikul='LB3').filial_id)
+        self.yubor(self.malika, dan=4, gacha=4, filial=f.id)                   # sotuvchi — e'tiborsiz
+        self.assertIsNone(Libos.objects.get(artikul='LB4').filial_id)
+        boshqa = Filial.objects.create(salon=salon_yarat('begona')[0], nomi='X')
+        self.assertEqual(self.yubor(self.rahbar, dan=5, gacha=5, filial=boshqa.id).status_code, 404)
+        self.assertFalse(Libos.objects.filter(artikul='LB5').exists())
+
+    def test_bor_artikullar_oldindan_korinadi(self):
+        self.yangi(self.api(self.rahbar), 'LB102')
+        Libos.objects.filter(artikul='LB102').update(artikul='lb102')       # katta-kichik harf farq qilmaydi
+        r = self.api(self.malika).get(URL + 'bor/', {'prefiks': 'LB', 'dan': 100, 'gacha': 104})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json(), {'soni': 5, 'bor': ['LB102']})
+        r = self.api(self.malika).get(URL + 'bor/', {'prefiks': 'LB', 'dan': 1, 'gacha': 5000})
+        self.assertEqual(r.json(), {'soni': 0, 'bor': []})                   # chegaradan oshsa — so'ramaydi
+        self.assertEqual(self.api(self.malika).get(URL + 'bor/', {'dan': 'x', 'gacha': 1}).status_code, 400)
+
 class ToplamTests(KatalogBase):
     """(313) Egasi, 2026-12-11: to'plam (yetkazib beruvchi, har qator qiymati, jami tannarx), birdan tasdiqlash va rad etish."""
 
@@ -186,6 +210,25 @@ class ToplamTests(KatalogBase):
         r = self.api(self.rahbar).post('/api/liboslar/tasdiq-kop/', {'qatorlar': qatorlar, 'jami_tannarx': 1}, format='json')
         self.assertEqual(r.status_code, 409)
         self.assertEqual(self.api(self.rahbar).get('/api/libos-toplamlari/').json()[0]['kutmoqda'], 2)
+
+    def test_jami_tannarx_bor_artikul_bolsa_qoshilmaydi(self):
+        """Jami tannarx qolganlariga bo'linib, har birining tannarxi oshib ketmasin: oraliqda bor artikul bo'lsa — rad."""
+        self.yangi(self.api(self.rahbar), 'LB102')
+        r = self.yubor(self.rahbar, ijara_narxi=1_000_000, jami_tannarx=5_000_000)
+        self.assertEqual(r.status_code, 409)
+        self.assertIn('LB102', r.json()['detail'])
+        self.assertEqual(Libos.objects.filter(artikul__startswith='LB').count(), 1)
+        # har libosning tannarxi bilan — bor artikul o'tkazib yuboriladi (avvalgidek)
+        d = self.yubor(self.rahbar, ijara_narxi=1_000_000, tannarx=1_000_000).json()
+        self.assertEqual((d['qoshildi'], d['otkazildi']), (4, ['LB102']))
+
+    def test_toplamlar_royxatida_rad_etilgani_sanalmaydi(self):
+        self.yubor(self.malika, ijara_narxi=1_000_000)
+        ids = list(Libos.objects.order_by('artikul').values_list('id', flat=True))
+        r = self.api(self.rahbar).post('/api/liboslar/rad-kop/', {'idlar': ids[:2]}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        x = self.api(self.rahbar).get('/api/libos-toplamlari/').json()[0]
+        self.assertEqual((x['soni'], x['kutmoqda']), (3, 3))
 
     def test_birdan_tasdiqlash_har_qator_tannarxi_va_narxsiz_xato(self):
         self.yubor(self.malika)

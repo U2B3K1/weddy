@@ -1388,6 +1388,7 @@ span.standart-rasm > svg { flex: none; width: clamp(50%, 24px, 62%); max-height:
 .ilova .zalog-tek.yashil { color: var(--yaxshi); }
 .ilova .zalog-tek.qizil { color: var(--xavf); }
 .ilova .zalog-tek.ogoh { color: var(--ogoh); }
+.ilova .malumot.ogoh { color: var(--ogoh); }
 .ilova .zalog-amallar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .ilova .zalog-amallar input { flex: 1 1 140px; min-width: 0; }
 /* smena hisoboti */

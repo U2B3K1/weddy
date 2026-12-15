@@ -18,7 +18,7 @@ import Tasir, { useXaridOylari } from '../components/Tasir'
 import { birlashtir, filialTasiri, garovTasiri, holatTasiri, kategoriyaTasiri, narxTasiri, tannarxTasiri, yetkazibTasiri } from '../tasir'
 import XaridTolovi, { TOLOV_BOSH, tolovQiymati } from '../components/XaridTolovi'
 import {
-  filiallar, kategoriyalar, kategoriyaOchir, kategoriyaOzgartir, kategoriyaYarat, keyingiArtikul, libosOzgartir, libosPasport, libosRad, libosTasdiq, libosYarat, liboslar, liboslarOmmaviy, libosToplamlari, rasmYukla, som, xatoMatni, yetkazibBeruvchilar, guruhla,
+  filiallar, kategoriyalar, kategoriyaOchir, kategoriyaOzgartir, kategoriyaYarat, keyingiArtikul, libosOzgartir, libosPasport, libosRad, libosTasdiq, libosYarat, liboslar, liboslarOmmaviy, liboslarOmmaviyBor, libosToplamlari, rasmYukla, som, xatoMatni, yetkazibBeruvchilar, guruhla,
 } from '../api'
 import { bugunIso, kunlarSoni, oyKunliToliq } from '../components/kalendar/sana'
 import { belgili, t, tn } from '../lugat'
@@ -172,7 +172,8 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
   const belgiAlmashtir = (id) => setBelgi((b) => { const n = new Set(b); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const belgidanChiq = () => { setBelgiRejim(false); setBelgi(new Set()) }
   useEffect(() => { if (yangiOch && oyna !== 'yangi') onYangiYopildi?.(false) }, [yangiOch, oyna, onYangiYopildi])
-  useEffect(() => { filiallar().then((r) => setFil(r.filiallar)).catch(() => {}) }, [])
+  const [joriyFil, setJoriyFil] = useState(null)  // shu qurilma filiali — ko'plab qo'shishda odatiy tanlov
+  useEffect(() => { filiallar().then((r) => { setFil(r.filiallar); setJoriyFil(r.joriy ?? null) }).catch(() => {}) }, [])
   const [ybs, setYbs] = useState([])  // yetkazib beruvchilar (faqat rahbar)
   useEffect(() => { if (rahbar) yetkazibBeruvchilar().then(setYbs).catch(() => {}) }, [rahbar])
   const [xabar, setXabar] = useState({ turi: '', matn: '' })
@@ -310,7 +311,7 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
             ))}
           </div>
           {qoshishRejimi === 'kop' ? (
-            <OmmaviyForma kats={libosKats} rahbar={rahbar} ybs={ybs} onBekor={() => setOyna(null)} serverXato={xabar.turi === 'xato' ? xabar.matn : ''}
+            <OmmaviyForma kats={libosKats} rahbar={rahbar} ybs={ybs} fil={fil} joriyFil={joriyFil} onBekor={() => setOyna(null)} serverXato={xabar.turi === 'xato' ? xabar.matn : ''}
               onYuborish={async (b) => {
                 let n = null
                 const ok = await bajar(async () => { n = await liboslarOmmaviy(b) }, '')
@@ -872,12 +873,15 @@ function LibosForma({ kats, rahbar, ybs = [], onYuborish, onBekor, olchamlar = [
 // Raqam yozilganidek olinadi: «001» dan boshlansa — LB001, LB002 … (oldidagi nollar bilan). Narx hammasiga bir xil;
 // rahbar ijara narxi va tannarxni kiritmasa, liboslar «Tasdiq kutmoqda» ga tushadi (tannarxsiz libos katalogga chiqmaydi).
 const OMMAVIY_MAKS = 500
-function OmmaviyForma({ kats, rahbar, ybs = [], onYuborish, onBekor, serverXato = '' }) {
-  const [f, setF] = useState({ prefiks: '', dan: '', gacha: '', kategoriya: '', nomi: '', tnTur: 'bitta' })
+// Ko'plab qo'shish — «bitta xarid» tartibida (egasi, 2026-12-15): to'plam nomi → kategoriya → filial → artikullar
+// (bor artikullar shu yerda, saqlashdan oldin ko'rinadi) → libos nomi → narx va garov → tannarx → yetkazib beruvchi → izoh → jadval
+function OmmaviyForma({ kats, rahbar, ybs = [], fil = [], joriyFil = null, onYuborish, onBekor, serverXato = '' }) {
+  const [f, setF] = useState({ prefiks: '', dan: '', gacha: '', kategoriya: '', nomi: '', tnTur: 'jami', filial: joriyFil == null ? '' : String(joriyFil) })
   const [qatorlar, setQatorlar] = useState({})  // {artikul: {olcham, rang, ijara_narxi, tannarx}} — bo'sh maydon = umumiy qiymat
   const [jadval, setJadval] = useState(false)
   const [tolov, setTolov] = useState(TOLOV_BOSH)
   const [band, setBand] = useState(false)
+  const [bor, setBor] = useState({ kalit: '', royxat: [] })  // oraliqdagi salonda allaqachon bor artikullar
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const raqam = (k) => (e) => setF({ ...f, [k]: e.target.value.replace(/\D/g, '').slice(0, 9) })
   const prefiks = f.prefiks.trim()
@@ -888,33 +892,53 @@ function OmmaviyForma({ kats, rahbar, ybs = [], onYuborish, onBekor, serverXato 
   const soni = dan != null && gacha != null && gacha >= dan ? gacha - dan + 1 : 0
   const katId = String(f.kategoriya || kats[0]?.id || '')
   const katNomi = kats.find((k) => String(k.id) === katId)?.nomi
+  const filTanlov = rahbar && fil.length > 1
   const jamiTur = f.tnTur === 'jami'
   const tannarxBor = jamiTur ? f.jami_tannarx !== undefined && f.jami_tannarx !== '' : f.tannarx !== undefined && f.tannarx !== ''
-  const darhol = rahbar && Number(f.ijara_narxi) > 0 && tannarxBor
-  const narxXil = artikullar.some((a) => qatorlar[a]?.ijara_narxi && Number(qatorlar[a].ijara_narxi) !== Number(f.ijara_narxi || 0))
-  const birga = jamiTur && tannarxBor && soni && !narxXil ? jamiBolinadi(Number(f.jami_tannarx), soni)[0] : null
-  const artikullar = soni && soni <= OMMAVIY_MAKS && art(gacha).length <= 50 ? Array.from({ length: soni }, (_, i) => art(dan + i)) : []
-  const qatorOzgar = (a, k) => (e) => setQatorlar((q) => ({ ...q, [a]: { ...q[a], [k]: e.target.value } }))
-  const xato = dan != null && gacha != null && gacha < dan ? "«Gacha» raqami «Dan» raqamidan kichik bo'lmasin."
+  const xato = dan != null && gacha != null && gacha < dan ? t("«Gacha» raqami «Dan» raqamidan kichik bo'lmasin.")
     : soni > OMMAVIY_MAKS ? t("Bir safarda ko'pi bilan {m} ta libos qo'shiladi (hozir {n} ta).", { m: OMMAVIY_MAKS, n: soni })
       : soni && art(gacha).length > 50 ? t('Artikul juda uzun: 50 belgidan oshmasin.') : ''
+  const artikullar = soni && !xato ? Array.from({ length: soni }, (_, i) => art(dan + i)) : []
+  // bor artikullar serverdan so'raladi (yozish to'xtagach); kalit — qaysi oraliq uchun javob ekani
+  const kalit = artikullar.length ? `${prefiks}|${dan}|${gacha}|${xona}` : ''
+  useEffect(() => {
+    if (!kalit) return undefined
+    let bekor = false
+    const v = setTimeout(() => {
+      liboslarOmmaviyBor({ prefiks, dan, gacha, xona }).then((r) => { if (!bekor) setBor({ kalit, royxat: r.bor }) }).catch(() => {})
+    }, 350)
+    return () => { bekor = true; clearTimeout(v) }
+  }, [kalit])  // eslint-disable-line react-hooks/exhaustive-deps
+  const borRoyxat = bor.kalit === kalit ? bor.royxat : []
+  const borTekshirildi = !kalit || bor.kalit === kalit
+  const borTo = new Set(borRoyxat)
+  const yangilar = artikullar.filter((a) => !borTo.has(a))
+  const hammasiBor = artikullar.length > 0 && borTekshirildi && !yangilar.length
+  // jami tannarx bor artikul bo'lsa qolganlarga bo'linib, har birining tannarxi oshib ketadi — server ham rad etadi
+  const jamiBorXato = rahbar && jamiTur && tannarxBor && borRoyxat.length > 0
+  const darhol = rahbar && Number(f.ijara_narxi) > 0 && tannarxBor
+  const narxXil = yangilar.some((a) => qatorlar[a]?.ijara_narxi && Number(qatorlar[a].ijara_narxi) !== Number(f.ijara_narxi || 0))
+  const birga = jamiTur && tannarxBor && yangilar.length && !narxXil ? jamiBolinadi(Number(f.jami_tannarx), yangilar.length)[0] : null
   const yetishmaydi = [dan == null && t('Dan'), gacha == null && t('Gacha'), !katId && t('Kategoriya')].filter(Boolean)
   const xarid = !rahbar || !f.yetkazib_beruvchi ? 0 : jamiTur ? Number(f.jami_tannarx || 0)
-    : artikullar.reduce((s, a) => s + Number(qatorlar[a]?.tannarx || f.tannarx || 0), 0)
+    : yangilar.reduce((s, a) => s + Number(qatorlar[a]?.tannarx || f.tannarx || 0), 0)
   const tolovXato = xarid > 0 && tolov.tur === 'qisman' && Number(tolov.summa || 0) > xarid
-  const tayyor = !yetishmaydi.length && !xato && soni > 0 && !band && !tolovXato
-  const misol = !soni || xato ? '' : soni <= 3 ? Array.from({ length: soni }, (_, i) => art(dan + i)).join(', ')
-    : `${art(dan)}, ${art(dan + 1)} … ${art(gacha)}`
+  const tayyor = !yetishmaydi.length && !xato && soni > 0 && !band && !tolovXato && !hammasiBor && !jamiBorXato
+  const qoshiladi = borTekshirildi ? yangilar.length : soni
+  const misol = !soni || xato ? '' : soni <= 3 ? artikullar.join(', ') : `${art(dan)}, ${art(dan + 1)} … ${art(gacha)}`
+  const borMatn = borRoyxat.slice(0, 10).join(', ') + (borRoyxat.length > 10 ? ' …' : '')
+  const qatorOzgar = (a, k) => (e) => setQatorlar((q) => ({ ...q, [a]: { ...q[a], [k]: e.target.value } }))
   const yubor = async () => {
     setBand(true)
     try {
       await onYuborish({
         prefiks, dan, gacha, xona, kategoriya: Number(katId), nomi: f.nomi.trim(),
         ijara_narxi: Number(f.ijara_narxi || 0), zalog: Number(f.zalog || 0),
+        ...(filTanlov ? { filial: f.filial === '' ? null : Number(f.filial) } : {}),
         ...(rahbar && tannarxBor ? (jamiTur ? { jami_tannarx: Number(f.jami_tannarx) } : { tannarx: Number(f.tannarx) }) : {}),
         ...(rahbar ? { toplam_nomi: (f.toplam_nomi || '').trim(), izoh: (f.izoh || '').trim() } : {}),
         ...(rahbar && f.yetkazib_beruvchi ? { yetkazib_beruvchi: Number(f.yetkazib_beruvchi), ...(xarid > 0 ? { tolandi: tolovQiymati(tolov, xarid) } : {}) } : {}),
-        qatorlar: Object.fromEntries(artikullar.filter((a) => qatorlar[a]).map((a) => [a, Object.fromEntries(Object.entries(qatorlar[a])
+        qatorlar: Object.fromEntries(yangilar.filter((a) => qatorlar[a]).map((a) => [a, Object.fromEntries(Object.entries(qatorlar[a])
           .filter(([k, v]) => v !== '' && v != null && !(k === 'tannarx' && (!rahbar || jamiTur))))]).filter(([, q]) => Object.keys(q).length)),
       })
     } finally {
@@ -927,10 +951,35 @@ function OmmaviyForma({ kats, rahbar, ybs = [], onYuborish, onBekor, serverXato 
         <StandartRasm />
         <span className="lf-korinish-matn" aria-live="polite">
           <small>{t("Qo'shiladi")}</small>
-          <b>{soni && !xato ? tn(soni, '{n} ta libos') : t('Oraliqni kiriting')}</b>
-          <small>{[misol || 'masalan: LB100 … LB200', katNomi].filter(Boolean).join(' · ')}</small>
+          <b>{soni && !xato ? tn(qoshiladi, '{n} ta libos') : t('Oraliqni kiriting')}</b>
+          <small>{[(f.toplam_nomi || '').trim(), misol || 'masalan: LB100 … LB200', katNomi].filter(Boolean).join(' · ')}</small>
         </span>
       </div>
+      <fieldset className="lf-bolim">
+        <legend>{t("To'plam")}</legend>
+        {rahbar && (
+          <label>{t("To'plam nomi")}<input maxLength={120} value={f.toplam_nomi || ''} placeholder={t('masalan: Toshkentdan olingan, dekabr')} onChange={set('toplam_nomi')} />
+            <Info nom={t("To'plam nomi")}>{t("Yozsangiz, bu liboslar «Xaridlar» yorlig'ida shu nom bilan chiqadi: qancha to'langani va qanchasi qaytgani ko'rinadi. Xarid yopiq — keyin keltirilganlar yangi xarid bo'ladi.")}</Info>
+          </label>
+        )}
+        <div className="lf-maydon">
+          <span className="forma-yorliq" id="om-kat">{t('Kategoriya')}</span>
+          <div className="hisobot-chiplar" role="radiogroup" aria-labelledby="om-kat">
+            {kats.map((k) => (
+              <button key={k.id} type="button" role="radio" aria-checked={katId === String(k.id)} className={katId === String(k.id) ? 'faol' : ''}
+                onClick={() => setF({ ...f, kategoriya: String(k.id) })}>{k.nomi}</button>
+            ))}
+          </div>
+        </div>
+        {filTanlov && (
+          <label>{t('Filial')}
+            <select value={f.filial} onChange={set('filial')}>
+              {fil.map((x) => <option key={x.id} value={x.id}>{x.nomi}</option>)}
+              <option value="">{t('Biriktirilmagan')}</option>
+            </select>
+          </label>
+        )}
+      </fieldset>
       <fieldset className="lf-bolim">
         <legend>{t('Artikullar')}</legend>
         <div className="libos-narxlar">
@@ -941,53 +990,40 @@ function OmmaviyForma({ kats, rahbar, ybs = [], onYuborish, onBekor, serverXato 
           <label>{t('Dan')} *<input inputMode="numeric" value={f.dan} placeholder="100" onChange={raqam('dan')} /></label>
           <label>{t('Gacha')} *<input inputMode="numeric" value={f.gacha} placeholder="200" onChange={raqam('gacha')} /></label>
         </div>
-        <p className="malumot">{t("Ikkala raqam ham kiradi: 100 dan 200 gacha — 101 ta libos. «001» dan boshlasangiz, raqamlar oldidagi nollar bilan yoziladi (LB001, LB002 …). Salonda allaqachon bor artikullar o'tkazib yuboriladi.")}</p>
-      </fieldset>
-      <fieldset className="lf-bolim">
-        <legend>{t('Asosiy')}</legend>
-        <div className="lf-maydon">
-          <span className="forma-yorliq" id="om-kat">{t('Kategoriya')}</span>
-          <div className="hisobot-chiplar" role="radiogroup" aria-labelledby="om-kat">
-            {kats.map((k) => (
-              <button key={k.id} type="button" role="radio" aria-checked={katId === String(k.id)} className={katId === String(k.id) ? 'faol' : ''}
-                onClick={() => setF({ ...f, kategoriya: String(k.id) })}>{k.nomi}</button>
-            ))}
-          </div>
-        </div>
-        <label>{t('Nomi')}
-          <input value={f.nomi} placeholder={katNomi ? t("bo'sh qolsa: {nom}", { nom: katNomi }) : ''} maxLength={200} onChange={set('nomi')} />
-          <Info nom={t('Nomi')}>{t("Hamma libosga bir xil nom beriladi. Bo'sh qoldirsangiz — kategoriya nomi. Keyin har birini alohida o'zgartirish mumkin.")}</Info>
-        </label>
+        {hammasiBor ? <p className="xato" role="alert">{t("Bu oraliqdagi hamma artikul salonda allaqachon bor.")}</p>
+          : borRoyxat.length > 0 ? <p className="malumot ogoh" role="status">{tn(borRoyxat.length, "{n} tasi salonda allaqachon bor, qo'shilmaydi: {r}.", { r: borMatn })}</p>
+            : <p className="malumot">{t("Ikkala raqam ham kiradi: 100 dan 200 gacha — 101 ta libos. «001» dan boshlasangiz, raqamlar oldidagi nollar bilan yoziladi (LB001, LB002 …).")}</p>}
       </fieldset>
       <fieldset className="lf-bolim">
         <legend>{t('Narx — hammasiga bir xil')}</legend>
+        <label>{t('Libos nomi')}
+          <input value={f.nomi} placeholder={katNomi ? t("bo'sh qolsa: {nom}", { nom: katNomi }) : ''} maxLength={200} onChange={set('nomi')} />
+          <Info nom={t('Libos nomi')}>{t("Hamma libosga bir xil nom beriladi. Bo'sh qoldirsangiz — kategoriya nomi. Keyin har birini alohida o'zgartirish mumkin.")}</Info>
+        </label>
         <div className="libos-narxlar">
-          <label>{t('Ijara narxi')}<SummaInput value={f.ijara_narxi || ''} onChange={set('ijara_narxi')} /></label>
+          <label>{t('Standart narx')}<SummaInput value={f.ijara_narxi || ''} onChange={set('ijara_narxi')} /></label>
           <label>{t('Tavsiya etilgan garov')}<SummaInput value={f.zalog || ''} onChange={set('zalog')} /><Info nom={t('Garov')}>{ZALOG_INFO}</Info></label>
-          {rahbar && (jamiTur ? (
-            <label className="lf-tannarx">{t("Jami tannarx (to'plamga)")}<SummaInput value={f.jami_tannarx ?? ''} onChange={set('jami_tannarx')} /><Info nom={t('Tannarx')}>{t("Butun to'plamni sotib olishga ketgan pul. Liboslarga ijara narxiga qarab bo'linadi (qimmatrog'iga ko'proq; narxi bir xil bo'lsa — teng) — yig'indisi aynan shu summa bo'ladi.")}</Info>
-              <small className="soz-mute">{birga != null ? t('har biriga ≈ {s}', { s: som(birga) }) : narxXil && tannarxBor ? t("ijara narxiga qarab bo'linadi") : t("faqat rahbar ko'radi")}</small>
-            </label>
-          ) : (
-            <label className="lf-tannarx">{t('Tannarx (bittasiniki)')}<SummaInput value={f.tannarx ?? ''} onChange={set('tannarx')} /><Info nom={t('Tannarx')}>{TANNARX_INFO}</Info>
-              <small className="soz-mute">{t("faqat rahbar ko'radi")}</small>
-            </label>
-          ))}
         </div>
         {rahbar && (
-          <div className="hisobot-chiplar" role="radiogroup" aria-label={t('Tannarx qanday kiritiladi')}>
-            {[['bitta', t('Tannarx — har libosniki')], ['jami', t("Tannarx — to'plamga jami")]].map(([k, nom]) => (
-              <button key={k} type="button" role="radio" aria-checked={f.tnTur === k} className={f.tnTur === k ? 'faol' : ''} onClick={() => setF({ ...f, tnTur: k })}>{nom}</button>
-            ))}
-          </div>
-        )}
-        {rahbar && (
-          <div className="libos-narxlar">
-            <label>{t('Xarid nomi')}<input maxLength={120} value={f.toplam_nomi || ''} placeholder={t('masalan: Nodira salonining liboslari')} onChange={set('toplam_nomi')} />
-              <Info nom={t('Xarid nomi')}>{t("Yozsangiz, bu liboslar «Xaridlar» yorlig'ida shu nom bilan chiqadi: qancha to'langani va qanchasi qaytgani ko'rinadi. Xarid yopiq — keyin keltirilganlar yangi xarid bo'ladi.")}</Info>
-            </label>
-            <label>{t('Izoh')}<input maxLength={500} value={f.izoh || ''} onChange={set('izoh')} /></label>
-          </div>
+          <>
+            <div className="hisobot-chiplar" role="radiogroup" aria-label={t('Tannarx qanday kiritiladi')}>
+              {[['jami', t("Tannarx — to'plamga jami")], ['bitta', t('Tannarx — har libosniki')]].map(([k, nom]) => (
+                <button key={k} type="button" role="radio" aria-checked={f.tnTur === k} className={f.tnTur === k ? 'faol' : ''} onClick={() => setF({ ...f, tnTur: k })}>{nom}</button>
+              ))}
+            </div>
+            <div className="libos-narxlar">
+              {jamiTur ? (
+                <label className="lf-tannarx">{t("To'plam tannarxi (jami)")}<SummaInput value={f.jami_tannarx ?? ''} onChange={set('jami_tannarx')} /><Info nom={t('Tannarx')}>{t("Butun to'plamni sotib olishga ketgan pul. Liboslarga ijara narxiga qarab bo'linadi (qimmatrog'iga ko'proq; narxi bir xil bo'lsa — teng) — yig'indisi aynan shu summa bo'ladi.")}</Info>
+                  <small className="soz-mute">{birga != null ? t('har biriga ≈ {s}', { s: som(birga) }) : narxXil && tannarxBor ? t("ijara narxiga qarab bo'linadi") : t("faqat rahbar ko'radi")}</small>
+                </label>
+              ) : (
+                <label className="lf-tannarx">{t('Tannarx (bittasiniki)')}<SummaInput value={f.tannarx ?? ''} onChange={set('tannarx')} /><Info nom={t('Tannarx')}>{TANNARX_INFO}</Info>
+                  <small className="soz-mute">{t("faqat rahbar ko'radi")}</small>
+                </label>
+              )}
+            </div>
+            {jamiBorXato && <p className="xato" role="alert">{t("Oraliqda salonda bor artikullar bor — jami tannarx qolganlariga bo'linib, har birining tannarxi oshib ketadi. Oraliqni tuzating yoki «Tannarx — har libosniki» ni tanlang.")}</p>}
+          </>
         )}
         <KichikNarx f={f} />
         <p className="malumot">
@@ -1008,12 +1044,15 @@ function OmmaviyForma({ kats, rahbar, ybs = [], onYuborish, onBekor, serverXato 
           {f.yetkazib_beruvchi && <XaridTolovi xarid={xarid} value={tolov} onChange={setTolov} />}
         </fieldset>
       )}
-      {artikullar.length > 0 && (
+      {rahbar && (
+        <label>{t('Izoh')}<input maxLength={500} value={f.izoh || ''} onChange={set('izoh')} /></label>
+      )}
+      {yangilar.length > 0 && (
         <fieldset className="lf-bolim">
           <legend>{t('Har bir libos')}</legend>
           <p className="malumot">{t("Liboslar har xil bo'lsa — o'lcham, rang va narxni shu yerda alohida yozing. Bo'sh qolgan maydonga umumiy qiymat qo'yiladi.")}</p>
           <button type="button" className="havola" aria-expanded={jadval} onClick={() => setJadval(!jadval)}>
-            {jadval ? t('Jadvalni yopish') : tn(artikullar.length, "Jadvalni ochish ({n} ta qator)")}
+            {jadval ? t('Jadvalni yopish') : tn(yangilar.length, "Jadvalni ochish ({n} ta qator)")}
           </button>
           {jadval && (
             <div className="tt-jadval-ora">
@@ -1023,7 +1062,7 @@ function OmmaviyForma({ kats, rahbar, ybs = [], onYuborish, onBekor, serverXato 
                   {rahbar && !jamiTur && <th>{t('Tannarx')}</th>}
                 </tr></thead>
                 <tbody>
-                  {artikullar.map((a) => (
+                  {yangilar.map((a) => (
                     <tr key={a}>
                       <td><b>{a}</b></td>
                       <td><input aria-label={t("{a} o'lchami", { a })} maxLength={20} value={qatorlar[a]?.olcham ?? ''} onChange={qatorOzgar(a, 'olcham')} /></td>
@@ -1045,7 +1084,7 @@ function OmmaviyForma({ kats, rahbar, ybs = [], onYuborish, onBekor, serverXato 
         <div className="lf-tugmalar">
           {onBekor && <button type="button" className="ikkinchi" onClick={onBekor}>{t('Bekor qilish')}</button>}
           <button type="button" className="pos-tugma" disabled={!tayyor} onClick={yubor}>
-            <NavIkona nom="bajarildi" className="tugma-ikon" />{band ? t("Qo'shilmoqda…") : soni && !xato ? tn(soni, "{n} ta libosni qo'shish") : t("Liboslarni qo'shish")}
+            <NavIkona nom="bajarildi" className="tugma-ikon" />{band ? t("Qo'shilmoqda…") : soni && !xato && qoshiladi ? tn(qoshiladi, "{n} ta libosni qo'shish") : t("Liboslarni qo'shish")}
           </button>
         </div>
       </div>

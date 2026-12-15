@@ -19,7 +19,7 @@ from .rasm import rasm_yuklash, rasmni_ochirish
 from .sanoq import belgilash, ochiq_sanoq, qator_json, sanoq_bekor, sanoq_boshlash, sanoq_json, sanoq_yakunlash
 from .tamir import tamirga_berish, tamirni_tugatish
 from .yetkazib import YetkazibXatosi, libos_xaridi_yoz
-from .services import (KatalogXatosi, OMMAVIY_MAKS, QOLDA_HOLATLAR, keyingi_artikul, tozalashni_yakunla, libos_qoshish,
+from .services import (KatalogXatosi, OMMAVIY_MAKS, oraliq_artikullari, QOLDA_HOLATLAR, keyingi_artikul, tozalashni_yakunla, libos_qoshish,
                        liboslarga_amal, liboslarni_kop_rad_etish, liboslarni_kop_tasdiqlash, liboslarni_ommaviy_qoshish,
                        libosni_ozgartirish, libosni_rad_etish, libosni_tasdiqlash)
 
@@ -213,6 +213,8 @@ class LiboslarOmmaviySerializer(serializers.Serializer):
     toplam_nomi = serializers.CharField(max_length=120, required=False, allow_blank=True, default='')  # xarid nomi
     izoh = serializers.CharField(max_length=500, required=False, allow_blank=True, default='')
     bolish = serializers.ChoiceField(choices=['narx', 'teng'], default='narx')  # jami tannarx: ijara narxiga qarab yoki teng
+    # qaysi filialga (faqat rahbar tanlaydi): berilmasa — shu qurilma filiali; null — filialsiz
+    filial = serializers.IntegerField(required=False, allow_null=True)
     # {artikul: {olcham, rang, ijara_narxi, tannarx}} — shu libosga alohida qiymat (bo'sh — umumiy)
     qatorlar = serializers.DictField(child=serializers.DictField(), required=False, default=dict)
 
@@ -258,11 +260,38 @@ class LiboslarOmmaviyView(APIView):
         kat = Kategoriya.objects.filter(salon=request.salon, id=d.pop('kategoriya')).first()
         if not kat:
             return Response({'kategoriya': ['Topilmadi.']}, status=400)
-        from apps.tenants.views_filial import joriy_filial
+        from apps.tenants.views_filial import joriy_filial, sorovdagi_filial
         d['yetkazib_beruvchi'] = _yb(request, d.get('yetkazib_beruvchi')) if _rahbar(request) else None
+        tanlangan = 'filial' in d
+        d.pop('filial', None)
+        # sotuvchi filialni almashtira olmaydi (yuqori paneldagi tanlov ham faqat rahbarda) — doim shu qurilmaniki
+        filial = sorovdagi_filial(request) if tanlangan and _rahbar(request) else joriy_filial(request)
         natija, err = _bajar(liboslarni_ommaviy_qoshish, salon=request.salon, xodim=request.user, kategoriya=kat,
-                             filial=joriy_filial(request), **d)
+                             filial=filial, **d)
         return err or Response({**natija, 'maks': OMMAVIY_MAKS}, status=201)
+
+
+class LiboslarOmmaviyBorView(APIView):
+    """GET ?prefiks=&dan=&gacha=&xona= — oraliqdagi qaysi artikullar salonda allaqachon bor (saqlashdan oldin
+    formada ko'rsatish uchun). Javob: {soni, bor: [...]} (oraliq ko'pi bilan OMMAVIY_MAKS)."""
+    permission_classes = [SalonYozishRuxsati]
+
+    def get(self, request):
+        class S(serializers.Serializer):
+            prefiks = serializers.CharField(max_length=40, required=False, allow_blank=True, default='')
+            dan = serializers.IntegerField(min_value=0)
+            gacha = serializers.IntegerField(min_value=0)
+            xona = serializers.IntegerField(min_value=0, max_value=10, default=0)
+
+        ser = S(data=request.query_params)
+        ser.is_valid(raise_exception=True)
+        d = ser.validated_data
+        if d['gacha'] < d['dan'] or d['gacha'] - d['dan'] + 1 > OMMAVIY_MAKS:
+            return Response({'soni': 0, 'bor': []})
+        artikullar = oraliq_artikullari(d['prefiks'].strip(), d['dan'], d['gacha'], d['xona'])
+        mavjud = {a.lower() for a in Libos.objects.filter(salon=request.salon).values_list('artikul', flat=True)}
+        bor = [a for a in artikullar if a.lower() in mavjud]
+        return Response({'soni': len(artikullar), 'bor': bor})
 
 
 class LiboslarAmalView(APIView):
@@ -402,11 +431,12 @@ class LibosToplamlariView(APIView):
     def get(self, request):
         from django.db.models import Count, Q
         qs = (LibosToplami.objects.filter(salon=request.salon)
-              .annotate(kutmoqda=Count('liboslar', filter=Q(liboslar__holat=Libos.Holat.TASDIQ_KUTILMOQDA)))
+              .annotate(kutmoqda=Count('liboslar', filter=Q(liboslar__holat=Libos.Holat.TASDIQ_KUTILMOQDA)),
+                        bori=Count('liboslar'))  # rad etilgani to'plamdan chiqadi — `soni` (qo'shilgandagi) eskiradi
               .filter(kutmoqda__gt=0).select_related('qoshgan', 'kategoriya', 'yetkazib_beruvchi'))
         rahbar = _rahbar(request)
         return Response([{'id': t.id, 'qoshgan': t.qoshgan.ism if t.qoshgan else None, 'yaratilgan': t.yaratilgan,
-                          'birinchi': t.birinchi, 'oxirgi': t.oxirgi, 'soni': t.soni, 'kutmoqda': t.kutmoqda,
+                          'birinchi': t.birinchi, 'oxirgi': t.oxirgi, 'soni': t.bori, 'kutmoqda': t.kutmoqda,
                           'kategoriya': t.kategoriya.nomi if t.kategoriya else None,
                           **({'yetkazib_beruvchi': t.yetkazib_beruvchi_id} if rahbar else {})} for t in qs])
 

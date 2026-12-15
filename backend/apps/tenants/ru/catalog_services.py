@@ -23,6 +23,8 @@ RU = {
         'Артикул слишком длинный: не больше {ARTIKUL_MAKS} символов.',
     "{artikullar[0]}–{artikullar[-1]} oralig'idagi hamma artikul salonda allaqachon bor.":
         'Все артикулы в диапазоне {artikullar[0]}–{artikullar[-1]} в салоне уже есть.',
+    "Salonda allaqachon bor: {royxat}. Jami tannarx qolgan liboslarga bo'linib, har birining tannarxi oshib ketadi. Oraliqni tuzating yoki tannarxni har libosga alohida kiriting.":
+        'В салоне уже есть: {royxat}. Общая себестоимость разделится на остальные платья, и себестоимость каждого окажется завышенной. Исправьте диапазон или укажите себестоимость каждого платья отдельно.',
     "Shu oraliqdagi ba'zi artikullar hozirgina qo'shildi. Qayta urinib ko'ring.":
         'Некоторые артикулы из этого диапазона только что добавлены. Повторите попытку.',
     '{len(yangi)} ta libos (ommaviy)':

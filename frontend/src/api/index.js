@@ -262,6 +262,8 @@ export const liboslar = (params) => get('/liboslar/', params)
 export const libosYarat = (body) => post('/liboslar/', body)
 // Bir nechta libos bir safarda: { prefiks, dan, gacha, xona, kategoriya, nomi?, ijara_narxi?, zalog?, tannarx? }
 export const liboslarOmmaviy = (body) => post('/liboslar/ommaviy/', body)
+// oraliqdagi qaysi artikullar salonda allaqachon bor — saqlashdan oldin formada ko'rsatish uchun
+export const liboslarOmmaviyBor = (params) => get('/liboslar/ommaviy/bor/', params)
 export const liboslarTasdiqKop = (body) => post('/liboslar/tasdiq-kop/', body)
 export const liboslarRadKop = (idlar, sabab = '') => post('/liboslar/rad-kop/', { idlar, sabab })
 export const libosToplamlari = () => get('/libos-toplamlari/')

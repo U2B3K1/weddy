@@ -220,6 +220,12 @@ def liboslarni_ommaviy_qoshish(*, salon, xodim, kategoriya, prefiks, dan, gacha,
     yangi = [a for a in artikullar if a not in bor]
     if not yangi:
         raise KatalogXatosi(f"{artikullar[0]}–{artikullar[-1]} oralig'idagi hamma artikul salonda allaqachon bor.")
+    if jami_tannarx is not None and bor:
+        # to'plam summasi qolganlariga jimgina bo'linib, har birining tannarxi oshib ketardi (4 ta libos 4 mln, biri bor —
+        # qolgan 3 tasi 1,33 mln dan): qaysi libos xaridda ekanini rahbar o'zi hal qiladi
+        royxat = ', '.join(sorted(bor, key=artikullar.index)[:10]) + (' …' if len(bor) > 10 else '')
+        raise KatalogXatosi(f"Salonda allaqachon bor: {royxat}. Jami tannarx qolgan liboslarga bo'linib, har birining "
+                            "tannarxi oshib ketadi. Oraliqni tuzating yoki tannarxni har libosga alohida kiriting.")
     if jami_tannarx is not None:
         if any(qatorlar.get(a, {}).get('tannarx') is not None for a in yangi):
             raise KatalogXatosi("To'plam uchun jami tannarx kiritilganda har libosga alohida tannarx yozilmaydi.")
