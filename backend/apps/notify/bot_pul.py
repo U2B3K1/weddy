@@ -68,7 +68,7 @@ def _filial(salon, fid):
 def tugma(chat_id, data):
     """(qisqa javob, yangi xabarlar, eski xabar o'rniga matn | None, uning tugmalari)."""
     q = data.split(':')
-    if len(q) < 3 or not q[1].isdigit():
+    if len(q) < 3 or not q[1].isdecimal():
         return "Noma'lum buyruq.", [], None, None
     rahbar = _salon_rahbari(int(q[1]), chat_id)
     if not rahbar:
@@ -79,7 +79,7 @@ def tugma(chat_id, data):
         return '', korsat(rahbar), None, None
     if q[2] == 'x':
         return 'Bekor qilindi.', [], "Pul olinmadi: bekor qilindi.", None
-    if len(q) != 6 or not all(p.isdigit() for p in q[2:5]) or not (q[5] == 'b' or q[5].isdigit()):
+    if len(q) != 6 or not all(p.isdecimal() for p in q[2:5]) or not (q[5] == 'b' or q[5].isdecimal()):
         return "Noma'lum buyruq.", [], None, None
     fid, oxirgi, eski = int(q[2]), int(q[3]), int(q[4])
     bor, filial = _filial(rahbar.salon, fid)

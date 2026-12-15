@@ -697,7 +697,7 @@ function TasdiqForma({ libos, onYuborish, onRad, rahbar, onRasm }) {
       </div>
       {(narx === '' || tannarx === '') && <p className="malumot r2-sabab">{t("To'ldiring: {nima}", { nima: [narx === '' && t('Ijara narxi'), tannarx === '' && t('Tannarx')].filter(Boolean).join(', ') })}</p>}
       {radOyna && (
-        <Oyna sarlavha={`${libos.artikul} rad etilsinmi?`} onYop={() => setRadOyna(false)}>
+        <Oyna sarlavha={t('{nom} rad etilsinmi?', { nom: libos.artikul })} onYop={() => setRadOyna(false)}>
           <div className="stack">
             <p className="malumot">{t("Xato yoki takror yozuv katalogga chiqmaydi: libos arxivga o'tadi, jurnalga yoziladi. {ism} buni ro'yxatda ko'rmaydi.", { ism: libos.qoshgan || t('Xodim') })}</p>
             <label>{t('Sabab (ixtiyoriy)')}<input value={sabab} maxLength={300} placeholder={t('masalan: takror yozuv — L012 bilan bir xil')} onChange={(e) => setSabab(e.target.value)} /></label>

@@ -635,7 +635,8 @@ class Solishtir:
             zz = Zakaz.objects.filter(salon=s, promokod_id=p['id']).exclude(holat='bekor')
             self.teng('promokod: chegirma', p['kod'], statistika=p['chegirma_jami'], zakazlar=sum(z.promokod_chegirma for z in zz))
             self.teng('promokod: ishlatilgan', p['kod'], statistika=p['ishlatilgan'], zakazlar=zz.count(), mijozlar=p['yangi_mijozlar'] + p['qaytgan_mijozlar'])
-            self.teng('promokod: tushum', p['kod'], statistika=p['tushum'], zakazlar=sum(z.jami for z in zz if z.tolangan_sana))
+            self.teng('promokod: tushum', p['kod'], statistika=p['tushum'], zakazlar=sum(
+                z.jami - sum(f.summa for f in z.tushum_farqlari.filter(sana=None)) for z in zz if z.tolangan_sana))  # to'lanmagan farqsiz
 
     def panel(self):
         from apps.orders.models import QaytarishAkti
@@ -668,7 +669,7 @@ class Solishtir:
                 self.teng('ochiq smena: kassadagi naqd', f'{sm.id}', kassa=kassa,
                           xodimlar=sum(xodim_qoldigi(sm, x) for x in xodimlar.values()) + yolda)
         # smenalar tarixi = Kunlik kassa hisoboti
-        farq = {sm.id: smena_json(sm)['jami_farq'] for sm in smenalar}
+        farq = {sm.id: smena_json(sm)['jami_farq'] or 0 for sm in smenalar}  # o'zi yopilgan smena — «sanalmagan» (None)
         self.teng('smenalar tarixi: farq', 'hammasi', tarix=sum(farq.values()),
                   hisobot=statistika.kassa(s, date(2026, 1, 1), self.bugun)['jami'][2])
         korindi = {x['id'] for x in self.api('/api/kassa/smenalar/?farqli=1')}

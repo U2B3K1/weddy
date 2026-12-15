@@ -2,6 +2,7 @@
 import datetime
 from unittest import mock
 
+from django.db import transaction
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -142,6 +143,65 @@ class PulOlishTests(TestCase):
         self.kun(28, 1_000_000, (T.VOZVRAT, 300_000), yop=False)
         h = self.holat()
         self.assertEqual((h['eski'], h['jami'], self.qator(h['hisobot'], pul_olish.ISHLATILDI)), (700_000, 700_000, -300_000))
+
+    def test_eski_pul_ishlatilgan_kunda_bugungisi_ham_olindi(self):
+        """Avval ishlatilgan summa yangi hisobda qayta ayirilib, yolg'on «Sanashdagi farq» chiqardi (338)."""
+        self.kun(28, 1_000_000, yop=False)
+        xarajat_kiritish(salon=self.salon, xodim=self.malika, modda='tozalash', summa=40_000, kassadan=True)
+        h = self.holat()
+        self.assertEqual((h['eski'], h['jami']), (960_000, 960_000))
+        self.vaqt(28, 13)
+        self.pul(T.JARIMA, 200_000)
+        self.vaqt(28, 14)
+        h = self.holat()
+        pul_olish.pul_ol(salon=self.salon, rahbar=self.nodira, filial=None, summa=h['jami'], eski=h['eski'], oxirgi_id=0)
+        self.assertEqual(self.holat()['bugun']['qatorlar'], [])
+        self.vaqt(28, 15)
+        self.pul(T.JARIMA, 70_000)
+        h = self.holat()
+        self.assertEqual((h['eski'], h['jami']), (0, 70_000))
+        self.assertEqual([(q['nomi'], q['naqd']) for q in h['bugun']['qatorlar']], [(pul_olish.JARIMA, 70_000)])
+        self.assertEqual(h['hisobot']['qatorlar'], [])
+
+    def test_olingandan_keyin_tolov_tuzatildi(self):
+        """(338) Naqd deb yozilgan to'lov olingandan keyin terminalga tuzatildi: «Sanashdagi farq» emas, o'z qatorida."""
+        self.kun(28, 0, (T.AVANS, 500_000), yop=False)
+        self.vaqt(28, 13)
+        pul_olish.pul_ol(salon=self.salon, rahbar=self.nodira, filial=None, summa=500_000, eski=0, oxirgi_id=0)
+        Tolov.objects.filter(tur=T.AVANS).update(usul=U.KARTA, summa=450_000)  # tolov_tuzatish shu maydonlarni yozadi
+        for yopiq in (False, True):
+            if yopiq:
+                self.vaqt(29, 0)
+                self.assertEqual(smenalarni_yop(), 1)
+            h = self.holat()
+            q = {x['nomi']: (x['naqd'], x['karta']) for b in (h['hisobot'], h['bugun']) if b for x in b['qatorlar']}
+            self.assertEqual(q, {pul_olish.TUZATILDI: (-500_000, 450_000), pul_olish.YETMAGAN: (500_000, 0)})
+
+    def test_hamkasbga_berilgan_pul_yolda(self):
+        """(338) Hamkasb hali qabul qilmagan pul kassada: «ishlatilgan» ham, «Sanashdagi farq» ham emas."""
+        from .services import hamkasbga_berish, topshiriqni_qabul
+        for bugungi in (False, True):
+            with self.subTest(bugungi=bugungi), transaction.atomic():
+                self.kun(28, 1_000_000, (T.JARIMA, 200_000), yop=False)
+                smenaga_qoshilish(salon=self.salon, xodim=self.dilnoza)
+                t = hamkasbga_berish(salon=self.salon, xodim=self.malika, kimga=self.dilnoza, summa=400_000)
+                h = self.holat()
+                nomlar = {q['nomi']: q['naqd'] for b in (h['hisobot'], h['bugun']) for q in b['qatorlar']}
+                self.assertEqual((h['jami'], nomlar.get(pul_olish.YOLDA)), (800_000, -200_000))
+                self.assertNotIn(pul_olish.FARQ, nomlar)
+                self.assertNotIn(pul_olish.ISHLATILDI, nomlar)
+                self.vaqt(28, 13)
+                if bugungi:  # bugungisi ham olindi; qabul qilinmagan pul keyingi hisobda «Avvalgi qoldiq»
+                    self.pul(T.JARIMA, 500_000)
+                    h = self.holat()
+                    self.vaqt(28, 14)
+                    pul_olish.pul_ol(salon=self.salon, rahbar=self.nodira, filial=None, summa=h['jami'], eski=h['eski'], oxirgi_id=0)
+                    self.assertEqual(self.holat()['jami'], 0)
+                topshiriqni_qabul(salon=self.salon, xodim=self.dilnoza, topshirish=t)
+                h = self.holat()
+                self.assertEqual(h['jami'], 400_000 if bugungi else 1_200_000)
+                self.assertNotIn(pul_olish.FARQ, [q['nomi'] for b in (h['hisobot'], h['bugun']) for q in b['qatorlar']])
+                transaction.set_rollback(True)
 
     def test_xodim_bergan_pul_ayiriladi(self):
         self.kun(27, 0, (T.AVANS, 1_000_000))

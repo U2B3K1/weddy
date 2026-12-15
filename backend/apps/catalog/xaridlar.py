@@ -117,14 +117,15 @@ def xaridni_ozgartirish(*, salon, rahbar, toplam, nomi=None, izoh=None, sana=Non
 @transaction.atomic
 def ulushni_qayta_bolish(*, salon, rahbar, toplam):
     """Xarid summasini liboslarning hozirgi ijara narxiga qarab qayta bo'lish (masalan, narxsiz qo'shilganlar keyin
-    narx olganda). Jami tannarx o'zgarmaydi — yetkazib beruvchi qarzi ham o'zgarmaydi."""
+    narx olganda). Bo'linadigani — liboslarning hozirgi tannarxi yig'indisi: keyin tuzatilgan yoki rad etilgani hisobda (338).
+    Jami tannarx o'zgarmaydi — yetkazib beruvchi qarzi ham o'zgarmaydi."""
     _ruxsat(rahbar)
     if toplam.jami_summa is None:
         raise KatalogXatosi("Bu to'plamda xarid summasi yo'q — har libos tannarxi alohida kiritilgan.")
     qs = list(Libos.objects.select_for_update().filter(salon=salon, toplam=toplam).order_by('artikul'))
     if not qs:
         raise KatalogXatosi('Xaridda libos qolmagan.')
-    for l, tn in zip(qs, bolib_chiq(toplam.jami_summa, [l.ijara_narxi for l in qs], 'narx')):
+    for l, tn in zip(qs, bolib_chiq(sum(l.tannarx or 0 for l in qs), [l.ijara_narxi for l in qs], 'narx')):
         l.tannarx = tn
     Libos.objects.bulk_update(qs, ['tannarx'])
     jurnalga_yoz(salon, rahbar, 'xarid_qayta_bolindi', f'«{toplam.korinadigan_nom()}»'[:100], '', f'{len(qs)} ta libos')
@@ -172,7 +173,8 @@ def xaridlar_holati(salon, toplam_id=None):
         ls = guruh.get(tp.id, [])
         if not ls:
             continue
-        xarid = tp.jami_summa if tp.jami_summa is not None else sum(l.tannarx or 0 for l in ls)
+        # Yozilgan `jami_summa` emas: tannarx keyin tuzatilsa, qarz va oylik xarid o'zgaradi-yu, xarid eskicha qolardi (338)
+        xarid = sum(l.tannarx or 0 for l in ls)
         ijara = sum(tushum.get(l.id, (0, 0))[0] for l in ls)
         sotuv = sum(l.sotilgan_narx or 0 for l in ls if l.holat == Libos.Holat.SOTILDI)
         qaytdi = ijara + sotuv
@@ -181,7 +183,7 @@ def xaridlar_holati(salon, toplam_id=None):
             'id': tp.id, 'nomi': tp.korinadigan_nom(), 'nomli': bool(tp.nomi), 'izoh': tp.izoh,
             'sana': boshlandi, 'xarid_sanasi': tp.sana or timezone.localtime(tp.yaratilgan).date(),
             'yetkazib_beruvchi': tp.yetkazib_beruvchi.nomi if tp.yetkazib_beruvchi else None,
-            'soni': len(ls), 'xarid': xarid, 'jami_summa': tp.jami_summa, 'tolandi': tp.tolandi,
+            'soni': len(ls), 'xarid': xarid, 'jami_summa': xarid if tp.jami_summa is not None else None, 'tolandi': tp.tolandi,
             'ijara': ijara, 'sotuv': sotuv, 'qaytdi': qaytdi,
             'foiz': round(qaytdi / xarid * 100, 1) if xarid else None,
             'qoldi': max(xarid - qaytdi, 0), 'oy_qoldi': _oylik_surat(boshlandi, qaytdi, xarid),

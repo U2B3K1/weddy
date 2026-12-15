@@ -1,7 +1,8 @@
 import re
 
 from django.db import IntegrityError, transaction
-from django.db.models import Max, Min
+from django.db.models import F, Max, Min
+from django.db.models.functions import Greatest
 from django.utils import timezone
 
 from apps.tenants.models import Xodim, jurnalga_yoz, sozlama
@@ -308,12 +309,18 @@ def libosni_rad_etish(*, salon, rahbar, libos, sabab='', jurnal=True):
     libos = Libos.objects.select_for_update().get(id=libos.id, salon=salon)
     if libos.holat != Libos.Holat.TASDIQ_KUTILMOQDA:
         raise KatalogXatosi('Libos tasdiq kutmayapti.')
-    # rad etilgan — xato yozuv: yetkazib beruvchi qarziga kirmaydi
-    libos.holat, libos.yetkazib_beruvchi = Libos.Holat.ARXIV, None
-    libos.save(update_fields=['holat', 'yetkazib_beruvchi'])
+    # rad etilgan — xato yozuv: yetkazib beruvchi qarziga ham, «liboslarga ketgan pul»ga ham, xarid summasiga ham
+    # kirmaydi (337: avval tannarxi qolib, yetkazib beruvchisiz sotib olingan libosdek hisoblanardi)
+    tannarx, toplam = libos.tannarx, libos.toplam_id
+    libos.holat, libos.yetkazib_beruvchi, libos.tannarx, libos.toplam = Libos.Holat.ARXIV, None, None, None
+    libos.save(update_fields=['holat', 'yetkazib_beruvchi', 'tannarx', 'toplam'])
+    if toplam and tannarx:
+        LibosToplami.objects.filter(id=toplam, jami_summa__isnull=False).update(
+            jami_summa=Greatest(F('jami_summa') - tannarx, 0))
     if jurnal:
         jurnalga_yoz(salon, rahbar, 'libos_rad_etildi', f'libos {libos.artikul}',
-                     f"qo'shgan: {libos.qoshgan.ism if libos.qoshgan else '—'}", (sabab or '').strip()[:300] or 'sabab yozilmagan')
+                     f"qo'shgan: {libos.qoshgan.ism if libos.qoshgan else '—'}" + (f', tannarx {tannarx}' if tannarx else ''),
+                     (sabab or '').strip()[:300] or 'sabab yozilmagan')
     return libos
 
 
@@ -546,6 +553,23 @@ def aksessuarni_tasdiqlash(*, salon, rahbar, aksessuar, ijara_narxi, tannarx):
     a.partiyalar.filter(narx__isnull=True).update(narx=tannarx)  # sotuvchi qo'shgan donalar narxi
     jurnalga_yoz(salon, rahbar, 'aksessuar_tasdiqlandi', f'aksessuar {a.kod}', '',
                  f'narx {ijara_narxi}, tannarx {tannarx}')
+    return a
+
+
+@transaction.atomic
+def aksessuarni_rad_etish(*, salon, rahbar, aksessuar, sabab=''):
+    """Sotuvchi xato yoki takror qo'shgan aksessuarni rahbar rad etadi (337; liboslardagi kabi): arxivga o'tadi, partiyasi
+    xarid va qarz hisobiga kirmaydi. Avval rad etib bo'lmasdi — faqat tannarx yozib tasdiqlash mumkin edi."""
+    if not _rahbar(rahbar):
+        raise KatalogXatosi('Aksessuarni faqat rahbar rad etadi.')
+    a = Aksessuar.objects.select_for_update().get(id=aksessuar.id, salon=salon)
+    if a.holat != Aksessuar.Holat.TASDIQ_KUTILMOQDA:
+        raise KatalogXatosi('Aksessuar tasdiq kutmayapti.')
+    a.holat = Aksessuar.Holat.ARXIV
+    a.save(update_fields=['holat'])
+    a.partiyalar.update(narx=None, yetkazib_beruvchi=None)
+    jurnalga_yoz(salon, rahbar, 'aksessuar_rad_etildi', f'aksessuar {a.kod}',
+                 f"qo'shgan: {a.qoshgan.ism if a.qoshgan else '—'}", (sabab or '').strip()[:300] or 'sabab yozilmagan')
     return a
 
 

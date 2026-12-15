@@ -9,7 +9,7 @@ from apps.cash.services import smena_ochish, tolov_qabul
 from apps.tenants.auth import make_staff_token
 from apps.tenants.models import Xodim
 
-from .models import Mijoz, Salonchi, Zakaz
+from .models import Mijoz, Salonchi, TushumFarqi, Zakaz
 
 
 class SalonchiTests(TestCase):
@@ -79,6 +79,15 @@ class SalonchiTests(TestCase):
         self.assertEqual((t['mijozlar_soni'], t['tushum'], t['zakazlar_soni'], len(t['zakazlar'])), (2, 2_000_000, 2, 2))
         self.assertEqual(t['zakazlar'][0]['liboslar'], 'Libos B')  # bir xil sanada — keyingisi (id) tepada
         self.assertEqual(t['oxirgi'], '2026-11-10')
+        # (338) yopilgan oydan keyin narx oshdi, farqi hali to'lanmagan: hisobotdagidek, salonchi tushumiga ham kirmaydi
+        z = Zakaz.objects.get(id=z1['id'])
+        Zakaz.objects.filter(id=z.id).update(jami=2_300_000)
+        f = TushumFarqi.objects.create(salon=self.salon, zakaz=z, summa=300_000)
+        for kutilgan in (2_000_000, 2_300_000):
+            r = self.api(self.rahbar)
+            self.assertEqual(r.get(f'/api/salonchilar/{s.id}/').json()['tushum'], kutilgan)
+            self.assertEqual({x['ism']: x['tushum'] for x in r.get('/api/salonchilar/').json()}['Madina'], kutilgan)
+            TushumFarqi.objects.filter(id=f.id).update(sana='2026-10-30')  # farq to'landi
 
     def test_tahrirlash_nofaol_va_zakazga_belgilash(self):
         s = Salonchi.objects.create(salon=self.salon, ism='Madina')

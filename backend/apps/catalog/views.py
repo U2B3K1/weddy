@@ -147,9 +147,9 @@ class LiboslarView(APIView):
             qs = qs.filter(holat=p['holat'])
         elif not _rahbar(request) or p.get('faol') == '1':
             qs = qs.exclude(holat__in=[Libos.Holat.SOTILDI, Libos.Holat.HISOBDAN_CHIQARILDI, Libos.Holat.ARXIV])
-        if p.get('kategoriya', '').isdigit():
+        if p.get('kategoriya', '').isdecimal():
             qs = qs.filter(kategoriya_id=int(p['kategoriya']))
-        if p.get('filial', '').isdigit():
+        if p.get('filial', '').isdecimal():
             qs = qs.filter(filial_id=int(p['filial']))
         if p.get('q'):
             qs = qs.filter(artikul__icontains=p['q']) | qs.filter(nomi__icontains=p['q'])

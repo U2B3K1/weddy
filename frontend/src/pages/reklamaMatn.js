@@ -12,7 +12,11 @@ const uz = {
     akademiya: 'Akademiya', imkoniyatlar: 'Imkoniyatlar', azo: "A'zo bo'lish", kirish: 'Kirish',
     yuklab: 'Ilovamiz',
     // «Yuklab olish» iPhone'da — Safari orqali qo'shish ko'rsatmasi
-    ios: ["Safari pastidagi «Ulashish» tugmasini bosing", "«Uy ekraniga qo'shish» ni tanlang", "«Qo'shish» ni bosing — Libosa ekranda paydo bo'ladi"],
+    ios: ["Safari pastidagi «Ulashish» tugmasini bosing (ko'rinmasa — «···» ichida)", "«Uy ekraniga qo'shish» ni tanlang", "«Qo'shish» ni bosing — Libosa ekranda paydo bo'ladi"],
+    // iPhone'dagi boshqa brauzerlarda birinchi qadam (brend.iosBrauzer); tashqi/safarida — o'rnatib bo'lmaydi, bitta izoh
+    iosBirinchi: { chrome: "Chrome manzil qatoridagi «Ulashish» tugmasini bosing (ko'rinmasa — «···» ichida)", edge: 'Brauzer menyusidagi «Ulashish» ni bosing',
+      firefox: 'Brauzer menyusidagi «Ulashish» ni bosing' },
+    iosIzoh: { tashqi: "Bu oynadan o'rnatib bo'lmaydi: havolani Safari yoki Chrome'da oching.", safarida: "Bu iOS versiyasida faqat Safari o'rnata oladi: havolani Safari'da oching." },
     oyoq: 'Libosa — nafislik tartibdan boshlanadi',
   },
   bosh: {
@@ -99,7 +103,10 @@ const ru = {
   menyu: {
     akademiya: 'Академия', imkoniyatlar: 'Возможности', azo: 'Подключиться', kirish: 'Войти',
     yuklab: 'Приложение',
-    ios: ['Нажмите кнопку «Поделиться» внизу Safari', 'Выберите «На экран «Домой»»', 'Нажмите «Добавить» — Libosa появится на экране'],
+    ios: ['Нажмите кнопку «Поделиться» внизу Safari (если её нет — в меню «···»)', 'Выберите «На экран «Домой»»', 'Нажмите «Добавить» — Libosa появится на экране'],
+    iosBirinchi: { chrome: 'Нажмите «Поделиться» в адресной строке Chrome (если её нет — в меню «···»)', edge: 'Нажмите «Поделиться» в меню браузера',
+      firefox: 'Нажмите «Поделиться» в меню браузера' },
+    iosIzoh: { tashqi: 'В этом окне установить нельзя: откройте ссылку в Safari или Chrome.', safarida: 'В этой версии iOS установить может только Safari: откройте ссылку в Safari.' },
     oyoq: 'Libosa — изящество начинается с порядка',
   },
   bosh: {

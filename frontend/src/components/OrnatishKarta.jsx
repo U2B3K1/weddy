@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { brend, ornat, useBrend, useOrnatish } from '../brend'
+import { brend, iosBrauzer, ornat, useBrend, useOrnatish } from '../brend'
 import { belgili, t } from '../lugat'
 
 // «Kim kirmoqda?» oynasi va «Dastur ko'rinishi» sozlamasi: dasturni telefon (kompyuter) ekraniga o'rnatish.
-// Android / kompyuter Chrome — bitta tugma (brauzerning o'z oynasi); iPhone — Safari menyusi orqali, 3 qadamli ko'rsatma.
+// Android / kompyuter Chrome — bitta tugma (brauzerning o'z oynasi); iPhone — «Ulashish» menyusi orqali, 3 qadamli ko'rsatma
+// (Safari, Chrome, Edge, Firefox — har biriga o'z birinchi qadami; Telegram ichida yoki eski iOS'da — qaysi brauzerda ochish kerakligi).
 // Dastur ichida ochilgan bo'lsa yoki brauzer o'rnatishni qo'llamasa — hech narsa ko'rsatilmaydi.
 const STANDART = '/ikonka/libosa-192.png'
 
@@ -12,6 +13,7 @@ export default function OrnatishKarta({ doim = false }) {
   const holat = useOrnatish()
   const [korsatma, setKorsatma] = useState(false)
   const [rad, setRad] = useState(false)
+  const qaysi = holat === 'ios' ? iosBrauzer() : 'safari'
   if (holat === 'ornatilgan' || (holat === 'yoq' && !doim)) return null
   const b = brend()
   const nomi = b?.premium ? b.nomi : 'Libosa'
@@ -39,15 +41,26 @@ export default function OrnatishKarta({ doim = false }) {
         )}
       </div>
       {rad && <p className="ornatish-izoh" role="status">{t("O'rnatish bekor qilindi. Istalgan payt qayta bosing.")}</p>}
-      {korsatma && (
+      {korsatma && (TASHQARIDA[qaysi] ? <p className="ornatish-izoh" role="status">{belgili(TASHQARIDA[qaysi](), 'b')}</p> : (
         <ol className="ornatish-qadamlar">
-          <li><span className="ornatish-belgi" aria-hidden="true"><UlashishBelgi /></span>{belgili(t("Safari pastidagi *«Ulashish»* tugmasini bosing"), 'b')}</li>
+          <li><span className="ornatish-belgi" aria-hidden="true"><UlashishBelgi /></span>{belgili(BIRINCHI[qaysi](), 'b')}</li>
           <li><span className="ornatish-belgi" aria-hidden="true">＋</span>{belgili(t("Ro'yxatdan *«Uy ekraniga qo'shish»* ni tanlang"), 'b')}</li>
           <li><span className="ornatish-belgi" aria-hidden="true">✓</span>{belgili(t("Yuqorida *«Qo'shish»* ni bosing — ikonka ekranda paydo bo'ladi"), 'b')}</li>
         </ol>
-      )}
+      ))}
     </div>
   )
+}
+
+const BIRINCHI = {
+  safari: () => t("Safari pastidagi *«Ulashish»* tugmasini bosing (ko'rinmasa — *«···»* ichida)"),
+  chrome: () => t("Chrome manzil qatoridagi *«Ulashish»* tugmasini bosing (ko'rinmasa — *«···»* ichida)"),
+  edge: () => t("Brauzer menyusidagi *«Ulashish»* ni bosing"),
+  firefox: () => t("Brauzer menyusidagi *«Ulashish»* ni bosing"),
+}
+const TASHQARIDA = {
+  tashqi: () => t("Bu oynadan o'rnatib bo'lmaydi: havolani *Safari* yoki *Chrome*da oching."),
+  safarida: () => t("Bu iOS versiyasida faqat *Safari* o'rnata oladi: havolani Safari'da oching."),
 }
 
 function UlashishBelgi() {

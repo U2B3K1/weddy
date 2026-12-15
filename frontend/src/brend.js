@@ -97,6 +97,16 @@ export const dasturdami = () => window.matchMedia?.('(display-mode: standalone)'
   || (import.meta.env.DEV && new URLSearchParams(window.location.search).has('dastur'))
 
 const ios = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+// iPhone'da qaysi oyna: iOS 16.4 dan Chrome, Edge va Firefox ham «Uy ekraniga qo'shish» qila oladi — Safari shart emas.
+// 'safarida' — eski iOS'dagi Chrome/Edge/Firefox (faqat Safari qo'sha oladi); 'tashqi' — Telegram, Instagram ichidagi oyna.
+export function iosBrauzer(ua = navigator.userAgent) {
+  const v = ua.match(/OS (\d+)_(\d+)/)
+  const yangi = !v || +v[1] > 16 || (+v[1] === 16 && +v[2] >= 4)
+  const b = /CriOS\//.test(ua) ? 'chrome' : /EdgiOS\//.test(ua) ? 'edge' : /FxiOS\//.test(ua) ? 'firefox'
+    : /Version\/[\d.]+.*Safari\//.test(ua) ? 'safari' : 'tashqi'
+  return b === 'safari' || b === 'tashqi' ? b : yangi ? b : 'safarida'
+}
+
 let taklif = null      // Chrome'ning `beforeinstallprompt` hodisasi — tugma bosilganda ko'rsatiladi
 let ornatildi = false
 const ornatishTinglovchi = new Set()

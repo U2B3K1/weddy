@@ -13,7 +13,7 @@ from .manekin import (aksessuar_joylashuvi, aksessuar_manekin_json, aksessuar_qa
 from .models import Aksessuar, AksessuarDona, AksessuarPartiya, DonaTamiri, Kategoriya, YetkazibBeruvchi
 from .rasm import aksessuar_rasmi, aksessuar_rasmini_ochirish
 from .services import (KatalogXatosi, aksessuar_qoshish, aksessuarni_ozgartirish,
-                       aksessuarni_tasdiqlash, donalar_qoshish)
+                       aksessuarni_rad_etish, aksessuarni_tasdiqlash, donalar_qoshish)
 from .views import _bajar, _rahbar
 from .yetkazib import YetkazibXatosi, aksessuar_xaridi_yoz, partiya_json, partiyani_ozgartirish
 
@@ -186,6 +186,16 @@ class AksessuarTasdiqView(APIView):
         a, err = _bajar(aksessuarni_tasdiqlash, salon=request.salon, rahbar=request.user,
                         aksessuar=_aksessuar(request, pk), **ser.validated_data)
         return err or Response(aksessuar_json(request, _aksessuar(request, a.id), True))
+
+
+class AksessuarRadView(APIView):
+    """POST {sabab?} — rahbar tasdiq kutayotgan aksessuarni rad etadi (arxivga, jurnalga)."""
+    permission_classes = [IsRahbar, SalonYozishRuxsati]
+
+    def post(self, request, pk):
+        a, err = _bajar(aksessuarni_rad_etish, salon=request.salon, rahbar=request.user, aksessuar=_aksessuar(request, pk),
+                        sabab=str(request.data.get('sabab') or '')[:300])
+        return err or Response({'holat': a.holat})
 
 
 class AksessuarManekinView(APIView):

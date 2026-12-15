@@ -459,30 +459,30 @@ def tugma_ishla(chat_id, data):
     from apps.orders.models import ChegirmaSorovi
 
     qismlar = (data or '').split(':')
-    if len(qismlar) == 3 and qismlar[0] == 'qr' and qismlar[1].isdigit() and qismlar[2] in ('t', 'h', 'r'):
+    if len(qismlar) == 3 and qismlar[0] == 'qr' and qismlar[1].isdecimal() and qismlar[2] in ('t', 'h', 'r'):
         return qurilma_tugma_ishla(chat_id, int(qismlar[1]), qismlar[2])
-    if len(qismlar) == 3 and qismlar[0] == 'kr' and qismlar[1].isdigit() and qismlar[2] in ('r', 'y'):
+    if len(qismlar) == 3 and qismlar[0] == 'kr' and qismlar[1].isdecimal() and qismlar[2] in ('r', 'y'):
         return kirish_tugma_ishla(chat_id, int(qismlar[1]), qismlar[2])
-    if len(qismlar) == 3 and qismlar[0] == 'kt' and qismlar[1].isdigit() and qismlar[2] in ('q', 'b'):
+    if len(qismlar) == 3 and qismlar[0] == 'kt' and qismlar[1].isdecimal() and qismlar[2] in ('q', 'b'):
         return kassa_tugma_ishla(chat_id, int(qismlar[1]), qismlar[2])
-    if len(qismlar) == 3 and qismlar[0] == 'ot' and qismlar[1].isdigit() and qismlar[2] == 'c':
+    if len(qismlar) == 3 and qismlar[0] == 'ot' and qismlar[1].isdecimal() and qismlar[2] == 'c':
         return otkazma_cheki(chat_id, int(qismlar[1]))
-    if len(qismlar) == 3 and qismlar[0] == 'ot' and qismlar[1].isdigit() and qismlar[2] in ('k', 'y'):
+    if len(qismlar) == 3 and qismlar[0] == 'ot' and qismlar[1].isdecimal() and qismlar[2] in ('k', 'y'):
         return otkazma_tugma_ishla(chat_id, int(qismlar[1]), qismlar[2] == 'k')
-    if len(qismlar) == 3 and qismlar[0] == 'xr' and qismlar[1].isdigit() and qismlar[2] in ('t', 'r'):
+    if len(qismlar) == 3 and qismlar[0] == 'xr' and qismlar[1].isdecimal() and qismlar[2] in ('t', 'r'):
         return xarajat_tugma_ishla(chat_id, int(qismlar[1]), qismlar[2] == 't')
-    if len(qismlar) == 2 and qismlar[0] == 'pb' and qismlar[1].isdigit():
+    if len(qismlar) == 2 and qismlar[0] == 'pb' and qismlar[1].isdecimal():
         return pin_blok_tugma_ishla(chat_id, int(qismlar[1]))
-    if len(qismlar) == 3 and qismlar[0] == 'bg' and qismlar[1].isdigit():
+    if len(qismlar) == 3 and qismlar[0] == 'bg' and qismlar[1].isdecimal():
         return boglandim_tugma_ishla(chat_id, int(qismlar[1]), qismlar[2])
-    if len(qismlar) == 2 and qismlar[0] == 'ar' and qismlar[1].isdigit():
+    if len(qismlar) == 2 and qismlar[0] == 'ar' and qismlar[1].isdecimal():
         return ariza_tugma_ishla(chat_id, int(qismlar[1]))
-    if (len(qismlar) in (3, 4) and qismlar[0] == 'ob' and qismlar[1].isdigit() and qismlar[2] in ('1', '3', 'r')
-            and (len(qismlar) == 3 or qismlar[3].isdigit())):
+    if (len(qismlar) in (3, 4) and qismlar[0] == 'ob' and qismlar[1].isdecimal() and qismlar[2] in ('1', '3', 'r')
+            and (len(qismlar) == 3 or qismlar[3].isdecimal())):
         return obuna_tugma_ishla(chat_id, int(qismlar[1]), qismlar[2], int(qismlar[3]) if len(qismlar) == 4 else None)
-    if len(qismlar) == 2 and qismlar[0] == 'tl' and qismlar[1].isdigit():
+    if len(qismlar) == 2 and qismlar[0] == 'tl' and qismlar[1].isdecimal():
         return toladim_tugma_ishla(chat_id, int(qismlar[1]))
-    if len(qismlar) != 3 or qismlar[0] != 'ch' or not qismlar[1].isdigit() or qismlar[2] not in ('t', 'r'):
+    if len(qismlar) != 3 or qismlar[0] != 'ch' or not qismlar[1].isdecimal() or qismlar[2] not in ('t', 'r'):
         return "Noma'lum buyruq."
     sorov = ChegirmaSorovi.objects.filter(id=int(qismlar[1])).first()
     if not sorov:
@@ -954,8 +954,10 @@ def kirish_tasdiqlandimi(xodim, qurilma):
                                           tugaydi__gte=timezone.now()).delete()[0])
 
 
+@transaction.atomic
 def kirish_kodini_tekshir(xodim, kod):
-    k = KirishKodi.objects.filter(xodim=xodim).first()
+    # qator qulflanadi (337): bir vaqtda yuborilgan urinishlarning har biri sanaladi, kod bir martalik bo'lib qoladi
+    k = KirishKodi.objects.select_for_update().filter(xodim=xodim).first()
     if not k or k.tugaydi < timezone.now() or k.urinish >= KIRISH_KODI_URINISH:
         return False
     if not check_password(str(kod), k.kod):

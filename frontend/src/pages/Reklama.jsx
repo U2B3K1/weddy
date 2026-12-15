@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { arizaYubor, xatoMatni } from '../api'
-import { ornat, useOrnatish } from '../brend'
+import { iosBrauzer, ornat, useOrnatish } from '../brend'
 import { sahnaYarat } from './reklamaSahna'
 import { tutqichga } from './gildirakTutqich'
 import { BELGI_D } from './ezazBelgi'
@@ -46,6 +46,7 @@ export default function Reklama({ onKirish }) {
   // Boshqa holatda (brauzer taklif bermagan yoki dastur o'rnatilgan) band ko'rinmaydi — izoh bloki kerak emas (egasi)
   const ornatish = useOrnatish()
   const [iosIzoh, setIosIzoh] = useState(false)
+  const iosB = ornatish === 'ios' ? iosBrauzer() : 'safari'
   const yuklab = () => { if (ornatish === 'ios') setIosIzoh(!iosIzoh); else ornat() }
   const [ovoz, setOvoz] = useState(false)
   const [jonli, setJonli] = useState(() => !tinch())
@@ -254,7 +255,8 @@ export default function Reklama({ onKirish }) {
           <button onClick={() => { setMenyu(false); onKirish() }} style={{ '--i': MENYU.length + 2 }}><span><small>→</small>{M.menyu.kirish}</span></button>
         </div>
         {iosIzoh && ornatish === 'ios' && (
-          <ol className="rk-yuklab">{M.menyu.ios.map((q, i) => <li key={q}><b>{i + 1}</b>{q}</li>)}</ol>
+          M.menyu.iosIzoh[iosB] ? <p className="rk-yuklab">{M.menyu.iosIzoh[iosB]}</p>
+            : <ol className="rk-yuklab">{[M.menyu.iosBirinchi[iosB] || M.menyu.ios[0], ...M.menyu.ios.slice(1)].map((q, i) => <li key={q}><b>{i + 1}</b>{q}</li>)}</ol>
         )}
         <p className="rk-menyu-oyoq">{M.menyu.oyoq}</p>
       </div>

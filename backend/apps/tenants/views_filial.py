@@ -28,7 +28,7 @@ def sorovdagi_filial(request):
     fid = request.data.get('filial')
     if not fid:  # None, '', 0, false — biriktirilmagan
         return None
-    filial = Filial.objects.filter(salon=request.salon, id=fid, faol=True).first() if str(fid).isdigit() else None
+    filial = Filial.objects.filter(salon=request.salon, id=fid, faol=True).first() if str(fid).isdecimal() else None
     if not filial:
         raise NotFound('Filial topilmadi.')
     return filial
@@ -102,7 +102,9 @@ class JoriyFilialView(APIView):
 class FilialView(APIView):
     permission_classes = [IsRahbar, SalonYozishRuxsati]
 
+    @transaction.atomic
     def patch(self, request, pk):
+        Salon.objects.select_for_update(no_key=True).filter(id=request.salon.id).first()  # limit navbat bilan (337)
         f = Filial.objects.filter(salon=request.salon, id=pk).first()
         if not f:
             raise NotFound('Filial topilmadi.')

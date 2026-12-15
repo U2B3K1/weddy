@@ -157,7 +157,7 @@ def q_filtri(q):
     """
     q = q.strip()
     raqamlar = re.sub(r'[\s#+\-()]', '', q)
-    if not raqamlar.isdigit():
+    if not raqamlar.isdecimal():
         return Q(mijoz__telefon__icontains=q) | Q(mijoz__fio__icontains=q), None
     aniq = int(raqamlar) if len(raqamlar) <= ZAKAZ_RAQAMI_MAX and not q.startswith('+') else None
     f = Q(raqam=aniq) if aniq is not None else Q(pk__in=[])
@@ -169,7 +169,7 @@ def q_filtri(q):
 def _qidiruv(request, qs):
     """Ro'yxat va tab sonlari uchun umumiy filtr: ?filial= va ?q= (raqam yoki telefon/F.I.O.). (qs, aniq_raqam)"""
     filial = request.query_params.get('filial', '')
-    if filial.isdigit():
+    if filial.isdecimal():
         qs = qs.filter(filial_id=int(filial))
     q = request.query_params.get('q', '').strip()
     aniq = None
@@ -482,7 +482,7 @@ class RahbarDashbordView(APIView):
         filial = request.query_params.get('filial', '')
         if filial:
             from apps.tenants.models import Filial
-            if not filial.isdigit() or not Filial.objects.filter(salon=salon, id=int(filial)).exists():
+            if not filial.isdecimal() or not Filial.objects.filter(salon=salon, id=int(filial)).exists():
                 raise ValidationError({'filial': 'Filial topilmadi.'})
         filial = int(filial) if filial else None
         zf = {'filial_id': filial} if filial else {}
@@ -755,7 +755,7 @@ class TolovHavolaView(APIView):
             raise NotFound('Zakaz topilmadi.')
         qoldiq = z.jami - tolangan_summa(z)
         summa = request.query_params.get('summa', '')
-        summa = int(summa) if summa.isdigit() else qoldiq
+        summa = int(summa) if summa.isdecimal() else qoldiq
         if summa <= 0 or summa > qoldiq:
             return Response({'detail': "Summa 0 dan katta va qoldiqdan oshmasligi kerak."}, status=400)
         return Response({'summa': summa, 'havolalar': havolalar(z, summa)})

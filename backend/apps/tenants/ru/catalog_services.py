@@ -43,6 +43,8 @@ RU = {
         'цена {eski}',
     'narx {ijara_narxi}, tannarx {tannarx}':
         'цена {ijara_narxi}, себестоимость {tannarx}',
+    'Aksessuarni faqat rahbar rad etadi.':
+        'Отклонить аксессуар может только руководитель.',
     'Libosni faqat rahbar rad etadi.':
         'Платье отклоняет только руководитель.',
     "qo'shgan: {libos.qoshgan.ism if libos.qoshgan else '—'}":

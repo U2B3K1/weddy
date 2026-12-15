@@ -145,7 +145,7 @@ class QurilmaTasdiqView(OchiqView):
         if not salon_yoza_oladimi(salon):
             raise PermissionDenied(QURILMA_FAQAT_KORISH)
         xid = str(request.data.get('xodim_id', ''))
-        xodim = self._pin_rahbarlar(salon).filter(id=int(xid)).first() if xid.isdigit() else None
+        xodim = self._pin_rahbarlar(salon).filter(id=int(xid)).first() if xid.isdecimal() else None
         if not xodim:
             raise NotFound('Rahbar topilmadi.')
         # Salon qatori qulflanadi: parallel so'rovlar tekshiruv va xato yozuvi orasidan o'tib, sutkalik

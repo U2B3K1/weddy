@@ -100,7 +100,7 @@ def qidiruv_shaklimi(matn):
     matn = (matn or '').strip()
     if not matn:
         return False
-    if _RAQAMLI.fullmatch(matn) and any(c.isdigit() for c in matn):
+    if _RAQAMLI.fullmatch(matn) and any(c.isdecimal() for c in matn):
         return True
     if len(matn.split()) <= 4 and re.search(r'\d{7,}', re.sub(r'[\s()\-]', '', matn)):
         return True  # «Dilnoza +998901234567» — eski odat bo'yicha mijozni qidirish: savol emas, tashqariga ketmaydi
@@ -168,7 +168,7 @@ def tugma_ishla(chat_id, data):
     q = (data or '').split(':')
     if len(q) == 3 and q[2] in OLINGAN_AMALLAR:  # eski «📊 Bugun» xabari ostidagi tugma
         return [(OLINGAN_MATN, None)]
-    if len(q) != 3 or not q[1].isdigit() or q[2] not in AMALLAR:
+    if len(q) != 3 or not q[1].isdecimal() or q[2] not in AMALLAR:
         return [("Noma'lum buyruq.", None)]
     x = next((x for x in xodimlar(chat_id) if x.id == int(q[1])), None)
     if not x or x.rol not in AMALLAR[q[2]]:
@@ -431,7 +431,7 @@ def sozlama_tugma(chat_id, data):
     from .services import ESLATMA_SOATLARI, MUHIM_TOIFALAR, TINCH_VAQTLAR, XABAR_GURUHLARI
     RAD = ("Bu amal sizga ruxsat etilmagan.", None, None)
     q = (data or '').split(':')
-    if len(q) not in (3, 4) or not q[1].isdigit():
+    if len(q) not in (3, 4) or not q[1].isdecimal():
         return RAD
     x = next((x for x in xodimlar(chat_id) if x.id == int(q[1])), None)
     bolim, qiymat = q[2], (q[3] if len(q) == 4 else None)
@@ -440,7 +440,7 @@ def sozlama_tugma(chat_id, data):
     if qiymat is None:
         return ('', *_sozlama_sahifasi(x, ESKI_BOLIMLAR.get(bolim, bolim)))
     s = dict(x.bot_sozlama) if isinstance(x.bot_sozlama, dict) else {}
-    son = int(qiymat) if qiymat.isdigit() else None
+    son = int(qiymat) if qiymat.isdecimal() else None
     javob = 'Saqlandi'
     if bolim == 'tur' and qiymat in XABAR_GURUHLARI and x.rol in XABAR_GURUHLARI[qiymat][2]:
         ochirilgan = set(x.bot_ochirilgan or []) ^ {qiymat}
@@ -584,14 +584,14 @@ def chek_tugma(chat_id, data):
     `tc:<x>:t` — tariflar ro'yxati, `tc:<x>:t:<tarif>` — tarif va ogohlantirish, `tc:<x>:c:<tarif>` — yangi tarif cheki."""
     from apps.tenants.models import Tarif
     q = (data or '').split(':')
-    x = next((x for x in xodimlar(chat_id) if len(q) >= 2 and q[1].isdigit() and x.id == int(q[1]) and x.rol == R), None)
+    x = next((x for x in xodimlar(chat_id) if len(q) >= 2 and q[1].isdecimal() and x.id == int(q[1]) and x.rol == R), None)
     if not x:
         return [("Bu amal faqat salon rahbariga ruxsat etilgan.", None)]
     if len(q) == 3 and q[2] == 't':
         return _rahbar_tarif_royxati(x)
-    if len(q) == 4 and q[2] == 't' and q[3].isdigit():
+    if len(q) == 4 and q[2] == 't' and q[3].isdecimal():
         return _rahbar_tarif_tanlov(x, int(q[3]))
-    if len(q) == 4 and q[2] == 'c' and q[3].isdigit():
+    if len(q) == 4 and q[2] == 'c' and q[3].isdecimal():
         t = Tarif.objects.filter(id=int(q[3]), faol=True).exclude(id=x.salon.tarif_id or 0).first()
         if not t:
             return [("Tarif topilmadi. «To'lov» → «Tarifni o'zgartirish» ni qaytadan bosing.", None)]
@@ -677,18 +677,18 @@ def ega_tugma(chat_id, data):
         return _salonlar_royxati()
     if data == 'e:ar':
         return _arizalar()
-    if len(q) == 3 and q[1] == 'ar_ok' and q[2].isdigit():  # ko'rsatilganlar (shu id gacha) ko'rildi
+    if len(q) == 3 and q[1] == 'ar_ok' and q[2].isdecimal():  # ko'rsatilganlar (shu id gacha) ko'rildi
         n = Ariza.objects.filter(korilgan=False, id__lte=int(q[2])).update(korilgan=True)
         return [(f"✅ {n} ta so'rov ko'rildi deb belgilandi.", None)]
-    if len(q) == 3 and q[1] == 's' and q[2].isdigit():
+    if len(q) == 3 and q[1] == 's' and q[2].isdecimal():
         return _salon_kartasi(int(q[2]))
-    if len(q) == 4 and q[1] == 'to' and q[2].isdigit() and q[3].isdigit():
+    if len(q) == 4 and q[1] == 'to' and q[2].isdecimal() and q[3].isdecimal():
         return _tolov_tasdiq(int(q[2]), int(q[3]))
-    if len(q) == 5 and q[1] == 'tq' and q[2].isdigit() and q[3].isdigit() and q[4].isdigit():
+    if len(q) == 5 and q[1] == 'tq' and q[2].isdecimal() and q[3].isdecimal() and q[4].isdecimal():
         return _tolov_kirit(int(q[2]), int(q[3]), int(q[4]))
-    if len(q) == 3 and q[1] == 'tf' and q[2].isdigit():  # tarifni almashtirish: ro'yxat → tasdiq → kiritish
+    if len(q) == 3 and q[1] == 'tf' and q[2].isdecimal():  # tarifni almashtirish: ro'yxat → tasdiq → kiritish
         return _tarif_tanlov(int(q[2]))
-    if len(q) == 4 and q[1] in ('tfq', 'tfk') and q[2].isdigit() and q[3].isdigit():
+    if len(q) == 4 and q[1] in ('tfq', 'tfk') and q[2].isdecimal() and q[3].isdecimal():
         return (_tarif_tasdiq if q[1] == 'tfq' else _tarif_kirit)(int(q[2]), int(q[3]))
     if data == 'e:tolov_yoz':
         return [(f"{TOLOV_SORAV}.\nMasalan: karta raqami, kimning nomida, aloqa telefoni. {TOLOV_MAKS} belgigacha.",
@@ -1171,7 +1171,7 @@ def _toplam_nomi(tur, toplam):
 def tasdiq_tugma(chat_id, data):
     """`lt:...` bosildi: tannarx (ijara narxi kiritilmagan bo'lsa — u ham) so'raladi."""
     q = (data or '').split(':')
-    if len(q) != 5 or q[1] not in ('l', 'a') or not all(p.isdigit() for p in q[2:]):
+    if len(q) != 5 or q[1] not in ('l', 'a') or not all(p.isdecimal() for p in q[2:]):
         return [("Noma'lum buyruq.", None)]
     tur, dan, gacha, x = q[1], int(q[2]), int(q[3]), int(q[4])
     rahbar, toplam = _tasdiq_toplami(chat_id, tur, dan, gacha, x)

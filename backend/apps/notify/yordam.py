@@ -79,7 +79,7 @@ def havola(xodim):
 def havola_xodimi(kod):
     """`y_<xodim>_<imzo>` → havolani yaratgan xodim (imzo to'g'ri bo'lsa), aks holda None."""
     q = (kod or '').split('_', 2)  # imzoning o'zida «_» bo'lishi mumkin
-    if len(q) != 3 or q[0] != 'y' or not q[1].isdigit() or not hmac.compare_digest(q[2], _imzo(int(q[1]))):
+    if len(q) != 3 or q[0] != 'y' or not q[1].isdecimal() or not hmac.compare_digest(q[2], _imzo(int(q[1]))):
         return None
     return Xodim.objects.select_related('salon').filter(id=int(q[1]), faol=True, salon__oquv=False).first()
 

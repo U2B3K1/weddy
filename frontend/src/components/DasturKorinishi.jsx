@@ -195,7 +195,7 @@ function YangilashKorsatma() {
         <li><span className="ornatish-belgi" aria-hidden="true">2</span>
           {belgili(t("Eski va yangi logo ko'rsatiladi — *«Yangilash»* ni bosing. «O'tkazib yuborish» — eski ikonka qoladi, «O'chirish» — dastur o'chadi"), 'b')}</li>
         <li><span className="ornatish-belgi" aria-hidden="true">3</span>
-          {belgili(t("iPhone: ikonka o'zi almashmaydi — dasturni o'chirib, Safari orqali *qayta o'rnating*"), 'b')}</li>
+          {belgili(t("iPhone: ikonka o'zi almashmaydi — dasturni o'chirib, Safari yoki Chrome orqali *qayta o'rnating*"), 'b')}</li>
       </ol>
     </div>
   )

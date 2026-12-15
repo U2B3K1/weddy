@@ -172,6 +172,13 @@ def _qaytishi_mumkin(libos, bufer):
     return timezone.localdate() + timedelta(days=libos.samarali_bufer_kun(bufer))
 
 
+def _qaytganini_tekshir(salon, libos, olib_ketish, zakaz=None):
+    kech = qaytmagan_liboslar(salon, zakaz).get(libos.id)
+    if kech and olib_ketish <= _qaytishi_mumkin(libos, sozlama(salon).bufer_kun):
+        raise BandlikXatosi(f"«{libos.nomi}» hali mijozdan qaytmagan (zakaz #{kech.raqam}, qaytarish "
+                            f"{kech.qaytarish:%d.%m.%Y} edi) — bu sanalarga berib bo'lmaydi.")
+
+
 @transaction.atomic
 def bron_qilish(*, salon, libos, olib_ketish, qaytarish, xodim, avans_bor=False, zakaz=None, qayta=False, muddati=None):
     """Libosni sanalarga band qiladi. Ikki marta bron bazadagi cheklov bilan ham to'xtatiladi.
@@ -190,10 +197,7 @@ def bron_qilish(*, salon, libos, olib_ketish, qaytarish, xodim, avans_bor=False,
     oraliq = bron_oraliq(libos, olib_ketish, qaytarish)
     if boshqa_qulf(libos, oraliq, xodim).exists():
         raise BandlikXatosi("Hozir boshqa sotuvchi rasmiylashtiryapti.")
-    kech = qaytmagan_liboslar(salon, zakaz).get(libos.id)
-    if kech and olib_ketish <= _qaytishi_mumkin(libos, sozlama(salon).bufer_kun):
-        raise BandlikXatosi(f"«{libos.nomi}» hali mijozdan qaytmagan (zakaz #{kech.raqam}, qaytarish "
-                            f"{kech.qaytarish:%d.%m.%Y} edi) — bu sanalarga berib bo'lmaydi.")
+    _qaytganini_tekshir(salon, libos, olib_ketish, zakaz)
     # Muddati o'tgan vaqtinchalik bronlar libosni band ushlab turmasligi uchun o'chiriladi (FT-2.5).
     _muddati_otganlarni_boshat(Bron.objects.filter(salon=salon, libos=libos, oraliq__overlap=oraliq,
                                                   turi=Bron.Turi.VAQTINCHALIK, muddati__lt=timezone.now()), zakaz)
@@ -232,9 +236,12 @@ def boshqa_qulf(libos, oraliq, xodim):
 def qulflash(*, salon, libos, olib_ketish, qaytarish, xodim):
     """Libosni shu sanalar uchun xodimga qulflaydi. Band yoki boshqa xodimda qulf bo'lsa xato."""
     libos = Libos.objects.select_for_update().get(id=libos.id, salon=salon)  # qulflash poygasiga qarshi
+    if libos.holat != Libos.Holat.BOSH:  # ro'yxat ochiq turganda sotilgan yoki ta'mirga berilgan (337)
+        raise BandlikXatosi('Libos mavjud emas yoki bron qilib bo\'lmaydi.')
     oraliq = bron_oraliq(libos, olib_ketish, qaytarish)
     if Bron.faol().filter(salon=salon, libos=libos, oraliq__overlap=oraliq).exists():
         raise BandlikXatosi("Libos shu sanalarga band.")
+    _qaytganini_tekshir(salon, libos, olib_ketish)
     if boshqa_qulf(libos, oraliq, xodim).exists():
         raise BandlikXatosi("Hozir boshqa sotuvchi rasmiylashtiryapti.")
     LibosQulfi.objects.filter(libos=libos, xodim=xodim).delete()

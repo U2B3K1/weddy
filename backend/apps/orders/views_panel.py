@@ -186,7 +186,7 @@ class DashbordPanelView(APIView):
         filial = request.query_params.get('filial', '')
         if filial:
             from apps.tenants.models import Filial
-            if not filial.isdigit() or not Filial.objects.filter(salon=salon, id=int(filial)).exists():
+            if not filial.isdecimal() or not Filial.objects.filter(salon=salon, id=int(filial)).exists():
                 raise ValidationError({'filial': 'Filial topilmadi.'})
         filial = int(filial) if filial else None
         zf = {'filial_id': filial} if filial else {}

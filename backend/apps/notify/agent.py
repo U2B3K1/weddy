@@ -1119,10 +1119,10 @@ def tugma(c, token=None):
     from .yordam import JAVOB_SARLAVHASI
     kw = {'_token': token} if token else {}
     q = (c.get('data') or '').split(':')
-    if len(q) == 3 and q[1] in ('h', 'x') and q[2].isdigit():
+    if len(q) == 3 and q[1] in ('h', 'x') and q[2].isdecimal():
         return _baho(c, int(q[2]), q[1] == 'h', kw)
     javob = "Bu tugma faqat platforma egasi uchun."
-    if len(q) == 3 and q[2].isdigit() and c['from']['id'] == platforma_sozlama().telegram_chat_id:
+    if len(q) == 3 and q[2].isdecimal() and c['from']['id'] == platforma_sozlama().telegram_chat_id:
         tid = int(q[2])
         if q[1] == 'y':
             with transaction.atomic():

@@ -403,6 +403,32 @@ class PulOlishi:
 PUL_OLISH = {'ochiq': ['ol1', 'ol2', 'tolov', 'ber', 'yop'], 'yopiq': ['ol1', 'ol2', 'och']}
 
 
+class Kirish:
+    """Rahbar kirish kodi ikki joydan bir vaqtda teriladi (337): kod bir martalik, xato urinishlarning har biri sanaladi."""
+    def __init__(self, n, holat):
+        from django.contrib.auth.hashers import make_password
+        from apps.notify.models import KirishKodi
+        self.salon, _, _ = salon_yarat(f'kirish{n}')
+        self.r = Xodim.objects.create(salon=self.salon, ism='R', rol=Xodim.Rol.RAHBAR)
+        KirishKodi.objects.create(xodim=self.r, kod=make_password('123456'), tugaydi=timezone.now() + timedelta(minutes=5))
+        self.kirdi = []
+
+    def _ter(self, kod):
+        from apps.notify.services import kirish_kodini_tekshir
+        if kirish_kodini_tekshir(self.r, kod):
+            self.kirdi.append(kod)
+
+    def togri(self): self._ter('123456')
+    def xato(self): self._ter('000000')
+
+    def xatolar(self):
+        from apps.notify.models import KirishKodi
+        if len(self.kirdi) > 1:
+            return ['bitta kod bilan ikki marta kirildi']
+        k = KirishKodi.objects.filter(xodim=self.r).first()
+        return [f'ikki xato urinishdan {k.urinish} tasi sanaldi'] if k and k.urinish != 2 else []
+
+
 class ParallelTests(TransactionTestCase):
     serialized_rollback = True
 
@@ -450,6 +476,9 @@ class ParallelTests(TransactionTestCase):
 
     def test_pul_olish(self):
         self.tekshir((PulOlishi, holat, a, b) for holat, amallar in PUL_OLISH.items() for a, b in itertools.product(amallar, amallar))
+
+    def test_kirish_kodi(self):
+        self.tekshir([(Kirish, '', 'togri', 'togri'), (Kirish, '', 'xato', 'xato')])
 
     def test_chegirma(self):
         self.tekshir((Chegirma, 'chegirma', a, b) for a, b in itertools.product(CHEGIRMA, CHEGIRMA))

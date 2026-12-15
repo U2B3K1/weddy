@@ -78,6 +78,19 @@ class AksessuarQoshishTests(AksBase):
         self.assertEqual((r.status_code, r.json()['holat']), (200, 'faol'))
         self.assertEqual(sorted(a.kod for a, _ in bosh_aksessuarlar(self.salon, DAN, GACHA)), ['FT', 'TJ'])
 
+    def test_xato_qoshilgan_aksessuar_rad_etiladi(self):
+        """(337) Avval rahbar uni faqat tannarx yozib tasdiqlay olardi — xato yozuv ro'yxatda osilib qolardi."""
+        d = self.api(self.malika).post('/api/aksessuarlar/', {'nomi': 'Toj', 'kod': 'tj', 'kategoriya': self.akat.id,
+                                                              'ijara_narxi': 150_000, 'soni': 2}, format='json').json()
+        url = f"/api/aksessuarlar/{d['id']}/rad/"
+        self.assertEqual(self.api(self.malika).post(url).status_code, 403)
+        c = self.api(self.rahbar)
+        self.assertEqual(c.post(url, {'sabab': 'takror'}, format='json').json(), {'holat': 'arxiv'})
+        self.assertEqual(c.get('/api/dashbord/').json()['tasdiq_kutmoqda']['aksessuarlar'], 0)
+        self.assertEqual([a.kod for a, _ in bosh_aksessuarlar(self.salon, DAN, GACHA)], ['FT'])
+        self.assertEqual(Jurnal.objects.get(harakat='aksessuar_rad_etildi').yangi, 'takror')
+        self.assertEqual(c.post(url).status_code, 409)  # ikkinchi marta bosilsa
+
     def test_sotuvchi_tasdiqlay_va_narx_ozgartira_olmaydi_tannarxni_korolmaydi(self):
         c = self.api(self.malika)
         self.assertEqual(c.patch(f'/api/aksessuarlar/{self.fata.id}/', {'ijara_narxi': 1}, format='json').status_code, 403)

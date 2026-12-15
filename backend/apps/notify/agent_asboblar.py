@@ -110,7 +110,7 @@ def chat_xodimi(chat_id):
 
 def telefon_oxiri(telefon):
     """Telefonning faqat oxirgi 4 raqami («…4567») — AI xizmatiga to'liq raqam ketmaydi (TZ 15.1)."""
-    raqamlar = ''.join(c for c in str(telefon or '') if c.isdigit())
+    raqamlar = ''.join(c for c in str(telefon or '') if c.isdecimal())
     return f'…{raqamlar[-4:]}' if len(raqamlar) >= 4 else ''
 
 

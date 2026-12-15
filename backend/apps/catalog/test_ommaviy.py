@@ -215,6 +215,51 @@ class ToplamTests(KatalogBase):
         self.assertEqual(Jurnal.objects.filter(salon=self.salon, harakat='libos_rad_etildi').count(), 1)
         self.assertEqual(self.api(self.rahbar).get('/api/libos-toplamlari/').json(), [])
 
+    def _eski_salon(self):
+        # salon ochilgandan keyingi 30 kun — boshlang'ich katalog, xaridga kirmaydi
+        from datetime import timedelta
+        from django.utils import timezone
+        Salon.objects.filter(id=self.salon.id).update(yaratilgan=timezone.now() - timedelta(days=200))
+        self.salon.refresh_from_db()
+
+    def _oy_xaridi(self):
+        from django.utils import timezone
+        from apps.finance.reports import libos_xaridi_oy
+        b = timezone.localdate()
+        r = libos_xaridi_oy(self.salon, b.year, b.month)
+        return r['libos_xaridi'], r['libos_xaridi_soni']
+
+    def test_rad_etilgan_libos_xarid_hisobidan_chiqadi(self):
+        """(337) Rad etilgan libos — xato yozuv: tannarxi «liboslarga ketgan pul»da va xarid summasida qolmasin."""
+        from .models import YetkazibBeruvchi
+        from .xaridlar import xaridlar_holati
+        self._eski_salon()
+        yb = YetkazibBeruvchi.objects.create(salon=self.salon, nomi='Ali aka')
+        for qoshimcha in ({}, {'yetkazib_beruvchi': yb.id}):
+            with self.subTest(qoshimcha):
+                Libos.objects.all().delete()
+                self.yubor(self.rahbar, jami_tannarx=5_000_000, **qoshimcha)
+                self.assertEqual(self._oy_xaridi()[0], 0 if qoshimcha else 5_000_000)
+                ids = list(Libos.objects.order_by('artikul').values_list('id', flat=True))
+                r = self.api(self.rahbar).post('/api/liboslar/rad-kop/', {'idlar': ids[:2]}, format='json')
+                self.assertEqual(r.status_code, 200, r.content)
+                self.assertEqual(self._oy_xaridi(), (0 if qoshimcha else 3_000_000, 3))
+                x = xaridlar_holati(self.salon)[0]
+                self.assertEqual((x['soni'], x['xarid']), (3, 3_000_000))
+                # qolgan summani qayta bo'lish ham rad etilganlar pulini qaytarib qo'shmaydi
+                r = self.api(self.rahbar).post(f"/api/xaridlar/{x['id']}/")
+                self.assertEqual(r.status_code, 200, r.content)
+                self.assertEqual(self._oy_xaridi()[0], 0 if qoshimcha else 3_000_000)
+
+    def test_yakka_rad_etish_ham_xariddan_chiqaradi(self):
+        self._eski_salon()
+        self.yubor(self.rahbar, tannarx=1_000_000)  # har libosniki alohida — xarid summasi yozilmagan
+        l = Libos.objects.order_by('artikul').first()
+        r = self.api(self.rahbar).post(f'/api/liboslar/{l.id}/rad/', {'sabab': 'takror'}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(self._oy_xaridi(), (4_000_000, 4))
+        self.assertIn('1000000', Jurnal.objects.get(salon=self.salon, harakat='libos_rad_etildi').eski)
+
 
 class LiboslargaAmalTests(KatalogBase):
     """(314) Egasi, 2026-12-11: belgilangan liboslarga bitta amal — hammasi yoki hech biri, jurnalga bitta yozuv."""
@@ -322,6 +367,17 @@ class XaridTests(KatalogBase):
         r = narxga_bolish(1_000_001, [3, 3, 1])
         self.assertEqual(sum(r), 1_000_001)
         self.assertEqual(narxga_bolish(10, [0, 5]), [5, 5])                      # narxsiz bor — teng
+
+    def test_tannarx_tuzatilsa_xarid_summasi_ham(self):
+        """(338) Xarid summasi = liboslar tannarxi yig'indisi (qarz va oylik xarid ham shundan); qayta bo'lish tuzatishni bekor qilmaydi."""
+        from .xaridlar import ulushni_qayta_bolish, xarid_qilish, xaridlar_holati
+        tp = xarid_qilish(salon=self.salon, rahbar=self.rahbar, idlar=self.ids, nomi='A', jami_summa=900_000, bolish='teng')
+        r = self.api(self.rahbar).patch(f'/api/liboslar/{self.ids[0]}/', {'tannarx': 500_000}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        x = xaridlar_holati(self.salon)[0]
+        self.assertEqual((x['xarid'], x['jami_summa']), (1_100_000, 1_100_000))
+        ulushni_qayta_bolish(salon=self.salon, rahbar=self.rahbar, toplam=tp)
+        self.assertEqual(sum(Libos.objects.filter(toplam=tp).values_list('tannarx', flat=True)), 1_100_000)
 
     def test_belgilanganlardan_xarid_va_hisobot(self):
         from .models import YetkazibBeruvchi

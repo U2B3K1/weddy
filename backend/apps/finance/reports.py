@@ -90,6 +90,13 @@ def _farqlar(shart=Q()):
                              .annotate(s=Sum('summa')).values('s')), 0)
 
 
+def tan_olingan(zakazlar, kalit):
+    """{kalit: summa} — to'liq to'langan, bekor qilinmagan zakazlar butun vaqt bo'yicha. Keyin oshgan narxning hali to'lanmagan
+    farqi kirmaydi — hisobotdagidek (avval salonchi va promokod tushumi `jami` ni to'liq sanardi, 338)."""
+    q = zakazlar.filter(tolangan_sana__isnull=False).exclude(holat=Zakaz.Holat.BEKOR)
+    return dict(q.annotate(tan=F('jami') - _farqlar(Q(sana__isnull=True))).order_by().values_list(kalit).annotate(s=Sum('tan')))
+
+
 def _bekor_qilinmagan(qs, oxiri):
     return qs.exclude(Q(holat=Zakaz.Holat.BEKOR) & (Q(bekor_vaqti__isnull=True) | Q(bekor_vaqti__date__lte=oxiri)))
 
@@ -177,7 +184,7 @@ def foyda(salon, boshi, oxiri, filial=None):
                                         sana__range=(boshi, oxiri), **f)
 
     def modda_boyicha(qs):
-        return {r['modda']: r['s'] for r in qs.values('modda').annotate(s=Sum('summa'))}
+        return {r['modda']: r['s'] for r in qs.values('modda').annotate(s=Sum('summa')).order_by('-s', 'modda')}  # tartib barqaror: kattasi birinchi
 
     from .moddalar import togridan_kodlar
     tk = togridan_kodlar(salon)  # standart va salonning o'z moddalari (FT-13.1)

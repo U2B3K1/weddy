@@ -4,6 +4,8 @@
   AttributeError (500) bo'lardi.
 - NUL bayt (\x00) PostgreSQL matn maydoniga yozilmaydi va qidiruvda ham xato beradi — so'rov darhol rad etiladi.
 """
+import re
+
 from django.http import JsonResponse
 from rest_framework.exceptions import ParseError
 from rest_framework.parsers import JSONParser
@@ -57,6 +59,9 @@ class NulRadMiddleware:
         return self.get_response(request)
 
 
+_YIL = re.compile(r'^year -?\d+ is out of range')
+
+
 def xato_ishlovchi(exc, context):
     """DRF xato ishlovchisi: bazaga sig'maydigan qiymat (juda katta son, juda uzun matn) — 500 emas, tushunarli 400.
 
@@ -71,6 +76,9 @@ def xato_ishlovchi(exc, context):
     if isinstance(exc, DataError):
         logging.getLogger(__name__).warning("Bazaga sig'maydigan qiymat: %s", str(exc)[:200])
         return Response({'detail': "Kiritilgan qiymat juda katta yoki juda uzun. Tekshirib, qayta kiriting."}, status=400)
+    if isinstance(exc, OverflowError) and 'date' in str(exc) or isinstance(exc, ValueError) and _YIL.search(str(exc)):
+        # «0000-00», «9999-12» kabi chekka sana: keyingi oy yoki vaqt mintaqasi hisobida yiqiladi (338)
+        return Response({'detail': "Sana noto'g'ri kiritilgan."}, status=400)
     if isinstance(exc, OperationalError) and getattr(exc.__cause__, 'sqlstate', None) in ('40P01', '40001'):
         # ikki qurilma bir-birini kutib qoldi (deadlock): baza bittasini bekor qildi, hech narsa yozilmagan — qayta bosish yetarli
         logging.getLogger(__name__).warning('Bir vaqtda ikki amal: %s', str(exc)[:200])
@@ -120,7 +128,7 @@ _TARJIMA = [
     (r'^No file was submitted\.$', "Fayl tanlanmagan."),
     (r'^The submitted (data was not a file|file is empty)\..*$', "Fayl bo'sh yoki noto'g'ri."),
 ]
-_TARJIMA = [(__import__('re').compile(n), m) for n, m in _TARJIMA]
+_TARJIMA = [(re.compile(n), m) for n, m in _TARJIMA]
 
 
 def _ozbekcha(v):

@@ -14,7 +14,7 @@ import Oyna from '../components/Oyna'
 import Tasir from '../components/Tasir'
 import { narxTasiri } from '../tasir'
 import {
-  aksessuarManekinOchir, aksessuarManekinSaqla, aksessuarManekinYukla, aksessuarOzgartir, aksessuarRasmOchir, aksessuarRasmYukla, aksessuarTafsilot, aksessuarTasdiq, aksessuarYarat, aksessuarlar, donaFilial, donaHolati, filiallar, donaTamirTugat, donaTamirga, donalarQosh, partiyaOzgartir,
+  aksessuarManekinOchir, aksessuarManekinSaqla, aksessuarManekinYukla, aksessuarOzgartir, aksessuarRad, aksessuarRasmOchir, aksessuarRasmYukla, aksessuarTafsilot, aksessuarTasdiq, aksessuarYarat, aksessuarlar, donaFilial, donaHolati, filiallar, donaTamirTugat, donaTamirga, donalarQosh, partiyaOzgartir,
   kategoriyalar, sanaMatni, som, guruhla, xatoMatni, yetkazibBeruvchilar,
 } from '../api'
 import SummaInput from '../components/SummaInput'
@@ -109,7 +109,8 @@ export default function AksessuarBolimi({ rahbar }) {
         <section className="blok diqqat-blok">
           <h3>{t('Tasdiq kutmoqda ({n})', { n: kutayotgan.length })}</h3>
           {kutayotgan.map((a) => (
-            <Tasdiq key={a.id} a={a} onYuborish={(b) => bajar(() => aksessuarTasdiq(a.id, b), t('{nom} tasdiqlandi.', { nom: a.nomi }))} />
+            <Tasdiq key={a.id} a={a} onYuborish={(b) => bajar(() => aksessuarTasdiq(a.id, b), t('{nom} tasdiqlandi.', { nom: a.nomi }))}
+              onRad={() => bajar(() => aksessuarRad(a.id), t('{nom} rad etildi.', { nom: a.nomi }))} />
           ))}
         </section>
       )}
@@ -459,7 +460,8 @@ function DonaTamir({ a, rahbar, amal, ochiq }) {
   )
 }
 
-function Tasdiq({ a, onYuborish }) {
+function Tasdiq({ a, onYuborish, onRad }) {
+  const [radOyna, setRadOyna] = useState(false)
   const [narx, setNarx] = useState(a.ijara_narxi || '')
   const [tannarx, setTannarx] = useState('')
   return (
@@ -469,8 +471,16 @@ function Tasdiq({ a, onYuborish }) {
         <label>{t('Ijara narxi')} *<SummaInput value={narx} onChange={(e) => setNarx(e.target.value)} /></label>
         <label>{t('Tannarx, 1 dona')} *<SummaInput value={tannarx} onChange={(e) => setTannarx(e.target.value)} /></label>
       </div>
-      <button disabled={narx === '' || tannarx === ''}
-        onClick={() => onYuborish({ ijara_narxi: Number(narx), tannarx: Number(tannarx) })}>{t('Tasdiqlash')}</button>
+      <div className="qator r3k-tugmalar">
+        <button disabled={narx === '' || tannarx === ''}
+          onClick={() => onYuborish({ ijara_narxi: Number(narx), tannarx: Number(tannarx) })}>{t('Tasdiqlash')}</button>
+        <button type="button" className="ikkinchi" onClick={() => setRadOyna(true)}>{t('Rad etish')}</button>
+      </div>
+      {radOyna && (
+        <TasdiqOyna sarlavha={t('{nom} rad etilsinmi?', { nom: a.nomi })} tugma={t('Ha, rad etish')} xavfli
+          matn={t("Xato yoki takror yozuv ijaraga chiqmaydi: aksessuar arxivga o'tadi, jurnalga yoziladi.")}
+          onYop={() => setRadOyna(false)} onTasdiq={() => { setRadOyna(false); onRad() }} />
+      )}
       {(narx === '' || tannarx === '') && <p className="malumot r2-sabab">{t("To'ldiring: {nima}", { nima: [narx === '' && t('Ijara narxi'), tannarx === '' && t('Tannarx')].filter(Boolean).join(', ') })}</p>}
     </div>
   )

@@ -293,6 +293,7 @@ export const aksessuarlar = () => get('/aksessuarlar/')
 export const aksessuarTafsilot = (id) => get(`/aksessuarlar/${id}/`)
 export const aksessuarYarat = (body) => post('/aksessuarlar/', body)
 export const aksessuarTasdiq = (id, body) => post(`/aksessuarlar/${id}/tasdiq/`, body)
+export const aksessuarRad = (id, sabab = '') => post(`/aksessuarlar/${id}/rad/`, { sabab })
 export const aksessuarOzgartir = (id, body) => patch(`/aksessuarlar/${id}/`, body)
 export const donalarQosh = (id, body) => post(`/aksessuarlar/${id}/donalar/`, body)  // { soni, narx?, yetkazib_beruvchi?, tolandi? }
 export const partiyaOzgartir = (id, body) => patch(`/aksessuar-partiyalari/${id}/`, body)

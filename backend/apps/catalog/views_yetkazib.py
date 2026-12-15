@@ -106,7 +106,7 @@ class YbTolovView(_Ruxsat, APIView):
         if not t:
             raise NotFound("To'lov topilmadi.")
         try:
-            tolovni_bekor_qilish(salon=request.salon, rahbar=request.user, tolov=t, sabab=request.data.get('sabab', ''))
+            tolovni_bekor_qilish(salon=request.salon, rahbar=request.user, tolov=t, sabab=str(request.data.get('sabab') or ''))
         except YetkazibXatosi as e:
             return Response({'detail': str(e)}, status=409)
         return Response(status=204)

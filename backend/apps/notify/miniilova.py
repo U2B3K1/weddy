@@ -152,7 +152,7 @@ class TgTolovView(OchiqView):
         if request.data.get('amal') != 'chek':  # «To'ladim (cheksiz)» olib tashlangan — to'lov faqat chek bilan
             raise PermissionDenied("Noma'lum amal.")
         tarif = request.data.get('tarif')  # yangi tarif uchun chek (botdagi «Tarifni o'zgartirish» bilan bir xil)
-        if tarif is not None and not str(tarif).isdigit():
+        if tarif is not None and not str(tarif).isdecimal():
             raise PermissionDenied("Noma'lum amal.")
         ((matn, belgi),) = bot_menyu.chek_tugma(uid, f'tc:{x.id}:c:{tarif}' if tarif is not None else f'tc:{x.id}')
         if not belgi:  # tarif topilmadi va h.k. — chatga yuborilmaydi
@@ -339,7 +339,7 @@ class TgEgaView(OchiqView):
                         t = obuna.tarif_yarat(ser.validated_data)
                         javob = f"«{t.nomi}» tarifi qo'shildi."
                     else:
-                        if not str(d.get('id', '')).isdigit():
+                        if not str(d.get('id', '')).isdecimal():
                             raise PermissionDenied("Noma'lum amal.")
                         t = obuna.tarif_tahrir(int(d['id']), ser.validated_data)
                         javob = f"«{t.nomi}» tarifi saqlandi."
@@ -360,7 +360,7 @@ class TgEgaView(OchiqView):
                     javob = str(x)
         elif amal == 'elon_ochir':
             from apps.tenants import elon
-            if not str(d.get('id', '')).isdigit():
+            if not str(d.get('id', '')).isdecimal():
                 raise PermissionDenied("Noma'lum amal.")
             try:
                 elon.elon_ochir(int(d['id']))
@@ -370,7 +370,7 @@ class TgEgaView(OchiqView):
         elif amal == 'ariza_ok':
             from apps.tenants.models import Ariza
             gacha = str(d.get('gacha', ''))
-            if not gacha.isdigit():
+            if not gacha.isdecimal():
                 raise PermissionDenied("Noma'lum amal.")
             n = Ariza.objects.filter(korilgan=False, id__lte=int(gacha)).update(korilgan=True)
             javob = f"{n} ta so'rov ko'rildi deb belgilandi."
@@ -389,23 +389,23 @@ class TgEgaView(OchiqView):
             if not savol or not matn or len(savol) > 300 or len(matn) > 2000:
                 raise PermissionDenied("Savol (300 belgigacha) va javob (2000 belgigacha) to'ldirilishi kerak.")
             mid = d.get('id')
-            m = BilimMaqola.objects.filter(id=mid).first() if str(mid or '').isdigit() else None
+            m = BilimMaqola.objects.filter(id=mid).first() if str(mid or '').isdecimal() else None
             if mid and not m:
                 raise NotFound()
             m = m or BilimMaqola(manba=BilimMaqola.Manba.QOLDA)
             m.savol, m.javob, m.faol = savol, matn, bool(d.get('faol'))
             m.save()
-            if str(d.get('taklif') or '').isdigit():  # «javob bera olmagan savol» dan yozilgan maqola — savol ro'yxatdan chiqadi
+            if str(d.get('taklif') or '').isdecimal():  # «javob bera olmagan savol» dan yozilgan maqola — savol ro'yxatdan chiqadi
                 agent.savolni_yop(int(d['taklif']))
             javob = 'Saqlandi'
         elif amal == 'savol_yop':  # «bot javob bera olmagan savollar»: bu savol uchun maqola kerak emas
-            n = agent.savolni_yop(int(d['id'])) if str(d.get('id') or '').isdigit() else 0
+            n = agent.savolni_yop(int(d['id'])) if str(d.get('id') or '').isdecimal() else 0
             javob = "Ro'yxatdan olib tashlandi" if n else 'Topilmadi'
         elif amal == 'bilim_qoralamalar':  # tekshirilmagan qoralamalarni birdan yoqish (tasdiq rejimida har javobni ega ko'radi)
             n = BilimMaqola.objects.filter(faol=False, manba=BilimMaqola.Manba.QORALAMA).update(faol=True)
             javob = f'{n} ta qoralama yoqildi'
         elif amal == 'bilim_ochir':
-            n = BilimMaqola.objects.filter(id=d.get('id') if str(d.get('id') or '').isdigit() else 0).delete()[0]
+            n = BilimMaqola.objects.filter(id=d.get('id') if str(d.get('id') or '').isdecimal() else 0).delete()[0]
             javob = "O'chirildi" if n else 'Topilmadi'
         else:
             raise PermissionDenied("Noma'lum amal.")

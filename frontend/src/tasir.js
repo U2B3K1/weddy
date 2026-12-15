@@ -26,7 +26,7 @@ export const birlashtir = (...r) => {
 export function tannarxTasiri({ eski, yangi, toplam, yb, x }) {
   const farq = yangi - (eski || 0)
   const r = { ozgaradi: [t("Libosning o'zini oqlash («Qoplash») foizi — {s}dan hisoblanadi", { s: som(yangi) })], ozgarmaydi: [FOYDA()], ogoh: [] }
-  if (toplam && x && !x.xaridda) r.ozgaradi.push(t("«Xaridlar» sahifasidagi shu to'plam summasi"))
+  if (toplam && x) r.ozgaradi.push(t("«Xaridlar» sahifasidagi shu to'plam summasi"))
   if (!farq) return r
   if (yb) {
     r.ozgaradi.push(qarzSumma(yb, farq))

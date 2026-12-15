@@ -23,10 +23,11 @@ from .services import KassaXatosi, kassa_hisobot, ochiq_smena, oxirgi_yopilgan, 
 
 T, U = Tolov.Tur, Tolov.Usul
 USTUNLAR = ('naqd', 'karta', 'otkazma')  # Click/Payme (hozir ishlatilmaydi) ham bank puli — o'tkazmaga qo'shiladi
-AVANS, QOLDIQ, JARIMA, GAROV, GAROV_QAYTDI, QAYTARILDI, XARAJAT, QOSHILDI, BERILGAN, AVVALGI, ISHLATILDI, FARQ, YETMAGAN = (
+AVANS, QOLDIQ, JARIMA, GAROV, GAROV_QAYTDI, QAYTARILDI, XARAJAT, QOSHILDI, BERILGAN, AVVALGI, ISHLATILDI, FARQ, YETMAGAN, YOLDA, TUZATILDI = (
     'Avans (bron uchun zaklad)', "Ijara qolgan to'lovi", 'Jarima', 'Garov olindi', 'Garov qaytarildi', 'Mijozga qaytarilgan pul', 'Xarajatlar',
     "Kassaga qo'shilgan pul", 'Rahbarga berilgan', 'Avvalgi qoldiq', 'Bugun shu puldan ishlatilgan', 'Sanashdagi farq',
-    'Kassada yetmagan naqd')
+    'Kassada yetmagan naqd', 'Hamkasbga berilgan, hali qabul qilinmagan',
+    "Olingandan keyin tuzatilgan to'lov")
 BUGUN_OLINDI = 'Yopilgan kunlar pulidan olindi'
 # Zaklad (avans) alohida qator: egasi uni «garov» deydi — oxirgi to'lovdan ayiriladi (2026-12-14). GAROV — libos berilganda olinadigani
 QATORLAR = ((AVANS, (T.AVANS,), 1), (QOLDIQ, (T.QOLDIQ,), 1), (JARIMA, (T.JARIMA,), 1), (GAROV, (T.ZALOG,), 1),
@@ -95,6 +96,24 @@ def _harakatlar(salon, smenalar, chegara):
     return jadval, moddalar, kutmoqda
 
 
+def _olingan_tolovlar(smena, chegara):
+    """Smenaning chegaragacha bo'lgan avans va qoldiqlari ustunlar bo'yicha — olishda saqlanadi, keyin tuzatilgani bilinadi."""
+    r = dict.fromkeys(USTUNLAR, 0)
+    for usul, s in (smena.tolovlar.filter(tur__in=(T.AVANS, T.QOLDIQ), vaqt__lte=chegara).values_list('usul').annotate(s=Sum('summa'))):
+        r[usul if usul in USTUNLAR else 'otkazma'] += s
+    return r
+
+
+def _tuzatilgan(harakat, oxirgi, chegara):
+    """Rahbar pulni olgandan keyin o'sha to'lov tuzatilgan (naqd → terminal, summasi): farqi yangi hisobda o'z qatorida,
+    avval «Sanashdagi farq» bo'lib chiqardi (338)."""
+    edi = (oxirgi.hisobot or {}).get('tolovlar') if oxirgi and oxirgi.chegara == chegara else None
+    if edi:
+        hozir = _olingan_tolovlar(oxirgi.smena, chegara)
+        harakat[0][TUZATILDI] = {u: hozir[u] - edi.get(u, 0) for u in USTUNLAR}
+    return harakat
+
+
 def _hisobot(harakat, naqd, avvalgi=None, **qoshimcha):
     """Ekran va xabar uchun hisobot. Naqd ustuni yig'indisi aynan `naqd` ga teng: harakatlarda yo'q qismi — «Avvalgi qoldiq»
     (birinchi marta) yoki «Sanashdagi farq» (kam yoki ortiq sanalgan pul)."""
@@ -121,7 +140,7 @@ def holat(salon, filial=None, qulf=False):
     if not smena:
         return None
     olishlar = PulOlish.objects.filter(salon=salon, filial=filial)
-    oxirgi = olishlar.select_related('rahbar').order_by('-id').first()
+    oxirgi = olishlar.select_related('rahbar', 'smena').order_by('-id').first()
     chegara, avvalgi = _chegara(salon, filial, oxirgi)
     ochiq = smena.yopilgan is None
     yopilganlar = Smena.objects.filter(salon=salon, filial=filial, yopilgan__isnull=False)
@@ -130,34 +149,47 @@ def holat(salon, filial=None, qulf=False):
     yopilganlar = list(yopilganlar.order_by('yopilgan'))
     yetmagan = sum(max(0, -(s.hisobdagi_qoldiq or 0)) for s in yopilganlar)
     bugun = None
+    yolda = 0
     qismlar = []  # ochiq smenada: kimning qo'lida qancha
     if ochiq:
         kassada = kassa_hisobot(smena)['hisobdagi_qoldiq']
         faol = [i.xodim for i in SmenaIshtirokchi.objects.filter(smena=smena, chiqqan=None).select_related('xodim').order_by('id')]
         faol.sort(key=lambda x: x.id != smena.ochgan_id)  # seyfdagi pul ochgan xodimda
         qismlar = [(x, q) for x in faol if (q := xodim_qoldigi(smena, x)) > 0]
+        # hamkasbga berilib hali qabul qilinmagan pul kassada, lekin hech kimning hisobida emas: olinmaydi, o'z qatorida
+        # ko'rinadi — avval «ishlatilgan» va «Sanashdagi farq» bo'lib chiqardi (338)
+        yolda = smena.topshiriqlar.filter(holat=KassaTopshirish.Holat.KUTILMOQDA, rahbarga=False).aggregate(s=Sum('summa'))['s'] or 0
+        kassada -= yolda
         jami = max(0, min(kassada, sum(q for _, q in qismlar)))
-        boshi = max(0, smena.boshlangich_qoldiq - (olishlar.filter(smena=smena).aggregate(s=Sum('eski'))['s'] or 0))
+        bugun_olingan = bool(chegara and chegara > smena.ochilgan)  # bugungisi ham olingan: yangi hisob shu smenaning ichidan
+        boshi = 0 if bugun_olingan else max(
+            0, smena.boshlangich_qoldiq - (olishlar.filter(smena=smena).aggregate(s=Sum('eski'))['s'] or 0))
         # xodim shu smenada rahbarga bergani avval yopilgan kunlar pulidan hisoblanadi (rahbar o'shani olgani kelgan)
         berilgan = (Tolov.objects.filter(smena=smena, tur=T.INKASSATSIYA).exclude(topshirish__pul_olish__isnull=False)
                     .aggregate(s=Sum('summa'))['s'] or 0)
         berilgan = min(berilgan, boshi)
         eski = min(boshi - berilgan, jami)
-        ishlatildi = boshi - berilgan - eski
-        bugun_olingan = bool(chegara and chegara > smena.ochilgan)  # bugungisi ham olingan: yangi hisob shu smenaning ichidan
-        bugun = _hisobot(_harakatlar(salon, [smena], chegara), jami - eski, (avvalgi or 0) if bugun_olingan else 0,
-                         naqd_qatorlar=[(BERILGAN, berilgan), (BUGUN_OLINDI, ishlatildi)], yetmagan=max(0, -kassada))
-        eski_hisobot = _hisobot(_harakatlar(salon, yopilganlar, chegara), eski, 0 if bugun_olingan else avvalgi,
-                                naqd_qatorlar=[(BERILGAN, -berilgan), (ISHLATILDI, -ishlatildi)], yetmagan=yetmagan)
+        yolda_eski = min(yolda, boshi - berilgan - eski)
+        ishlatildi = boshi - berilgan - eski - yolda_eski
+        bugungi = _harakatlar(salon, [smena], chegara)
+        if bugun_olingan:
+            _tuzatilgan(bugungi, oxirgi, chegara)
+        bugun = _hisobot(bugungi, jami - eski, (avvalgi or 0) if bugun_olingan else 0,
+                         naqd_qatorlar=[(BERILGAN, berilgan), (BUGUN_OLINDI, ishlatildi), (YOLDA, yolda_eski - yolda)], yetmagan=max(0, -kassada))
+        eskilar = _harakatlar(salon, yopilganlar, chegara)
+        if not bugun_olingan:
+            _tuzatilgan(eskilar, oxirgi, chegara)
+        eski_hisobot = _hisobot(eskilar, eski, 0 if bugun_olingan else avvalgi,
+                                naqd_qatorlar=[(BERILGAN, -berilgan), (ISHLATILDI, -ishlatildi), (YOLDA, -yolda_eski)], yetmagan=yetmagan)
     else:
         eski = jami = max(0, smena.seyfda if smena.seyfda is not None else smena.fakt_qoldiq or 0)
         boshi = jami
-        eski_hisobot = _hisobot(_harakatlar(salon, yopilganlar, chegara), eski, avvalgi, yetmagan=yetmagan)
+        eski_hisobot = _hisobot(_tuzatilgan(_harakatlar(salon, yopilganlar, chegara), oxirgi, chegara), eski, avvalgi, yetmagan=yetmagan)
     kunlar = sorted({s.sana for s in yopilganlar})
     kutmoqda = (KassaTopshirish.objects.filter(salon=salon, smena__filial=filial, rahbarga=True, holat=KassaTopshirish.Holat.KUTILMOQDA)
                 .aggregate(s=Sum('summa'))['s'] or 0)
     return {
-        'filial': filial, 'smena': smena, 'ochiq': ochiq, 'eski': eski, 'jami': jami, 'boshi': boshi, 'qismlar': qismlar,
+        'filial': filial, 'smena': smena, 'ochiq': ochiq, 'eski': eski, 'jami': jami, 'boshi': boshi, 'yolda': yolda, 'qismlar': qismlar,
         'dan': kunlar[0] if kunlar else None, 'gacha': kunlar[-1] if kunlar else None, 'kun': len(kunlar),
         'oxirgi': oxirgi, 'hisobot': eski_hisobot, 'bugun': bugun, 'kutmoqda': kutmoqda,
         # o'zi yopilgan oxirgi kun puli hali hech kim tomonidan sanalmagan
@@ -194,7 +226,8 @@ def pul_ol(*, salon, rahbar, filial, summa, eski, oxirgi_id):
                      chegara=hozir if bugungi else h['yopilgan'] or smena.ochilgan,
                      hisobot={'eski': h['hisobot'], 'bugun': h['bugun'] if bugungi else None})
     # Keyingi hisob shu puldan boshlanadi: yopilgan kunlardan qolgani yoki (bugungisi ham olinsa) kassada qolgan hammasi
-    olish.qoldi = h['jami'] - summa if bugungi else h['boshi'] - eskidan
+    olish.qoldi = h['jami'] + h['yolda'] - summa if bugungi else h['boshi'] - eskidan
+    olish.hisobot['tolovlar'] = _olingan_tolovlar(smena, olish.chegara)
     olish.save()
     if h['ochiq']:
         berganlar, qoldi = [], summa

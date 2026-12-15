@@ -192,6 +192,15 @@ class KalendarTests(TestCase):
         # kalendardagi birinchi bo'sh kun — haqiqatan bron qilinadigan birinchi kun
         with self.assertRaises(BandlikXatosi):
             bron_qilish(salon=self.salon, libos=self.a, olib_ketish=kun(1), qaytarish=kun(2), xodim=self.xodim)
+        # (337) tanlashning o'zida ham aytiladi: avval libos qulflanib, xato faqat zakaz saqlanganda chiqardi
+        tanla = lambda d, g: self.c.post('/api/bronlar/qulf/', {'libos': self.a.id, 'dan': str(d), 'gacha': str(g)}, format='json')
+        r = tanla(kun(1), kun(2))
+        self.assertEqual(r.status_code, 409)
+        self.assertIn('hali mijozdan qaytmagan', r.json()['detail'])
+        self.assertEqual(tanla(kun(2), kun(3)).status_code, 201)
+        Libos.objects.filter(id=self.a.id).update(holat='sotildi')  # ro'yxat ochiq turganda sotilgan
+        self.assertEqual(tanla(kun(20), kun(21)).status_code, 409)
+        Libos.objects.filter(id=self.a.id).update(holat='bosh')
         bron_qilish(salon=self.salon, libos=self.a, olib_ketish=kun(2), qaytarish=kun(3), xodim=self.xodim)
         # keyingi mijozning kuni kechikkan zakazga qo'shilib ketmaydi
         Bron.objects.filter(zakaz=None).update(oraliq=(kun(1), kun(4)))

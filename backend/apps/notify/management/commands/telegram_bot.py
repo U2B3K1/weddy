@@ -288,7 +288,7 @@ def _ishla(u, token=None):
             elif data.startswith('b:'):
                 javob, matn, tugmalar = bot_menyu.bugun_tugma(c['from']['id'], data)
             else:
-                javob, matn, tugmalar = korsat_tugma_ishla(c['from']['id'], data[2:] if data[2:].isdigit() else 0)
+                javob, matn, tugmalar = korsat_tugma_ishla(c['from']['id'], data[2:] if data[2:].isdecimal() else 0)
             _tinchgina('answerCallbackQuery', callback_query_id=c['id'], text=javob[:190], **kw)
             if matn and c.get('message'):
                 _tinchgina('editMessageText', chat_id=c['message']['chat']['id'], message_id=c['message']['message_id'],

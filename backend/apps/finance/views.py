@@ -50,7 +50,7 @@ class XarajatlarView(APIView):
         if request.query_params.get('holat'):
             qs = qs.filter(holat=request.query_params['holat'])
         oy = request.query_params.get('oy', '')
-        if len(oy) == 7 and oy[:4].isdigit() and oy[5:].isdigit():
+        if len(oy) == 7 and oy[:4].isdecimal() and oy[5:].isdecimal() and int(oy[:4]):
             qs = qs.filter(sana__year=int(oy[:4]), sana__month=int(oy[5:]))
         nomlar = modda_nomlari(request.salon)
         qs = qs.order_by('-sana', '-id')
@@ -140,7 +140,7 @@ class FoydaZararView(APIView):
         except ValueError:
             raise ValidationError({'oy': 'YYYY-OY ko\'rinishida bo\'lishi kerak.'})
         filial = request.query_params.get('filial', '')
-        filial = int(filial) if filial.isdigit() else None  # filial natijasi (umumiy xarajatlarsiz)
+        filial = int(filial) if filial.isdecimal() else None  # filial natijasi (umumiy xarajatlarsiz)
         from .avtomatik import oxirgi_kun
         from .models import Tuzatish
         from apps.tenants.models import sozlama
@@ -157,7 +157,7 @@ class FoydaZararView(APIView):
 
 def _filial_param(request):
     filial = request.query_params.get('filial', '')
-    return int(filial) if filial.isdigit() else None
+    return int(filial) if filial.isdecimal() else None
 
 
 def _davr_va_filtrlar(request, nomlar):
@@ -174,7 +174,7 @@ def _davr_va_filtrlar(request, nomlar):
     for nomi in nomlar:
         qiymat = request.query_params.get(nomi)
         if qiymat:
-            if not qiymat.isdigit():
+            if not qiymat.isdecimal():
                 raise ValidationError({nomi: "Noto'g'ri qiymat."})
             filtrlar[nomi] = int(qiymat)
     return dan, gacha, filtrlar

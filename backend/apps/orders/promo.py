@@ -283,8 +283,8 @@ def statistika(salon):
               .annotate(ishlatilgan=Count('ishlatilishlar', filter=faol), chegirma_jami=Sum('ishlatilishlar__summa', filter=faol))
               .prefetch_related('kategoriyalar'))
     # tushum: shu kod bilan TO'LIQ TO'LANGAN zakazlar (6.1)
-    tushum = dict(Zakaz.objects.filter(salon=salon, promokod__isnull=False, tolangan_sana__isnull=False)
-                  .exclude(holat=Zakaz.Holat.BEKOR).values_list('promokod_id').annotate(s=Sum('jami')))
+    from apps.finance.reports import tan_olingan
+    tushum = tan_olingan(Zakaz.objects.filter(salon=salon, promokod__isnull=False), 'promokod_id')
     yangi, qaytgan, sotuvchilar = {}, {}, {}
     for ish in (PromokodIshlatilishi.objects.filter(salon=salon, bekor=False).select_related('sotuvchi', 'zakaz')):
         oldin = Zakaz.objects.filter(salon=salon, mijoz_id=ish.mijoz_id, raqam__lt=ish.zakaz.raqam).exclude(

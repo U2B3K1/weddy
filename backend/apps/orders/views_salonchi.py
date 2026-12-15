@@ -1,12 +1,13 @@
 """Salonchilar bazasi (4.6, ekran 15)."""
 import re
 
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Q
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.finance.reports import tan_olingan
 from apps.tenants.models import Xodim
 from apps.tenants.permissions import IsStaff, SalonYozishRuxsati, yozish_taqiqi
 
@@ -76,9 +77,12 @@ class SalonchilarView(APIView):
         if rahbar:
             hisobda = ~Q(zakazlar__holat=Zakaz.Holat.BEKOR)
             qs = qs.annotate(
-                mijozlar_soni=Count('zakazlar__mijoz', filter=hisobda, distinct=True),
-                # tushum: faqat to'liq to'langan zakazlar (6.1)
-                tushum=Sum('zakazlar__jami', filter=hisobda & Q(zakazlar__tolangan_sana__isnull=False)))
+                mijozlar_soni=Count('zakazlar__mijoz', filter=hisobda, distinct=True))
+            # tushum: faqat to'liq to'langan zakazlar (6.1)
+            tushum = tan_olingan(Zakaz.objects.filter(salon=request.salon, salonchi__isnull=False), 'salonchi_id')
+            qs = list(qs)
+            for s in qs:
+                s.tushum = tushum.get(s.id, 0)
         return Response([salonchi_json(s, rahbar) for s in qs])
 
     def post(self, request):
@@ -108,7 +112,7 @@ class SalonchiView(APIView):
         zz = list(Zakaz.objects.filter(salon=request.salon, salonchi=s).exclude(holat=Zakaz.Holat.BEKOR)
                   .select_related('mijoz').prefetch_related('pozitsiyalar__libos').order_by('-olib_ketish', '-id'))
         s.mijozlar_soni = len({z.mijoz_id for z in zz})
-        s.tushum = sum(z.jami for z in zz if z.tolangan_sana)  # ro'yxatdagidek: faqat to'liq to'langan zakazlar
+        s.tushum = tan_olingan(Zakaz.objects.filter(salon=request.salon, salonchi=s), 'salonchi_id').get(s.id, 0)  # ro'yxatdagidek
         d = salonchi_json(s, True)
         d['zakazlar_soni'] = len(zz)
         d['oxirgi'] = zz[0].olib_ketish if zz else None

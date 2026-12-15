@@ -79,6 +79,10 @@ RU = {
         'Пересчитайте деньги вместе с сотрудником и нажмите кнопку.',
     "Hozir olinadigan naqd yo'q.":
         'Сейчас нет наличных к получению.',
+    "Olingandan keyin tuzatilgan to'lov":
+        'Платёж, исправленный после изъятия',
+    'Hamkasbga berilgan, hali qabul qilinmagan':
+        'Передано коллеге, ещё не принято',
     'Kassada yetmagan naqd':
         'Не хватило наличных в кассе',
     "Ijara qolgan to'lovi":

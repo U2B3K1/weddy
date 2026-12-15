@@ -53,7 +53,7 @@ class BoshLiboslarView(APIView):
         natija = bosh_liboslar(request.salon, dan, gacha, korsat, request.user, q=q)
         # filial filtri: filialga biriktirilmagan libos hamma filialda ko'rinadi
         filial = request.query_params.get('filial', '')
-        filialda = (lambda l: l.filial_id in (None, int(filial))) if filial.isdigit() else (lambda l: True)
+        filialda = (lambda l: l.filial_id in (None, int(filial))) if filial.isdecimal() else (lambda l: True)
         natija = [(l, band) for l, band in natija if filialda(l)]
         # Band libos o'rniga taklif: shu kategoriyadagi (iloji bo'lsa shu o'lchamdagi) bo'sh liboslar (FT-2.2).
         # Takliflar ham shu filialdan; qidiruvsiz so'rovda bo'sh liboslar natijaning o'zida bor — qayta hisoblanmaydi.
