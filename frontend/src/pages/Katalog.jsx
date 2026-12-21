@@ -203,7 +203,12 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
   const toplamGuruhlari = rahbar ? toplamlar.map((tp) => ({ tp, l: kutayotgan.filter((x) => x.toplam === tp.id) })).filter((g) => g.l.length) : []
   const guruhdagi = new Set(toplamGuruhlari.flatMap((g) => g.l.map((x) => x.id)))
   const bittalab = kutayotgan.filter((l) => !guruhdagi.has(l.id))
-  const sahifali = rahbar ? bittalab : kutayotgan
+  // To'plamsiz kutayotganlar (to'plam yozilishidan oldin qo'shilgan yoki bittalab qo'shilganlar) ham ikkitadan ko'p
+  // bo'lsa — bitta jadvalda birdan tasdiqlanadi: avval 100 ta libos uchun 100 ta alohida forma chiqardi (345)
+  const yakkaJadval = rahbar && bittalab.length > 1
+  const qoshganlar = new Set(bittalab.map((l) => l.qoshgan || ''))
+  const yakkaToplam = yakkaJadval ? { qoshgan: qoshganlar.size === 1 ? [...qoshganlar][0] : '' } : null
+  const sahifali = rahbar ? (yakkaJadval ? [] : bittalab) : kutayotgan
   const korinadiganKutayotgan = kutayotganHammasi ? sahifali : sahifali.slice(0, KUTAYOTGAN_KORSAT)
   const kutayotganTugma = sahifali.length > KUTAYOTGAN_KORSAT && (
     <button type="button" className="havola" aria-expanded={kutayotganHammasi} onClick={() => setKutayotganHammasi(!kutayotganHammasi)}>
@@ -269,6 +274,7 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
             {toplamGuruhlari.map(({ tp, l: ls }) => (
               <ToplamTasdiq key={tp.id} toplam={tp} liboslar={ls} ybs={ybs} onRasm={yukla} onBajar={bajar} />
             ))}
+            {yakkaJadval && <ToplamTasdiq key={`yakka-${bittalab.map((l) => l.id).join(',')}`} toplam={yakkaToplam} liboslar={bittalab} ybs={ybs} onRasm={yukla} onBajar={bajar} />}
             {korinadiganKutayotgan.map((l) => (
               <TasdiqForma key={l.id} libos={l} rahbar={rahbar} onRasm={yukla}
                 onYuborish={(b) => bajar(() => libosTasdiq(l.id, b), t('{a} katalogga chiqdi.', { a: l.artikul }))}
@@ -412,7 +418,7 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
           <select className="kichik-tanlov tor-filtr" value={holat} aria-label={t('Holat')} onChange={(e) => setHolat(e.target.value)}>
             {holatFiltrlari.map(([k, nom]) => <option key={k} value={k}>{nom}</option>)}
           </select>
-          {fil.length > 0 && (
+          {rahbar && fil.length > 0 && (
             <select className="kichik-tanlov" value={filial} aria-label={t('Filial')} onChange={(e) => setFilial(e.target.value)}>
               <option value="">{t('Barcha filiallar')}</option>
               {fil.map((f) => <option key={f.id} value={f.id}>{f.nomi}</option>)}

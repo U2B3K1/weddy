@@ -1,15 +1,16 @@
 """Filiallar (F1, FT-22.8): salon ichida bir nechta filial; soni tarif limiti bilan cheklanadi.
 
 Birinchi versiya: filial — libos qayerda turgani, zakaz qayerda rasmiylashtirilgani va qurilma qaysi filialda ekanini
-bildiradi. Kassa (smena) hozircha salon bo'yicha bitta.
+bildiradi. Kassa: sozlamada «Har filialda alohida kassa» yoqilsa — har filialda o'z smenasi (`cash`).
 """
 from django.db import transaction
+from django.db.models import Q
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Filial, IshonchliQurilma, Salon, jurnalga_yoz
+from .models import Filial, IshonchliQurilma, Salon, Xodim, jurnalga_yoz
 from .permissions import IsRahbar, IsStaff, SalonYozishRuxsati
 
 
@@ -20,6 +21,28 @@ def joriy_filial(request):
         return None
     q = IshonchliQurilma.objects.select_related('filial').filter(id=qid, salon=request.salon).first()
     return q.filial if q and q.filial_id and q.filial.faol else None
+
+
+def korish_filiali(request):
+    """Xodim ko'radigan filial (egasi, 2026-12-21: «sotuvchi faqat o'z filialini ko'rsin»). Rahbar — None (hamma filial).
+    Sotuvchi/kassir — shu qurilma filiali (zakaz va libos shu yerga yoziladi — yordamga kelgan sotuvchi ham shu filialda
+    ishlaydi), qurilma biriktirilmagan bo'lsa — xodimning o'z filiali; ikkalasi ham yo'q — None (filial yo'q salon)."""
+    if not hasattr(request, '_korish_filiali'):  # bitta so'rovda bir necha marta chaqiriladi
+        xodim = request.user
+        if getattr(xodim, 'rol', None) == Xodim.Rol.RAHBAR:
+            request._korish_filiali = None
+        else:
+            f = joriy_filial(request)
+            request._korish_filiali = f.id if f else xodim.ish_filiali
+    return request._korish_filiali
+
+
+def filial_sharti(request, yol='filial'):
+    """Q: xodim ko'radigan yozuvlar — o'z filiali va filialga biriktirilmaganlar (hamma filialniki). Rahbarga — hammasi."""
+    f = korish_filiali(request)
+    if f is None:
+        return Q()
+    return Q(**{f'{yol}_id': f}) | Q(**{f'{yol}__isnull': True})
 
 
 def sorovdagi_filial(request):
@@ -115,6 +138,15 @@ class FilialView(APIView):
             xato = _limit_xatosi(request.salon)
             if xato:
                 return xato
+        if d.get('faol') is False and f.faol:
+            # Filial kassasi bo'sh bo'lmasa o'chirilmaydi: aks holda qurilma filialsiz bo'lib, umumiy kassada ikkinchi
+            # smena ochilardi va filial puli ochiq smenada qolib ketardi (filiallar puli aralashardi)
+            from apps.cash.pul_olish import kassa_holati
+            holat = kassa_holati(request.salon, f.id)
+            if holat == 'ochiq':
+                return Response({'detail': f"«{f.nomi}» kassasida smena ochiq. Avval smenani yoping, keyin filialni o'chiring."}, status=409)
+            if holat == 'pul':
+                return Response({'detail': f"«{f.nomi}» kassasida pul qolgan. Avval pulni oling (Kassa → Pul olish), keyin filialni o'chiring."}, status=409)
         if 'nomi' in d and Filial.objects.filter(salon=request.salon, nomi__iexact=d['nomi'].strip()).exclude(id=f.id).exists():
             return Response({'detail': 'Bunday nomli filial bor.'}, status=409)
         for nom, qiymat in d.items():

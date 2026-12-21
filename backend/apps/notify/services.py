@@ -401,7 +401,7 @@ def arxiv_oluvchilar(zakaz):
     from django.db.models import Q
     qs = Xodim.objects.filter(salon_id=zakaz.salon_id, faol=True, rol__in=[Xodim.Rol.RAHBAR, Xodim.Rol.SOTUVCHI])
     if zakaz.filial_id:
-        qs = qs.filter(Q(rol=Xodim.Rol.RAHBAR) | Q(filial_id=zakaz.filial_id) | Q(filial__isnull=True))
+        qs = qs.filter(Q(rol=Xodim.Rol.RAHBAR) | Q(filial_id=zakaz.filial_id) | Q(filial__isnull=True) | Q(filial__faol=False))
     kimga = {x.id: x for x in qs.order_by('id')}
     if zakaz.sotuvchi_id and zakaz.sotuvchi.faol:
         kimga[zakaz.sotuvchi_id] = zakaz.sotuvchi

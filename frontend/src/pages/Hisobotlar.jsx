@@ -145,7 +145,7 @@ function HisobotKorsatkichlari({ h, oldingi, oldNomi, kalit, davrsiz }) {
 const GURUHLAR = [
   [t('Pul va foyda'), ['pul-oqimi', 'kelgusi', 'bekor', 'kechikish']],
   [t('Kassa va xodimlar'), ['kassa', 'nazorat', 'sotuvchi', 'chegirma', 'zalog']],
-  [t('Liboslar va mijozlar'), ['libos', 'xarid', 'kategoriya', 'bandlik', 'bosh-liboslar', 'manba', 'salonchi']],
+  [t('Liboslar va mijozlar'), ['libos', 'xarid', 'kategoriya', 'bandlik', 'bosh-liboslar', 'manba', 'salonchi', 'salonchi-xizmat']],
 ]
 // Kanvas «Nima bo'yicha»: eng ko'p ochiladigan uch hisobot tugmada (qolganlari — yonidagi ro'yxatda)
 const TEZKOR = [['libos', t('Liboslar')], ['nazorat', t('Xodimlar')], ['pul-oqimi', t('Pul oqimi')]]

@@ -24,7 +24,7 @@ def _qollash(zakaz, *, foiz=None, summa=None):
     asos = zakaz.asosiy_narx + h['ustama']
     qolda = min(h['chegirma'], asos - zakaz.promokod_chegirma)
     zakaz.chegirma = zakaz.promokod_chegirma + qolda
-    zakaz.jami = asos - zakaz.chegirma
+    zakaz.jami = asos - zakaz.chegirma + zakaz.salonchi_xizmati
     return qolda
 
 
@@ -133,7 +133,7 @@ def chegirmani_olib_tashlash(*, salon, xodim, zakaz):
         raise ChegirmaXatosi("Bu zakazda olib tashlanadigan tayyor chegirma yo'q.")
     eski = zakaz.chegirma - zakaz.promokod_chegirma
     zakaz.chegirma = zakaz.promokod_chegirma  # promokod chegirmasi (birga qo'llangan bo'lsa) qoladi
-    zakaz.jami = zakaz.asosiy_narx + zakaz.ustama - zakaz.chegirma
+    zakaz.jami = zakaz.asosiy_narx + zakaz.ustama - zakaz.chegirma + zakaz.salonchi_xizmati
     tolov_holatini_mosla(zakaz, ChegirmaXatosi)  # to'lovli zakazda qoldiq paydo bo'ladi — daromad sanasi tozalanadi
     zakaz.save(update_fields=['chegirma', 'jami', 'tolangan_sana'])
     tayyor.holat, tayyor.rahbar_izohi = Holat.RAD, "Chegirma olib tashlandi"  # hisobotlarda qo'llangan deb sanalmasin
@@ -165,10 +165,10 @@ def chegirma_qarori(*, salon, rahbar, sorov, tasdiqlash, foiz=None, summa=None, 
     ish = sorov.promokod_ishlatilishi  # promokod rahbar tasdig'iga yuborilgan edi (FT-21.7)
     if ish is not None:
         if tasdiqlash:
-            asos = zakaz.jami + zakaz.chegirma
+            asos = zakaz.jami - zakaz.salonchi_xizmati + zakaz.chegirma
             qismi = min(sorov.tasdiqlangan_summa, asos - oldingi)
             zakaz.promokod_id, zakaz.promokod_chegirma = ish.promokod_id, qismi
-            zakaz.chegirma, zakaz.jami = oldingi + qismi, asos - oldingi - qismi
+            zakaz.chegirma, zakaz.jami = oldingi + qismi, asos - oldingi - qismi + zakaz.salonchi_xizmati
             sorov.tasdiqlangan_summa = ish.summa = qismi
         else:
             ish.bekor = True  # kod yana bo'shaydi

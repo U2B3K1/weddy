@@ -7,6 +7,7 @@ from apps.bookings.services import BandlikXatosi
 from apps.cash.services import KassaXatosi
 from apps.catalog.models import Aksessuar, Libos
 from apps.tenants.permissions import IsStaff, SalonYozishRuxsati
+from apps.tenants.views_filial import filial_sharti
 
 from .changes import (OzgartirishXatosi, bekor_hisobi, libosni_almashtirish, sanani_kochirish, zakazdan_aksessuarni_olish,
                       zakazga_aksessuar_qoshish, zakazni_bekor_qilish)
@@ -16,7 +17,7 @@ from .views import USULLAR, zakaz_json
 
 
 def _zakaz(request, pk):
-    zakaz = Zakaz.objects.filter(salon=request.salon, id=pk).first()
+    zakaz = Zakaz.objects.filter(salon=request.salon, id=pk).filter(filial_sharti(request)).first()
     if not zakaz:
         raise NotFound('Zakaz topilmadi.')
     return zakaz
@@ -63,7 +64,7 @@ class LibosAlmashtirishView(APIView):
         ser.is_valid(raise_exception=True)
         d = ser.validated_data
         eski = Libos.objects.filter(salon=request.salon, id=d['eski']).first()
-        yangi = Libos.objects.filter(salon=request.salon, id=d['yangi']).first()
+        yangi = Libos.objects.filter(filial_sharti(request), salon=request.salon, id=d['yangi']).first()
         if not eski or not yangi:
             raise NotFound('Libos topilmadi.')
         zakaz, err = _bajar(libosni_almashtirish, salon=request.salon, xodim=request.user,

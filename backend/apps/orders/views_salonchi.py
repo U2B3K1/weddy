@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 from apps.finance.reports import tan_olingan
 from apps.tenants.models import Xodim
 from apps.tenants.permissions import IsStaff, SalonYozishRuxsati, yozish_taqiqi
+from apps.tenants.views_filial import filial_sharti
 
 from .models import Salonchi, Zakaz, telefon_normal
 
@@ -146,7 +147,7 @@ class ZakazSalonchiView(APIView):
     permission_classes = [IsStaff, SalonYozishRuxsati]
 
     def post(self, request, pk):
-        zakaz = Zakaz.objects.filter(salon=request.salon, id=pk).first()
+        zakaz = Zakaz.objects.filter(salon=request.salon, id=pk).filter(filial_sharti(request)).first()
         if not zakaz:
             raise NotFound('Zakaz topilmadi.')
         sid = request.data.get('salonchi')

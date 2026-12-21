@@ -260,7 +260,7 @@ def _royxat(qs, sarlavha, filial=False):
 
 def oz_filiali(x):
     """Filialga biriktirilgan sotuvchi/kassir — faqat o'z filiali ishlarini ko'radi; rahbar va biriktirilmaganlar — hammasini."""
-    return x.filial_id if x.rol != R else None
+    return x.ish_filiali
 
 
 def _zakazlar(x):
@@ -269,7 +269,7 @@ def _zakazlar(x):
     from apps.orders.models import Zakaz
     qs = Zakaz.objects.filter(salon=x.salon)
     if oz_filiali(x):  # filiali belgilanmagan (eski) zakazlar hammaga ko'rinadi
-        qs = qs.filter(Q(filial_id=x.filial_id) | Q(filial__isnull=True))
+        qs = qs.filter(Q(filial_id=oz_filiali(x)) | Q(filial__isnull=True))
     return qs
 
 
@@ -296,7 +296,7 @@ def _primerkalar(x):
                                  zakaz__holat__in=[Zakaz.Holat.BRON, Zakaz.Holat.VAQTINCHALIK]).select_related('zakaz__mijoz').order_by('vaqt')
     if oz_filiali(x):
         from django.db.models import Q
-        qs = qs.filter(Q(zakaz__filial_id=x.filial_id) | Q(zakaz__filial__isnull=True))
+        qs = qs.filter(Q(zakaz__filial_id=oz_filiali(x)) | Q(zakaz__filial__isnull=True))
     pp = list(qs[:ROYXAT_MAKS + 1])
     if not pp:
         return ''

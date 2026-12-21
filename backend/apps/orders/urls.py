@@ -1,7 +1,7 @@
 from django.urls import path
 
 from . import (views, views_bildirishnoma, views_chegirma, views_mijoz, views_narx, views_ozgartirish, views_panel, views_primerka,
-               views_promo, views_royxat, views_salonchi)
+               views_promo, views_royxat, views_salonchi, views_xizmat)
 
 urlpatterns = [
     path('zakazlar/', views.ZakazlarView.as_view()),
@@ -23,6 +23,10 @@ urlpatterns = [
     path('zakazlar/<int:pk>/libos-almashtirish/', views_ozgartirish.LibosAlmashtirishView.as_view()),
     path('zakazlar/<int:pk>/aksessuar/', views_ozgartirish.ZakazAksessuarView.as_view()),
     path('zakazlar/<int:pk>/aksessuar/<int:qator_id>/', views_ozgartirish.ZakazAksessuarOchirishView.as_view()),
+    path('xizmat-turlari/', views_xizmat.XizmatTurlariView.as_view()),
+    path('xizmat-turlari/<int:pk>/', views_xizmat.XizmatTuriView.as_view()),
+    path('zakazlar/<int:pk>/xizmatlar/', views_xizmat.ZakazXizmatlarView.as_view()),
+    path('zakazlar/<int:pk>/xizmatlar/<int:qator_id>/', views_xizmat.ZakazXizmatView.as_view()),
     path('zakazlar/<int:pk>/bekor/', views_ozgartirish.BekorQilishView.as_view()),
     path('zakazlar/<int:pk>/tarix/', views_ozgartirish.ZakazTarixiView.as_view()),
     path('zakazlar/royxat/', views_royxat.ZakazlarRoyxatiView.as_view()),

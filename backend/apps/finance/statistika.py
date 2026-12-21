@@ -193,6 +193,34 @@ def salonchilar(salon, dan, gacha, sotuvchi=None, **_):
             'qatorlar': qatorlar, 'jami': ['Jami', '', sum(q[2] for q in qatorlar), sum(q[3] for q in qatorlar)]}
 
 
+def salonchi_xizmatlari(salon, dan, gacha, filial=None, **_):
+    """Salonchi xizmatlari (346): xizmat ko'rsatilgan = libos to'ydan keyin qaytarib olingan (sotuvchi bonusidagi qoida).
+    Har xizmat alohida qator; `tannarx` — salonchiga hisoblangan haq (pul hozircha berilmaydi), farqi — salon ulushi."""
+    from apps.cash.services import tolangan_summa
+    from apps.orders.models import ZakazXizmat
+
+    qs = (ZakazXizmat.objects.filter(salon=salon, zakaz__qaytarish_akti__sana__range=(dan, gacha),
+                                     zakaz__holat__in=(Zakaz.Holat.QAYTARILDI, Zakaz.Holat.YOPILDI),
+                                     **({'zakaz__filial_id': filial} if filial else {}))
+          .select_related('zakaz__mijoz', 'zakaz__qaytarish_akti', 'salonchi').order_by('zakaz__qaytarish_akti__sana', 'zakaz__raqam', 'id'))
+    qatorlar, tolangan_cache = [], {}
+    for x in qs:
+        z = x.zakaz
+        if z.id not in tolangan_cache:
+            tolangan_cache[z.id] = tolangan_summa(z) >= z.jami
+        qatorlar.append([x.salonchi.ism if x.salonchi_id else 'Salonchi belgilanmagan', x.nomi, f'#{z.raqam} {z.mijoz.fio or z.mijoz.telefon}',
+                         z.qaytarish_akti.sana, x.narx, x.tannarx, x.narx - x.tannarx, "Ha" if tolangan_cache[z.id] else "Yo'q"])
+    qatorlar.sort(key=lambda q: (q[0], q[3]))
+    return {'sarlavha': 'Salonchi xizmatlari',
+            'izoh': ("Xizmat ko'rsatilgan zakazlar — libos shu davrda qaytarib olingan. «Tannarx» — salonchiga hisoblangan haq "
+                     "(pul hozircha berilmaydi), «Salon ulushi» — narx bilan tannarx farqi. «To'langan» — zakaz to'liq to'langanmi."),
+            'ustunlar': _u(('Salonchi', 'matn'), ('Xizmat', 'matn'), ('Zakaz', 'matn'), ('Qaytarilgan', 'sana'),
+                           ('Narx', 'pul'), ('Tannarx', 'pul'), ('Salon ulushi', 'pul'), ("To'langan", 'matn')),
+            'qatorlar': qatorlar,
+            'jami': ['Jami', f'{len(qatorlar)} ta', '', None, sum(q[4] for q in qatorlar), sum(q[5] for q in qatorlar),
+                     sum(q[6] for q in qatorlar), '']}
+
+
 def mijoz_manbalari(salon, dan, gacha, sotuvchi=None, **_):
     tol = _sof(_tolangan(salon, dan, gacha, sotuvchi), _storno(salon, dan, gacha, sotuvchi), 'mijoz__manba',
                farq_qs=_farq(salon, dan, gacha, sotuvchi))
@@ -580,7 +608,7 @@ def xaridlar(salon, dan=None, gacha=None, **_):
                      sum(q[8] for q in qatorlar), None, sum(q[10] for q in qatorlar)]}
 
 HISOBOTLAR = {
-    'libos': libos_samaradorligi, 'kategoriya': kategoriyalar, 'sotuvchi': sotuvchilar, 'salonchi': salonchilar,
+    'libos': libos_samaradorligi, 'kategoriya': kategoriyalar, 'sotuvchi': sotuvchilar, 'salonchi': salonchilar, 'salonchi-xizmat': salonchi_xizmatlari,
     'manba': mijoz_manbalari, 'zalog': zaloglar, 'bosh-liboslar': bosh_liboslar,
     'bekor': bekor_qilinganlar, 'kechikish': kechikish_va_jarimalar, 'xarajat': xarajatlar, 'pul-oqimi': pul_oqimi,
     'kassa': kassa, 'nazorat': xodimlar_nazorati, 'bandlik': bandlik, 'kelgusi': kelgusi_bronlar, 'chegirma': chegirmalar,
@@ -589,7 +617,7 @@ HISOBOTLAR = {
 
 # Ro'yxat uchun sarlavhalar — hisobotni hisoblamasdan (har bir funksiya javobidagi 'sarlavha' bilan bir xil)
 SARLAVHALAR = {
-    'libos': "Qaysi libos o'zini oqladi", 'kategoriya': 'Kategoriyalar', 'sotuvchi': 'Sotuvchilar', 'salonchi': 'Salonchilar',
+    'libos': "Qaysi libos o'zini oqladi", 'kategoriya': 'Kategoriyalar', 'sotuvchi': 'Sotuvchilar', 'salonchi': 'Salonchilar', 'salonchi-xizmat': 'Salonchi xizmatlari',
     'manba': 'Mijoz manbalari', 'zalog': 'Garovlar',
     'bosh-liboslar': "O'zini oqlamagan bo'sh liboslar", 'bekor': 'Bekor qilingan zakazlar', 'kechikish': 'Kechikish va jarimalar',
     'xarajat': 'Xarajatlar', 'pul-oqimi': 'Pul oqimi', 'kassa': 'Kunlik kassa', 'nazorat': 'Xodimlar nazorati',
@@ -607,7 +635,7 @@ ROYXATDA_YOQ = {'xarajat'}
 FILTRLAR = {
     'libos': ('kategoriya', 'filial'), 'bosh-liboslar': ('kategoriya', 'filial'), 'bandlik': ('kategoriya', 'filial'),
     'kategoriya': ('sotuvchi', 'filial'), 'sotuvchi': ('filial',), 'kassa': ('filial',),
-    'salonchi': ('sotuvchi',), 'manba': ('sotuvchi',), 'bekor': ('sotuvchi',),
+    'salonchi': ('sotuvchi',), 'salonchi-xizmat': ('filial',), 'manba': ('sotuvchi',), 'bekor': ('sotuvchi',),
     'kechikish': ('sotuvchi',), 'chegirma': ('sotuvchi',),
 }
 

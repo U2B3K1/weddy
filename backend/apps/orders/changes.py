@@ -63,8 +63,10 @@ def _narxni_hisobla(zakaz):
     asosiy = (sum(p.narx for p in zakaz.pozitsiyalar.all())
               + sum(a.narx for a in zakaz.aksessuarlar.all()) + zakaz.xizmatlar)
     h = narx_hisobla(asosiy, zakaz.ustama_foiz, chegirma=zakaz.chegirma)
+    # salonchi xizmati ustama, chegirma va promokodga tushmaydi: jamiga oxirida qo'shiladi (346)
+    zakaz.salonchi_xizmati = sum(x.narx for x in zakaz.salonchi_xizmatlari.all())
     zakaz.asosiy_narx, zakaz.ustama, zakaz.chegirma, zakaz.jami = (
-        h['asosiy_narx'], h['ustama'], h['chegirma'], h['jami'])
+        h['asosiy_narx'], h['ustama'], h['chegirma'], h['jami'] + zakaz.salonchi_xizmati)
     zakaz.promokod_chegirma = min(zakaz.promokod_chegirma, zakaz.chegirma)
 
 

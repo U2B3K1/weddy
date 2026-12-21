@@ -210,6 +210,13 @@ export const chegirmaSora = (id, body) => post(`/zakazlar/${id}/chegirma/`, body
 export const zakazAksessuarQosh = (id, aksessuar, soni = 1) => post(`/zakazlar/${id}/aksessuar/`, { aksessuar, soni })
 // C-07: `usul` (ixtiyoriy) — olib tashlangach to'langan summa jamidan oshsa, farq shu usulda qaytariladi
 export const zakazAksessuarOchir = (id, qatorId, usul) => api.delete(`/zakazlar/${id}/aksessuar/${qatorId}/`, { params: usul ? { usul } : undefined }).then((r) => r.data)
+// Salonchi xizmatlari (346): katalog (narxni faqat rahbar o'zgartiradi) va zakazdagi qatorlar
+export const xizmatTurlari = (params) => get('/xizmat-turlari/', params)
+export const xizmatTuriQosh = (body) => post('/xizmat-turlari/', body)
+export const xizmatTuriOzgartir = (id, body) => api.patch(`/xizmat-turlari/${id}/`, body).then((r) => r.data)
+export const zakazXizmatQosh = (id, body) => post(`/zakazlar/${id}/xizmatlar/`, body)
+export const zakazXizmatOzgartir = (id, qatorId, body) => api.patch(`/zakazlar/${id}/xizmatlar/${qatorId}/`, body).then((r) => r.data)
+export const zakazXizmatOchir = (id, qatorId, usul) => api.delete(`/zakazlar/${id}/xizmatlar/${qatorId}/`, { params: usul ? { usul } : undefined }).then((r) => r.data)
 export const tayyorChegirmalar =() => get('/tayyor-chegirmalar/')
 export const tozalandi = (libosId) => post(`/liboslar/${libosId}/tozalandi/`)
 
@@ -266,6 +273,7 @@ export const liboslarOmmaviy = (body) => post('/liboslar/ommaviy/', body)
 export const liboslarOmmaviyBor = (params) => get('/liboslar/ommaviy/bor/', params)
 export const liboslarTasdiqKop = (body) => post('/liboslar/tasdiq-kop/', body)
 export const liboslarRadKop = (idlar, sabab = '') => post('/liboslar/rad-kop/', { idlar, sabab })
+export const liboslarOchirKop = (idlar) => post('/liboslar/ochir-kop/', { idlar })
 export const libosToplamlari = () => get('/libos-toplamlari/')
 export const xaridlar = () => get('/xaridlar/')
 export const xaridOylari = (idlar) => post('/liboslar/xarid-oylari/', { idlar })

@@ -112,3 +112,115 @@ class FilialTests(TestCase):
         self.assertEqual(self.r.patch(f'/api/filiallar/{f2.id}/', {'nomi': 'X'}, format='json').status_code, 404)
         self.assertEqual(self.r.get('/api/filiallar/').data['filiallar'], [])
         self.assertEqual(Libos.objects.get(id=a.id).filial, None)
+
+
+class FilialOchirishTests(TestCase):
+    """Filial kassasi bo'sh bo'lmasa o'chirilmaydi — filial puli boshqa kassaga aralashmasin."""
+
+    def setUp(self):
+        FilialTests.setUp(self)
+        from .models import sozlama
+        soz = sozlama(self.salon)
+        soz.filial_kassasi = True
+        soz.save()
+        self.f = self.filial()
+
+    api, filial = FilialTests.api, FilialTests.filial
+
+    def ochir(self):
+        return self.r.patch(f'/api/filiallar/{self.f.id}/', {'faol': False}, format='json')
+
+    def test_ochiq_smena_va_pul_qolgan_kassa(self):
+        from apps.cash.models import Smena
+        from apps.cash.services import smena_ochish
+        s = smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=0, filial=self.f)
+        r = self.ochir()
+        self.assertEqual(r.status_code, 409)
+        self.assertIn('smena ochiq', r.data['detail'])
+        Smena.objects.filter(id=s.id).update(yopilgan=s.ochilgan, seyfda=150_000)  # yopildi, seyfda pul qoldi
+        r = self.ochir()
+        self.assertEqual(r.status_code, 409)
+        self.assertIn('pul qolgan', r.data['detail'])
+        self.f.refresh_from_db()
+        self.assertTrue(self.f.faol)
+        Smena.objects.filter(id=s.id).update(seyfda=0)  # pul olindi
+        self.assertEqual(self.ochir().status_code, 200)
+
+    def test_kassasiz_filial_ochiriladi(self):
+        self.assertEqual(self.ochir().status_code, 200)
+
+    def test_nofaol_filial_xodimi_hammasini_koradi(self):
+        from apps.notify.bot_menyu import oz_filiali
+        x = Xodim.objects.create(salon=self.salon, ism='Sevara', filial=self.f)
+        self.assertEqual((x.ish_filiali, oz_filiali(x)), (self.f.id, self.f.id))
+        self.assertIsNone(self.rahbar.ish_filiali)
+        self.f.faol = False
+        self.f.save()
+        x = Xodim.objects.get(id=x.id)
+        self.assertEqual((x.ish_filiali, oz_filiali(x)), (None, None))  # kirish ekranidagidek — «barcha filiallarda»
+
+    def test_juda_katta_filial_raqami_xato_bermaydi(self):
+        katta = '9' * 25
+        for url in (f'/api/zakazlar/royxat/?filial={katta}', f'/api/liboslar/?filial={katta}',
+                    f'/api/hisobotlar/pnl/?filial={katta}', f'/api/hisobotlar/oylik/?filial={katta}'):
+            self.assertLess(self.r.get(url).status_code, 500, url)
+        self.assertEqual(self.r.get(f'/api/dashbord/?filial={katta}').status_code, 400)
+
+
+class SotuvchiFiliali(TestCase):
+    """Egasi (2026-12-21): sotuvchi faqat o'z filialini ko'rsin. Filialsiz yozuvlar — hammaga; rahbarga — hammasi."""
+
+    def setUp(self):
+        from datetime import date
+        from apps.orders.services import zakaz_yaratish
+        self.salon, self.malika, self.kat = salon_yarat()
+        self.rahbar = Xodim.objects.create(salon=self.salon, ism='Rahbar', rol=Xodim.Rol.RAHBAR)
+        self.f1 = Filial.objects.create(salon=self.salon, nomi='Chilonzor')
+        self.f2 = Filial.objects.create(salon=self.salon, nomi='Yunusobod')
+        self.q1 = IshonchliQurilma.objects.create(salon=self.salon, nomi='Planshet 1', filial=self.f1)
+        self.qx = IshonchliQurilma.objects.create(salon=self.salon, nomi='Biriktirilmagan')
+        self.l = {}
+        self.z = {}
+        for i, (k, f) in enumerate((('a', self.f1), ('b', self.f2), ('c', None))):
+            self.l[k] = libos_yarat(self.salon, self.kat, f'L{k}', ijara_narxi=1_000_000, filial=f)
+            self.z[k] = zakaz_yaratish(salon=self.salon, xodim=self.rahbar, telefon=f'+99890100000{i}', olib_ketish=date(2027, 5, 1 + i * 3),
+                                       qaytarish=date(2027, 5, 2 + i * 3), libos_idlari=[self.l[k].id], filial=f)
+
+    def api(self, xodim, qurilma=None):
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION='Bearer ' + make_staff_token(xodim, qurilma))
+        return c
+
+    def raqamlar(self, c):
+        return {z['id'] for z in c.get('/api/zakazlar/royxat/').json()}
+
+    def test_sotuvchi_faqat_qurilma_filialini_koradi(self):
+        s = self.api(self.malika, self.q1)
+        self.assertEqual(self.raqamlar(s), {self.z['a'].id, self.z['c'].id})
+        self.assertEqual(s.get(f"/api/zakazlar/{self.z['b'].id}/").status_code, 404)
+        self.assertEqual(s.get(f"/api/zakazlar/{self.z['b'].id}/hujjat/").status_code, 404)
+        self.assertEqual(s.get(f"/api/zakazlar/{self.z['a'].id}/").status_code, 200)
+        self.assertEqual({l['id'] for l in s.get('/api/liboslar/').json()}, {self.l['a'].id, self.l['c'].id})
+        self.assertEqual(s.get(f"/api/liboslar/{self.l['b'].id}/").status_code, 404)
+        self.assertNotIn(self.l['b'].id, {l['id'] for l in s.get('/api/bronlar/kalendar/?dan=2027-05-01&gacha=2027-05-31').json()})
+        # boshqa filial libosi zakazga qo'shilmaydi, o'z filialiniki — qo'shiladi
+        yangi = {'telefon': '+998901112233', 'dan': '2027-06-10', 'gacha': '2027-06-11'}
+        self.assertEqual(s.post('/api/zakazlar/', {**yangi, 'liboslar': [self.l['b'].id]}, format='json').status_code, 409)
+        r = s.post('/api/zakazlar/', {**yangi, 'liboslar': [self.l['a'].id]}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+
+    def test_rahbar_hammasini_koradi(self):
+        r = self.api(self.rahbar, self.q1)
+        self.assertEqual(self.raqamlar(r), {z.id for z in self.z.values()})
+        self.assertEqual(r.get(f"/api/zakazlar/{self.z['b'].id}/").status_code, 200)
+
+    def test_biriktirilmagan_qurilmada_xodim_filiali(self):
+        self.malika.filial = self.f2
+        self.malika.save()
+        self.assertEqual(self.raqamlar(self.api(self.malika, self.qx)), {self.z['b'].id, self.z['c'].id})
+        # yordamga kelgan sotuvchi (o'zi Yunusobodniki) Chilonzor planshetida — Chilonzor zakazlari
+        self.assertEqual(self.raqamlar(self.api(self.malika, self.q1)), {self.z['a'].id, self.z['c'].id})
+        # filial yo'q salon kabi: qurilma ham, xodim ham biriktirilmagan — hammasi
+        self.malika.filial = None
+        self.malika.save()
+        self.assertEqual(self.raqamlar(self.api(self.malika, self.qx)), {z.id for z in self.z.values()})

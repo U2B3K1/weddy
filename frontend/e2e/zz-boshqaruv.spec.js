@@ -205,7 +205,8 @@ test("(313) Ko'plab qo'shilgan to'plam birdan tasdiqlanadi: jami tannarx teng bo
   expect(xatolar).toEqual([])
 })
 
-test("(314) Katalogda belgilangan liboslarga bitta amal: garov", async ({ page }) => {
+// (344) dan garov libosda emas, zakazda — umumiy amal ijara narxi bilan tekshiriladi
+test("(314) Katalogda belgilangan liboslarga bitta amal: ijara narxi", async ({ page }) => {
   const xatolar = xatolarniKuzat(page)
   await kirish(page, 'Rahbar', '1111')
   const kat = (await apiSorov(page, 'GET', '/kategoriyalar/')).find((k) => k.turi === 'libos')
@@ -220,12 +221,12 @@ test("(314) Katalogda belgilangan liboslarga bitta amal: garov", async ({ page }
   await expect(page.locator('.libos-belgi-panel')).toContainText('2 ta belgilandi')
   await page.getByRole('button', { name: 'Amal tanlash' }).click()
   const o = page.getByRole('dialog', { name: '2 ta libosga amal' })
-  await o.getByRole('radio', { name: 'Garov' }).click()
-  await o.getByLabel('Yangi tavsiya etilgan garov').fill('300000')
+  await o.getByRole('radio', { name: 'Ijara narxi' }).click()
+  await o.getByLabel('Yangi ijara narxi').fill('1200000')
   await o.getByRole('button', { name: "2 ta libosga qo'llash" }).click()
   await expect(page.getByText("2 ta libos o'zgartirildi.")).toBeVisible()
   const l = (await apiSorov(page, 'GET', '/liboslar/?q=E2A')).filter((x) => [`E2A${dan}`, `E2A${dan + 1}`].includes(x.artikul))
-  expect(l.map((x) => x.zalog)).toEqual([300000, 300000])
+  expect(l.map((x) => x.ijara_narxi)).toEqual([1200000, 1200000])
   expect(xatolar).toEqual([])
 })
 

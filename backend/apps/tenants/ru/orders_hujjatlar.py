@@ -27,6 +27,10 @@ RU = {
         'не пришёл — не учтён',
     'Mavsumiy ustama':
         'Сезонная надбавка',
+    'Salonchi xizmati':
+        'Услуга партнёра',
+    'Narx':
+        'Цена',
     "To'langan":
         'Оплачено',
     'Ushlab qolindi':

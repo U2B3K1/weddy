@@ -10,6 +10,8 @@ from .models import Zakaz
 NOMLAR = {
     'sana_kochirildi': "Sana ko'chirildi", 'libos_almashtirildi': 'Libos almashtirildi',
     'aksessuar_qoshildi': "Aksessuar qo'shildi", 'aksessuar_olib_tashlandi': 'Aksessuar olib tashlandi',
+    'xizmat_qoshildi': "Salonchi xizmati qo'shildi", 'xizmat_ozgardi': "Xizmat narxi o'zgardi",
+    'xizmat_olib_tashlandi': 'Salonchi xizmati olib tashlandi',
     'moslash_narxi': 'Moslash narxi', 'bekor_qilindi': 'Bekor qilindi', 'avtomatik_bekor': "O'zi bekor bo'ldi",
     'boglandi': "Mijoz bilan bog'lanildi", 'tolov_tuzatildi': "To'lov tuzatildi",
     # C-05 (R3): pul va qaror harakatlari ham tarixda

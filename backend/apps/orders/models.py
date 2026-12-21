@@ -119,6 +119,9 @@ class Zakaz(SalonModel):
     # kassaga libos berilganda (`Zalog`) kiradi, berish formasida shu summa qo'yiladi. None — bu maydondan oldingi zakaz:
     # garov liboslardan olinardi (`ZakazPozitsiya.zalog`)
     garov_summa = models.PositiveIntegerField(null=True, blank=True)
+    # Salonchi xizmatlari (makiyaj va boshqa; 346): `ZakazXizmat` qatorlari yig'indisi. `jami` ga kiradi, lekin ustama,
+    # chegirma va promokod unga tegmaydi (libos narxi o'zgarmaydi). Eski zakazlarda 0
+    salonchi_xizmati = models.PositiveIntegerField(default=0)
     yaratilgan = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -281,6 +284,38 @@ class ZakazAksessuar(SalonModel):
     zakaz = models.ForeignKey(Zakaz, on_delete=models.CASCADE, related_name='aksessuarlar')
     dona = models.ForeignKey('catalog.AksessuarDona', on_delete=models.PROTECT, related_name='+')
     narx = models.PositiveIntegerField()  # zakaz paytidagi ijara narxi
+
+
+class XizmatTuri(SalonModel):
+    """Salon xizmati turi (makiyaj, soch turmagi ...) — standart narx va tannarx (salonchiga beriladigan haq). Narx vaqt
+    o'tishi bilan o'zgaradi: zakazga narx nusxa bo'lib yoziladi (`ZakazXizmat`), eski zakazlar o'zgarmaydi (346)."""
+    nomi = models.CharField(max_length=100)
+    narx = models.PositiveIntegerField(default=0)      # mijozga
+    tannarx = models.PositiveIntegerField(default=0)   # salonchiga beriladigan haq (foyda ko'rinishi uchun)
+    faol = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['nomi']
+        constraints = [models.UniqueConstraint(fields=['salon', 'nomi'], name='xizmat_turi_nomi_noyob')]
+
+    def __str__(self):
+        return self.nomi
+
+
+class ZakazXizmat(SalonModel):
+    """Zakazdagi salonchi xizmati: kim ko'rsatadi, nima, qancha turadi va salonga qancha tushadi. Pul salonchiga hozircha
+    berilmaydi (keyingi bosqich) — `tannarx` faqat hisoblanadi."""
+    zakaz = models.ForeignKey(Zakaz, on_delete=models.CASCADE, related_name='salonchi_xizmatlari')
+    turi = models.ForeignKey(XizmatTuri, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    nomi = models.CharField(max_length=100)             # zakaz paytidagi nom (tur keyin o'zgarsa ham)
+    salonchi = models.ForeignKey(Salonchi, null=True, blank=True, on_delete=models.SET_NULL, related_name='xizmatlar')
+    narx = models.PositiveIntegerField()
+    tannarx = models.PositiveIntegerField(default=0)
+    izoh = models.CharField(max_length=200, blank=True)
+    yaratilgan = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['id']
 
 
 class Promokod(SalonModel):

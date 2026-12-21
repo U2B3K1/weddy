@@ -222,6 +222,34 @@ class ToplamTests(KatalogBase):
         d = self.yubor(self.rahbar, ijara_narxi=1_000_000, tannarx=1_000_000).json()
         self.assertEqual((d['qoshildi'], d['otkazildi']), (4, ['LB102']))
 
+    def test_ortiqcha_liboslar_ochiriladi_tarixi_borlari_yoq(self):
+        """(345) «Belgilash → O'chirish»: izi yo'q libos butunlay o'chadi, artikul bo'shaydi; zakazi bori — hech biri o'chmaydi."""
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.orders.services import zakaz_yaratish
+        self.yubor(self.rahbar, ijara_narxi=1_000_000, tannarx=2_000_000)
+        ls = list(Libos.objects.filter(salon=self.salon).order_by('artikul'))
+        bugun = timezone.localdate()
+        zakaz_yaratish(salon=self.salon, xodim=self.rahbar, telefon='+998901234599', olib_ketish=bugun + timedelta(days=30),
+                       qaytarish=bugun + timedelta(days=31), libos_idlari=[ls[0].id])
+        url = '/api/liboslar/ochir-kop/'
+        self.assertEqual(self.api(self.malika).post(url, {'idlar': [ls[1].id]}, format='json').status_code, 403)
+        r = self.api(self.rahbar).post(url, {'idlar': [l.id for l in ls]}, format='json')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertIn('LB100', str(r.content.decode()))
+        self.assertEqual(Libos.objects.filter(salon=self.salon).count(), 5)
+        r = self.api(self.rahbar).post(url, {'idlar': [l.id for l in ls[1:]]}, format='json')
+        self.assertEqual((r.status_code, r.json()), (200, {'ochirildi': 4}))
+        self.assertEqual(list(Libos.objects.filter(salon=self.salon).values_list('artikul', flat=True)), ['LB100'])
+        j = Jurnal.objects.filter(salon=self.salon, harakat='libos_ochirildi')
+        self.assertEqual(j.count(), 1)
+        self.assertIn('LB101–LB104', j.get().eski)
+        # artikul bo'shadi — qaytadan qo'shiladi
+        r = self.yubor(self.rahbar, dan=101, gacha=102, ijara_narxi=1_000_000)
+        self.assertEqual((r.status_code, r.json()['qoshildi']), (201, 2))
+
     def test_tasdiqda_yetkazib_beruvchi_va_tolov_xaridga_yoziladi(self):
         """(344) Sotuvchi qo'shgan to'plam: rahbar tasdiqda yetkazib beruvchi va to'lovni kiritsa, «Xaridlar»da ham ko'rinsin."""
         from .models import LibosToplami, YetkazibBeruvchi

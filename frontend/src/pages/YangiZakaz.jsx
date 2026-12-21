@@ -10,7 +10,7 @@ import { Bezak, Muhr, VaraqSana } from '../components/Varaq'
 import { BoshXulosa } from '../components/BoshJoy'
 import { bugunIso, kunQosh, oyKunli, oyKunliToliq } from '../components/kalendar/sana'
 import { ilovaTili, t, tn } from '../lugat'
-import { kalendar, aksessuarManekinSaqla, boshAksessuarlar, filiallar, boshLiboslar, kategoriyalar, mijozQidir, qulf, qulfOchir, manekinSaqla, salonchiQosh, salonchilar, saqlangan, som, guruhla, ustamaFoiz, zakazYarat } from '../api'
+import { kalendar, aksessuarManekinSaqla, boshAksessuarlar, filiallar, boshLiboslar, kategoriyalar, mijozQidir, qulf, qulfOchir, manekinSaqla, salonchiQosh, salonchilar, saqlangan, som, guruhla, ustamaFoiz, xizmatTurlari, zakazYarat } from '../api'
 import SummaInput from '../components/SummaInput'
 
 // Yangi zakaz: 1) sana, 2) libos tanlash, 3) mijoz va saqlash (4-bo'lim). O'ngda (telefonda pastda) zakaz
@@ -130,6 +130,13 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
   // kelishilgan pul garovi (ixtiyoriy; egasi, 2026-12-15) — faqat yoziladi, pul libos berilganda olinadi
   const [garov, setGarov] = useState(q0.garov || '')
   useEffect(() => { salonchilar().then(setSalonchiRoyxat).catch(() => {}) }, [])
+  // Salonchi xizmatlari (makiyaj va boshqa): libos narxi o'zgarmaydi, xizmat alohida qo'shiladi. Narxni faqat rahbar o'zgartiradi
+  const [xizmatRoyxat, setXizmatRoyxat] = useState([])
+  const [xizmatTanlov, setXizmatTanlov] = useState({})  // { turId: { narx, salonchi } }
+  const rahbarMi = saqlangan.xodim()?.rol === 'rahbar'
+  useEffect(() => { xizmatTurlari().then(setXizmatRoyxat).catch(() => {}) }, [])
+  const xizmatSumma = xizmatRoyxat.reduce((s, x) => s + (xizmatTanlov[x.id] ? Number(xizmatTanlov[x.id].narx ?? x.narx) || 0 : 0), 0)
+  const xizmatTanla = (x) => setXizmatTanlov((e) => { const { [x.id]: bor, ...qolgan } = e; return bor ? qolgan : { ...e, [x.id]: { narx: String(x.narx), salonchi: '' } } })
   const tanlanganSalonchi = salonchiRoyxat.find((s) => String(s.id) === String(salonchi))
   const [bandlar, setBandlar] = useState(false)
   // Telefonda o'lcham, rang, narx, filial va «Bandlar ham» — «Filtr» tugmasi ortida (ro'yxat birinchi ekranda ko'rinsin)
@@ -258,7 +265,11 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
       const yaratildi = await zakazYarat({ telefon, fio: joriyMijoz.yangi ? fio.trim() : '', manba: joriyMijoz.yangi && !salonchi ? manba : undefined,
         salonchi: salonchi ? Number(salonchi) : undefined, dan, gacha, liboslar: tanlangan.map((l) => l.id),
         aksessuarlar: Object.entries(aksSoni).flatMap(([id, n]) => Array(n).fill(Number(id))), hujjat_tili: hujjatTili,
-        ...(Number(garov) > 0 ? { garov_summa: Number(garov) } : {}) })
+        ...(Number(garov) > 0 ? { garov_summa: Number(garov) } : {}),
+        ...(xizmatSumma > 0 || Object.keys(xizmatTanlov).length ? { xizmatlar: Object.entries(xizmatTanlov).map(([id, v]) => {
+          const x = xizmatRoyxat.find((q) => q.id === Number(id))
+          return { tur: Number(id), ...(rahbarMi && Number(v.narx) !== x?.narx ? { narx: Number(v.narx) || 0 } : {}), ...(v.salonchi ? { salonchi: Number(v.salonchi) } : {}) }
+        }) } : {}) })
       try { sessionStorage.removeItem(qoralamaKaliti()) } catch { /* xotira yopiq */ }
       qulflangan.current = [] // server qulflarni o'zi olib tashladi
       setZakaz(yaratildi)
@@ -277,7 +288,7 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
 
   const yangi = () => {
     setZakaz(null); setLiboslar(null); setTanlangan([]); setMijoz(null); setQidirilgan(''); setAksessuarlar([]); setAksSoni({})
-    setDan(''); setGacha(''); setTelefon(''); setFio(''); setSalonchi(''); setManba('boshqa'); setGarov(''); setQadam(1)
+    setDan(''); setGacha(''); setTelefon(''); setFio(''); setSalonchi(''); setManba('boshqa'); setGarov(''); setXizmatTanlov({}); setQadam(1)
   }
 
   // Sanalar to'lishi bilan libos ro'yxati o'zi yangilanadi («Liboslarni ko'rsatish» tugmasi kerak emas).
@@ -369,6 +380,7 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
           <Bezak />
           <VaraqSana dan={dan} gacha={gacha} />
           {royxat}
+          {zakaz.salonchi_xizmati > 0 && <div className="varaq-jami varaq-xizmat"><span>{t('Shundan salonchi xizmati')}</span><b>{som(zakaz.salonchi_xizmati)}</b></div>}
           <div className="varaq-jami"><span>{t('Jami')}</span><b>{som(zakaz.jami)}</b></div>
           <p className="varaq-izoh">
             {zakaz.bron_muddati ? t('Bron {m} gacha turadi.', { m: muddatMatni(zakaz.bron_muddati) }) : t('Bron vaqtinchalik.')} {t("Avans olinmasa, bron o'zi bekor bo'ladi.")}
@@ -463,7 +475,7 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
                   {t('Filtr')}{filtrSoni > 0 && <span className="tab-son">{filtrSoni}</span>}
                 </button>
                 <div id="libos-filtrlari" className={`filtr-qoshimcha${filtrOchiq ? ' ochiq' : ''}`}>
-                  {fil.length > 0 && (
+                  {rahbarMi && fil.length > 0 && (
                     <select className="kichik-tanlov" value={filtr.filial} aria-label={t('Filial')} onChange={(e) => setFiltr({ ...filtr, filial: e.target.value })}>
                       <option value="">{t('Barcha filiallar')}</option>
                       {fil.map((f) => <option key={f.id} value={f.id}>{f.nomi}</option>)}
@@ -640,6 +652,31 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
                 setSalonchiRoyxat(await salonchilar()); setSalonchi(String(yangiS.id)); setXabar('')
                 return true
               }} />
+              {xizmatRoyxat.length > 0 && (
+                <div className="yz-maydon yz-xizmat">
+                  <span className="yz-yorliq" id="yz-xizmat">{t('Salonchi xizmati (ixtiyoriy)')}</span>
+                  <div className="hisobot-chiplar yz-chiplar" role="group" aria-labelledby="yz-xizmat">
+                    {xizmatRoyxat.map((x) => (
+                      <button key={x.id} type="button" aria-pressed={!!xizmatTanlov[x.id]} className={xizmatTanlov[x.id] ? 'faol' : ''} onClick={() => xizmatTanla(x)}>
+                        {x.nomi} · {som(x.narx)}
+                      </button>
+                    ))}
+                  </div>
+                  {xizmatRoyxat.filter((x) => xizmatTanlov[x.id]).map((x) => (
+                    <div key={x.id} className="yz-xizmat-qator">
+                      <b>{x.nomi}</b>
+                      {rahbarMi && <SummaInput value={xizmatTanlov[x.id].narx} aria-label={t('{nom}: narxi', { nom: x.nomi })}
+                        onChange={(e) => setXizmatTanlov((q) => ({ ...q, [x.id]: { ...q[x.id], narx: e.target.value } }))} />}
+                      <select value={xizmatTanlov[x.id].salonchi} aria-label={t('{nom}: salonchi', { nom: x.nomi })}
+                        onChange={(e) => setXizmatTanlov((q) => ({ ...q, [x.id]: { ...q[x.id], salonchi: e.target.value } }))}>
+                        <option value="">{salonchi ? t('Zakazdagi salonchi') : t('Salonchi belgilanmagan')}</option>
+                        {salonchiRoyxat.map((s) => <option key={s.id} value={s.id}>{s.ism}</option>)}
+                      </select>
+                    </div>
+                  ))}
+                  <small className="soz-izoh">{t("Libosning ijara narxi o'zgarmaydi — xizmat alohida qo'shiladi. Mijozga ikkala narx aytiladi.")}</small>
+                </div>
+              )}
             </section>
           )}
           {manekin && (
@@ -721,8 +758,10 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
             <div><span>{t('Ijara summasi')}</span><b>{som(asosiy)}</b></div>
             {ustama.foiz > 0 && <div><span>{t('Ustama {f}% ({nom})', { f: ustama.foiz, nom: ustama.nomi || t('mavsumiy') })}</span><b>{som(ustamaSumma)}</b></div>}
             {Number(garov) > 0 && <div className="yz-garov-qator"><span>{t('Garov (berishda, ijaraga kirmaydi)')}</span><b>{som(Number(garov))}</b></div>}
+            {xizmatSumma > 0 && <div><span>{t('Salonchi xizmati')}</span><b>{som(xizmatSumma)}</b></div>}
           </div>
-          <div className="yz-jami"><span>{t('Jami ijara')}</span><small className="yz-jami-son">{tanlanganSoni > 0 ? tn(tanlanganSoni, '{n} ta libos tanlandi') : t('Libos tanlanmagan')}</small><b>{guruhla(jami)}</b></div>
+          {xizmatSumma > 0 && <div className="yz-ikki-narx"><div><span>{t('Salonchisiz')}</span><b>{som(jami)}</b></div><div><span>{t('Salonchi bilan')}</span><b>{som(jami + xizmatSumma)}</b></div></div>}
+          <div className="yz-jami"><span>{xizmatSumma > 0 ? t('Jami') : t('Jami ijara')}</span><small className="yz-jami-son">{tanlanganSoni > 0 ? tn(tanlanganSoni, '{n} ta libos tanlandi') : t('Libos tanlanmagan')}</small><b>{guruhla(jami + xizmatSumma)}</b></div>
           {qadam === 3 && <p className="yz-izoh"><NavIkona nom="soat" className="tugma-ikon" />{t("Saqlangach libos vaqtinchalik band bo'ladi. Avans olingach — bron.")}</p>}
           <div className="zakaz-tugmalar yz-tugmalar">
             <button className="pos-tugma" onClick={davom} disabled={saqlanmoqda || tanlangan.length === 0

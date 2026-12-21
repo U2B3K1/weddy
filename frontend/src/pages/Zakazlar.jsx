@@ -11,7 +11,7 @@ import NavIkona from '../components/NavIkona'
 import Tasma from '../components/Tasma'
 import TolovTanlov, { ChekKorish, ChekMaydoni, UsulTanlov } from '../components/TolovTanlov'
 import { IjaraSana, Muhr } from '../components/Varaq'
-import { bekorHisobi, bekorQilish, berish, boshAksessuarlar, boshLiboslar, chegirmaMiqdori, chegirmaOlibTashla, chegirmaSora, libosAlmashtirish, mijozOzgartir, primerkaBelgila, primerkaOzgartir, promokodOlibTashla, promokodQolla, qarzTolash, qaytarish, salonchilar, sanaKochirish, sanaMatni, saqlangan, som, sozlamalar, tayyorChegirmalar, telefonMatni, tolovQabul, tolovTuzat, xatoMatni, zakazAksessuarOchir, zakazAksessuarQosh, zakazlarSahifa, zakazSalonchi, zakazSonlari, zakazTafsilot, zakazTarixi } from '../api'
+import { bekorHisobi, bekorQilish, berish, boshAksessuarlar, boshLiboslar, chegirmaMiqdori, chegirmaOlibTashla, chegirmaSora, libosAlmashtirish, mijozOzgartir, primerkaBelgila, primerkaOzgartir, promokodOlibTashla, promokodQolla, qarzTolash, qaytarish, salonchilar, sanaKochirish, sanaMatni, saqlangan, som, sozlamalar, tayyorChegirmalar, telefonMatni, tolovQabul, tolovTuzat, xatoMatni, xizmatTurlari, zakazAksessuarOchir, zakazAksessuarQosh, zakazlarSahifa, zakazXizmatOchir, zakazXizmatOzgartir, zakazXizmatQosh, zakazSalonchi, zakazSonlari, zakazTafsilot, zakazTarixi } from '../api'
 import SummaInput from '../components/SummaInput'
 import KpiFiltr from '../components/KpiFiltr'
 import { Sahifalash } from '../components/Sahifalash'
@@ -525,6 +525,7 @@ function Karta({ id, amal, onOrqaga, onKassa }) {
     ((h === 'vaqtinchalik' && z.tolangan === 0) || z.chegirma_qayta) && (soz?.promokodlar_bolimi !== false || z.promokod) && <PromokodForma key="promokod" z={z} bajar={bajar} />,
     (h === 'vaqtinchalik' || z.chegirma_qayta) && <ChegirmaForma key="chegirma" zakazId={z.id} z={z} bajar={bajar} />,
     ['vaqtinchalik', 'bron'].includes(h) && <AksessuarForma key="aksessuar" z={z} bajar={bajar} narxXabari={narxXabari} />,
+    ochiqZakaz && <XizmatForma key="xizmat" z={z} bajar={bajar} narxXabari={narxXabari} />,
     ochiqZakaz && <LibosAlmashtirishForma key="libos" z={z} bajar={bajar} narxXabari={narxXabari} />,
     h !== 'bekor' && <SalonchiTanlash key="salonchi" z={z} bajar={bajar} />,
     (soz?.primerka || z.primerkalar.length > 0) && (
@@ -655,6 +656,7 @@ function Karta({ id, amal, onOrqaga, onKassa }) {
           {z.ustama > 0 && <div><dt>{t('Mavsumiy ustama ({p}%)', { p: Number(z.ustama_foiz) })}</dt><dd>{som(z.ustama)}</dd></div>}
           {z.chegirma - z.promokod_chegirma > 0 && <div><dt>{t('Chegirma')}</dt><dd>−{som(z.chegirma - z.promokod_chegirma)}</dd></div>}
           {z.promokod && <div><dt>{t('Promokod {k}', { k: z.promokod })}</dt><dd>−{som(z.promokod_chegirma)}</dd></div>}
+          {z.salonchi_xizmati > 0 && <div><dt>{t('Salonchi xizmati')}</dt><dd>{som(z.salonchi_xizmati)}</dd></div>}
         </dl>
         <div className="varaq-jami"><span>{t('Jami')}</span><b>{som(z.jami)}</b></div>
         <dl className="varaq-hisob">
@@ -809,6 +811,61 @@ function AksessuarForma({ z, bajar, narxXabari }) {
           <button className="ikkinchi" onClick={() => bajar(() => zakazAksessuarQosh(z.id, Number(id)), narxXabari(t("Aksessuar qo'shildi.")))}>{t("Qo'shish")}</button>
         </div>
       ) : <p className="malumot">{t("Bu sanalarga bo'sh aksessuar yo'q.")}</p>}
+    </Amal>
+  )
+}
+
+// Salonchi xizmati (makiyaj va boshqa; 346): libos narxi o'zgarmaydi, xizmat alohida qo'shiladi. Narxni faqat rahbar o'zgartiradi
+function XizmatForma({ z, bajar, narxXabari }) {
+  const rahbar = saqlangan.xodim()?.rol === 'rahbar'
+  const [turlar, setTurlar] = useState([])
+  const [salonchilarRoyxat, setSalonchilarRoyxat] = useState([])
+  const [tur, setTur] = useState('')
+  const [salonchi, setSalonchi] = useState(z.salonchi?.id ? String(z.salonchi.id) : '')
+  const [narx, setNarx] = useState('')
+  const [tahrir, setTahrir] = useState(null)  // { id, narx }
+  const [usul, setUsul] = useState('naqd')
+  const qatorlar = z.salonchi_xizmatlari || []
+  const ortiqcha = (q) => z.tolangan > z.jami - q.narx
+  useEffect(() => { xizmatTurlari().then(setTurlar).catch(() => {}); salonchilar().then(setSalonchilarRoyxat).catch(() => {}) }, [qatorlar.length])
+  const tanlangan = turlar.find((x) => String(x.id) === String(tur)) || turlar[0]
+  if (!turlar.length && !qatorlar.length) return null
+  return (
+    <Amal sarlavha={t('Salonchi xizmati ({n})', { n: qatorlar.length })}>
+      {qatorlar.map((q) => (
+        <div key={q.id} className="qator aks-qator">
+          <span className="matn-ustun">{q.nomi}{q.salonchi ? ` — ${q.salonchi}` : ''} · {som(q.narx)}</span>
+          {rahbar && <button className="ikkinchi kichik" onClick={() => setTahrir(tahrir?.id === q.id ? null : { id: q.id, narx: String(q.narx) })}>{t('Narxi')}</button>}
+          <button className="ikkinchi kichik"
+            onClick={() => bajar(() => zakazXizmatOchir(z.id, q.id, ortiqcha(q) ? usul : undefined), narxXabari(t('Xizmat olib tashlandi.')))}>{t('Olib tashlash')}</button>
+          {tahrir?.id === q.id && (
+            <div className="qator xizmat-narx-tahrir">
+              <SummaInput value={tahrir.narx} aria-label={t('Xizmat narxi')} onChange={(e) => setTahrir({ ...tahrir, narx: e.target.value })} />
+              <button className="ikkinchi" onClick={() => bajar(() => zakazXizmatOzgartir(z.id, q.id, { narx: Number(tahrir.narx) || 0, ...(Number(tahrir.narx) < q.narx && z.tolangan > z.jami - (q.narx - (Number(tahrir.narx) || 0)) ? { usul } : {}) }), narxXabari(t('Xizmat narxi saqlandi.')))
+                .then((ok) => ok && setTahrir(null))}>{t('Saqlash')}</button>
+            </div>
+          )}
+        </div>
+      ))}
+      {(qatorlar.some(ortiqcha) || tahrir) && <UsulTanlov usul={usul} onUsul={setUsul} yorliq={t("Ortiqcha to'lov qanday qaytariladi")} />}
+      {turlar.length > 0 ? (
+        <>
+          <div className="qator">
+            <select value={tanlangan?.id ?? ''} aria-label={t("Qo'shiladigan xizmat")} onChange={(e) => { setTur(e.target.value); setNarx('') }}>
+              {turlar.map((x) => <option key={x.id} value={x.id}>{x.nomi} · {som(x.narx)}</option>)}
+            </select>
+            <select value={salonchi} aria-label={t('Salonchi')} onChange={(e) => setSalonchi(e.target.value)}>
+              <option value="">{t('Salonchi belgilanmagan')}</option>
+              {salonchilarRoyxat.map((s) => <option key={s.id} value={s.id}>{s.ism}</option>)}
+            </select>
+          </div>
+          <div className="qator">
+            {rahbar && <SummaInput value={narx} placeholder={tanlangan ? String(tanlangan.narx) : ''} aria-label={t('Xizmat narxi')} onChange={(e) => setNarx(e.target.value)} />}
+            <button className="ikkinchi" disabled={!tanlangan}
+              onClick={() => bajar(() => zakazXizmatQosh(z.id, { tur: tanlangan.id, ...(salonchi ? { salonchi: Number(salonchi) } : {}), ...(rahbar && narx !== '' ? { narx: Number(narx) } : {}) }), narxXabari(t("Xizmat qo'shildi.")))}>{t("Qo'shish")}</button>
+          </div>
+        </>
+      ) : <p className="malumot">{t("Xizmat turlari hali kiritilmagan: Salonchilar sahifasidan rahbar qo'shadi.")}</p>}
     </Amal>
   )
 }

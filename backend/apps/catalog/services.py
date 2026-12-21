@@ -420,6 +420,58 @@ def liboslarni_kop_rad_etish(*, salon, rahbar, idlar, sabab=''):
     return len(qs)
 
 
+@transaction.atomic
+def liboslarni_kop_ochirish(*, salon, rahbar, idlar):
+    """Ortiqcha yoki xato qo'shilgan liboslarni butunlay o'chirish (egasi, 2026-12-15): artikul bo'shaydi.
+    Faqat izi yo'q libos: zakaz, bron, ta'mir, sanoq bo'lmagan, sotilmagan. Tannarxi yopilgan oyga yozilgan
+    bo'lsa ham o'chmaydi — yopilgan oy hisobi o'zgarmasin (o'rniga «Arxiv»). Hammasi yoki hech biri; jurnalga bitta yozuv."""
+    from apps.bookings.models import Bron
+    from apps.finance.services import oy_yopilgan
+    from apps.orders.models import ZakazPozitsiya
+
+    from .models import Rasm, SanoqQatori, TamirYozuvi
+    from .rasm import rasmni_ochirish
+    if not _rahbar(rahbar):
+        raise KatalogXatosi("Libosni faqat rahbar o'chiradi.")
+    if not idlar:
+        raise KatalogXatosi('Libos tanlanmagan.')
+    if len(idlar) > OMMAVIY_MAKS:
+        raise KatalogXatosi(f"Bir safarda ko'pi bilan {OMMAVIY_MAKS} ta libos.")
+    qs = list(Libos.objects.select_for_update(of=('self',)).filter(salon=salon, id__in=idlar).select_related('toplam').order_by('artikul'))
+    if len(qs) != len(set(idlar)):
+        raise KatalogXatosi("Ba'zi liboslar topilmadi.")
+    ids = [l.id for l in qs]
+    izli = (set(ZakazPozitsiya.objects.filter(libos_id__in=ids).values_list('libos_id', flat=True))
+            | set(Bron.objects.filter(libos_id__in=ids).values_list('libos_id', flat=True))
+            | set(TamirYozuvi.objects.filter(libos_id__in=ids).values_list('libos_id', flat=True))
+            | set(SanoqQatori.objects.filter(libos_id__in=ids).values_list('libos_id', flat=True))
+            | {l.id for l in qs if l.holat == Libos.Holat.SOTILDI})
+    if izli:
+        nomlar = [l.artikul for l in qs if l.id in izli]
+        raise KatalogXatosi(f"Bu liboslarning tarixi bor (zakaz, bron, ta'mir yoki sanoq): {', '.join(nomlar[:10])}. "
+                            "Ularni o'chirib bo'lmaydi — holatini «Arxiv» qiling.")
+
+    def xarid_oyi(l):
+        if l.toplam_id and l.toplam.jami_summa is not None and l.toplam.sana:
+            return l.toplam.sana
+        return timezone.localtime(l.yaratilgan).date()
+    yopiq = [l.artikul for l in qs if l.tannarx and oy_yopilgan(salon, xarid_oyi(l).year, xarid_oyi(l).month)]
+    if yopiq:
+        raise KatalogXatosi(f"Bu liboslarning tannarxi yopilgan oy hisobida: {', '.join(yopiq[:10])}. "
+                            "O'chirilsa o'sha oy o'zgarardi — holatini «Arxiv» qiling.")
+    for l in qs:  # xarid summasi o'chirilgan liboslar tannarxiga kamayadi (rad etishdagi kabi)
+        if l.toplam_id and l.tannarx:
+            LibosToplami.objects.filter(id=l.toplam_id, jami_summa__isnull=False).update(
+                jami_summa=Greatest(F('jami_summa') - l.tannarx, 0))
+    for r in Rasm.objects.filter(libos_id__in=ids):
+        rasmni_ochirish(r)
+    jami = sum(l.tannarx or 0 for l in qs)
+    Libos.objects.filter(id__in=ids).delete()
+    jurnalga_yoz(salon, rahbar, 'libos_ochirildi', f"{len(qs)} ta libos o'chirildi", _oraliq(qs),
+                 (f"{', '.join(l.artikul for l in qs)}" + (f'; tannarx jami {jami}' if jami else ''))[:300])
+    return len(qs)
+
+
 # Qo'lda o'tkaziladigan holatlar (FT-3.9); «bosh/tozalashda» zakaz jarayonida o'zi o'zgaradi
 # «Ta'mirda» holati faqat ta'mir jurnali orqali (catalog/tamir.py), shunda sana, narx va kunlar yoziladi
 def tozalashni_yakunla(salon=None):

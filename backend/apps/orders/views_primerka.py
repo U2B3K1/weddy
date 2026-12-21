@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.tenants.permissions import IsStaff, SalonYozishRuxsati
+from apps.tenants.views_filial import filial_sharti
 
 from .models import Primerka, Zakaz
 from .primerka import PrimerkaXatosi, primerka_belgilash, primerka_json, primerka_ozgartirish
@@ -24,7 +25,7 @@ class ZakazPrimerkaView(APIView):
     faqat_korishda_ruxsat = True
 
     def post(self, request, pk):
-        zakaz = Zakaz.objects.filter(salon=request.salon, id=pk).first()
+        zakaz = Zakaz.objects.filter(salon=request.salon, id=pk).filter(filial_sharti(request)).first()
         if not zakaz:
             raise NotFound('Zakaz topilmadi.')
         ser = PrimerkaSerializer(data=request.data)
@@ -44,7 +45,7 @@ class PrimerkaView(APIView):
     faqat_korishda_ruxsat = True
 
     def patch(self, request, pk):
-        p = Primerka.objects.filter(salon=request.salon, id=pk).first()
+        p = Primerka.objects.filter(filial_sharti(request, 'zakaz__filial'), salon=request.salon, id=pk).first()
         if not p:
             raise NotFound('Primerka topilmadi.')
         ser = PrimerkaSerializer(data=request.data)

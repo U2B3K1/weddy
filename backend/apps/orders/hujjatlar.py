@@ -31,7 +31,7 @@ def _ozi(s):
 # Hujjat sahifasidagi qat'iy yozuvlar (Hujjat.jsx) — kalit o'zbekcha, qiymati hujjat tilida; {…} — joy
 YOZUVLAR = (
     'Salon:', 'Mijoz:', 'STIR:', 'Tel.:', 'Olib ketish:', 'Qaytarish:', 'Buyum', 'Ijara narxi', 'Sana', "To'lov",
-    'Usul', 'Summa', 'Qabul qildi', 'kelmadi — hisobga olinmagan', 'Mavsumiy ustama', 'Chegirma', 'Jami', "To'langan",
+    'Usul', 'Summa', 'Qabul qildi', 'kelmadi — hisobga olinmagan', 'Mavsumiy ustama', 'Salonchi xizmati', 'Narx', 'Chegirma', 'Jami', "To'langan",
     'Qaytarildi', 'Ushlab qolindi', 'Qoldiq', 'Yorliq', 'Turi', 'Tavsif', 'Olingan', 'Qaytarilgan',
     'Qaytarish: {sana}. Holat tekshiruvi: {tekshiruv}.', ' Kechikish: {kun} kun.',
     ' Jarima: {jarima} (garovdan ushlandi: {ushlandi}, qarz: {qarz}).', ' Tillo buyum qayta tortildi: {gr} g — {mos}.',
@@ -61,6 +61,12 @@ def _pozitsiyalar(zakaz):
     if zakaz.xizmatlar:  # FT-2.8: moslash xizmati alohida qator — qatorlar yig'indisi asosiy narxga teng
         qatorlar.append({'nomi': 'Moslash xizmati', 'narx': zakaz.xizmatlar})
     return qatorlar
+
+
+def _salonchi_qatorlari(zakaz):
+    """Salonchi xizmatlari — libos qatorlaridan alohida (jamiga ustama/chegirmasiz qo'shiladi)."""
+    return [{'nomi': f"{x.nomi}{' — ' + x.salonchi.ism if x.salonchi_id else ''}", 'narx': x.narx}
+            for x in zakaz.salonchi_xizmatlari.select_related('salonchi')]
 
 
 PUL_ZALOG_DUM = ("Garov ijara haqi emas va libos shartnomada ko'rsatilgan holatda qaytarilganda to'liq qaytariladi; "
@@ -167,9 +173,9 @@ def shartnoma(zakaz, tr=_ozi):
 
     return {
         **_asos(zakaz), 'tur': 'shartnoma', 'sarlavha': f'Ijara shartnomasi № {zakaz.raqam}',
-        'pozitsiyalar': _pozitsiyalar(zakaz),
+        'pozitsiyalar': _pozitsiyalar(zakaz), 'salonchi_xizmatlari': _salonchi_qatorlari(zakaz),
         'narx': {'asosiy': zakaz.asosiy_narx, 'ustama': zakaz.ustama, 'chegirma': zakaz.chegirma,
-                 'jami': zakaz.jami, 'tolangan': tolangan, 'qoldiq': zakaz.jami - tolangan},
+                 'salonchi_xizmati': zakaz.salonchi_xizmati, 'jami': zakaz.jami, 'tolangan': tolangan, 'qoldiq': zakaz.jami - tolangan},
         'bandlar': [{'raqam': i, **b} for i, b in enumerate(bandlar, 1)],
         'imzolar': ['Salon', 'Mijoz'],
     }

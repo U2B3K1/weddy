@@ -1,4 +1,4 @@
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.db.models import Min
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
@@ -11,8 +11,9 @@ from apps.cash.models import Tolov
 from apps.cash.services import KassaXatosi, tolangan_summa, xato_tanasi
 from apps.catalog.models import Libos
 from apps.tenants.permissions import SalonYozishRuxsati
+from apps.tenants.views_filial import filial_sharti, joriy_filial
 
-from apps.tenants.views_filial import joriy_filial
+from .changes import OzgartirishXatosi
 from .models import Mijoz, Zakaz, telefon_normal
 from .rental import BerishXatosi, ErtaBerishXatosi, libos_berish, libos_qaytarish, qarzni_tolash, tozalash_tugadi
 from .services import zakaz_yaratish
@@ -23,7 +24,7 @@ def zakaz_json(z):
         'id': z.id, 'raqam': z.raqam, 'holat': z.holat, 'mijoz': z.mijoz.telefon,
         'olib_ketish': z.olib_ketish, 'qaytarish': z.qaytarish,
         'asosiy_narx': z.asosiy_narx, 'ustama': z.ustama, 'ustama_foiz': z.ustama_foiz,
-        'chegirma': z.chegirma, 'jami': z.jami,
+        'chegirma': z.chegirma, 'jami': z.jami, 'salonchi_xizmati': z.salonchi_xizmati,
         'promokod': z.promokod.kod if z.promokod_id else None, 'promokod_chegirma': z.promokod_chegirma, 'hujjat_tili': z.hujjat_tili,
         'liboslar': [p.libos_id for p in z.pozitsiyalar.all()],
         'aksessuarlar': [a.dona.yorliq for a in z.aksessuarlar.all()],
@@ -47,7 +48,7 @@ class MijozQidirishView(APIView):
                  .order_by('id').first())
         if not mijoz:
             return Response({'topildi': False})
-        tarix = (mijoz.zakazlar.prefetch_related('pozitsiyalar__libos')
+        tarix = (mijoz.zakazlar.filter(filial_sharti(request)).prefetch_related('pozitsiyalar__libos')
                  .exclude(holat=Zakaz.Holat.BEKOR)[:10])
         return Response({
             'topildi': True,
@@ -74,6 +75,8 @@ class ZakazYaratishSerializer(serializers.Serializer):
     toy_sanasi = serializers.DateField(required=False, allow_null=True)
     hujjat_tili = serializers.ChoiceField(choices=['uz', 'ru'], required=False, default='uz')
     garov_summa = serializers.IntegerField(min_value=0, max_value=1_000_000_000, required=False, allow_null=True)  # ixtiyoriy
+    # Salonchi xizmatlari (346): [{tur, salonchi?, narx?}] — zakaz bilan birga, bitta amalda
+    xizmatlar = serializers.ListField(child=serializers.DictField(), required=False, default=list, max_length=10)
 
 
 class ZakazlarView(APIView):
@@ -91,13 +94,25 @@ class ZakazlarView(APIView):
             salonchi = Salonchi.objects.filter(salon=request.salon, id=d['salonchi'], faol=True).first()
             if not salonchi:
                 return Response({'salonchi': ['Topilmadi.']}, status=400)
+        # sotuvchi boshqa filial libosini zakazga qo'sha olmaydi (filiallar aralashmasin; rahbar — istalganini)
+        if (shart := filial_sharti(request)) and Libos.objects.filter(salon=request.salon, id__in=d['liboslar']).exclude(shart).exists():
+            return Response({'detail': "Bu libos boshqa filialda. Uni faqat rahbar shu filialga ko'chira oladi."}, status=409)
         try:
-            zakaz = zakaz_yaratish(salon=request.salon, xodim=request.user, telefon=d['telefon'],
-                                   salonchi=salonchi, manba=d.get('manba'), filial=joriy_filial(request),
-                                   fio=d['fio'], olib_ketish=d['dan'], qaytarish=d['gacha'],
-                                   libos_idlari=d['liboslar'], aksessuar_idlari=d['aksessuarlar'],
-                                   toy_sanasi=d.get('toy_sanasi'), hujjat_tili=d['hujjat_tili'],
-                                   garov_summa=d.get('garov_summa') or 0)
+            with transaction.atomic():  # zakaz va xizmatlar birga: xizmat xato bersa zakaz ham ochilmaydi
+                zakaz = zakaz_yaratish(salon=request.salon, xodim=request.user, telefon=d['telefon'],
+                                       salonchi=salonchi, manba=d.get('manba'), filial=joriy_filial(request),
+                                       fio=d['fio'], olib_ketish=d['dan'], qaytarish=d['gacha'],
+                                       libos_idlari=d['liboslar'], aksessuar_idlari=d['aksessuarlar'],
+                                       toy_sanasi=d.get('toy_sanasi'), hujjat_tili=d['hujjat_tili'],
+                                       garov_summa=d.get('garov_summa') or 0)
+                from .xizmatlar import zakazga_xizmat_qoshish
+                for x in d['xizmatlar']:
+                    zakaz = zakazga_xizmat_qoshish(
+                        salon=request.salon, xodim=request.user, zakaz=zakaz, turi_id=x.get('tur'),
+                        salonchi_id=x.get('salonchi') or (salonchi.id if salonchi else None), narx=x.get('narx'),
+                        izoh=x.get('izoh', ''))
+        except OzgartirishXatosi as e:
+            return Response({'detail': str(e)}, status=409)
         except BandlikXatosi as e:
             return Response({'detail': str(e)}, status=409)
         except IntegrityError:
@@ -108,7 +123,7 @@ class ZakazlarView(APIView):
 
 
 def _zakaz(request, pk):
-    zakaz = Zakaz.objects.filter(salon=request.salon, id=pk).first()
+    zakaz = Zakaz.objects.filter(salon=request.salon, id=pk).filter(filial_sharti(request)).first()
     if not zakaz:
         raise NotFound('Zakaz topilmadi.')
     return zakaz

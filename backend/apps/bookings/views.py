@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 from apps.catalog.models import Libos
 from apps.tenants.models import sozlama
 from apps.tenants.permissions import SalonYozishRuxsati
+from apps.tenants.views_filial import filial_sharti, korish_filiali
 
 from .models import LibosQulfi
 from .services import BandlikXatosi, band_davrlar, bosh_aksessuarlar, bosh_liboslar, bron_qilish, qulflash
@@ -53,6 +54,8 @@ class BoshLiboslarView(APIView):
         natija = bosh_liboslar(request.salon, dan, gacha, korsat, request.user, q=q)
         # filial filtri: filialga biriktirilmagan libos hamma filialda ko'rinadi
         filial = request.query_params.get('filial', '')
+        if (oz := korish_filiali(request)):  # sotuvchi — faqat o'z filiali (filtrni faqat rahbar tanlaydi)
+            filial = str(oz)
         filialda = (lambda l: l.filial_id in (None, int(filial))) if filial.isdecimal() else (lambda l: True)
         natija = [(l, band) for l, band in natija if filialda(l)]
         # Band libos o'rniga taklif: shu kategoriyadagi (iloji bo'lsa shu o'lchamdagi) bo'sh liboslar (FT-2.2).
@@ -103,7 +106,7 @@ class BronYaratishView(APIView):
         ser.is_valid(raise_exception=True)
         d = ser.validated_data
         try:
-            libos = Libos.objects.select_related('kategoriya').get(salon=request.salon, id=d['libos'])
+            libos = Libos.objects.select_related('kategoriya').filter(filial_sharti(request)).get(salon=request.salon, id=d['libos'])
         except Libos.DoesNotExist:
             raise ValidationError({'libos': 'Topilmadi.'})
         try:
@@ -123,7 +126,7 @@ class QulflashView(APIView):
         ser.is_valid(raise_exception=True)
         d = ser.validated_data
         try:
-            libos = Libos.objects.get(salon=request.salon, id=d['libos'])
+            libos = Libos.objects.filter(filial_sharti(request)).get(salon=request.salon, id=d['libos'])
         except Libos.DoesNotExist:
             raise ValidationError({'libos': 'Topilmadi.'})
         try:
@@ -197,7 +200,7 @@ class KalendarView(APIView):
                 primerkalar.setdefault(poz.libos_id, []).append({
                     'sana': mahalliy.date(), 'vaqt': f'{mahalliy:%H:%M}', 'zakaz_id': p.zakaz_id,
                     'zakaz_raqami': p.zakaz.raqam, 'mijoz': p.zakaz.mijoz.fio or p.zakaz.mijoz.telefon})
-        liboslar = (Libos.objects.filter(salon=request.salon)
+        liboslar = (Libos.objects.filter(filial_sharti(request), salon=request.salon)
                     .exclude(holat__in=[Libos.Holat.SOTILDI, Libos.Holat.HISOBDAN_CHIQARILDI, Libos.Holat.ARXIV,
                                         Libos.Holat.TASDIQ_KUTILMOQDA])
                     .select_related('kategoriya').prefetch_related('rasmlar').order_by('kategoriya__tartib', 'artikul'))

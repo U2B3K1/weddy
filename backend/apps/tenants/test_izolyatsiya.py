@@ -20,7 +20,7 @@ from .auth import make_staff_token
 # manzil boshi (oxirgi id'dan oldingi qism) → id qaysi modelniki
 MODELLAR = {
     'bronlar/qulf': 'catalog.Libos', 'kassa/tolovlar': 'cash.Tolov', 'kassa/topshiriqlar': 'cash.KassaTopshirish',
-    'xaridlar': 'catalog.LibosToplami', 'liboslar': 'catalog.Libos', 'tamir': 'catalog.TamirYozuvi', 'rasmlar': 'catalog.Rasm',
+    'xaridlar': 'catalog.LibosToplami', 'liboslar': 'catalog.Libos', 'xizmat-turlari': 'orders.XizmatTuri', 'tamir': 'catalog.TamirYozuvi', 'rasmlar': 'catalog.Rasm',
     'aksessuarlar': 'catalog.Aksessuar', 'aksessuar-partiyalari': 'catalog.AksessuarPartiya', 'donalar': 'catalog.AksessuarDona',
     'dona-tamir': 'catalog.DonaTamiri', 'kategoriyalar': 'catalog.Kategoriya',
     'yetkazib-beruvchilar': 'catalog.YetkazibBeruvchi', 'yetkazib-tolovlari': 'catalog.YetkazibBeruvchiTolov',
@@ -66,6 +66,7 @@ class IzolyatsiyaTests(TestCase):
         yoz('finance.XarajatModdasi', nomi='Gul')
         yoz('finance.DoimiyXarajat', modda='ijara', summa=1000)
         yoz('tenants.IshonchliQurilma', nomi='Planshet')
+        yoz('orders.XizmatTuri', nomi='Makiyaj', narx=500_000, tannarx=300_000)
         yoz('orders.Primerka', zakaz=apps.get_model('orders.Zakaz').objects.filter(salon=s).first(),
             vaqt=cls.b.hozir)
         with connection.cursor() as c:  # A ning id'lari B nikidan butunlay boshqa oraliqda — tasodifiy moslik bo'lmasin

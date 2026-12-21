@@ -39,14 +39,24 @@ class PulOzgardi(KassaXatosi):
     """Ko'rsatilgandan keyin kassa o'zgargan (boshqa rahbar olgan, kun yopilgan, pul ishlatilgan): yangi hisob ko'rsatiladi."""
 
 
+def kassa_holati(salon, filial_id):
+    """Kassa (filial yoki None — umumiy) bo'shmi: 'ochiq' — smenasi ochiq, 'pul' — oxirgi smena seyfda pul qoldirgan, None — bo'sh.
+    `kassalar` va filialni o'chirish (`FilialView`) shu bitta ta'rifdan foydalanadi."""
+    oxirgi = Smena.objects.filter(salon=salon, filial_id=filial_id).order_by('-ochilgan', '-id').first()
+    if not oxirgi:
+        return None
+    if oxirgi.yopilgan is None:
+        return 'ochiq'
+    return 'pul' if (oxirgi.seyfda or 0) > 0 else None
+
+
 def kassalar(salon):
     """Pul turishi mumkin bo'lgan kassalar: filial yoki None (umumiy). Filial kassasi yoqilgan bo'lsa — filiallar, aks holda
     umumiy. Sozlama o'zgargan bo'lsa — smenasi ochiq yoki puli qolgan eski kassa ham (pul ko'rinmay qolmasin)."""
     filialli = sozlama(salon).filial_kassasi
     idlar = set() if filialli else {None}
     for fid in set(Smena.objects.filter(salon=salon).values_list('filial_id', flat=True)):
-        oxirgi = Smena.objects.filter(salon=salon, filial_id=fid).order_by('-ochilgan', '-id').first()
-        if (fid is not None) == filialli or oxirgi.yopilgan is None or (oxirgi.seyfda or 0) > 0:
+        if (fid is not None) == filialli or kassa_holati(salon, fid):
             idlar.add(fid)
     filiallar = {f.id: f for f in Filial.objects.filter(salon=salon, id__in=[i for i in idlar if i])}
     return ([None] if None in idlar else []) + [filiallar[i] for i in sorted(filiallar)]

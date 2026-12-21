@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 
 from apps.catalog.models import Aksessuar, Kategoriya
 from apps.tenants.permissions import IsRahbar, IsStaff, SalonYozishRuxsati, yozish_taqiqi
+from apps.tenants.views_filial import filial_sharti
 
 from . import promo
 from .models import Promokod, Salonchi, Zakaz
@@ -100,7 +101,7 @@ class ZakazPromokodView(APIView):
     permission_classes = [IsStaff, SalonYozishRuxsati]
 
     def _zakaz(self, request, pk):
-        zakaz = Zakaz.objects.filter(salon=request.salon, id=pk).first()
+        zakaz = Zakaz.objects.filter(salon=request.salon, id=pk).filter(filial_sharti(request)).first()
         if not zakaz:
             raise NotFound('Zakaz topilmadi.')
         return zakaz

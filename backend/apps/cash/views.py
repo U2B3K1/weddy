@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 from apps.orders.models import Zakaz
 from apps.tenants.models import Xodim, sozlama
 from apps.tenants.permissions import IsRahbar, IsStaff, SalonYozishRuxsati
+from apps.tenants.views_filial import filial_sharti
 
 from . import services, tekshiruv
 from .models import KassaTopshirish, Tolov
@@ -79,7 +80,8 @@ class SmenaHolatiView(APIView):
             'usullar': services.smena_usullari(smena),  # tushum to'lov usullari bo'yicha (panelda Terminal, O'tkazma)
             # sverka o'chirilgan bo'lsa 0 — yopish oynasida terminal maydoni chiqmaydi
             'terminal_tizimda': services.terminal_tizimda(smena) if sozlama(request.salon).terminal_sverkasi else 0,
-            'zalog_tekshirilmagan': tekshiruv.tekshirilmaganlar_soni(smena),
+            'zalog_tekshirilmagan': (tekshiruv.tekshirilmaganlar_soni(smena) if not filial_sharti(request) else
+                                     sum(1 for z in _korinadigan_zaloglar(request, tekshiruv.zalog_royxati(smena)) if z['joyida'] is None)),
             # kassadagi naqdning mijozlarga tegishli qismi (pul garovlar): inkassatsiya va yopishda eslatiladi — hammasi olib
             # ketilsa, libos qaytgan kuni garovni qaytarishga naqd yetmay, hisob minusga tushadi
             'pul_garov': tekshiruv.pul_zaloglar(smena),
@@ -336,7 +338,7 @@ class TolovView(APIView):
         d = ser.validated_data
         zakaz = None
         if 'zakaz' in d:
-            zakaz = Zakaz.objects.filter(salon=request.salon, id=d['zakaz']).first()
+            zakaz = Zakaz.objects.filter(salon=request.salon, id=d['zakaz']).filter(filial_sharti(request)).first()
             if not zakaz:
                 return Response({'zakaz': 'Topilmadi.'}, status=400)
         from .chek import CHEK_KERAK, ChekXatosi, tayyorla
@@ -372,6 +374,15 @@ class TolovChekView(APIView):
         return javob
 
 
+def _korinadigan_zaloglar(request, royxat):
+    """Umumiy kassada ham sotuvchiga faqat o'z filiali zakazlarining garovlari (rahbarga — hammasi)."""
+    if not filial_sharti(request):
+        return royxat
+    from apps.orders.models import Zakaz
+    idlar = set(Zakaz.objects.filter(filial_sharti(request), id__in=[z['zakaz_id'] for z in royxat]).values_list('id', flat=True))
+    return [z for z in royxat if z['zakaz_id'] in idlar]
+
+
 class ZaloglarView(APIView):
     """Kunlik garov tekshiruvi (FT-12.5): GET — saqlanayotgan hujjat/tillo garovlar; POST — «joyida» / «yo'q»."""
     faqat_korishda_ruxsat = True  # C-12: obuna tugaganda ham boshlangan ish yakunlanadi
@@ -384,7 +395,8 @@ class ZaloglarView(APIView):
         smena = self._smena(request)
         if not smena:
             return Response({'ochiq': False, 'zaloglar': []})
-        return Response({'ochiq': True, 'zaloglar': tekshiruv.zalog_royxati(smena), 'pul': tekshiruv.pul_zaloglar(smena)})
+        return Response({'ochiq': True, 'zaloglar': _korinadigan_zaloglar(request, tekshiruv.zalog_royxati(smena)),
+                         'pul': tekshiruv.pul_zaloglar(smena)})
 
     def post(self, request):
         if not SalonYozishRuxsati().has_permission(request, self):
@@ -400,7 +412,8 @@ class ZaloglarView(APIView):
         ser.is_valid(raise_exception=True)
         d = ser.validated_data
         smena = self._smena(request)
-        zalog = Zalog.objects.filter(salon=request.salon, id=d['zalog']).select_related('zakaz').first()
+        zalog = (Zalog.objects.filter(filial_sharti(request, 'zakaz__filial'), salon=request.salon, id=d['zalog'])
+                 .select_related('zakaz').first())
         if not smena or not zalog:
             return Response({'detail': 'Ochiq smena yoki garov topilmadi.'}, status=404)
         try:
@@ -408,7 +421,7 @@ class ZaloglarView(APIView):
                                         joyida=d['joyida'], izoh=d['izoh'])
         except KassaXatosi as e:
             return xato(e)
-        return Response({'zaloglar': tekshiruv.zalog_royxati(smena)})
+        return Response({'zaloglar': _korinadigan_zaloglar(request, tekshiruv.zalog_royxati(smena))})
 
 
 class SmenalarView(APIView):

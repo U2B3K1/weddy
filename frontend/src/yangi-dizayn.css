@@ -5303,3 +5303,23 @@ html[lang='ru'] .ilova .xr-moddalar button { font-size: 12.5px; letter-spacing: 
 @media (max-width: 699px) {
   .ilova .po-jadval th, .ilova .po-jadval td { padding-left: 4px; padding-right: 4px; font-size: 13px; }
 }
+
+/* Salonchi xizmati (346): zakaz ochishda tanlash va «salonchisiz / salonchi bilan» narxi */
+.yz-xizmat { display: grid; gap: 8px; }
+.yz-xizmat-qator { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 8px; align-items: center; }
+.yz-xizmat-qator b { font-weight: 600; grid-column: 1 / -1; }
+.yz-xizmat-qator:not(:has(input)) select { grid-column: 1 / -1; }
+.yz-xizmat-qator input, .yz-xizmat-qator select { min-width: 0; width: 100%; }
+.yz-ikki-narx { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 4px; }
+.yz-ikki-narx > div { display: grid; gap: 2px; padding: 8px 10px; border-radius: 10px; background: var(--k-fon, rgba(255, 255, 255, .05)); }
+.yz-ikki-narx span { font-size: 12.5px; opacity: .75; }
+.yz-ikki-narx b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.varaq-xizmat { opacity: .8; font-size: .92em; }
+
+/* Xizmat turlari katalogi (Salonchilar sahifasi, rahbar) */
+.xizmat-turlari { display: grid; gap: 10px; }
+.xizmat-royxat { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.xizmat-royxat li { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.xizmat-forma { display: grid; grid-template-columns: minmax(140px, 2fr) minmax(100px, 1fr) minmax(100px, 1fr) auto auto; gap: 8px; align-items: center; width: 100%; }
+.xizmat-yangi { grid-template-columns: minmax(140px, 2fr) minmax(100px, 1fr) minmax(100px, 1fr) auto; }
+@media (max-width: 699px) { .xizmat-forma, .xizmat-yangi { grid-template-columns: 1fr 1fr; } .xizmat-forma input:first-child, .xizmat-yangi input:first-child { grid-column: 1 / -1; } }

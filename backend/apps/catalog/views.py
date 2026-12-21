@@ -12,6 +12,7 @@ from apps.tenants.permissions import IsRahbar, IsStaff, SalonYozishRuxsati, yozi
 
 from apps.cash.services import KassaXatosi, xato_tanasi
 from apps.finance.services import XarajatXatosi
+from apps.tenants.views_filial import filial_sharti
 
 from .models import AksessuarDona, Kategoriya, Libos, LibosToplami, Rasm, Sanoq, TamirYozuvi, YetkazibBeruvchi
 from .manekin import joylashuvni_saqlash, manekin_json, qatlam_yaratish
@@ -20,7 +21,7 @@ from .sanoq import belgilash, ochiq_sanoq, qator_json, sanoq_bekor, sanoq_boshla
 from .tamir import tamirga_berish, tamirni_tugatish
 from .yetkazib import YetkazibXatosi, libos_xaridi_yoz
 from .services import (KatalogXatosi, OMMAVIY_MAKS, oraliq_artikullari, QOLDA_HOLATLAR, keyingi_artikul, tozalashni_yakunla, libos_qoshish,
-                       liboslarga_amal, liboslarni_kop_rad_etish, liboslarni_kop_tasdiqlash, liboslarni_ommaviy_qoshish,
+                       liboslarga_amal, liboslarni_kop_ochirish, liboslarni_kop_rad_etish, liboslarni_kop_tasdiqlash, liboslarni_ommaviy_qoshish,
                        libosni_ozgartirish, libosni_rad_etish, libosni_tasdiqlash)
 
 
@@ -93,7 +94,7 @@ def _rahbar(request):
 
 def _libos(request, pk):
     libos = (Libos.objects.select_related('kategoriya', 'qoshgan').prefetch_related('rasmlar')
-             .filter(salon=request.salon, id=pk).first())
+             .filter(filial_sharti(request), salon=request.salon, id=pk).first())
     if not libos:
         raise NotFound('Libos topilmadi.')
     return libos
@@ -140,7 +141,7 @@ class LiboslarView(APIView):
 
     def get(self, request):
         tozalashni_yakunla(request.salon)  # bufer kuni o'tgan «tozalashda» liboslar bo'sh bo'ladi
-        qs = (Libos.objects.filter(salon=request.salon).select_related('kategoriya', 'qoshgan')
+        qs = (Libos.objects.filter(filial_sharti(request), salon=request.salon).select_related('kategoriya', 'qoshgan')
               .prefetch_related('rasmlar'))
         p = request.query_params
         if p.get('holat'):
@@ -480,6 +481,20 @@ class LiboslarKopRadView(APIView):
         ser.is_valid(raise_exception=True)
         n, err = _bajar(liboslarni_kop_rad_etish, salon=request.salon, rahbar=request.user, **ser.validated_data)
         return err or Response({'rad_etildi': n})
+
+
+class LiboslarKopOchirView(APIView):
+    """POST {idlar: [...]} — izi yo'q (ortiqcha, xato qo'shilgan) liboslarni butunlay o'chirish; artikul bo'shaydi."""
+    permission_classes = [IsRahbar, SalonYozishRuxsati]
+
+    def post(self, request):
+        class S(serializers.Serializer):
+            idlar = serializers.ListField(child=serializers.IntegerField(), allow_empty=False)
+
+        ser = S(data=request.data)
+        ser.is_valid(raise_exception=True)
+        n, err = _bajar(liboslarni_kop_ochirish, salon=request.salon, rahbar=request.user, **ser.validated_data)
+        return err or Response({'ochirildi': n})
 
 
 class LibosTafsilotView(APIView):

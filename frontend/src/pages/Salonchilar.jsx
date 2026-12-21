@@ -5,6 +5,7 @@ import Tasma from '../components/Tasma'
 import Oyna from '../components/Oyna'
 import { guruhla, salonchi, salonchilar, salonchiOzgartir, salonchiQosh, telefonMatni, xatoMatni } from '../api'
 import KpiFiltr from '../components/KpiFiltr'
+import XizmatTurlari from '../components/XizmatTurlari'
 import { BoshAmal } from '../components/BoshJoy'
 import { Belgi } from '../components/ZakazQatorlari'
 import { oyKunli } from '../components/kalendar/sana'
@@ -66,6 +67,7 @@ export default function Salonchilar({ rahbar }) {
           <KpiFiltr nom={t('Shu mijozlar zakazlari')} son={guruhla(jamiSumma)} ikon="tushum" rang="yashil" izoh={t('komissiya berilmaydi')} />
         </section>
       )}
+      {rahbar && <XizmatTurlari />}
       <div className={`yb-ikki salonchi-ikki${joriyId == null ? ' bitta' : ''}`}>
         <section className="blok salonchi-royxat" aria-label={t("Salonchilar ro'yxati")}>
           <div className="sanoq-panel-bosh">

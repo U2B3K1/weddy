@@ -151,7 +151,8 @@ class MijozView(APIView):
     def get(self, request, pk):
         m = self._mijoz(request, pk)
         from .views_royxat import TOLANGAN, _libos_rasmi
-        tarix = (m.zakazlar.annotate(tolangan_s=TOLANGAN).prefetch_related('pozitsiyalar__libos__rasmlar')
+        from apps.tenants.views_filial import filial_sharti
+        tarix = (m.zakazlar.filter(filial_sharti(request)).annotate(tolangan_s=TOLANGAN).prefetch_related('pozitsiyalar__libos__rasmlar')
                  .select_related('sotuvchi').order_by('-raqam'))  # hammasi: kartadagi son, jami va qoldiq shundan hisoblanadi
         birinchi = m.zakazlar.order_by('yaratilgan').select_related('sotuvchi').first()
 

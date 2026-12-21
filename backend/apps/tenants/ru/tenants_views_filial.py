@@ -9,4 +9,8 @@ RU = {
         'Филиал с таким названием уже есть.',
     "Bu qurilma ro'yxatda yo'q — filialni Sozlama → Qurilmalar orqali biriktiring.":
         'Этого устройства нет в списке — привяжите филиал через Настройки → Устройства.',
+    "«{f.nomi}» kassasida smena ochiq. Avval smenani yoping, keyin filialni o'chiring.":
+        '«{f.nomi}»: в кассе открыта смена. Сначала закройте смену, потом отключайте филиал.',
+    "«{f.nomi}» kassasida pul qolgan. Avval pulni oling (Kassa → Pul olish), keyin filialni o'chiring.":
+        '«{f.nomi}»: в кассе остались деньги. Сначала заберите их (Касса → Забрать деньги), потом отключайте филиал.',
 }

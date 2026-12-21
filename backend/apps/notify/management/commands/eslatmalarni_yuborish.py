@@ -11,7 +11,7 @@ from apps.tenants.models import Salon, Xodim
 
 def _boshqa_filial(xodim, filial_id):
     """Filialga biriktirilgan sotuvchi/kassirga boshqa filial zakazi eslatilmaydi; rahbarga — hammasi."""
-    return bool(xodim.rol != Xodim.Rol.RAHBAR and xodim.filial_id and filial_id and filial_id != xodim.filial_id)
+    return bool(xodim.ish_filiali and filial_id and filial_id != xodim.ish_filiali)
 
 
 def eslatmalarni_yoz(bugun=None, soat=None):

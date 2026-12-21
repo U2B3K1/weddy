@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import Oyna from './Oyna'
+import Tasdiq from './Tasdiq'
 import SummaInput from './SummaInput'
 import XaridTolovi, { TOLOV_BOSH, tolovQiymati } from './XaridTolovi'
 import { narxgaBolinadi, jamiBolinadi } from './ToplamTasdiq'
 import Tasir, { useXaridOylari } from './Tasir'
 import OyTanlash from './OyTanlash'
 import { filialTasiri, holatTasiri, kategoriyaTasiri, narxTasiri, xaridTasiri, yetkazibTasiri } from '../tasir'
-import { guruhla, liboslarAmal, xaridYarat } from '../api'
+import { guruhla, liboslarAmal, liboslarOchirKop, xaridYarat } from '../api'
 import { t, tn } from '../lugat'
 
 // Belgilangan liboslarga bitta amal (egasi, 2026-12-11: «ko'p liboslar bilan ishlashda belgilab umumiy bir amal qilish»).
@@ -23,12 +24,14 @@ export default function LibosKopAmal({ liboslar, kats = [], fil = [], ybs = [], 
     ...(fil.length > 0 ? [['filial', t('Filial')]] : []),
     ...(ybs.length > 0 ? [['yetkazib_beruvchi', t('Qayerdan olingan')]] : []),
     ['xarid', t('Xarid qilib yozish')],
+    ['ochirish', t("O'chirish")],
   ]
   const [amal, setAmal] = useState('ijara_narxi')
   const [qiymat, setQiymat] = useState('')
   const [ishora, setIshora] = useState('+')
   const [tolov, setTolov] = useState(TOLOV_BOSH)
   const [band, setBand] = useState(false)
+  const [ochirSorov, setOchirSorov] = useState(false)
   // «Xarid qilib yozish» (egasi, 2026-12-11): belgilangan liboslar bitta narxga olingan — summa ijara narxiga qarab bo'linadi
   const [xf, setXf] = useState({ nomi: '', summa: '', yb: '', izoh: '', bolish: 'narx' })
   const n = liboslar.length
@@ -48,8 +51,8 @@ export default function LibosKopAmal({ liboslar, kats = [], fil = [], ybs = [], 
     ? (xf.bolish === 'narx' ? narxgaBolinadi(xSumma, liboslar.map((l) => l.ijara_narxi)) : jamiBolinadi(xSumma, n)) : []
   const narxsizBor = liboslar.some((l) => !(l.ijara_narxi > 0))
   const xTolovXato = amal === 'xarid' && xf.yb && tolov.tur === 'qisman' && Number(tolov.summa || 0) > (xSumma || 0)
-  const tayyor = !band && !tolovXato && n > 0 && (amal === 'xarid' ? xf.nomi.trim() !== '' && xSumma != null && !xTolovXato
-    : ['filial', 'yetkazib_beruvchi'].includes(amal) || yuborilgan !== null)
+  const tayyor = !band && !tolovXato && n > 0 && (amal === 'ochirish' || (amal === 'xarid' ? xf.nomi.trim() !== '' && xSumma != null && !xTolovXato
+    : ['filial', 'yetkazib_beruvchi'].includes(amal) || yuborilgan !== null))
   const misol = amal === 'ijara_foiz' && yuborilgan !== null && liboslar[0]
     ? t('Masalan: {a} — {eski} → {yangi}', {
       a: liboslar[0].artikul, eski: guruhla(liboslar[0].ijara_narxi),
@@ -70,7 +73,19 @@ export default function LibosKopAmal({ liboslar, kats = [], fil = [], ybs = [], 
         : !qiymat ? null
           : amal === 'kategoriya' ? kategoriyaTasiri() : amal === 'holat' ? holatTasiri(qiymat) : narxTasiri()
 
+  // Ortiqcha / xato qo'shilgan liboslar (egasi, 2026-12-15): izi yo'qlari butunlay o'chadi, artikul bo'shaydi
+  const ochir = async () => {
+    setOchirSorov(false)
+    setBand(true)
+    try {
+      if (await onBajar(() => liboslarOchirKop(liboslar.map((l) => l.id)), tn(n, "{n} ta libos o'chirildi."))) onYop()
+    } finally {
+      setBand(false)
+    }
+  }
+
   const qolla = async () => {
+    if (amal === 'ochirish') { setOchirSorov(true); return }
     setBand(true)
     try {
       if (amal === 'xarid') {
@@ -179,16 +194,25 @@ export default function LibosKopAmal({ liboslar, kats = [], fil = [], ybs = [], 
             <label>{t('Izoh')}<input maxLength={500} value={xf.izoh} onChange={(e) => setXf({ ...xf, izoh: e.target.value })} /></label>
           </>
         )}
+        {amal === 'ochirish' && (
+          <p className="malumot">{t("Ortiqcha yoki xato qo'shilgan liboslar butunlay o'chadi, artikuli bo'shaydi. Zakaz, bron, ta'mir yoki sanoqqa tushgan, sotilgan libos o'chirilmaydi — unga «Holat → Arxiv». Tannarxi yopilgan oy hisobida bo'lsa ham o'chmaydi.")}</p>
+        )}
         <Tasir r={izoh} />
         <div className="lf-past">
           <div className="lf-tugmalar">
             <button type="button" className="ikkinchi" onClick={onYop}>{t('Bekor qilish')}</button>
-            <button type="button" className="pos-tugma" disabled={!tayyor} onClick={qolla}>
-              {band ? t('Saqlanmoqda…') : amal === 'xarid' ? tn(n, '{n} ta libosni xarid qilib yozish') : tn(n, "{n} ta libosga qo'llash")}
+            <button type="button" className={amal === 'ochirish' ? 'xavfli' : 'pos-tugma'} disabled={!tayyor} onClick={qolla}>
+              {band ? t('Saqlanmoqda…') : amal === 'xarid' ? tn(n, '{n} ta libosni xarid qilib yozish')
+                : amal === 'ochirish' ? tn(n, "{n} ta libosni o'chirish") : tn(n, "{n} ta libosga qo'llash")}
             </button>
           </div>
         </div>
       </div>
+      {ochirSorov && (
+        <Tasdiq sarlavha={tn(n, "{n} ta libos o'chirilsinmi?")} tugma={t("Ha, o'chirish")}
+          matn={t("Qaytarib bo'lmaydi: libos, rasmlari va narxi o'chadi. Tarixi bor libos bo'lsa — hech biri o'chmaydi, qaysi biri to'sqinlik qilgani yoziladi.")}
+          onYop={() => setOchirSorov(false)} onTasdiq={ochir} />
+      )}
     </Oyna>
   )
 }

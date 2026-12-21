@@ -61,7 +61,8 @@ def _bonuslar(salon, boshi, oxiri, filial=None):
         foizlar.add(stavka)
         zakazlar.setdefault(z.sotuvchi_id, []).append({
             'zakaz_id': z.id, 'raqam': z.raqam, 'mijoz': z.mijoz.fio or z.mijoz.telefon,
-            'qaytarilgan': z.qaytarish_akti.sana, 'summa': z.jami, 'foiz': stavka, 'bonus': _int(Decimal(z.jami) * stavka / 100)})
+            'qaytarilgan': z.qaytarish_akti.sana, 'summa': z.jami - z.salonchi_xizmati, 'foiz': stavka,
+            'bonus': _int(Decimal(z.jami - z.salonchi_xizmati) * stavka / 100)})  # salonchi xizmatidan bonus yo'q (346)
     qatorlar = []
     for x in Xodim.objects.filter(Q(rol=Xodim.Rol.SOTUVCHI) | Q(id__in=zakazlar), salon=salon).order_by('ism'):
         zz = zakazlar.get(x.id, [])

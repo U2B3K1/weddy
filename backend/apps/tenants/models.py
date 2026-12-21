@@ -245,6 +245,14 @@ class Xodim(SalonModel):
     def bloklangan(self):
         return bool(self.bloklangan_gacha and self.bloklangan_gacha > timezone.now())
 
+    @property
+    def ish_filiali(self):
+        """Xodim cheklangan filial id si: filialga biriktirilgan va filial faol bo'lsa (rahbar — None, hammasi). Filial
+        o'chirilsa xodim «barcha filiallarda» bo'ladi — kirish ekrani va `joriy_filial` bilan bir xil ta'rif."""
+        if self.rol == self.Rol.RAHBAR or not self.filial_id or not self.filial.faol:
+            return None
+        return self.filial_id
+
     def __str__(self):
         return self.ism
 

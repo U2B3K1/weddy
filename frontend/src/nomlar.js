@@ -9,6 +9,7 @@ export const ZAKAZ_HOLATLARI = {
 
 export const TARIX_HARAKATLARI = {
   sana_kochirildi: t("Sana ko'chirildi"), libos_almashtirildi: t('Libos almashtirildi'), aksessuar_qoshildi: t("Aksessuar qo'shildi"),
+  xizmat_qoshildi: t("Salonchi xizmati qo'shildi"), xizmat_ozgardi: t("Xizmat narxi o'zgardi"), xizmat_olib_tashlandi: t('Salonchi xizmati olib tashlandi'),
   aksessuar_olib_tashlandi: t('Aksessuar olib tashlandi'), moslash_narxi: t('Moslash narxi'), bekor_qilindi: t('Bekor qilindi'),
   avtomatik_bekor: t('Avtomatik bekor qilindi'), boglandi: t("Mijoz bilan bog'lanildi"), tolov_tuzatildi: t("To'lov tuzatildi"),
 }

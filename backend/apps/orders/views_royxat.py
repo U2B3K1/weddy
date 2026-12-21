@@ -16,6 +16,7 @@ from apps.finance import reports
 from apps.finance.models import Xarajat
 from apps.tenants.models import IshonchliQurilma, Xodim
 from apps.tenants.permissions import IsRahbar, IsStaff, salon_yoza_oladimi, yozish_taqiqi
+from apps.tenants.views_filial import filial_sharti
 
 from . import hujjatlar
 from .changes import almashgan_bron, muddati_otganlarni_bekor_qil
@@ -168,6 +169,7 @@ def q_filtri(q):
 
 def _qidiruv(request, qs):
     """Ro'yxat va tab sonlari uchun umumiy filtr: ?filial= va ?q= (raqam yoki telefon/F.I.O.). (qs, aniq_raqam)"""
+    qs = qs.filter(filial_sharti(request))  # sotuvchi — faqat o'z filiali (rahbarga hammasi)
     filial = request.query_params.get('filial', '')
     if filial.isdecimal():
         qs = qs.filter(filial_id=int(filial))
@@ -304,7 +306,7 @@ class ZakazTafsilotView(APIView):
     permission_classes = [IsStaff]
 
     def get(self, request, pk):
-        z = _zakazlar(request.salon).filter(id=pk).first()
+        z = _zakazlar(request.salon).filter(filial_sharti(request), id=pk).first()
         if not z:
             raise NotFound('Zakaz topilmadi.')
         tolangan = tolangan_summa(z)
@@ -337,6 +339,11 @@ class ZakazTafsilotView(APIView):
             'qarz': akt.qarz if akt else 0,
             'bekor_sabab': z.bekor_sabab,
             'xizmatlar': z.xizmatlar,
+            # salonchi xizmati (346): `jami_xizmatsiz` — mijozga aytiladigan «xizmatsiz» narx (libos tomoni)
+            'salonchi_xizmati': z.salonchi_xizmati, 'jami_xizmatsiz': z.jami - z.salonchi_xizmati,
+            'salonchi_xizmatlari': [{'id': x.id, 'nomi': x.nomi, 'narx': x.narx, 'tannarx': x.tannarx, 'izoh': x.izoh,
+                                     'salonchi_id': x.salonchi_id, 'salonchi': x.salonchi.ism if x.salonchi_id else '',
+                                     'tur_id': x.turi_id} for x in z.salonchi_xizmatlari.select_related('salonchi')],
             'mijoz_id': z.mijoz_id,
             'olchamlar': {o: getattr(z.mijoz, o) for o in ('kokrak', 'bel', 'son', 'boy', 'oyoq_olchami', 'kiyim_olchami')},
             'primerkalar': [{'id': p.id, 'vaqt': p.vaqt, 'natija': p.natija, 'moslash_narxi': p.moslash_narxi,
@@ -371,7 +378,7 @@ def _xodim_korsatkichlari(request, bugun):
     `mening` — shu xodim olgan zakazlar oyma-oy (6 oy): `reports.foyda` dagi «zakazlar soni» ta'rifi — birinchi to'lovi
     shu oyda olingan zakaz. Pul summalari yo'q — sotuvchiga salon tushumi ko'rsatilmaydi."""
     from apps.catalog.views import mijozdagi_liboslar
-    faol = Libos.objects.filter(salon=request.salon, holat__in=reports.FAOL_LIBOS_HOLATLARI)
+    faol = Libos.objects.filter(filial_sharti(request), salon=request.salon, holat__in=reports.FAOL_LIBOS_HOLATLARI)
     holatlar = dict(faol.values_list('holat').annotate(n=Count('id')))
     mijozdagi = mijozdagi_liboslar(request.salon.id, list(faol.values_list('id', flat=True)))
     narxlar = list(faol.values_list('ijara_narxi', flat=True))
@@ -383,7 +390,7 @@ def _xodim_korsatkichlari(request, bugun):
                 'yaqin_qaytish': qaytishlar[0] if qaytishlar else None}
 
     oxiri = bugun + timedelta(days=6)
-    zq = Zakaz.objects.filter(salon=request.salon)
+    zq = Zakaz.objects.filter(filial_sharti(request), salon=request.salon)
     olib = dict(zq.filter(olib_ketish__range=(bugun, oxiri), holat__in=OLIB_KETILMAGAN)
                 .values_list('olib_ketish').annotate(n=Count('id')))
     qaytar = dict(zq.filter(qaytarish__range=(bugun, oxiri), holat=Zakaz.Holat.BERILDI)
@@ -411,6 +418,14 @@ def _xodim_korsatkichlari(request, bugun):
     return {'liboslar': liboslar, 'hafta': hafta, 'mening': mening}
 
 
+def _korinadigan(request, royxat):
+    """Eslatmalardan xodim filialiga tegishlilari (rahbarga — hammasi)."""
+    if not filial_sharti(request):
+        return royxat
+    idlar = set(Zakaz.objects.filter(filial_sharti(request), id__in=[e['zakaz_id'] for e in royxat]).values_list('id', flat=True))
+    return [e for e in royxat if e['zakaz_id'] in idlar]
+
+
 class BoshEkranView(APIView):
     """Sotuvchi bosh ekrani: bugun olib ketiladigan va qaytariladigan liboslar, smena holati (FT-1.2)."""
     permission_classes = [IsStaff]
@@ -419,7 +434,7 @@ class BoshEkranView(APIView):
         if salon_yoza_oladimi(request.salon):  # FT-2.5: cron ishlamay qolsa ham bron osilib qolmaydi
             muddati_otganlarni_bekor_qil(request.salon)
         bugun = timezone.localdate()
-        asos = _zakazlar(request.salon)
+        asos = _zakazlar(request.salon).filter(filial_sharti(request))
 
         def z(kalit):  # Zakazlar ro'yxatidagi qator bilan bir xil (A-28): to'langan/qoldiq (A-11), rasm, bron muddati
             return [_jadval_qatori(request, x) for x in _jadval_qs(BUGUN_FILTRLARI[kalit](asos)).order_by('raqam')]
@@ -427,7 +442,7 @@ class BoshEkranView(APIView):
         from apps.cash.views import _filial
         smena = xodim_smenasi(request.salon, request.user) or ochiq_smena(request.salon, _filial(request))
         return Response({
-            'eslatmalar': eslatmalar(request.salon, bugun),
+            'eslatmalar': _korinadigan(request, eslatmalar(request.salon, bugun)),
             # A-10: «bugun olib ketadi» — Zakazlar sahifasidagi chip bilan bir xil ta'rif (vaqtinchalik bron ham)
             'olib_ketiladi': z('bugun_olib'),
             'qaytariladi': z('bugun_qaytar'),
@@ -602,7 +617,7 @@ class HujjatView(APIView):
     permission_classes = [IsStaff]
 
     def _zakaz(self, request, pk):
-        zakaz = (Zakaz.objects.filter(salon=request.salon, id=pk)
+        zakaz = (Zakaz.objects.filter(filial_sharti(request), salon=request.salon, id=pk)
                  .select_related('salon', 'mijoz', 'sotuvchi').first())
         if not zakaz:
             raise NotFound('Zakaz topilmadi.')
@@ -649,11 +664,11 @@ class OflaynToplamView(APIView):
         bugun = timezone.localdate()
         ertaga = bugun + timedelta(days=1)
         faol = [Zakaz.Holat.VAQTINCHALIK, Zakaz.Holat.CHEGIRMA_KUTILMOQDA, Zakaz.Holat.BRON, Zakaz.Holat.BERILDI]
-        zakazlar = (_zakazlar(request.salon).filter(holat__in=faol)
+        zakazlar = (_zakazlar(request.salon).filter(filial_sharti(request), holat__in=faol)
                     .filter(Q(olib_ketish__in=[bugun, ertaga]) | Q(qaytarish__in=[bugun, ertaga])
                             | Q(qaytarish__lt=bugun, holat=Zakaz.Holat.BERILDI))
                     .annotate(tolangan_s=TOLANGAN).order_by('olib_ketish', 'raqam'))
-        zaloglar = (Zalog.objects.filter(salon=request.salon,
+        zaloglar = (Zalog.objects.filter(filial_sharti(request, 'zakaz__filial'), salon=request.salon,
                                          holat__in=[Zalog.Holat.SAQLANMOQDA, Zalog.Holat.USHLAB_QOLINDI])
                     .select_related('zakaz__mijoz').order_by('zakaz__raqam'))
         return Response({
@@ -679,7 +694,7 @@ class BoglandimView(APIView):
     def post(self, request, pk):
         if (rad := yozish_taqiqi(request, self)):
             return rad
-        zakaz = Zakaz.objects.filter(salon=request.salon, id=pk).first()
+        zakaz = Zakaz.objects.filter(salon=request.salon, id=pk).filter(filial_sharti(request)).first()
         if not zakaz:
             raise NotFound('Zakaz topilmadi.')
         tur = str(request.data.get('tur', ''))[:30]
@@ -751,7 +766,7 @@ class TolovHavolaView(APIView):
 
     def get(self, request, pk):
         from .tolov_havola import havolalar
-        z = Zakaz.objects.filter(salon=request.salon, id=pk).first()
+        z = Zakaz.objects.filter(salon=request.salon, id=pk).filter(filial_sharti(request)).first()
         if not z:
             raise NotFound('Zakaz topilmadi.')
         qoldiq = z.jami - tolangan_summa(z)

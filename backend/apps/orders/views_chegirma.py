@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 
 from apps.tenants.models import Xodim
 from apps.tenants.permissions import IsRahbar, IsStaff, SalonYozishRuxsati, yozish_taqiqi
+from apps.tenants.views_filial import filial_sharti
 
 from .discounts import (ChegirmaXatosi, chegirma_qarori, chegirma_sorash, chegirmani_olib_tashlash,
                         tayyor_chegirma_qollash)
@@ -15,7 +16,7 @@ from .views import zakaz_json
 
 
 def _zakaz(request, pk):
-    zakaz = Zakaz.objects.filter(salon=request.salon, id=pk).first()
+    zakaz = Zakaz.objects.filter(salon=request.salon, id=pk).filter(filial_sharti(request)).first()
     if not zakaz:
         raise NotFound('Zakaz topilmadi.')
     return zakaz

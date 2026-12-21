@@ -89,6 +89,17 @@ export default function Hujjat({ zakazId, tur, onYop }) {
             </table>
           )}
 
+          {h.salonchi_xizmatlari?.length > 0 && (
+            <table className="hujjat-jadval">
+              <thead><tr><th>№</th><th>{y('Salonchi xizmati')}</th><th>{y('Narx')}</th></tr></thead>
+              <tbody>
+                {h.salonchi_xizmatlari.map((p, i) => (
+                  <tr key={i}><td>{i + 1}</td><td>{p.nomi}</td><td>{som(p.narx)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
           {h.tolovlar && (
             <table className="hujjat-jadval">
               <thead><tr><th>{y('Sana')}</th><th>{y("To'lov")}</th><th>{y('Usul')}</th><th>{y('Summa')}</th><th>{y('Qabul qildi')}</th></tr></thead>
@@ -110,6 +121,7 @@ export default function Hujjat({ zakazId, tur, onYop }) {
           {h.narx && (
             <table className="hujjat-jami"><tbody>
               {h.narx.ustama > 0 && <tr><td>{y('Mavsumiy ustama')}</td><td>{som(h.narx.ustama)}</td></tr>}
+              {h.narx.salonchi_xizmati > 0 && <tr><td>{y('Salonchi xizmati')}</td><td>{som(h.narx.salonchi_xizmati)}</td></tr>}
               {h.narx.chegirma > 0 && <tr><td>{y('Chegirma')}</td><td>−{som(h.narx.chegirma)}</td></tr>}
               <tr><td><b>{y('Jami')}</b></td><td><b>{som(h.narx.jami)}</b></td></tr>
               <tr><td>{y("To'langan")}</td><td>{som(h.narx.tolangan)}</td></tr>

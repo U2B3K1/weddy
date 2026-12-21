@@ -210,7 +210,7 @@ def promokod_qollash(*, salon, xodim, zakaz, kod):
         chegirma = min(chegirma, asos - qolda)
         zakaz.promokod, zakaz.promokod_chegirma = promokod, chegirma
         zakaz.chegirma = qolda + chegirma
-        zakaz.jami = asos - zakaz.chegirma
+        zakaz.jami = asos - zakaz.chegirma + zakaz.salonchi_xizmati
         if tolangan > zakaz.jami:
             raise PromokodXatosi(f"Chegirma to'langan summadan oshib ketadi: mijoz {_som(tolangan)} to'lagan, promokod "
                                  f"bilan jami {_som(zakaz.jami)} bo'lardi.")
@@ -246,7 +246,7 @@ def promokodni_olib_tashlash(*, salon, xodim, zakaz):
     kod = zakaz.promokod.kod
     zakaz.chegirma = max(0, zakaz.chegirma - zakaz.promokod_chegirma)
     zakaz.promokod, zakaz.promokod_chegirma = None, 0
-    zakaz.jami = zakaz.asosiy_narx + zakaz.ustama - zakaz.chegirma
+    zakaz.jami = zakaz.asosiy_narx + zakaz.ustama - zakaz.chegirma + zakaz.salonchi_xizmati
     tolov_holatini_mosla(zakaz, PromokodXatosi)  # to'lovli zakazda qoldiq paydo bo'ladi — daromad sanasi tozalanadi
     zakaz.save(update_fields=['promokod', 'promokod_chegirma', 'chegirma', 'jami', 'tolangan_sana'])
     from .changes import _log

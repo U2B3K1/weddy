@@ -72,7 +72,7 @@ class Doira:
         self.salon_id, self.xodim_id, self.rol = xodim.salon_id, xodim.id, xodim.rol
         self.rahbar = xodim.rol == Xodim.Rol.RAHBAR
         # filialga biriktirilgan sotuvchi/kassir — faqat o'z filiali; rahbar va biriktirilmaganlar — hammasi (ilovadagidek)
-        self.filial_id = None if self.rahbar else xodim.filial_id
+        self.filial_id = xodim.ish_filiali
 
     def qs(self, model):
         """Shu salonning qatorlari. Modelda `salon` maydoni bo'lmasa — xato (asbob muallifining xatosi)."""

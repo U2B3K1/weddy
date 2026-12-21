@@ -47,6 +47,12 @@ RU = {
         'цена {ijara_narxi}, себестоимость {tannarx}',
     'Aksessuarni faqat rahbar rad etadi.':
         'Отклонить аксессуар может только руководитель.',
+    "Libosni faqat rahbar o'chiradi.":
+        'Платье удаляет только руководитель.',
+    "Bu liboslarning tarixi bor (zakaz, bron, ta'mir yoki sanoq): {', '.join(nomlar[:10])}. Ularni o'chirib bo'lmaydi — holatini «Arxiv» qiling.":
+        "У этих платьев есть история (заказ, бронь, ремонт или пересчёт): {', '.join(nomlar[:10])}. Их нельзя удалить — переведите в «Архив».",
+    "Bu liboslarning tannarxi yopilgan oy hisobida: {', '.join(yopiq[:10])}. O'chirilsa o'sha oy o'zgarardi — holatini «Arxiv» qiling.":
+        "Себестоимость этих платьев в отчёте закрытого месяца: {', '.join(yopiq[:10])}. Удаление изменило бы тот месяц — переведите в «Архив».",
     'Libosni faqat rahbar rad etadi.':
         'Платье отклоняет только руководитель.',
     "qo'shgan: {libos.qoshgan.ism if libos.qoshgan else '—'}":
