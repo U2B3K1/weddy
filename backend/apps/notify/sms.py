@@ -5,6 +5,7 @@ Hisob ma'lumoti (`ESKIZ_EMAIL`, `ESKIZ_PASSWORD`) kiritilmaguncha hech narsa yub
 `SHABLONLAR` da; ularni Eskiz kabinetida ro'yxatdan o'tkazish kerak.
 """
 import json
+import logging
 import re
 import threading
 import urllib.error
@@ -21,6 +22,8 @@ from apps.orders.models import Zakaz
 from apps.tenants.models import Salon, sozlama
 
 from .models import SmsXabar
+
+log = logging.getLogger(__name__)
 
 ASOS = 'https://notify.eskiz.uz/api'
 TIMEOUT = 8
@@ -206,12 +209,21 @@ def eslatmalarni_yoz(bugun=None):
     for salon in Salon.objects.filter(oquv=False).exclude(holat=Salon.Holat.BLOKLANGAN):
         if not sozlama(salon).sms_eslatma:
             continue
-        umumiy = {'salon': salon.nomi, 'sana': f'{ertaga:%d.%m}', 'tel': salon.telefon or salon.rahbar_telefon}
-        for z in Zakaz.objects.filter(salon=salon, olib_ketish=ertaga, holat=Zakaz.Holat.BRON).select_related('mijoz'):
-            qoldiq = f'{max(0, z.jami - tolangan_summa(z)):,}'.replace(',', ' ')
-            soni += bool(_yoz(salon, z, 'olib_ketish_ertaga', shablon(salon, 'olib_ketish_ertaga').format(qoldiq=qoldiq, **umumiy)))
-        for z in Zakaz.objects.filter(salon=salon, qaytarish=ertaga, holat=Zakaz.Holat.BERILDI).select_related('mijoz'):
-            soni += bool(_yoz(salon, z, 'qaytarish_ertaga', shablon(salon, 'qaytarish_ertaga').format(qoldiq='0', **umumiy)))
+        try:
+            soni += _salon_eslatmalari(salon, ertaga, tolangan_summa)
+        except Exception:  # noqa: BLE001 — bir salondagi xato qolgan salonlar SMS ini (va ketidan yuborishni) to'xtatmasin
+            log.exception('SMS eslatmalarini yozishda xato: %s', salon.id)
+    return soni
+
+
+def _salon_eslatmalari(salon, ertaga, tolangan_summa):
+    soni = 0
+    umumiy = {'salon': salon.nomi, 'sana': f'{ertaga:%d.%m}', 'tel': salon.telefon or salon.rahbar_telefon}
+    for z in Zakaz.objects.filter(salon=salon, olib_ketish=ertaga, holat=Zakaz.Holat.BRON).select_related('mijoz'):
+        qoldiq = f'{max(0, z.jami - tolangan_summa(z)):,}'.replace(',', ' ')
+        soni += bool(_yoz(salon, z, 'olib_ketish_ertaga', shablon(salon, 'olib_ketish_ertaga').format(qoldiq=qoldiq, **umumiy)))
+    for z in Zakaz.objects.filter(salon=salon, qaytarish=ertaga, holat=Zakaz.Holat.BERILDI).select_related('mijoz'):
+        soni += bool(_yoz(salon, z, 'qaytarish_ertaga', shablon(salon, 'qaytarish_ertaga').format(qoldiq='0', **umumiy)))
     return soni
 
 

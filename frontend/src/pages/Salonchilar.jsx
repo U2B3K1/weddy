@@ -123,13 +123,13 @@ export default function Salonchilar({ rahbar }) {
         )}
       </div>
       {oyna === 'yangi' && (
-        <Oyna sarlavha={t("Salonchi qo'shish")} onYop={() => setOyna(null)}>
+        <Oyna sarlavha={t("Salonchi qo'shish")} onYop={() => setOyna(null)} xato={xabar.turi === 'xato' ? xabar.matn : ''}>
           <SalonchiMaydonlar boshlangich={BOSH_FORMA} tugma={t("Qo'shish")}
             onSaqla={(b) => bajar(() => salonchiQosh(b), t("Salonchi qo'shildi.")).then((ok) => { if (ok) setOyna(null); return ok })} />
         </Oyna>
       )}
       {oyna && oyna !== 'yangi' && (
-        <Oyna sarlavha={oyna.ism} onYop={() => setOyna(null)}>
+        <Oyna sarlavha={oyna.ism} onYop={() => setOyna(null)} xato={xabar.turi === 'xato' ? xabar.matn : ''}>
           <SalonchiMaydonlar tugma={t('Saqlash')}
             boshlangich={salonchiForma(oyna)}
             onSaqla={(b) => bajar(() => salonchiOzgartir(oyna.id, faqatOzgargan(b, salonchiForma(oyna))), t('Salonchi saqlandi.')).then((ok) => { if (ok) setOyna(null); return ok })} />

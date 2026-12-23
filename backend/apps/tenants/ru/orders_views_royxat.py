@@ -23,4 +23,6 @@ RU = {
         'Неверный тип документа.',
     'Summa 0 dan katta va qoldiqdan oshmasligi kerak.':
         'Сумма должна быть больше 0 и не больше остатка.',
+    "Sana noto'g'ri.":
+        'Неверная дата.',
 }

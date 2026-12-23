@@ -10,7 +10,7 @@ from apps.cash.models import Smena, Tolov
 from apps.cash.services import smena_ochish, tolov_qabul
 from apps.finance.models import Xarajat
 from apps.finance.services import xarajat_kiritish
-from apps.orders.models import ZakazTarixi
+from apps.orders.models import Zakaz, ZakazTarixi
 from apps.orders.services import zakaz_yaratish
 from apps.orders.views_royxat import eslatmalar
 from apps.tenants.models import (Ariza, ObunaTolovi, Salon, SalonSozlamalari, Tarif, Xodim, platforma_sozlama,
@@ -221,6 +221,21 @@ class MenyuTests(Base):
         self.assertIn("O'tkazma: 700 000 so'm", m)
         self.assertNotIn('Dilnoza', m)  # kassa — faqat pul; zakaz va mijoz ko'rsatilmaydi
 
+    def test_kassir_kassasi_filiallarda(self):
+        """Kassir botda ham ilovadagidek: o'z filiali kassasi (eski umumiy kassa — yo'q, o'zi unda ishlamasa); rahbarga
+        umumiy kassa «Umumiy kassa» nomi bilan."""
+        from datetime import date
+
+        from apps.tenants.models import Filial
+        f1 = Filial.objects.create(salon=self.salon, nomi='Chilonzor')
+        Filial.objects.create(salon=self.salon, nomi='Yunusobod')
+        kassir = Xodim.objects.create(salon=self.salon, ism='Kamola', rol=Xodim.Rol.KASSIR, filial=f1)
+        Smena.objects.create(salon=self.salon, sana=date(2026, 10, 29), ochgan=self.rahbar, boshlangich_qoldiq=70_000)
+        m = '\n'.join(t for t, _ in bot_menyu._kassa(kassir))
+        self.assertIn('Kassa yopiq', m)       # umumiy kassa kassirniki emas, filialida smena yo'q
+        m = '\n'.join(t for t, _ in bot_menyu._kassa(self.rahbar))
+        self.assertIn('💰 Kassa · Umumiy kassa — smena ochiq (Rahbar)', m)
+
     def test_olingan_bolimlarning_eski_tugmalari(self):
         for amal in ('bugun', 'ertaga', 'qaror'):  # eski «📊 Bugun» xabari ostidagi tugmalar
             m = self.bos(RAHBAR_CHAT, f'm:{self.rahbar.id}:{amal}')
@@ -321,6 +336,13 @@ class TugmaTests(Base):
         x = Xabar.objects.filter(tur='eslatma', xodim=self.malika).first()
         self.assertEqual(x.tugmalar[0][0]['callback_data'], f'bg:{z.id}:olib_ketish_ertaga')
         self.assertIn('Zakaz topilmadi', self.bos(555, f'bg:{z.id}:olib_ketish_ertaga'))
+        # filiallar mustaqil: boshqa filialdagi sotuvchi bu zakazga belgi qo'ya olmaydi (ilovadagi «Bog'landim» kabi)
+        from apps.tenants.models import Filial
+        fa, fb = Filial.objects.create(salon=self.salon, nomi='A'), Filial.objects.create(salon=self.salon, nomi='B')
+        Zakaz.objects.filter(id=z.id).update(filial=fa)
+        Xodim.objects.filter(id=self.malika.id).update(filial=fb)
+        self.assertIn('Zakaz topilmadi', self.bos(SOTUVCHI_CHAT, f'bg:{z.id}:olib_ketish_ertaga'))
+        Xodim.objects.filter(id=self.malika.id).update(filial=fa)
         self.assertIn("Malika bog'landi", self.bos(SOTUVCHI_CHAT, f'bg:{z.id}:olib_ketish_ertaga'))
         self.assertTrue(next(e for e in eslatmalar(self.salon, bugun) if e['zakaz_id'] == z.id)['boglangan'])
         self.assertIn('Allaqachon', self.bos(RAHBAR_CHAT, f'bg:{z.id}:olib_ketish_ertaga'))
@@ -1223,7 +1245,8 @@ class FilialTests(Base):
 
         def matn():
             return bot_menyu.bugun_matni(Xodim.objects.get(id=self.malika.id))   # ilovadagi «Bugun» (sotuvchi)
-        self.assertIn(f'#{self.z.raqam} · Dilnoza · +998901234567 · Chilonzor', matn())  # filialsiz xodim — filial nomi bilan
+        # filialga biriktirilmagan sotuvchi bir nechta filialda hech qaysi filial ishini ko'rmaydi — ilovadagidek (2026-12-22)
+        self.assertNotIn(f'#{self.z.raqam}', matn())
         Xodim.objects.filter(id=self.malika.id).update(filial=self.f2)            # sotuvchi boshqa filialda
         self.assertIn('· Yunusobod', matn())
         self.assertNotIn(f'#{self.z.raqam}', matn())
@@ -1239,6 +1262,55 @@ class FilialTests(Base):
         self.assertEqual(set(Xabar.objects.filter(tur='eslatma').values_list('xodim_id', flat=True)), {self.rahbar.id})
         Xodim.objects.filter(id=self.malika.id).update(filial=self.f1)
         self.assertEqual(eslatmalarni_yoz(self.bugun), 1)                         # o'z filiali — keladi
+        # bir nechta filialda filialsiz zakaz hech kimniki emas — eslatma faqat rahbarga (2026-12-22)
+        from apps.orders.models import Zakaz
+        Zakaz.objects.filter(salon=self.salon).update(filial=None)
+        Xabar.objects.filter(tur='eslatma').delete()
+        eslatmalarni_yoz(self.bugun)
+        self.assertEqual(set(Xabar.objects.filter(tur='eslatma').values_list('xodim_id', flat=True)), {self.rahbar.id})
+
+    def test_biriktirilmagan_sotuvchiga_boshqa_filial_ishi_bormaydi(self):
+        """Ilovada filialga biriktirilmagan sotuvchi bir nechta filialli salonda hech narsa ko'rmaydi (`HECH_QAYSI`) —
+        Telegram'da ham: eslatma, zakaz arxivi va qo'ng'iroqcha unga boshqa filial mijozini ochmaydi. Bitta filialda — hammasi."""
+        from apps.notify.services import arxiv_oluvchilar
+        from apps.orders.models import Zakaz
+        from apps.orders.views_bildirishnoma import bildirishnomalar
+        malika = Xodim.objects.get(id=self.malika.id)                             # filialsiz
+        self.assertEqual(eslatmalarni_yoz(self.bugun), 1)                         # ertangi zakaz eslatmasi — faqat rahbarga
+        self.assertEqual(set(Xabar.objects.filter(tur='eslatma').values_list('xodim_id', flat=True)), {self.rahbar.id})
+        Zakaz.objects.filter(id=self.z.id).update(olib_ketish=self.bugun)       # bugungi ishlar ro'yxatiga tushsin
+        self.z.refresh_from_db()
+        boshqa = Xodim.objects.create(salon=self.salon, ism='Gulnora', filial=self.f2)
+        self.assertEqual({x.id for x in arxiv_oluvchilar(self.z)}, {self.rahbar.id, self.malika.id})  # yozgan sotuvchi — oladi
+        Zakaz.objects.filter(id=self.z.id).update(sotuvchi=boshqa)
+        self.z.refresh_from_db()
+        self.assertEqual({x.id for x in arxiv_oluvchilar(self.z)}, {self.rahbar.id, boshqa.id})
+        self.assertEqual([x['tur'] for x in bildirishnomalar(self.salon, malika) if x['tur'] == 'olib'], [])
+        self.assertEqual([x['soni'] for x in bildirishnomalar(self.salon, malika, filial=self.f1.id) if x['tur'] == 'olib'], [1])
+        # filialsiz zakaz ham unga bormaydi — bir nechta filialda u faqat rahbarniki
+        Zakaz.objects.filter(id=self.z.id).update(filial=None)
+        self.z.refresh_from_db()
+        self.assertNotIn(f'#{self.z.raqam}', bot_menyu.bugun_matni(Xodim.objects.get(id=self.malika.id)))
+        self.assertEqual([x['tur'] for x in bildirishnomalar(self.salon, malika) if x['tur'] == 'olib'], [])
+        self.assertEqual({x.id for x in arxiv_oluvchilar(self.z)}, {self.rahbar.id, boshqa.id})
+        Zakaz.objects.filter(id=self.z.id).update(filial=self.f1)
+        self.z.refresh_from_db()
+        # rahbar qo'ng'iroqchasida: biriktirilmagan xodim bor (aks holda eslatmalar to'xtaganini hech kim sezmasdi)
+        from rest_framework.test import APIClient
+
+        from apps.tenants.auth import make_staff_token
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION='Bearer ' + make_staff_token(self.rahbar))
+        self.assertEqual(c.get('/api/dashbord/').data['ogohlantirishlar']['filialsiz_xodimlar'], 1)  # Malika
+        # bitta filialli salonda biriktirilmagan sotuvchi — o'sha joyniki: hammasi unga
+        self.f2.faol = False
+        self.f2.save()
+        Xodim.objects.filter(id=boshqa.id).update(filial=None)
+        self.assertIn(self.malika.id, {x.id for x in arxiv_oluvchilar(self.z)})
+        self.assertIn(f'#{self.z.raqam}', bot_menyu.bugun_matni(Xodim.objects.get(id=self.malika.id)))
+        self.assertEqual([x['soni'] for x in bildirishnomalar(self.salon, Xodim.objects.get(id=self.malika.id))
+                          if x['tur'] == 'olib'], [1])
+        self.assertEqual(c.get('/api/dashbord/').data['ogohlantirishlar']['filialsiz_xodimlar'], 0)
 
     def test_kunlik_va_haftalik_tushum_filiallar_boyicha(self):
         from . import haftalik
@@ -1380,6 +1452,10 @@ class UchinchiVariantTests(Base):
                          {self.rahbar.id, self.malika.id, kamola.id})        # Nodir — boshqa filial, kassir — sotuvchi emas
         self.assertNotIn(nodir.id, {x.id for x in services.arxiv_oluvchilar(z)})
         self.assertNotIn(kassir.id, {x.id for x in services.arxiv_oluvchilar(z)})
+        # filialsiz zakaz bir nechta filialda — filial sotuvchilariga bormaydi (faqat rahbar va zakazni yozgan xodim)
+        Zakaz.objects.filter(id=z.id).update(filial=None)
+        z.refresh_from_db()
+        self.assertEqual({x.id for x in services.arxiv_oluvchilar(z)} - {z.sotuvchi_id}, {self.rahbar.id})
 
     def test_tugma_statistikasi_holatda(self):
         s = platforma_sozlama()
@@ -1512,7 +1588,11 @@ class LibosTasdiqTests(Base):
             self.assertIn(qism, sorov)
         self.javob_yoz(RAHBAR_CHAT, 'ming', sorov)
         self.assertIn('Son tushunilmadi', self.matnlar())
-        self.javob_yoz(RAHBAR_CHAT, '1 500 000', sorov)  # son — erkin savol bo'lib yordamchiga ketmaydi
+        # bazaga sig'maydigan son (ortiqcha nol) — jim qolmaydi, tushunarli javob; hech narsa tasdiqlanmaydi
+        self.javob_yoz(RAHBAR_CHAT, '15000000000', sorov)
+        self.assertIn('juda katta', self.matnlar())
+        self.assertFalse(Libos.objects.filter(salon=self.salon, artikul='LB1', holat=Libos.Holat.BOSH).exists())
+        self.javob_yoz(RAHBAR_CHAT, '1 500 000.00', sorov)  # son — erkin savol bo'lib yordamchiga ketmaydi; kasr raqamga qo'shilmaydi
         self.assertIn('Tasdiqlandi va katalogga chiqdi: LB1–LB3', self.matnlar())
         lar = Libos.objects.filter(salon=self.salon, artikul__in=['LB1', 'LB2', 'LB3'])
         self.assertEqual({(l.holat, l.tannarx, l.ijara_narxi) for l in lar}, {(Libos.Holat.BOSH, 1_500_000, 1_000_000)})

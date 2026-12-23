@@ -196,8 +196,12 @@ def _bronni_bugundan(zakaz, bugun):
     from apps.bookings.models import AksessuarBron, Bron
     from apps.bookings.services import _muddati_otganlarni_boshat
 
-    for model, kalit in ((Bron, 'libos'), (AksessuarBron, 'dona')):
+    from apps.catalog.models import AksessuarDona, Libos
+    for model, kalit, qator in ((Bron, 'libos', Libos), (AksessuarBron, 'dona', AksessuarDona)):
         for b in model.objects.select_related(kalit).filter(zakaz=zakaz):
+            # bron yaratish kabi (`bron_yarat` 328) qator qulflanadi: tekshiruv va saqlash orasida boshqa qurilma shu
+            # kunlarga bron yozsa — baza to'xtatib, «server xatosi» chiqardi
+            qator.objects.select_for_update(no_key=True).filter(id=getattr(b, f'{kalit}_id')).first()
             yangi = Range(bugun, b.oraliq.upper, '[' + b.oraliq.bounds[1])
             oradagi = Range(bugun, zakaz.olib_ketish, '[)')
             filtr = {kalit: getattr(b, kalit), 'oraliq__overlap': oradagi}

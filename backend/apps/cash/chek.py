@@ -7,7 +7,7 @@ xodim; Telegramda — salon rahbari). Rasm tekshiriladi, burilishi to'g'rilanadi
 import io
 
 from django.conf import settings
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps
 
 MAKS_TOMON = 1600
 RUXSAT = {'JPEG', 'PNG', 'WEBP'}
@@ -23,15 +23,18 @@ def tayyorla(fayl):
     if fayl.size > settings.RASM_MAKS_BAYT:
         raise ChekXatosi(f'Chek rasmi {settings.RASM_MAKS_BAYT // 1024 // 1024} MB dan katta.')
     try:
-        img = Image.open(fayl)
+        img = Image.open(fayl, formats=tuple(RUXSAT))  # boshqa format dekoderlari umuman ishga tushmaydi
         if img.width * img.height > settings.RASM_MAKS_PIKSEL:
             raise ChekXatosi('Chek rasmi piksel soni juda katta.')
         img.verify()
         fayl.seek(0)
-        img = Image.open(fayl)
+        img = Image.open(fayl, formats=tuple(RUXSAT))
         formati = img.format
         img.load()
-    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, SyntaxError):
+    except (OSError, Image.DecompressionBombError, SyntaxError):
+        from apps.catalog.rasm import boshqa_rasm_formatimi
+        if boshqa_rasm_formatimi(fayl):  # Image.open faqat ruxsat etilgan formatlarni taniydi
+            raise ChekXatosi('Chek uchun JPEG, PNG yoki WebP rasm yuboring (skrinshot).')
         raise ChekXatosi('Chek fayli rasm emas yoki buzilgan.')
     if formati not in RUXSAT:
         raise ChekXatosi('Chek uchun JPEG, PNG yoki WebP rasm yuboring (skrinshot).')

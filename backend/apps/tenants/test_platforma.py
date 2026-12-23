@@ -43,6 +43,12 @@ class PlatformaKirishTests(PlatformaBase):
         c.credentials(HTTP_AUTHORIZATION='Bearer ' + r.json()['token'])
         self.assertEqual(c.get('/api/platforma/salonlar/').status_code, 200)
 
+    def test_parol_almashsa_eski_sessiya_yopiladi(self):
+        self.assertEqual(self.c.get('/api/platforma/salonlar/').status_code, 200)
+        self.admin.set_parol('yangi-juda-maxfiy-parol')  # `platforma_admin` buyrug'i shunday qiladi
+        self.admin.save()
+        self.assertEqual(self.c.get('/api/platforma/salonlar/').status_code, 401)
+
     def test_notogri_parol_va_bloklash(self):
         c = APIClient()
         for _ in range(5):

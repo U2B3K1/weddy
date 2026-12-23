@@ -4,7 +4,7 @@ import OrnatishKarta from '../components/OrnatishKarta'
 import NavIkona from '../components/NavIkona'
 import { pinLogin, qurilmaBrend, qurilmaPinTasdiq, qurilmaTasdiqHolati, salonLogin, saqlangan, tarmoqXatosi, xodimlar } from '../api'
 import { brendQoy } from '../brend'
-import { belgili, t, TIL, tn } from '../lugat'
+import { belgili, t, TIL, tn, ilovaTili } from '../lugat'
 import { AKADEMIYA } from '../akademiya/host'
 
 const QAYTA_URINISH = 15 * 1000         // holat olinmasa shuncha vaqtdan keyin qayta so'raladi
@@ -161,7 +161,6 @@ function SalonKirish({ setXato, onTayyor }) {
 
 function XodimTanlash({ setXato, onKirdi, onQurilmaOchirildi }) {
   const [royxat, setRoyxat] = useState([])
-  const [hammasi, setHammasi] = useState(false)  // «Boshqa filial xodimi» bosilgan — boshqa filiallar xodimlari ham
   const [tanlangan, setTanlangan] = useState(null)
   const [pin, setPin] = useState('')
   const [kutilmoqda, setKutilmoqda] = useState(false)
@@ -192,9 +191,10 @@ function XodimTanlash({ setXato, onKirdi, onQurilmaOchirildi }) {
   const kirdi = (r) => {
     saqlangan.tokenSaqla(r.token)
     saqlangan.xodimSaqla(r.xodim)
-    // xodim o'z tilini tanlagan va u ekrandagidan boshqa — ilova shu tilda qayta yuklanadi (kirgan holat saqlanadi).
-    // Academy ichidagi ilova hozircha faqat o'zbekcha — u yerda qayta yuklanmaydi
-    if (!AKADEMIYA && r.xodim?.til && r.xodim.til !== TIL) { window.location.reload(); return }
+    // xodimning tili (tanlamagan bo'lsa — qurilma tili) ekrandagidan boshqa — ilova shu tilda qayta yuklanadi (kirgan holat
+    // saqlanadi). Faqat tanlangan tilga qaralsa, ruscha xodim chiqib, tili tanlanmagan xodim kirganda ilova ruscha qolardi
+    // (F5 dan keyin esa o'zbekchaga o'tardi). Academy ichidagi ilova hozircha faqat o'zbekcha — u yerda qayta yuklanmaydi
+    if (!AKADEMIYA && ilovaTili() !== TIL) { window.location.reload(); return }
     onKirdi(r.xodim)
   }
   const yuborish = async (e, pinQiymat = pin) => {
@@ -265,10 +265,9 @@ function XodimTanlash({ setXato, onKirdi, onQurilmaOchirildi }) {
 
 
   if (!tanlangan) {
-    // Avval shu qurilma filiali xodimlari, filialsizlar va rahbar (backend `asosiy`); boshqa filial xodimi — tugma ortida
-    // (yordamga kelgan sotuvchi ham kiradi). Eski backend `asosiy` bermasa — hamma ko'rinadi.
-    const korinadi = hammasi ? royxat : royxat.filter((x) => x.asosiy !== false)
-    const boshqa = royxat.length - royxat.filter((x) => x.asosiy !== false).length
+    // Backend faqat shu qurilmada kira oladiganlarni beradi: shu filial xodimlari, filialsizlar va rahbar
+    // (boshqa filial sotuvchi/kassiri bu qurilmada ishlamaydi — egasi, 2026-12-21)
+    const korinadi = royxat
     return (
       <div className="xodimlar">
         <p className="kirish-sarlavha">{belgili(t('Kim *kirmoqda?*'), 'em')}</p>
@@ -277,9 +276,6 @@ function XodimTanlash({ setXato, onKirdi, onQurilmaOchirildi }) {
             <XodimKarta key={x.id} x={x} onClick={() => setTanlangan(x)} />
           ))}
         </div>
-        {!hammasi && boshqa > 0 && (
-          <button type="button" className="havola-tugma kirish-boshqa" onClick={() => setHammasi(true)}>{t('Boshqa filial xodimi ({n})', { n: boshqa })}</button>
-        )}
         {!AKADEMIYA && <OrnatishKarta />}
         <button type="button" className="havola-tugma kirish-chiqish" onClick={onQurilmaOchirildi}>
           <NavIkona nom="chiqish" className="kirish-chiqish-ikon" />{t('Hisobdan chiqish')}

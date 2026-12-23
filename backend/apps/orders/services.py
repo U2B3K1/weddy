@@ -35,10 +35,17 @@ def zakaz_yaratish(*, salon, xodim, telefon, olib_ketish, qaytarish, libos_idlar
     kiritilgan, telefon = telefon.strip(), telefon_normal(telefon)
     if not telefon:
         raise BandlikXatosi('Mijoz telefonini kiriting.')
+    # Mijoz — filialniki (2026-12-22): shu filial yozuvi qidiriladi; boshqa filialdagi o'sha odam — alohida yozuv
+    from .mijoz_filiali import mijoz_filiali_id, qora_royxatdami
+    mfid = mijoz_filiali_id(salon, filial)
+    shu_filial = Mijoz.objects.filter(salon=salon, filial_id=mfid) if mfid else Mijoz.objects.filter(salon=salon, filial__isnull=True)
     # Migratsiyada to'qnashgani uchun normallashtirilmay qolgan eski yozuv ham topilsin (qora ro'yxat chetlanmasin)
-    eski = Mijoz.objects.filter(salon=salon, telefon=kiritilgan).exclude(telefon=telefon).first()
-    if eski and not Mijoz.objects.filter(salon=salon, telefon=telefon).exists():
+    eski = shu_filial.filter(telefon=kiritilgan).exclude(telefon=telefon).first()
+    if eski and not shu_filial.filter(telefon=telefon).exists():
         telefon = eski.telefon
+    # qora ro'yxat — rahbar qarori, butun salon bo'yicha: boshqa filialda qo'shilgan bo'lsa ham zakaz ochilmaydi
+    if (qora := qora_royxatdami(salon, telefon)) is not None:
+        raise BandlikXatosi(f"Mijoz qora ro'yxatda: {qora.qora_royxat_sabab or 'sabab ko\'rsatilmagan'}")
     # Takrorlangan aksessuar id — soni (masalan, 2 ta fata); har bir dona alohida band qilinadi (FT-4.2)
     aks_soni = Counter(aksessuar_idlari)
     aksessuarlar = {a.id: a for a in Aksessuar.objects.select_related('kategoriya')
@@ -54,7 +61,7 @@ def zakaz_yaratish(*, salon, xodim, telefon, olib_ketish, qaytarish, libos_idlar
         raise BandlikXatosi('Salonchi topilmadi.')
     # Yangi mijoz manbasi: salonchi tanlangan bo'lsa «salonchi», aks holda ko'rsatilgani (FT-8.2)
     yangi_manba = Mijoz.Manba.SALONCHI if salonchi is not None else (manba or Mijoz.Manba.BOSHQA)
-    mijoz, _ = Mijoz.objects.get_or_create(salon=salon, telefon=telefon,
+    mijoz, _ = Mijoz.objects.get_or_create(salon=salon, filial_id=mfid, telefon=telefon,
                                            defaults={'fio': fio, 'manba': yangi_manba})
     if mijoz.qora_royxat:
         raise BandlikXatosi(f"Mijoz qora ro'yxatda: {mijoz.qora_royxat_sabab or 'sabab ko\'rsatilmagan'}")

@@ -255,6 +255,25 @@ class DarslarRoyxatiTests(DarsBase):
         self.assertEqual(set(r[0]), {'ism', 'lavozim', 'darslar', 'xp', 'hafta', 'men'})  # boshqa ma'lumot chiqmaydi
         self.assertEqual([q['men'] for q in c2.get('/api/akademiya/darslar/').data['reyting']], [False, True])
 
+    def test_reyting_filiallar_aralashmaydi(self):
+        # filiallar mustaqil tashkilot (2026-12-22): boshqa filial sotuvchisining natijasi ko'rinmaydi. Qoida ilovadagidek:
+        # bir nechta filialda biriktirilmagan xodim hech qaysi filialniki emas; bitta filialda — hammaniki
+        from apps.tenants.models import Filial
+        a = Filial.objects.create(salon=self.salon, nomi='Chilonzor')
+        self.malika.filial = a
+        self.malika.save(update_fields=['filial'])
+        umumiy = Xodim.objects.create(salon=self.salon, ism='Zarina', rol=Xodim.Rol.SOTUVCHI)
+        c3, _ = self.kir(umumiy)
+        ismlar = lambda c: {q['ism'] for q in c.get('/api/akademiya/darslar/').data['reyting']}
+        self.assertEqual(ismlar(self.c), {self.malika.ism, 'Zarina'})  # bitta filial: biriktirilmagan ham shu joyniki
+        self.assertEqual(ismlar(c3), {self.malika.ism, 'Zarina'})
+        b = Filial.objects.create(salon=self.salon, nomi='Yunusobod')
+        boshqa = Xodim.objects.create(salon=self.salon, ism='Dilnoza', rol=Xodim.Rol.SOTUVCHI, filial=b)
+        c2, _ = self.kir(boshqa)
+        self.assertEqual(ismlar(self.c), {self.malika.ism})
+        self.assertEqual(ismlar(c2), {'Dilnoza'})
+        self.assertEqual(ismlar(c3), {'Zarina'})  # rahbar biriktirguncha hech qaysi filial jamoasida emas
+
     def test_har_darsning_pasporti_toliq(self):
         for d in DARSLAR:
             for maydon in ('nomi', 'sahifa', 'vaziyat', 'natija', 'tekshirilgan', 'ishora', 'xulosa'):
@@ -1162,12 +1181,11 @@ class SozlamaDarslariTests(RahbarYoliTests):
     def test_filiallar(self):
         from apps.tenants.models import Filial
         self.boshla('R4C')
-        self.assertFalse(self.tekshir('R4C', 'qurilma')['bajarildi'])
+        self.assertFalse(self.tekshir('R4C', 'xodim|filtr')['bajarildi'])
         r = self.c.post('/api/filiallar/', {'nomi': 'Chilonzor', 'manzil': 'Chilonzor 9-kvartal'}, format='json')
         self.assertIn(r.status_code, (200, 201), r.data)
-        self.assertEqual([m['ok'] for m in self.tekshir('R4C', 'qurilma')['mezonlar']], [True, False, True])
-        self.patch(filial_kassasi=True)
-        self.assertTrue(self.tekshir('R4C', 'qurilma')['bajarildi'])
+        self.assertEqual([m['ok'] for m in self.tekshir('R4C', 'xodim|akkaunt')['mezonlar']], [True, True, False])
+        self.assertTrue(self.tekshir('R4C', 'xodim|filtr')['bajarildi'])  # kassa tanlovi yo'q — kassa doim alohida
         self.boshla('R5B')  # filial keyingi darsga o'tmaydi
         self.assertFalse(Filial.objects.filter(salon=self.os).exists())
 

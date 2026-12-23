@@ -71,8 +71,11 @@ class Doira:
     def __init__(self, xodim):
         self.salon_id, self.xodim_id, self.rol = xodim.salon_id, xodim.id, xodim.rol
         self.rahbar = xodim.rol == Xodim.Rol.RAHBAR
-        # filialga biriktirilgan sotuvchi/kassir — faqat o'z filiali; rahbar va biriktirilmaganlar — hammasi (ilovadagidek)
-        self.filial_id = xodim.ish_filiali
+        # filialga biriktirilgan sotuvchi/kassir — faqat o'z filiali; rahbar — hammasi; biriktirilmagani bir nechta filialli
+        # salonda — hech qaysi (ilovadagidek, `xodim_filiali`)
+        from apps.tenants.filial_biriktirish import bir_nechta_filial, xodim_filiali
+        self.filial_id = xodim_filiali(xodim)
+        self.qattiq = bool(self.filial_id) and bir_nechta_filial(xodim.salon_id)
 
     def qs(self, model):
         """Shu salonning qatorlari. Modelda `salon` maydoni bo'lmasa — xato (asbob muallifining xatosi)."""
@@ -81,10 +84,11 @@ class Doira:
         return model.objects.filter(salon_id=self.salon_id)
 
     def filial_boyicha(self, qs, maydon='filial'):
-        """Filialga biriktirilgan xodim uchun — o'z filiali va filiali belgilanmagan (eski) qatorlar."""
+        """Filialga biriktirilgan xodim uchun — o'z filiali; bitta filialli salonda filiali belgilanmagan (eski) qatorlar ham."""
         if not self.filial_id:
             return qs
-        return qs.filter(Q(**{f'{maydon}_id': self.filial_id}) | Q(**{f'{maydon}__isnull': True}))
+        from apps.tenants.filial_biriktirish import oz_filial_sharti
+        return qs.filter(oz_filial_sharti(None, self.filial_id, maydon, self.qattiq))
 
     def xodim(self):
         return Xodim.objects.select_related('salon').get(id=self.xodim_id, salon_id=self.salon_id)

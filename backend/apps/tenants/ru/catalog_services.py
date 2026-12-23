@@ -107,4 +107,26 @@ RU = {
         'Введите себестоимость.',
     'Ijara narxi kiritilmagan.':
         'Цена проката не указана.',
+    "Tannarxni bittasiniki yoki to'plamniki deb kiriting — ikkalasini emas.":
+        'Укажите себестоимость либо одного платья, либо всего набора — не обе сразу.',
+    "To'plam uchun jami tannarx kiritilganda har libosga alohida tannarx yozilmaydi.":
+        'Если указана общая себестоимость набора, себестоимость каждого платья отдельно не пишется.',
+    "Bir safarda ko'pi bilan {OMMAVIY_MAKS} ta libos.":
+        'За один раз — не больше {OMMAVIY_MAKS} платьев.',
+    "Ba'zi liboslar topilmadi.":
+        'Некоторые платья не найдены.',
+    "Bu liboslar endi tasdiq kutmayapti: {', '.join(hal[:10])}. Sahifani yangilang.":
+        "Эти платья больше не ждут подтверждения: {', '.join(hal[:10])}. Обновите страницу.",
+    "Tannarx kiritilmagan: {', '.join(yoq[:10])}.":
+        "Не указана себестоимость: {', '.join(yoq[:10])}.",
+    "Ijara narxi kiritilmagan: {', '.join(narxsiz[:10])}.":
+        "Не указана цена аренды: {', '.join(narxsiz[:10])}.",
+    "Liboslarni faqat rahbar o'zgartiradi.":
+        'Платья изменяет только руководитель.',
+    "Tasdiq kutayotgan liboslar belgilangan: {', '.join(kutayotgan[:10])}. Avval ularni tasdiqlang.":
+        "Отмечены платья, ожидающие подтверждения: {', '.join(kutayotgan[:10])}. Сначала подтвердите их.",
+    "Foiz −90 dan +500 gacha bo'lsin.":
+        'Процент — от −90 до +500.',
+    "{l.artikul}: {e} Hech bir libos o'zgarmadi.":
+        '{l.artikul}: {e} Ни одно платье не изменено.',
 }

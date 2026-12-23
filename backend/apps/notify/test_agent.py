@@ -340,6 +340,31 @@ class AgentTests(AgentAsos):
         call_command('bilim_qoralama', stdout=io.StringIO())
         self.assertEqual(BilimMaqola.objects.count(), n)  # qayta ishlatilsa ikkilanmaydi
 
+    def test_filial_maqolasi_yangilanadi(self):
+        # 0025: yuklab qo'yilgan eski «qurilma filialiga yoziladi» javobi yangisiga almashadi; ega o'zgartirgani tegilmaydi
+        from importlib import import_module
+        from django.apps import apps as dj_apps
+        m = import_module('apps.notify.migrations.0025_filial_maqolasi')
+        eski = BilimMaqola.objects.create(savol=m.SAVOL, javob=m.ESKI, faol=True)
+        ozgargan = BilimMaqola.objects.create(savol=m.SAVOL, javob='Egasining o\'z matni', faol=True)
+        m.yangila(dj_apps, None)
+        eski.refresh_from_db(); ozgargan.refresh_from_db()
+        self.assertEqual(eski.javob, m.YANGI)
+        self.assertNotIn('Qurilmalar va parol', eski.javob)
+        self.assertEqual(ozgargan.javob, "Egasining o'z matni")
+        import json
+        from pathlib import Path
+        qoralama = {q['savol']: q['javob'] for q in json.loads(
+            (Path(m.__file__).resolve().parents[1] / 'bilim_qoralama.json').read_text(encoding='utf-8'))}
+        for savol, eski_matn, yangi_matn in m.MAQOLALAR:  # yangi o'rnatishda ham shu matn; boshqa eskirgan maqolalar ham
+            self.assertEqual(qoralama[savol], yangi_matn)
+            x = BilimMaqola.objects.create(savol=savol, javob=eski_matn, faol=True)
+            m.yangila(dj_apps, None)
+            x.refresh_from_db()
+            self.assertEqual(x.javob, yangi_matn)
+        self.assertNotIn("o'zi yopilmaydi", ' '.join(qoralama.values()))
+        self.assertNotIn('oyni qayta ochadi', ' '.join(qoralama.values()))
+
 
 @KALIT
 @override_settings(AGENT_OVOZ=True)

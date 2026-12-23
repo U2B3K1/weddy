@@ -142,6 +142,34 @@ class PanelTests(Asos):
         self.assertEqual(r['osish']['joriy'], f['tushum'] + f['jarimalar'])  # kirgan pul — KPI bilan bir xil ta'rif
         self.assertIn('rentabellik', r['foyda'])
 
+    def test_bosqich_kartasi_royxat_bilan_teng(self):
+        """Dashboard «Zakazlar bosqichi» kartasi bosilsa ochiladigan ro'yxat (Zakazlar) kartadagi sonni ko'rsatadi — butun
+        salonda ham, filial tanlanganda ham. Avval «Bron» vaqtinchaliklarsiz, «Mijozda» kechikkanlari bilan, «Qaytdi» hamma
+        vaqtdagi yopilganlar bilan ochilardi."""
+        from apps.tenants.models import Filial
+        from .models import QaytarishAkti
+        f1 = Filial.objects.create(salon=self.salon, nomi='Chilonzor')
+        f2 = Filial.objects.create(salon=self.salon, nomi='Yunusobod')
+        H = Zakaz.Holat
+        for i, (holat, olib, filial) in enumerate([
+                (H.VAQTINCHALIK, 3, f1), (H.BRON, 4, f1), (H.CHEGIRMA_KUTILMOQDA, 5, f2), (H.BRON, 6, f2),
+                (H.BERILDI, -1, f1), (H.BERILDI, -5, f1), (H.BERILDI, -2, f2),  # qaytarish 0 — muddatida, -4 va -1 — kechikkan
+                (H.YOPILDI, -3, f1), (H.YOPILDI, -60, f2), (H.QAYTARILDI, -2, f2)]):
+            z = self.oddiy(100 + i, holat=holat, olib=olib)
+            Zakaz.objects.filter(id=z.id).update(filial=filial)
+            if holat in (H.YOPILDI, H.QAYTARILDI):
+                QaytarishAkti.objects.create(salon=self.salon, zakaz=z, sana=kun(olib + 1))
+        karta = {'bron': 'bron_qilingan', 'mijozda': 'muddatida', 'kechikkan': 'kechikkan', 'qaytdi': None}
+        for filial in (None, f1.id, f2.id):
+            r = self.panel(kun=30, **({'filial': filial} if filial else {})).json()
+            for k, holat in karta.items():
+                holat = holat or f"qaytdi_{r['dan']}"
+                royxat = self.api(self.rahbar).get('/api/zakazlar/royxat/', {
+                    'holat': holat, 'sahifa': 1, **({'filial': filial} if filial else {})}).json()
+                self.assertEqual(royxat['jami'], r['bosqich'][k], (filial, k))
+        self.assertEqual(self.panel(kun=30).json()['bosqich'], {'bron': 4, 'mijozda': 1, 'kechikkan': 2, 'qaytdi': 2})
+        self.assertEqual(self.api(self.rahbar).get('/api/zakazlar/royxat/', {'holat': 'qaytdi_xato'}).status_code, 400)
+
     def test_bosh_salon(self):
         r = self.panel(kun=30).json()
         self.assertEqual(r['tuzilma'], {'jami': 0, 'qator': []})

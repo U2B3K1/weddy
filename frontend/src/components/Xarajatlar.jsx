@@ -136,12 +136,12 @@ export default function Xarajatlar() {
       </div>
 
       {oyna === 'yangi' && (
-        <Oyna sarlavha={t("Xarajat qo'shish")} onYop={() => setOyna(null)}>
+        <Oyna sarlavha={t("Xarajat qo'shish")} onYop={() => setOyna(null)} xato={xabar.turi === 'xato' ? xabar.matn : ''}>
           <Forma moddalar={faol} onYuborish={(b) => bajar(() => xarajatYarat(b), t('Xarajat yozildi.')).then((ok) => { if (ok) setOyna(null); return ok })} />
         </Oyna>
       )}
       {oyna && oyna !== 'yangi' && (
-        <Oyna sarlavha={`${t('Xarajatni tuzatish')} · ${sanaMatni(oyna.sana)}`} onYop={() => setOyna(null)}>
+        <Oyna sarlavha={`${t('Xarajatni tuzatish')} · ${sanaMatni(oyna.sana)}`} onYop={() => setOyna(null)} xato={xabar.turi === 'xato' ? xabar.matn : ''}>
           <XarajatTahrir x={oyna} moddalar={faol}
             bajar={(fn, ok) => bajar(fn, ok).then((r) => { if (r) setOyna(null); return r })} />
         </Oyna>

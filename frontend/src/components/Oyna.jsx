@@ -11,7 +11,9 @@ const FOKUSLANADI = 'a[href], button:not([disabled]), input:not([disabled]):not(
 // aks holda tasodifiy bosish to'ldirilgan formani yo'qotardi. Fokus oyna ichida aylanadi (Tab), yopilgach uni ochgan
 // tugmaga qaytadi. Props (sarlavha, onYop, children, keng) o'zgarmagan — boshqa bo'limlar ham shu oynani ishlatadi.
 // `yon` — o'ng tomondan to'liq balandlikdagi panel (kanvas «Libos qo'shish»); `izoh`, `ikon` — sarlavha ostida izoh va chapda belgi plitkasi.
-export default function Oyna({ sarlavha, onYop, children, keng = false, yon = false, izoh, ikon }) {
+// `xato` — server rad etgan sabab. Sahifadagi xabar parda ortida qolardi (telefonda butunlay ko'rinmasdi): oyna ochiq turadi-yu,
+// tugma hech narsa demasdi. Endi sabab oyna ichida, tugmalar ostida chiqadi va ko'rinadigan joyga suriladi.
+export default function Oyna({ sarlavha, onYop, children, keng = false, yon = false, izoh, ikon, xato = '' }) {
   const ref = useRef(null)
   const ozgardi = useRef(false)  // oyna ichidagi maydonga biror narsa kiritildimi (input/change hodisalari)
   const [soraladi, setSoraladi] = useState(false)
@@ -58,6 +60,12 @@ export default function Oyna({ sarlavha, onYop, children, keng = false, yon = fa
   // So'rov qatori chiqqanda fokus «Yo'q, davom etish» tugmasiga
   const davomRef = useRef(null)
   useEffect(() => { if (soraladi) davomRef.current?.focus() }, [soraladi])
+  // oyna ochilishidan oldingi xabar (sahifada allaqachon ko'ringan) ko'rsatilmaydi — faqat oyna ochiq turganda kelgani
+  const [eskiXato, setEskiXato] = useState(xato)
+  if (!xato && eskiXato) setEskiXato('')  // xabar tozalandi — keyingisi (hatto o'sha matn) yangi hisoblanadi
+  const xatoRef = useRef(null)
+  const yangiXato = xato && xato !== eskiXato ? xato : ''
+  useEffect(() => { if (yangiXato) xatoRef.current?.scrollIntoView?.({ block: 'nearest' }) }, [yangiXato])
 
   // Oyna ilova ildiziga (.ilova) chiqariladi: «Shisha» bloklaridagi backdrop-filter ichidagi position:fixed elementni
   // o'z chegarasiga qamab qo'yadi — Sozlama panelidan ochilgan oyna qirqilib, pastki tugmasi ko'rinmay qolardi.
@@ -82,6 +90,7 @@ export default function Oyna({ sarlavha, onYop, children, keng = false, yon = fa
           </div>
         )}
         {children}
+        {yangiXato && <p className="xato oyna-xato" role="alert" ref={xatoRef}>{yangiXato}</p>}
       </div>
     </div>
   )

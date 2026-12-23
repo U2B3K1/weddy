@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 from apps.catalog.models import Libos
 from apps.tenants.models import sozlama
 from apps.tenants.permissions import SalonYozishRuxsati
-from apps.tenants.views_filial import filial_sharti, korish_filiali
+from apps.tenants.views_filial import filial_sharti, korish_filiali, royxat_filiali, royxat_sharti
 
 from .models import LibosQulfi
 from .services import BandlikXatosi, band_davrlar, bosh_aksessuarlar, bosh_liboslar, bron_qilish, qulflash
@@ -52,11 +52,13 @@ class BoshLiboslarView(APIView):
         korsat = request.query_params.get('bandlarni_korsat') == '1'
         q = request.query_params.get('q', '').strip()
         natija = bosh_liboslar(request.salon, dan, gacha, korsat, request.user, q=q)
-        # filial filtri: filialga biriktirilmagan libos hamma filialda ko'rinadi
-        filial = request.query_params.get('filial', '')
-        if (oz := korish_filiali(request)):  # sotuvchi — faqat o'z filiali (filtrni faqat rahbar tanlaydi)
-            filial = str(oz)
-        filialda = (lambda l: l.filial_id in (None, int(filial))) if filial.isdecimal() else (lambda l: True)
+        # sotuvchi — o'z filiali; rahbar — yuqori paneldagi filtr (yoki ?filial=)
+        fid = royxat_filiali(request)
+        from apps.tenants.views_filial import qattiq_filial
+        # bir nechta filialli salonda filialsiz libos faqat rahbarga (u filial filtrisiz ko'radi); bittasida — hammaga
+        qattiq = qattiq_filial(request)
+        filialda = ((lambda l: l.filial_id == fid or (l.filial_id is None and not qattiq))
+                    if fid is not None else (lambda l: True))
         natija = [(l, band) for l, band in natija if filialda(l)]
         # Band libos o'rniga taklif: shu kategoriyadagi (iloji bo'lsa shu o'lchamdagi) bo'sh liboslar (FT-2.2).
         # Takliflar ham shu filialdan; qidiruvsiz so'rovda bo'sh liboslar natijaning o'zida bor — qayta hisoblanmaydi.
@@ -147,6 +149,21 @@ class QulfOchirishView(APIView):
         return Response(status=204)
 
 
+def _yangi_zakaz_filiali(request):
+    """Yangi zakaz yoziladigan filial id si (`orders.views` dagi `joriy_filial` bilan bir xil) — aksessuar donalari shu
+    filialdan sanaladi. Zakaz libos turgan filialga yoziladi: rahbar «Barcha filiallar»da (yoki boshqa filial libosini)
+    tanlaganda ilova o'sha filialni `?filial=` bilan beradi — aks holda ro'yxatda «bo'sh» ko'ringan aksessuar saqlashda
+    rad etilardi. Sotuvchi va filial logini qurilmasi uchun `?filial=` e'tiborga olinmaydi."""
+    from apps.tenants.models import Filial, Xodim
+    from apps.tenants.views_filial import filial_loginimi, joriy_filial
+    p = request.query_params.get('filial')
+    if p and p.isdecimal() and request.user.rol == Xodim.Rol.RAHBAR and not filial_loginimi(request):
+        if Filial.objects.filter(salon=request.salon, id=int(p), faol=True).exists():
+            return int(p)
+    f = joriy_filial(request)
+    return f.id if f else None
+
+
 class BoshAksessuarlarView(APIView):
     """GET /api/bronlar/bosh-aksessuarlar/?dan=&gacha= — sanalarda kamida bitta bo'sh donasi bor aksessuarlar."""
 
@@ -160,7 +177,7 @@ class BoshAksessuarlarView(APIView):
              # yangi zakazdagi aksessuar kartochkasi (libos kartasidek): kartochka rasmi, bo'lmasa fonsiz manekin rasmi
              'rasm': request.build_absolute_uri((a.rasm_kichik or a.manekin_rasm).url) if (a.rasm_kichik or a.manekin_rasm) else None,
              'manekin': aksessuar_manekin_json(a, request) if manekin_yoq else None}
-            for a, soni in bosh_aksessuarlar(request.salon, dan, gacha)])
+            for a, soni in bosh_aksessuarlar(request.salon, dan, gacha, _yangi_zakaz_filiali(request))])
 
 
 class KalendarView(APIView):
@@ -176,9 +193,14 @@ class KalendarView(APIView):
             raise ValidationError({'gacha': "Oraliq noto'g'ri yoki 3 oydan uzun."})
         bufer = sozlama(request.salon).bufer_kun
         by_libos = {}
+        from apps.tenants.filial_biriktirish import korinadimi
+        from apps.tenants.views_filial import qattiq_filial
+        oz, qattiq = korish_filiali(request), qattiq_filial(request)
         for libos_id, davrlar in band_davrlar(request.salon, dan, gacha).items():
             for d in davrlar:
                 z = d['bron'].zakaz
+                if z and not korinadimi(z.filial_id, oz, qattiq):
+                    z = None  # filialsiz libos boshqa filial zakazida: sotuvchiga faqat «band» (mijoz va zakaz ko'rinmaydi)
                 by_libos.setdefault(libos_id, []).append({
                     'dan': d['dan'], 'gacha': d['gacha'],
                     'band_gacha': d['band_gacha'],  # bufer kun bilan (oxirgi band kun)
@@ -193,6 +215,7 @@ class KalendarView(APIView):
         primerkalar = {}
         for p in (Primerka.objects.filter(salon=request.salon, holat=Primerka.Holat.REJALASHTIRILGAN,
                                           vaqt__date__range=(dan, gacha))
+                  .filter(royxat_sharti(request, 'zakaz__filial'))
                   .exclude(zakaz__holat=Zakaz.Holat.BEKOR).select_related('zakaz__mijoz')
                   .prefetch_related('zakaz__pozitsiyalar')):
             mahalliy = timezone.localtime(p.vaqt)
@@ -200,7 +223,7 @@ class KalendarView(APIView):
                 primerkalar.setdefault(poz.libos_id, []).append({
                     'sana': mahalliy.date(), 'vaqt': f'{mahalliy:%H:%M}', 'zakaz_id': p.zakaz_id,
                     'zakaz_raqami': p.zakaz.raqam, 'mijoz': p.zakaz.mijoz.fio or p.zakaz.mijoz.telefon})
-        liboslar = (Libos.objects.filter(filial_sharti(request), salon=request.salon)
+        liboslar = (Libos.objects.filter(royxat_sharti(request), salon=request.salon)
                     .exclude(holat__in=[Libos.Holat.SOTILDI, Libos.Holat.HISOBDAN_CHIQARILDI, Libos.Holat.ARXIV,
                                         Libos.Holat.TASDIQ_KUTILMOQDA])
                     .select_related('kategoriya').prefetch_related('rasmlar').order_by('kategoriya__tartib', 'artikul'))

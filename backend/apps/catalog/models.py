@@ -305,8 +305,11 @@ class Sanoq(SalonModel):
     class Meta:
         ordering = ['-id']
         constraints = [
-            models.UniqueConstraint(fields=['salon'], condition=models.Q(yakunlangan__isnull=True),
+            # butun salon sanog'i bitta, har filialda bittadan (birgalikdagi taqiq — `sanoq_boshlash`)
+            models.UniqueConstraint(fields=['salon'], condition=models.Q(yakunlangan__isnull=True, filial__isnull=True),
                                     name='salonda_bitta_ochiq_sanoq'),
+            models.UniqueConstraint(fields=['salon', 'filial'], condition=models.Q(yakunlangan__isnull=True, filial__isnull=False),
+                                    name='filialda_bitta_ochiq_sanoq'),
         ]
 
 

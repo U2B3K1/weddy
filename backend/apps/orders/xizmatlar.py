@@ -112,7 +112,7 @@ def zakazdagi_xizmatni_ozgartirish(*, salon, xodim, zakaz, qator_id, narx=None, 
     q = zakaz.salonchi_xizmatlari.select_for_update().filter(id=qator_id).first()
     if not q:
         raise OzgartirishXatosi("Bu xizmat zakazda yo'q.")
-    eski_jami, eski_narx = zakaz.jami, q.narx
+    eski_jami, eski_narx, eski_salonchi = zakaz.jami, q.narx, q.salonchi
     if narx is not None and _summa(narx, 'Xizmat narxi') != q.narx:
         if not _rahbar(xodim):
             raise OzgartirishXatosi("Xizmat narxini faqat rahbar o'zgartiradi.")
@@ -127,6 +127,10 @@ def zakazdagi_xizmatni_ozgartirish(*, salon, xodim, zakaz, qator_id, narx=None, 
     qaytdi = _ortiqchani_qaytar(zakaz, xodim, usul)
     _qayta_hisobla(zakaz)
     zakaz.save()
+    if q.salonchi_id != (eski_salonchi.id if eski_salonchi else None):
+        # haq (tannarx) shu salonchiga yoziladi — qatorni boshqasiga o'tkazish tarixda qolsin (narxdan farqli, har kim qila oladi)
+        _log(zakaz, xodim, 'xizmat_salonchi', f"{q.nomi}: {eski_salonchi.ism if eski_salonchi else '—'}",
+             q.salonchi.ism if q.salonchi else '—')
     if q.narx != eski_narx:
         _log(zakaz, xodim, 'xizmat_ozgardi', f'{q.nomi}: {eski_narx} (jami {eski_jami})',
              f'{q.narx} (jami {zakaz.jami})' + (f', mijozga qaytarildi {qaytdi}' if qaytdi else ''))

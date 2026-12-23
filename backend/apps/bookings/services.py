@@ -292,20 +292,33 @@ def bosh_donalar(aksessuar, oraliq, holatlar=(AksessuarDona.Holat.BOSH,), standa
     return donalar
 
 
+def _filial_donalari(donalar, filial_id, qattiq=None):
+    """Filialdagi va filialga biriktirilmagan donalar (avval o'z filialiniki). Boshqa filial donasi olinmaydi — filiallar
+    aralashmaydi (egasi, 2026-12-21); uni rahbar shu filialga ko'chiradi. `filial_id` yo'q — hammasi."""
+    if not filial_id or not donalar:
+        return donalar
+    # bir nechta filialli salonda filialsiz dona hech qaysi filialniki emas — uni rahbar avval taqsimlaydi
+    if qattiq is None:
+        from apps.tenants.filial_biriktirish import bir_nechta_filial
+        qattiq = bir_nechta_filial(donalar[0].salon_id)
+    ruxsat = (filial_id,) if qattiq else (filial_id, None)
+    return sorted([d for d in donalar if d.filial_id in ruxsat], key=lambda d: d.filial_id != filial_id)
+
+
 def _filial_tartibi(donalar, zakaz):
-    """Avval zakaz filialidagi, keyin biriktirilmagan, oxirida boshqa filialdagi dona (barqaror saralash)."""
-    if zakaz is not None and zakaz.filial_id:
-        donalar.sort(key=lambda d: 0 if d.filial_id == zakaz.filial_id else 1 if d.filial_id is None else 2)
-    return donalar
+    return _filial_donalari(donalar, zakaz.filial_id if zakaz is not None else None)
 
 
-def bosh_aksessuarlar(salon, olib_ketish, qaytarish):
-    """[(aksessuar, bo'sh donalar soni)] — kamida bitta bo'sh donasi borlari (FT-4.2)."""
+def bosh_aksessuarlar(salon, olib_ketish, qaytarish, filial_id=None):
+    """[(aksessuar, bo'sh donalar soni)] — kamida bitta bo'sh donasi borlari (FT-4.2); `filial_id` — shu filialda."""
     natija = []
     bufer = sozlama(salon).bufer_kun
+    from apps.tenants.filial_biriktirish import bir_nechta_filial
+    qattiq = bir_nechta_filial(salon) if filial_id else False  # har aksessuar uchun qayta so'ramaslik
     for a in (Aksessuar.objects.filter(salon=salon, holat=Aksessuar.Holat.FAOL)
               .select_related('kategoriya').order_by('kategoriya__tartib', 'nomi')):
-        soni = len(bosh_donalar(a, aksessuar_oraliq(a, olib_ketish, qaytarish, bufer), standart_bufer=bufer))
+        soni = len(_filial_donalari(bosh_donalar(a, aksessuar_oraliq(a, olib_ketish, qaytarish, bufer), standart_bufer=bufer),
+                                    filial_id, qattiq))
         if soni:
             natija.append((a, soni))
     return natija
@@ -331,10 +344,10 @@ def aksessuar_bron_qilish(*, salon, aksessuar, soni, olib_ketish, qaytarish, ava
         dona__aksessuar=aksessuar, oraliq__overlap=oraliq, turi=Bron.Turi.VAQTINCHALIK,
         muddati__lt=timezone.now()), zakaz)
     olingan = []
-    donalar = _filial_tartibi(bosh_donalar(aksessuar, oraliq, QAYTA_BRONLANADI_DONA if qayta else (AksessuarDona.Holat.BOSH,)),
-                              zakaz)
     avvalgi = {d.id for d in avvalgi}
-    donalar.sort(key=lambda d: d.id not in avvalgi)  # barqaror saralash: filial tartibi saqlanadi
+    hammasi = bosh_donalar(aksessuar, oraliq, QAYTA_BRONLANADI_DONA if qayta else (AksessuarDona.Holat.BOSH,))
+    # zakazning o'z donasi boshqa filialga ko'chirilgan bo'lsa ham (rahbar ogohlantirishga rozi bo'lgan) — o'zida qoladi
+    donalar = [d for d in hammasi if d.id in avvalgi] + [d for d in _filial_tartibi(hammasi, zakaz) if d.id not in avvalgi]
     holatlar = QAYTA_BRONLANADI_DONA if qayta else (AksessuarDona.Holat.BOSH,)
     for dona in donalar:
         # libosdagi kabi: shu lahzada ta'mirga berilgan yoki yo'qolgan dona olinmaydi
@@ -352,6 +365,10 @@ def aksessuar_bron_qilish(*, salon, aksessuar, soni, olib_ketish, qaytarish, ava
             continue
         if len(olingan) == soni:
             return olingan
+    # Bo'sh donalar bor, lekin zakaz filialida emas (boshqa filialda yoki biriktirilmagan): «bo'sh emas» chalg'itardi.
+    # Xabar betaraf — qayerda borligini aytmaydi (sotuvchiga ham chiqadi; filiallar bir-birini ko'rmaydi).
+    if zakaz is not None and zakaz.filial_id and len(hammasi) >= soni:
+        raise BandlikXatosi(f"«{aksessuar.nomi}» aksessuarining «{zakaz.filial.nomi}» filialida {soni} ta bo'sh donasi yo'q.")
     raise BandlikXatosi(f"«{aksessuar.nomi}» aksessuaridan {soni} dona bo'sh emas.")
 
 

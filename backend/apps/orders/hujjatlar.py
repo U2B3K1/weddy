@@ -30,7 +30,7 @@ def _ozi(s):
 
 # Hujjat sahifasidagi qat'iy yozuvlar (Hujjat.jsx) — kalit o'zbekcha, qiymati hujjat tilida; {…} — joy
 YOZUVLAR = (
-    'Salon:', 'Mijoz:', 'STIR:', 'Tel.:', 'Olib ketish:', 'Qaytarish:', 'Buyum', 'Ijara narxi', 'Sana', "To'lov",
+    'Salon:', 'Filial:', 'Mijoz:', 'STIR:', 'Tel.:', 'Olib ketish:', 'Qaytarish:', 'Buyum', 'Ijara narxi', 'Sana', "To'lov",
     'Usul', 'Summa', 'Qabul qildi', 'kelmadi — hisobga olinmagan', 'Mavsumiy ustama', 'Salonchi xizmati', 'Narx', 'Chegirma', 'Jami', "To'langan",
     'Qaytarildi', 'Ushlab qolindi', 'Qoldiq', 'Yorliq', 'Turi', 'Tavsif', 'Olingan', 'Qaytarilgan',
     'Qaytarish: {sana}. Holat tekshiruvi: {tekshiruv}.', ' Kechikish: {kun} kun.',
@@ -41,11 +41,13 @@ YOZUVLAR = (
 
 def _asos(zakaz):
     salon, m = zakaz.salon, zakaz.mijoz
+    f = zakaz.filial  # filial — mustaqil joy (egasi, 2026-12-22): yuridik manzil salonniki qoladi, filial alohida qatorda
     return {
         'zakaz_raqami': zakaz.raqam,
         'sana': timezone.localdate(),
         'salon': {'nomi': salon.nomi, 'yuridik_nom': salon.yuridik_nom or salon.nomi, 'stir': salon.stir,
                   'manzil': salon.manzil, 'telefon': salon.telefon},
+        'filial': {'nomi': f.nomi, 'manzil': f.manzil} if f else None,
         'mijoz': {'fio': m.fio, 'telefon': m.telefon},
         'sotuvchi': zakaz.sotuvchi.ism if zakaz.sotuvchi else '',
         'olib_ketish': zakaz.olib_ketish, 'qaytarish': zakaz.qaytarish,
@@ -116,7 +118,7 @@ def shartnoma(zakaz, tr=_ozi):
     # Garov bandi tanlangan garov turiga mos keladi; hali olinmagan bo'lsa yoqilgan turlar sanaladi
     olingan = list(dict.fromkeys(zakaz.zaloglar.values_list('turi', flat=True)))
     turlar = olingan or soz.zalog_turlari()
-    # C-29: pul garov summasi — olingan bo'lsa haqiqiysi, hali olinmagan bo'lsa liboslar garovi (oldindan ma'lum)
+    # C-29: pul garov summasi — olingan bo'lsa haqiqiysi, hali olinmagan bo'lsa zakazda kelishilgani (343; eski zakazda — liboslarniki)
     pul_zalog = (sum(z.summa for z in zakaz.zaloglar.filter(turi=Zalog.Turi.PUL)) if 'pul' in olingan
                  else zakaz.kelishilgan_garov)
     if olingan:

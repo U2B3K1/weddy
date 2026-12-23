@@ -1,5 +1,6 @@
 import { faqatOzgargan } from '../ozgargan'
 import { useCallback, useEffect, useState } from 'react'
+import { useFilialdaSaqla } from '../components/FilialTanlov'
 import Salonchilar from './Salonchilar'
 import NavIkona from '../components/NavIkona'
 import StandartRasm from '../components/StandartRasm'
@@ -45,7 +46,7 @@ export default function Mijozlar({ rahbar, onZakaz, bolim, onYangiZakaz }) {
 // Ro'yxat — Katalog va Zakazlar jadvallari bilan bir xil panel: tablar, ikonali qidiruv, jadval
 function MijozlarRoyxati({ rahbar, onZakaz, onYangiZakaz }) {
   const [q, setQ] = useState('')
-  const [filtr, setFiltr] = useState('')  // rahbar: '' | 'qora' | 'yangi' | 'toy' | 'qarzdor'
+  const [filtr, setFiltr] = useFilialdaSaqla('mijozlar:filtr', '')  // filial almashganda saqlanadi; rahbar: '' | 'qora' | 'yangi' | 'toy' | 'qarzdor'
   const [sonlar, setSonlar] = useState(null)
   const [royxat, setRoyxat] = useState([])
   const [jami, setJami] = useState(0)
@@ -140,9 +141,11 @@ function MijozlarRoyxati({ rahbar, onZakaz, onYangiZakaz }) {
             </li>
           ))}
         </ul>
-        {jami > korinadigan.length && (
+        {jami > korinadigan.length && (rahbar ? (
           <button type="button" className="ikkinchi" disabled={band} onClick={yana}>{tn(qolganSoni, 'Yana {n} ta')}</button>
-        )}
+        ) : (  // sotuvchi butun bazani varaqlamaydi (7.4): qidiruvni aniqlashtiradi
+          <p className="malumot">{t("Natija ko'p — qidiruvni aniqroq yozing: telefonning ko'proq raqami yoki ism-familiya.")}</p>
+        ))}
       </div>
     )
   }

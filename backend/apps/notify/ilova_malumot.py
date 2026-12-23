@@ -92,7 +92,7 @@ def tolov_malumot(x, malumot, oxirgi='', kutilmoqda=False):
     s = x.salon
     raqam, ism, qolgan = karta_ajrat(malumot)
     tarif = tarif_qatori(s.tarif) if s.tarif_id else ''
-    return {'x': x.id, 's': s.nomi[:40], 'o': obuna_holati_matni(s), 'r': s.holat == Salon.Holat.FAQAT_KORISH,
+    return {'x': x.id, 's': s.nomi[:40], 'o': obuna_holati_matni(s), 'r': s.obuna_holati()[0] == Salon.Holat.FAQAT_KORISH,
             'n': tarif[:80], 'k': raqam, 'i': ism[:40], 'z': qolgan[:300], 'w': kutilmoqda, 'l': oxirgi[:80],
             **tarif_tanlovi(s)}
 

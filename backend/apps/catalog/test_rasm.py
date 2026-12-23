@@ -119,6 +119,11 @@ class RasmXavfsizlikTests(RasmBase):
     def test_ruxsat_etilmagan_format_rad(self):
         r = self.yukla(self.malika, rasm_fayl((100, 150), format='GIF', nom='a.gif'))
         self.assertEqual(r.status_code, 409)
+        # GIF dekoderi umuman ishga tushmaydi (Image.open formats=…), xabar baribir formatni aytadi
+        self.assertIn('JPEG, PNG yoki WebP', r.data['detail'])
+        for fmt in ('BMP', 'TIFF'):
+            self.assertIn('JPEG, PNG yoki WebP', self.yukla(self.malika, rasm_fayl((100, 150), format=fmt, nom='a.x')).data['detail'])
+        self.assertIn('rasm emas', self.yukla(self.malika, SimpleUploadedFile('a.jpg', b'oddiy matn')).data['detail'])
 
     @override_settings(RASM_MAKS_BAYT=1000)
     def test_katta_fayl_rad(self):
@@ -197,9 +202,26 @@ class RasmOchirishTests(RasmBase):
         rasm = Rasm.objects.get()
         yollar = [rasm.asl.path, rasm.katta.path, rasm.kichik.path]
         self.assertTrue(all(os.path.exists(p) for p in yollar))
-        self.assertEqual(self.api(self.malika).delete(f'/api/rasmlar/{rasm.id}/').status_code, 204)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.api(self.malika).delete(f'/api/rasmlar/{rasm.id}/').status_code, 204)
         self.assertFalse(any(os.path.exists(p) for p in yollar))
         self.assertFalse(Rasm.objects.exists())
+
+    def test_bekor_qilingan_ochirishda_fayllar_qoladi(self):
+        from django.db import transaction
+        from .rasm import rasmni_ochirish
+        self.yukla(self.malika, rasm_fayl((400, 600)))
+        rasm = Rasm.objects.get()
+        yollar = [rasm.asl.path, rasm.katta.path, rasm.kichik.path]
+        with self.captureOnCommitCallbacks(execute=True):
+            try:
+                with transaction.atomic():
+                    rasmni_ochirish(rasm)
+                    raise RuntimeError('keyingi qadam yiqildi')
+            except RuntimeError:
+                pass
+        self.assertTrue(Rasm.objects.exists())
+        self.assertTrue(all(os.path.exists(p) for p in yollar))  # yozuv qaytdi — fayllar ham joyida
 
     def test_boshqa_sotuvchi_ochira_olmaydi_rahbar_ochiradi(self):
         dilnoza = Xodim.objects.create(salon=self.salon, ism='Dilnoza')

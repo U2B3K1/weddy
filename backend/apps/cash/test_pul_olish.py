@@ -344,10 +344,11 @@ class PulOlishTests(TestCase):
         self.vaqt(28, 0)
         smenalarni_yop()
         self.assertEqual([k.id for k in pul_olish.kassalar(self.salon)], [x.id for x in f])
-        SalonSozlamalari.objects.filter(salon=self.salon).update(filial_kassasi=False)  # sozlama o'zgardi: pul ko'rinib turadi
-        self.assertEqual([k.id if k else None for k in pul_olish.kassalar(self.salon)], [None, *(x.id for x in f)])
+        # eski sozlama o'chirilsa ham kassalar filialniki qoladi (2026-12-22: kassa doim alohida)
+        SalonSozlamalari.objects.filter(salon=self.salon).update(filial_kassasi=False)
+        self.assertEqual([k.id for k in pul_olish.kassalar(self.salon)], [x.id for x in f])
         self.ol(filial=f[0])
-        self.assertEqual([k.id if k else None for k in pul_olish.kassalar(self.salon)], [None, f[1].id])
+        self.assertEqual([k.id for k in pul_olish.kassalar(self.salon)], [x.id for x in f])  # bo'sh filial kassasi ham turadi
         self.assertEqual((self.holat(f[0])['eski'], self.holat(f[1])['eski']), (0, 250_000))
 
     def test_salon_ochirilganda_tosqinlik_qilmaydi(self):
@@ -413,6 +414,7 @@ class PulOlishTests(TestCase):
             self.assertTrue(bot_pul.sorovimi(til.matn(sorov, 'ru')))   # ruscha so'rovga javob ham shu yerga keladi
             self.assertNotIn('Olgan', til.matn(sorov, 'ru'))
             self.assertFalse(PulOlish.objects.exists())
+            self.assertIn("Olinadi: 7 900 000 so'm.", yoz('7 900 000.00', javobga=sorov))  # bank/SMS ko'rinishi: kasr raqamga qo'shilmaydi
             javob = yoz('7 900 000', javobga=sorov)
             self.assertIn('100 000', javob)
             self.assertFalse(PulOlish.objects.exists())    # yozishning o'zi pul yozmaydi

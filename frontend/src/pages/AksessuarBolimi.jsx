@@ -1,5 +1,6 @@
 import TasdiqOyna from '../components/Tasdiq'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useFilialdaSaqla } from '../components/FilialTanlov'
 import KpiFiltr from '../components/KpiFiltr'
 import { BoshAmal } from '../components/BoshJoy'
 import Info from '../components/Info'
@@ -38,8 +39,8 @@ export default function AksessuarBolimi({ rahbar }) {
   const [kats, setKats] = useState(null)  // null — hali yuklanmagan (ogohlantirish yuklanayotganda chiqmasin)
   const [ochiq, setOchiq] = useState(null)
   const [xabar, setXabar] = useState({ turi: '', matn: '' })
-  const [kat, setKat] = useState('')
-  const [holat, setHolat] = useState('faol')
+  const [kat, setKat] = useFilialdaSaqla('aksessuar:kat', '')  // filial almashganda filtrlar saqlanadi
+  const [holat, setHolat] = useFilialdaSaqla('aksessuar:holat', 'faol')
   const [q, setQ] = useState('')
   const [oyna, setOyna] = useState(false)
   const [tasdiqOchiq, setTasdiqOchiq] = useState(false)
@@ -116,7 +117,7 @@ export default function AksessuarBolimi({ rahbar }) {
       )}
 
       {oyna && kats?.length > 0 && (
-        <Oyna sarlavha={t("Aksessuar qo'shish")} onYop={() => setOyna(false)}>
+        <Oyna sarlavha={t("Aksessuar qo'shish")} onYop={() => setOyna(false)} xato={xabar.turi === 'xato' ? xabar.matn : ''}>
           <Forma kats={kats} rahbar={rahbar} ybs={ybs}
             onYuborish={async (b) => {
               const ok = await bajar(() => aksessuarYarat(b), rahbar ? t("Aksessuar qo'shildi.") : t("Aksessuar rahbar tasdig'iga yuborildi."))
@@ -212,8 +213,10 @@ function Tafsilot({ id, rahbar, bajar, ybs = [], xabar, onYop }) {
     if (d.tamir) return `${d.tamir.ish_turi}${d.tamir.kim ? ` · ${d.tamir.kim}` : ''} · ${tn(d.tamir.kunlar, '{n} kundan beri')}`
     if (d.holat === 'yoqolgan') return t('Sanoqda topilmagan')
     if (d.holat === 'arxiv') return t('Arxivda')
-    if (d.band?.turi === 'mijozda') return `#${d.band.zakaz} ${d.band.mijoz}`
-    if (d.band?.turi === 'bron') return t('Javonda · bron #{z}, {sana}', { z: d.band.zakaz, sana: sanaQisqa(d.band.sana) })
+    // boshqa filial zakazi: raqam va mijoz kelmaydi (server yashiradi)
+    if (d.band?.turi === 'mijozda') return d.band.zakaz ? `#${d.band.zakaz} ${d.band.mijoz}` : t('boshqa filialda')
+    if (d.band?.turi === 'bron') return d.band.zakaz ? t('Javonda · bron #{z}, {sana}', { z: d.band.zakaz, sana: sanaQisqa(d.band.sana) })
+      : t('Javonda · bron, {sana}', { sana: sanaQisqa(d.band.sana) })
     return t('Javonda')
   }
   const donaYorliq = (d) => (d.tamir || d.holat === 'tamirda' ? ['ogoh', t("Ta'mirda")] : d.holat === 'yoqolgan' ? ['qizil', t("Yo'qolgan")]
@@ -255,7 +258,7 @@ function Tafsilot({ id, rahbar, bajar, ybs = [], xabar, onYop }) {
           return (
             <div key={d.id} role="listitem" className={`dona aks-dona-q${d.holat !== 'bosh' ? ' dona-yaroqsiz' : ''}`}>
               <b>{d.yorliq}</b>
-              <span className="aks-dona-matn">{donaMatni(d)}{fil.length > 0 && d.filial ? ` · ${fil.find((f) => f.id === d.filial)?.nomi || ''}` : ''}</span>
+              <span className="aks-dona-matn">{donaMatni(d)}{fil.length > 0 ? ` · ${d.filial ? fil.find((f) => f.id === d.filial)?.nomi || '' : t('filialsiz')}` : ''}</span>
               {rahbar ? (
                 <button type="button" className={`soz-holat ${tur}`} aria-expanded={donaOchiq === d.id} title={t("Holat va filialni o'zgartirish")}
                   onClick={() => setDonaOchiq(donaOchiq === d.id ? null : d.id)}>{nom}</button>

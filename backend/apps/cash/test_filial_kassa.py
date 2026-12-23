@@ -91,8 +91,43 @@ class FilialKassaTests(TestCase):
         self.assertEqual(r.get('/api/dashbord/').data['bugun']['ochiq_smenalar'], 2)
         self.assertEqual(r.post('/api/kassa/smena/qoshilish/', format='json').status_code, 200)
         self.assertEqual(xodim_smenasi(self.salon, self.rahbar).filial, self.f2)
+        # rahbar Yunusobod smenasida, yuqori panelda «Barcha filiallar»: topshirish ro'yxatida Chilonzor xodimi yo'q
+        Xodim.objects.filter(id=self.malika.id).update(filial=self.f1)
+        Xodim.objects.filter(id=self.dilnoza.id).update(filial=self.f2)
+        r.credentials(HTTP_AUTHORIZATION='Bearer ' + make_staff_token(self.rahbar, q2), HTTP_X_FILIAL='barcha')
+        self.assertEqual({x['ism'] for x in r.get('/api/kassa/smena/').data['hamkasblar']}, {'Dilnoza'})
 
-    def test_sozlama_ochirilgan_bolsa_bitta_umumiy_kassa(self):
+    def test_eski_umumiy_kassa_nomi(self):
+        """Filiallari bor salonda filialsiz (eski) kassa pul olishda «Umumiy kassa» deb nomlanadi — server xabari ham
+        rahbarni «Pul olish → «Umumiy kassa»» ga yuboradi; filial kartasi va bitta filialsiz salonda nom o'zgarmaydi."""
+        from . import pul_olish
+        Smena.objects.create(salon=self.salon, sana=date(2026, 10, 29), ochgan=self.rahbar, boshlangich_qoldiq=70_000)
+        h = pul_olish.holat(self.salon, None)
+        self.assertTrue(h['umumiy'])
+        self.assertTrue(pul_olish.holat_json(h)['umumiy'])
+        self.assertEqual(pul_olish.matn(h).splitlines()[0], '💰 Kassadagi pul · Umumiy kassa')
+        self.assertIsNone(pul_olish.holat(self.salon, self.f1))  # filial smenasi umumiy kassa yopilguncha ochilmaydi
+        r = APIClient()
+        r.credentials(HTTP_AUTHORIZATION=f'Bearer {make_staff_token(self.rahbar)}')
+        javob = r.get('/api/kassa/pul-olish/')
+        if javob.status_code == 200:
+            self.assertEqual({k['filial']: k['umumiy'] for k in javob.json()['kassalar']}.get(None), True)
+        sh = r.get('/api/kassa/smena/').json()  # rahbar «Barcha filiallar»da: eski smena ochiq — nomi bilan
+        self.assertEqual((sh['ochiq'], sh['filial'], sh['umumiy_kassa']), (True, None, True))
+        from unittest import mock
+        from .models import PulOlish
+        olish = PulOlish(salon=self.salon, filial=None, rahbar=self.rahbar, summa=70_000)
+        with mock.patch('apps.notify.services.rahbarlarga') as rb:  # boshqa rahbarlarga xabar — joy nomi bilan
+            pul_olish._xabarlar(olish, [], 0)
+        self.assertIn('naqd oldi · Umumiy kassa.', rb.call_args.args[2])
+        Filial.objects.filter(salon=self.salon).update(faol=False)  # filialsiz salon: oddiy kassa, nomsiz
+        self.assertFalse(pul_olish.holat(self.salon, None)['umumiy'])
+        with mock.patch('apps.notify.services.rahbarlarga') as rb:
+            pul_olish._xabarlar(olish, [], 0)
+        self.assertNotIn('Umumiy kassa', rb.call_args.args[2])
+
+    def test_sozlama_ochirilgan_bolsa_ham_kassa_alohida(self):
+        """Egasi, 2026-12-22: kassa doim filialniki — eski «umumiy kassa» sozlamasi o'chiq salonda ham."""
         soz = sozlama(self.salon)
         soz.filial_kassasi = False
         soz.save()
@@ -102,6 +137,5 @@ class FilialKassaTests(TestCase):
         c1.credentials(HTTP_AUTHORIZATION='Bearer ' + make_staff_token(self.malika, q1))
         c2.credentials(HTTP_AUTHORIZATION='Bearer ' + make_staff_token(self.dilnoza, q2))
         self.assertEqual(c1.post('/api/kassa/smena/ochish/', {'boshlangich_qoldiq': 0}, format='json').status_code, 201)
-        self.assertEqual(c2.post('/api/kassa/smena/ochish/', {'boshlangich_qoldiq': 0}, format='json').status_code, 409)
-        self.assertEqual(c2.post('/api/kassa/smena/qoshilish/', format='json').status_code, 200)
-        self.assertEqual(Smena.objects.get().filial, None)
+        self.assertEqual(c2.post('/api/kassa/smena/ochish/', {'boshlangich_qoldiq': 0}, format='json').status_code, 201)
+        self.assertEqual(set(Smena.objects.values_list('filial_id', flat=True)), {self.f1.id, self.f2.id})

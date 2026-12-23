@@ -23,16 +23,14 @@ RU = {
         'Этот логин занят.',
     'Salon platformadan chiqqan: avval chiqishni bekor qiling.':
         'Салон ушёл с платформы: сначала отмените уход.',
+    'Login berilganda parol ham kiritilsin.':
+        'При выдаче логина укажите и пароль.',
+    'Avval filialga login bering.':
+        'Сначала выдайте филиалу логин.',
     'Oy sonini kiriting.':
         'Укажите количество месяцев.',
     'Summani kiriting.':
         'Укажите сумму.',
-    'Bunday tarif bor.':
-        'Такой тариф уже есть.',
-    'Tarif topilmadi.':
-        'Тариф не найден.',
-    "Tarifda {t.salonlar.count()} ta salon bor — avval ularni boshqa tarifga o'tkazing.":
-        'На тарифе {t.salonlar.count()} салонов — сначала переведите их на другой тариф.',
     "So'rov topilmadi.":
         'Запрос не найден.',
     "Bot tokeni «123456:ABC...» ko'rinishida bo'ladi (BotFather beradi).":
@@ -41,4 +39,10 @@ RU = {
         'Токен не проверен: {e}',
     'Avval bot tokenini kiriting.':
         'Сначала введите токен бота.',
+    'Bunday tarif bor.':
+        'Такой тариф уже есть.',
+    'Tarif topilmadi.':
+        'Тариф не найден.',
+    "Tarifda {t.salonlar.count()} ta salon bor — avval ularni boshqa tarifga o'tkazing.":
+        'На тарифе {t.salonlar.count()} салонов — сначала переведите их на другой тариф.',
 }

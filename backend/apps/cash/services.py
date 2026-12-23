@@ -32,6 +32,19 @@ def ochiq_smena(salon, filial=False):
     return qs.order_by('id').first()
 
 
+def filialli_kassa(salon):
+    """Salonda faol filial bormi — bor bo'lsa har filialning o'z kassasi (egasi, 2026-12-22: «kassa doim alohida»)."""
+    from apps.tenants.models import Filial
+    return Filial.objects.filter(salon=salon, faol=True).exists()
+
+
+def yagona_faol_filial(salon):
+    """Salonda bitta faol filial bo'lsa — o'sha (kassa tanlanmagan qurilmada ham shu filial kassasi), aks holda None."""
+    from apps.tenants.models import Filial
+    faol = list(Filial.objects.filter(salon=salon, faol=True)[:2])
+    return faol[0] if len(faol) == 1 else None
+
+
 def xodim_smenasi(salon, xodim):
     """Xodim hozir ishlayotgan ochiq smena. To'lov shu kassaga yoziladi — filial kassalarida ham adashmaydi."""
     ish = (SmenaIshtirokchi.objects.filter(salon=salon, xodim=xodim, chiqqan=None, smena__yopilgan__isnull=True)
@@ -62,6 +75,21 @@ def oxirgi_yopilgan(salon, filial, hozirgi=None):
     return qs.order_by('-yopilgan').first()
 
 
+def eski_umumiy_kassa(salon):
+    """«Kassa doim alohida»ga o'tishdan qolgan umumiy kassa (bir nechta filialli salon, 2026-12-22): unda smena ochiq yoki
+    pul qolgan bo'lsa — sabab matni, aks holda None. Shu paytda filial smenasi ochilmaydi: o'sha pul filial kassasida
+    ikkinchi marta sanalardi. Ishni faqat rahbar hal qiladi — sotuvchiga «rahbarga xabar berildi» deyiladi."""
+    from .pul_olish import kassa_holati
+    eski = kassa_holati(salon, None)
+    if eski == 'ochiq':
+        return ("Eski umumiy kassada smena hali ochiq — filial smenasi undan keyin ochiladi. Rahbar uni yopadi "
+                "(yuqori panelda «Barcha filiallar» → Kassa); rahbarga xabar berildi.")
+    if eski == 'pul':
+        return ("Eski umumiy kassada pul qolgan — filial smenasi undan keyin ochiladi. Rahbar uni oladi "
+                "(Kassa → Pul olish → «Umumiy kassa»); rahbarga xabar berildi.")
+    return None
+
+
 @transaction.atomic
 def smena_ochish(*, salon, xodim, boshlangich_qoldiq, filial=None, izoh=''):
     """Birinchi kelgan xodim smenani ochadi va seyfdagi naqdni sanab tasdiqlaydi (FT-12.7).
@@ -71,6 +99,8 @@ def smena_ochish(*, salon, xodim, boshlangich_qoldiq, filial=None, izoh=''):
     boshqa = xodim_smenasi(salon, xodim)
     if boshqa and boshqa.filial_id != (filial.id if filial else None):
         raise KassaXatosi('Siz boshqa kassaning ochiq smenasidasiz: avval undan chiqing.')
+    if filial is not None and (sabab := eski_umumiy_kassa(salon)):
+        raise KassaXatosi(sabab, kod='umumiy_kassa')
     # Oldingi smena qulflanadi (336): shu payt rahbar seyfdagi pulni olayotgan bo'lsa, `seyfda` yangisi o'qiladi
     if (oldingi_smena := oxirgi_yopilgan(salon, filial)):
         Smena.objects.select_for_update(of=('self',)).get(id=oldingi_smena.id)
@@ -177,6 +207,12 @@ def tolov_qabul(*, salon, xodim, tur, summa, usul=Tolov.Usul.NAQD, zakaz=None, i
             raise KassaXatosi('Ochiq smena bo\'lmasa to\'lov qabul qilinmaydi.', kod='smena_yoq')
         raise KassaXatosi('Avval smenaga qo\'shiling.', kod='smena_qoshilish')
     smena = _qulfla(smena)
+    # Filiallar mustaqil (egasi, 2026-12-22): zakaz puli faqat o'z filiali kassasiga — rahbar boshqa filial smenasida
+    # bo'lsa ham. Filialsiz (eski) zakaz va eski umumiy kassa — cheklovsiz.
+    if (zakaz is not None and smena.filial_id and zakaz.filial_id and smena.filial_id != zakaz.filial_id
+            and zakaz.filial.faol):  # o'chirilgan filialda qolgan zakaz — istalgan kassada (aks holda hech qayerda to'lanmasdi)
+        raise KassaXatosi(f"Bu zakaz «{zakaz.filial.nomi}» filialiniki — puli o'sha filial kassasida qabul qilinadi "
+                          f"(siz «{smena.filial.nomi}» smenasidasiz).", kod='boshqa_filial')
 
     if tur in (Tolov.Tur.AVANS, Tolov.Tur.QOLDIQ):
         if zakaz.holat in (Zakaz.Holat.BEKOR, Zakaz.Holat.YOPILDI):
@@ -367,6 +403,11 @@ def tolov_tuzatish(*, salon, rahbar, tolov, usul=None, summa=None, sabab=''):
     if zakaz.holat == Zakaz.Holat.BEKOR:
         # qaytarilgan va ushlab qolingan pul bekor qilish paytidagi summadan hisoblangan — keyin tuzatilsa mos kelmay qolardi
         raise KassaXatosi("Zakaz bekor qilingan: uning to'lovi endi tuzatilmaydi.")
+    # Smena oy oxiridan keyin ham ochiq qolishi mumkin: yopilgan oy to'lovi tuzatilsa, oyning saqlangan hisoboti o'zgarardi
+    from apps.finance.services import oy_yopilgan
+    tsana = timezone.localtime(t.vaqt).date()
+    if oy_yopilgan(salon, tsana.year, tsana.month):
+        raise KassaXatosi("Bu to'lov yopilgan oyda: endi tuzatilmaydi. Xato bo'lsa, oyga «Tuzatish» kiriting.")
     from apps.notify.services import som, xabar_yoz
     eski = f'{t.get_usul_display()} {som(t.summa)}'
     t.usul, t.summa = usul, summa
@@ -721,6 +762,8 @@ def hamkasbga_berish(*, salon, xodim, kimga, summa, izoh=''):
     smena = _qulfla(smena)
     if kimga.salon_id != salon.id or not kimga.faol:
         raise KassaXatosi('Xodim topilmadi.')
+    if smena.filial_id and kimga.ish_filiali and kimga.ish_filiali != smena.filial_id:  # filiallar aralashmaydi
+        raise KassaXatosi(f'{kimga.ism} boshqa filial xodimi — pulni faqat shu filialdagi hamkasbga topshiring.')
     _pul_olishi_shart(salon, kimga)
     if not _faol_ishtirokchi(smena, kimga):
         boshqa = xodim_smenasi(salon, kimga)

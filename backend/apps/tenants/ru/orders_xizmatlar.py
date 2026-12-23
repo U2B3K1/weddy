@@ -36,6 +36,8 @@ RU = {
         'Услуга партнёра добавлена',
     "Xizmat narxi o'zgardi":
         'Цена услуги изменена',
+    "Xizmat salonchisi o'zgardi":
+        'Партнёр услуги изменён',
     'Salonchi xizmati olib tashlandi':
         'Услуга партнёра убрана',
     'Salonchi belgilanmagan':

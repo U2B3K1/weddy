@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { chegirmaSorovlari, xarajatlar } from '../api'
+import { chegirmaSorovlari, xarajatlarSalon } from '../api'
 import { Tasdiqlar } from '../pages/BoshEkran'
 import FilialTanlov from './FilialTanlov'
 import NavIkona from './NavIkona'
@@ -75,7 +75,7 @@ export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, 
   const katalogKutmoqda = (qarorSoni?.liboslar || 0) + (qarorSoni?.aksessuarlar || 0)  // tasdiq kutayotgan libos va aksessuarlar
   const qarorJami = rahbar && qarorSoni ? qarorSoni.chegirmalar + qarorSoni.xarajatlar + katalogKutmoqda : 0
   const [qarorlar, setQarorlar] = useState(null)
-  const qarorYukla = useCallback(() => Promise.all([chegirmaSorovlari(), xarajatlar({ holat: 'kutilmoqda' })])
+  const qarorYukla = useCallback(() => Promise.all([chegirmaSorovlari(), xarajatlarSalon({ holat: 'kutilmoqda' })])
     .then(([sorovlar, xarajat]) => setQarorlar({ sorovlar, xarajat })).catch(() => {}), [])
   // menyu ochilganda qarorlar va sonlar yangilanadi (2 daqiqalik yangilanishni kutmasdan)
   useEffect(() => {

@@ -98,6 +98,18 @@ class QolganSozlamalarTests(TestCase):
         self.assertIsNone(r.get('/api/dashbord/').data['qoplamagan'])
         self.assertNotIn('bosh-liboslar', [h['kalit'] for h in r.get('/api/hisobotlar/royxat/').data])
 
+    def test_qoplamagan_dashbordda_filial_boyicha(self):
+        # filial tanlangan Dashboard — shu filial liboslari («O'zini oqlamagan bo'sh liboslar» hisoboti bilan bir xil)
+        from apps.catalog.models import Libos
+        from apps.tenants.models import Filial
+        f1, f2 = (Filial.objects.create(salon=self.salon, nomi=n) for n in ('Chilonzor', 'Yunusobod'))
+        for artikul, f in (('A', f1), ('B', f2)):
+            l = libos_yarat(self.salon, self.kat, artikul, tannarx=1_000_000)
+            Libos.objects.filter(id=l.id).update(yaratilgan=timezone.now() - timedelta(days=70), filial=f)
+        r = self.api(self.rahbar)
+        self.assertEqual(r.get('/api/dashbord/', {'filial': f1.id}).data['qoplamagan']['soni'], 1)
+        self.assertEqual(r.get('/api/dashbord/', {'filial': ''}).data['qoplamagan']['soni'], 2)
+
 
 class OylikRejaTests(TestCase):
     """Oylik tushum rejasi (2026-12-01): sozlamada saqlanadi, Dashboard paneli va kunlik hisobot foizni ko'rsatadi."""
@@ -118,6 +130,18 @@ class OylikRejaTests(TestCase):
         self.assertEqual(sozlama(self.salon).oylik_reja, 30_000_000)
         r = self.api(self.rahbar).patch('/api/sozlamalar/', {'oylik_reja': -1}, format='json')
         self.assertEqual(r.status_code, 400)
+
+    def test_reja_foizi_yaxlitlanadi_lekin_bajarilmaguncha_100_emas(self):
+        """9,75 mln / 10 mln — «98%» (yonidagi «9,8 mln» bilan mos, avval «97%» edi); 9,996 mln — «99%»; 10 mln — «100%»."""
+        from unittest import mock
+        from apps.finance import reports
+        soz = sozlama(self.salon)
+        soz.oylik_reja = 10_000_000
+        soz.save()
+        bugun = timezone.localdate()
+        for kirdi, foiz in ((9_750_000, 98), (9_996_000, 99), (10_000_000, 100), (12_340_000, 123), (-5, 0)):
+            with mock.patch.object(reports, 'foyda', return_value={'tushum': kirdi, 'jarimalar': 0}):
+                self.assertEqual(reports.reja_holati(self.salon, bugun)['foiz'], foiz, kirdi)
 
     def test_reja_holati_va_hisobot_qatori(self):
         from apps.cash.models import Tolov

@@ -11,13 +11,17 @@ const QURILMA = 'weddy.qurilma_token'
 const TOKEN = 'weddy.token'
 const XODIM = 'weddy.xodim'
 const OFLAYN = 'weddy.oflayn'
+// Rahbarning yuqori paneldagi filial tanlovi (id yoki 'barcha'): har so'rovda `X-Filial` bilan ketadi. Planshetning o'z
+// filiali (Sozlama → Qurilmalar) o'zgarmaydi — rahbar hisobot ko'rib, sotuvchilarni planshetdan chiqarib yubormasin.
+const FILIAL_TANLOV = 'weddy.filial_tanlov'
 
 export const saqlangan = {
   qurilma: () => localStorage.getItem(QURILMA),
   token: () => sessionStorage.getItem(TOKEN),
   qurilmaSaqla: (k) => localStorage.setItem(QURILMA, k),
   tokenSaqla: (k) => sessionStorage.setItem(TOKEN, k),
-  chiqish: () => { sessionStorage.removeItem(TOKEN); sessionStorage.removeItem(XODIM) },
+  // oflayn kesh — chiqqan xodimniki (rahbarniki — barcha filiallar): keyingi xodimga qolmasin; u kirishi bilan o'ziniki yuklanadi
+  chiqish: () => { sessionStorage.removeItem(TOKEN); sessionStorage.removeItem(XODIM); sessionStorage.removeItem(FILIAL_TANLOV); localStorage.removeItem(OFLAYN) },
   // oflaynda sahifa yangilansa sessiyani tiklash uchun (faqat shu tab ichida)
   xodimSaqla: (x) => sessionStorage.setItem(XODIM, JSON.stringify(x)),
   xodim: () => { try { return JSON.parse(sessionStorage.getItem(XODIM)) } catch { return null } },
@@ -33,6 +37,8 @@ api.interceptors.request.use((cfg) => {
   const q = saqlangan.qurilma()
   const tok = saqlangan.token()
   if (q) cfg.headers['X-Device-Token'] = q
+  const ft = sessionStorage.getItem(FILIAL_TANLOV)
+  if (ft && !cfg.headers['X-Filial']) cfg.headers['X-Filial'] = ft  // faqat rahbar uchun hisobga olinadi; so'rov o'zi bersa — o'zinikini
   cfg.headers['X-Til'] = TIL  // server xabarlari va akademiya darslari ilova tilida (profil tili bo'sh bo'lsa) — docs/TIL_TZ.md
   if (tok && !cfg.headers.Authorization) cfg.headers.Authorization = `Bearer ${tok}`  // Telegram ilovasi o'z sarlavhasini beradi
   return cfg
@@ -164,10 +170,11 @@ export const brendRasmYukla = (turi, fayl) => {
   return api.post(`/dastur-korinishi/${turi}/`, fd).then((r) => r.data)
 }
 export const brendRasmOchir = (turi) => api.delete(`/dastur-korinishi/${turi}/`).then((r) => r.data)
-export const boshLiboslar = (dan, gacha, bandlarniKorsat = false, q = '') =>
+// `filial` (ixtiyoriy) — rahbar mavjud zakaz uchun tanlaganda: zakaz filiali liboslari (sotuvchiga e'tiborga olinmaydi)
+export const boshLiboslar = (dan, gacha, bandlarniKorsat = false, q = '', filial = null) =>
   api
     .get('/bronlar/bosh/', {
-      params: { dan, gacha, bandlarni_korsat: bandlarniKorsat ? 1 : undefined, q: q || undefined },
+      params: { dan, gacha, bandlarni_korsat: bandlarniKorsat ? 1 : undefined, q: q || undefined, filial: filial || undefined },
     })
     .then((r) => r.data)
 
@@ -236,6 +243,9 @@ export const tolovTuzat = (id, tana) => post(`/kassa/tolovlar/${id}/tuzatish/`, 
 export const topshiriqQabul = (id, summa) => post(`/kassa/topshiriqlar/${id}/qabul/`, summa === undefined ? {} : { summa })
 
 export const dashbord = (davr = 'oy', filial) => get('/dashbord/', { davr, filial: filial || undefined })
+// Qo'ng'iroqcha uchun: doim butun salon (tasdiqlar, kassa farqi, ogohlantirishlar) — yuqori paneldagi filtr boshqa filialdagi
+// kassa farqini rahbardan yashirmasin
+export const dashbordSalon = () => api.get('/dashbord/', { params: { davr: 'oy' }, headers: { 'X-Filial': 'barcha' } }).then((r) => r.data)
 // Rahbar bosh sahifasi kartalari: tushum dinamikasi (oldingi teng davr bilan), eng ko'p ijara, yaqin bronlar, liboslar holati, filiallar
 export const dashbordPanel = (kun = 30, filial) => get('/dashbord/panel/', { kun, filial: filial || undefined })
 export const chegirmaSorovlari = () => get('/chegirma-sorovlari/')
@@ -243,6 +253,8 @@ export const amallarJurnali = () => get('/jurnal/')
 export const telegramXabarlari = () => get('/xabarlar/')
 export const chegirmaQaror = (id, body) => post(`/chegirma-sorovlari/${id}/qaror/`, body)
 export const xarajatlar = (params) => get('/xarajatlar/', params)
+// qo'ng'iroqchadagi tasdiq kutayotgan xarajatlar — butun salon (rahbar filtri qaror sonini yashirmasin)
+export const xarajatlarSalon = (params) => api.get('/xarajatlar/', { params, headers: { 'X-Filial': 'barcha' } }).then((r) => r.data)
 export const xarajatYarat = (body) => post('/xarajatlar/', body)
 export const xarajatQaror = (id, qaror, summa) => post(`/xarajatlar/${id}/qaror/`, { qaror, ...(summa ? { summa } : {}) })
 export const xarajatModdalari = (hammasi) => get('/xarajat-moddalari/', hammasi ? { hammasi: 1 } : undefined)
@@ -261,7 +273,7 @@ export const pnl = (oy, filial) => get('/hisobotlar/pnl/', { oy, filial: filial 
 export const tuzatishKirit = (body) => post('/hisobotlar/tuzatish/', body)
 
 const patch = (url, body) => api.patch(url, body).then((r) => r.data)
-export const sanoq = () => get('/sanoq/')
+export const sanoq = (id) => get('/sanoq/', id ? { sanoq: id } : undefined)
 export const sanoqBoshla = (body) => post('/sanoq/', body)
 export const sanoqBelgila = (body) => post('/sanoq/belgilash/', body)
 export const sanoqYakunla = (body) => post('/sanoq/yakunlash/', body)
@@ -281,6 +293,7 @@ export const xarid = (id) => get(`/xaridlar/${id}/`)
 export const xaridYarat = (body) => post('/xaridlar/', body)
 export const xaridOzgartir = (id, body) => patch(`/xaridlar/${id}/`, body)
 export const xaridQaytaBol = (id) => post(`/xaridlar/${id}/`, {})
+// Kelgusi zakazi bor libos/donani boshqa filialga ko'chirish taqiqlangan (egasi, 2026-12-22) — server 409 va sababini qaytaradi
 export const liboslarAmal = (idlar, amal, qiymat, tolandi) => post('/liboslar/amal/', { idlar, amal, qiymat, ...(tolandi !== undefined ? { tolandi } : {}) })
 export const keyingiArtikul = () => get('/liboslar/keyingi-artikul/')
 export const libosTasdiq = (id, body) => post(`/liboslar/${id}/tasdiq/`, body)
@@ -298,7 +311,8 @@ export const rasmYukla = (libosId, fayl) => {
   return api.post(`/liboslar/${libosId}/rasmlar/`, fd).then((r) => r.data)
 }
 export const rasmOchir = (id) => api.delete(`/rasmlar/${id}/`)
-export const boshAksessuarlar = (dan, gacha) => get('/bronlar/bosh-aksessuarlar/', { dan, gacha })
+// `filial` — zakaz yoziladigan (tanlangan libos) filiali: rahbar boshqa filial libosini olsa, aksessuar shu filialdan sanaladi
+export const boshAksessuarlar = (dan, gacha, filial) => get('/bronlar/bosh-aksessuarlar/', filial ? { dan, gacha, filial } : { dan, gacha })
 export const aksessuarlar = () => get('/aksessuarlar/')
 export const aksessuarTafsilot = (id) => get(`/aksessuarlar/${id}/`)
 export const aksessuarYarat = (body) => post('/aksessuarlar/', body)
@@ -315,7 +329,9 @@ export const sozlamalar = () => get('/sozlamalar/')
 export const sozlamaSaqla = (body) => patch('/sozlamalar/', body)
 export const xodimlarBoshqaruv = () => get('/xodimlar-boshqaruv/')
 export const xodimQosh = (body) => post('/xodimlar-boshqaruv/', body)
+// O'z PIN ini almashtirgan rahbarga server yangi token beradi (eski PIN bilan ochilgan sessiyalar yopiladi)
 export const xodimOzgartir = (id, body) => patch(`/xodimlar-boshqaruv/${id}/`, body)
+  .then(({ token, ...x }) => { if (token) saqlangan.tokenSaqla(token); return x })
 export const xodimTelegramUlash = (id) => post(`/xodimlar-boshqaruv/${id}/telegram-ulash/`)
 export const hujjat = (zakazId, tur) => get(`/zakazlar/${zakazId}/hujjat/`, { tur })
 // Zakazning hujjat tili (shartnoma, kvitansiya, dalolatnoma) — chop oynasidagi tanlagichdan
@@ -330,8 +346,15 @@ export const tolovHavola = (zakazId, summa) => get(`/zakazlar/${zakazId}/tolov-h
 export const filiallar = (hammasi) => get('/filiallar/', hammasi ? { hammasi: 1 } : undefined)
 export const filialQosh = (body) => post('/filiallar/', body)
 // Shu qurilma qaysi filialda ishlaydi (yuqori paneldagi tanlov; rahbar). null — filialsiz (umumiy kassa)
-export const joriyFilial = (filial) => patch('/filiallar/joriy/', { filial })
+// Rahbar filtri: shu tabda saqlanadi (planshet filialiga tegmaydi); server `X-Filial` dan o'qiydi
+export const joriyFilial = (filial) => {
+  sessionStorage.setItem(FILIAL_TANLOV, filial == null ? 'barcha' : String(filial))
+  return get('/filiallar/')
+}
 export const filialOzgartir = (id, body) => patch(`/filiallar/${id}/`, body)
+// bir nechta filialli salonda filialsiz libos/dona/zakaz — rahbar taqsimlaydi (sotuvchilar ularni ko'rmaydi)
+export const filialsizlar = () => get('/filiallar/biriktirilmagan/')
+export const filialgaBiriktir = (body) => post('/filiallar/biriktirilmagan/', body)
 export const qurilmaFilial = (id, filial) => patch(`/qurilmalar/${id}/`, { filial })
 export const qurilmalar = () => get('/qurilmalar/')
 export const qurilmaTasdiq = (id) => patch(`/qurilmalar/${id}/`, { tasdiq: true })
@@ -432,7 +455,7 @@ export const chegirmaMiqdori = (z, { foiz, summa } = {}) => {
 // R2 (D1): xodim qo'ng'iroqchasi → { xabarlar: [{ kalit, tur, matn, soni, zakaz_id?, summa? }], soni }
 export const bildirishnomalar = () => get('/bildirishnomalar/')
 // R1 (D2): ochiq sanoqni bekor qilish — Telegramga hech narsa yuborilmaydi, tarixda qolmaydi
-export const sanoqBekor = () => api.delete('/sanoq/').then((r) => r.data)
+export const sanoqBekor = (sanoq) => api.delete('/sanoq/', { params: { sanoq } }).then((r) => r.data)
 // R2 (D2): libos pasporti — hozir kimda, kelgusi bronlar, rahbarga samaradorlik
 export const libosPasport = (id) => get(`/liboslar/${id}/pasport/`)
 // R3 (D2, C-25): rahbar tasdiq kutayotgan libosni rad etadi (arxivga, jurnalga)
@@ -441,13 +464,15 @@ export const libosRad = (id, sabab = '') => post(`/liboslar/${id}/rad/`, { sabab
 // C-18: server matnidagi ichki kodlar («(FT-7.6)») foydalanuvchiga ko'rsatilmaydi
 const kodsiz = (m) => String(m).replace(/\s*\(FT-[\d.]+\)/g, '')
 // Standart matn (server tushunarsiz javob berganda): nima bo'lgani + nima qilish kerak — «Xatolik yuz berdi.» hech narsa demasdi
+// DRF ichma-ich xatolari ({xizmatlar: [{narx: [...]}]}, many=True) ham ochiladi — `.flat()` bitta qavatni ochib, qolgani «[object Object]» bo'lardi
+const xatoQatorlari = (v) => (Array.isArray(v) ? v.flatMap(xatoQatorlari) : v && typeof v === 'object' ? Object.values(v).flatMap(xatoQatorlari) : v == null || v === '' ? [] : [String(v)])
 export const xatoMatni = (e, standart = t("Serverda xatolik yuz berdi. Sahifani yangilab, natijani tekshiring va qayta urinib ko'ring.")) => {
   // C-14: javob kelmadi — amal bajarildimi-yo'qmi noma'lum; foydalanuvchi buni bilishi kerak
   if (e?.isAxiosError && !e.response) return t("Server bilan aloqa uzildi — amal bajarilmagan bo'lishi mumkin. Aloqani tekshirib, natijani ko'rib qayta urining.")
   const d = e.response?.data
   if (!d || typeof d !== 'object') return standart // masalan, server 500 da HTML qaytarsa
   if (typeof d.detail === 'string') return kodsiz(d.detail)
-  return kodsiz(Object.values(d).flat().join(' ')) || standart
+  return kodsiz(xatoQatorlari(d).join(' ')) || standart
 }
 
 // ISO sana (2026-10-22 yoki to'liq vaqt) → 22.10.2026; bo'sh qiymat — bo'sh satr

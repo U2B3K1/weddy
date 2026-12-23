@@ -26,7 +26,7 @@ const jurnalBelgi = (h) => (/libos|aksessuar|dona|tannarx|ijara|zalog_oz/.test(h
 // Amal nomlari odam tilida (B-39); lug'atda yo'q kod — «xarajat_tuzatildi» → «Xarajat tuzatildi», apostrof bilan
 const HARAKAT = {
   libos_qoshildi: t("Libos qo'shildi"), libos_tasdiqlandi: t('Libos tasdiqlandi'), libos_holati: t("Libos holati o'zgardi"),
-  libos_filiali: t("Libos filiali o'zgardi"), libos_kategoriyasi: t("Libos kategoriyasi o'zgardi"),
+  libos_filiali: t("Libos filiali o'zgardi"), filialga_biriktirildi: t('Filialga biriktirildi'), libos_kategoriyasi: t("Libos kategoriyasi o'zgardi"),
   libos_yetkazib_beruvchisi: t("Libos yetkazib beruvchisi o'zgardi"), ijara_narxi_ozgardi: t("Ijara narxi o'zgardi"),
   tannarx_ozgardi: t("Tannarx o'zgardi"), zalog_ozgardi: t("Garov summasi o'zgardi"), aksessuar_qoshildi: t("Aksessuar qo'shildi"),
   dona_holati: t("Dona holati o'zgardi"), sozlama_ozgardi: t("Sozlama o'zgardi"), oy_yopildi: t('Oy yopildi'), oy_qayta_ochildi: t('Oy qayta ochildi'),

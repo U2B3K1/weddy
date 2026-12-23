@@ -11,7 +11,7 @@ from .models import Salon
 
 OCHIRISH_KUN = 90
 # Arxivga chiqmaydigan maydonlar: parol/PIN xeshlari, kirish kodlari va qurilma belgilari
-MAXFIY = {'parol', 'pin', 'token', 'belgi', 'kalit', 'telegram_token', 'eskiz_parol'}
+MAXFIY = {'parol', 'pin', 'token', 'belgi', 'kalit', 'telegram_token', 'eskiz_parol', 'tg_token'}
 
 KIRISH_KODI = {'notify.TelegramUlash', 'notify.KirishKodi'}  # `kod` faqat shularda sir; aksessuar va promokod kodi — oddiy ma'lumot
 

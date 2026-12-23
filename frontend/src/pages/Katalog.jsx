@@ -26,6 +26,7 @@ import SummaInput from '../components/SummaInput'
 import StandartRasm from '../components/StandartRasm'
 import { Belgi } from '../components/ZakazQatorlari'
 import { BoshAmal, BoshXulosa } from '../components/BoshJoy'
+import { filialniTanla, useFilialdaSaqla } from '../components/FilialTanlov'
 
 // Ro'yxatda odatda faqat ishlaydigan liboslar; sotilgan/arxiv — holat filtri bilan
 const NOFAOL = ['sotildi', 'hisobdan_chiqarildi', 'arxiv']
@@ -156,11 +157,10 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
   const [q, setQ] = useState('')
   const [tanlangan, setTanlangan] = useState(null)
   const [fil, setFil] = useState([])
-  const [filial, setFilial] = useState('')
-  const [kat, setKat] = useState('')
-  const [holat, setHolat] = useState(boshHolat || '')  // xodim bosh sahifasidagi karta bosilsa — shu holat bilan ochiladi
-  const [tartib, setTartib] = useState('artikul')  // kanvas: «Ko'p ijaraga berilgan» va boshqa saralashlar
-  const [olcham, setOlcham] = useState('')
+  const [kat, setKat] = useFilialdaSaqla('katalog:kat', '')  // filial almashganda filtrlar saqlanadi
+  const [holat, setHolat] = useFilialdaSaqla('katalog:holat', boshHolat || '')  // xodim bosh sahifasidagi karta bosilsa — shu holat bilan ochiladi
+  const [tartib, setTartib] = useFilialdaSaqla('katalog:tartib', 'artikul')  // kanvas: «Ko'p ijaraga berilgan» va boshqa saralashlar
+  const [olcham, setOlcham] = useFilialdaSaqla('katalog:olcham', '')
   const [oyna, setOyna] = useState(yangiOch ? 'yangi' : null) // 'yangi' | 'kategoriya' | null
   const [qoshishRejimi, setQoshishRejimi] = useState('bitta') // «Libos qo'shish» oynasida: 'bitta' | 'kop' (oraliq)
   const [kutayotganHammasi, setKutayotganHammasi] = useState(false) // «Tasdiq kutmoqda» to'liq ochilganmi
@@ -173,15 +173,17 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
   const belgidanChiq = () => { setBelgiRejim(false); setBelgi(new Set()) }
   useEffect(() => { if (yangiOch && oyna !== 'yangi') onYangiYopildi?.(false) }, [yangiOch, oyna, onYangiYopildi])
   const [joriyFil, setJoriyFil] = useState(null)  // shu qurilma filiali — ko'plab qo'shishda odatiy tanlov
-  useEffect(() => { filiallar().then((r) => { setFil(r.filiallar); setJoriyFil(r.joriy ?? null) }).catch(() => {}) }, [])
+  const [qotirilgan, setQotirilgan] = useState(false)  // filial logini bilan kirgan qurilma — filtr tanlovi yo'q
+  useEffect(() => { filiallar().then((r) => { setFil(r.filiallar); setJoriyFil(r.joriy ?? null); setQotirilgan(Boolean(r.qotirilgan)) }).catch(() => {}) }, [])
   const [ybs, setYbs] = useState([])  // yetkazib beruvchilar (faqat rahbar)
   useEffect(() => { if (rahbar) yetkazibBeruvchilar().then(setYbs).catch(() => {}) }, [rahbar])
   const [xabar, setXabar] = useState({ turi: '', matn: '' })
 
   const [toplamlar, setToplamlar] = useState([])  // tasdiq kutayotgan to'plamlar (ko'plab qo'shilganlar) — rahbarda guruhlanadi
   const oxirgi = useOxirgi()
-  const yukla = useCallback(() => oxirgi(Promise.all([liboslar({ q: q || undefined, filial: filial || undefined }), kategoriyalar(),
-    rahbar ? libosToplamlari().catch(() => []) : []]), ([l, k, tp]) => { setRoyxat(l); setKats(k); setToplamlar(tp) }), [oxirgi, q, filial, rahbar])
+  // filial — rahbarning yuqori paneldagi filtri (server o'zi qo'llaydi)
+  const yukla = useCallback(() => oxirgi(Promise.all([liboslar({ q: q || undefined }), kategoriyalar(),
+    rahbar ? libosToplamlari().catch(() => []) : []]), ([l, k, tp]) => { setRoyxat(l); setKats(k); setToplamlar(tp) }), [oxirgi, q, rahbar])
   useEffect(() => { yukla().catch((e) => setXabar({ turi: 'xato', matn: xatoMatni(e) })) }, [yukla])
 
   const bajar = async (fn, ok) => {
@@ -272,11 +274,11 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
               {t("Kamera yoki telefon rasmini to'g'ridan-to'g'ri yuklang — tizim uni o'zi 2:3 ga keltiradi va kichraytiradi.")}
             </p>
             {toplamGuruhlari.map(({ tp, l: ls }) => (
-              <ToplamTasdiq key={tp.id} toplam={tp} liboslar={ls} ybs={ybs} onRasm={yukla} onBajar={bajar} />
+              <ToplamTasdiq key={tp.id} toplam={tp} liboslar={ls} ybs={ybs} onRasm={yukla} onBajar={bajar} xato={xabar.turi === 'xato' ? xabar.matn : ''} />
             ))}
-            {yakkaJadval && <ToplamTasdiq key={`yakka-${bittalab.map((l) => l.id).join(',')}`} toplam={yakkaToplam} liboslar={bittalab} ybs={ybs} onRasm={yukla} onBajar={bajar} />}
+            {yakkaJadval && <ToplamTasdiq key={`yakka-${bittalab.map((l) => l.id).join(',')}`} toplam={yakkaToplam} liboslar={bittalab} ybs={ybs} onRasm={yukla} onBajar={bajar} xato={xabar.turi === 'xato' ? xabar.matn : ''} />}
             {korinadiganKutayotgan.map((l) => (
-              <TasdiqForma key={l.id} libos={l} rahbar={rahbar} onRasm={yukla}
+              <TasdiqForma key={l.id} libos={l} rahbar={rahbar} onRasm={yukla} xato={xabar.turi === 'xato' ? xabar.matn : ''}
                 onYuborish={(b) => bajar(() => libosTasdiq(l.id, b), t('{a} katalogga chiqdi.', { a: l.artikul }))}
                 onRad={(sabab) => bajar(() => libosRad(l.id, sabab), t("{a} rad etildi — arxivga o'tdi.", { a: l.artikul }))} />
             ))}
@@ -306,6 +308,7 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
 
       {oyna === 'yangi' && (
         <Oyna sarlavha={t("Libos qo'shish")} onYop={() => setOyna(null)} yon ikon="katalog"
+          xato={qoshishRejimi !== 'kop' && xabar.turi === 'xato' ? xabar.matn : ''} /* ko'plabda OmmaviyForma o'zi ko'rsatadi */
           izoh={qoshishRejimi === 'kop'
             ? (rahbar ? t('Narx va tannarx kiritilsa — darhol katalogga chiqadi') : t('Rahbar narx va tannarxni tasdiqlagach katalogga chiqadi'))
             : (rahbar ? t("Rahbar qo'shgani darhol katalogga chiqadi") : t('Rahbar narx va tannarxni tasdiqlagach katalogga chiqadi'))}>
@@ -349,7 +352,7 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
         </Oyna>
       )}
       {rahbar && oyna === 'kategoriya' && (
-        <Oyna sarlavha={t('Kategoriyalar ({n})', { n: kats.length })} onYop={() => setOyna(null)}>
+        <Oyna sarlavha={t('Kategoriyalar ({n})', { n: kats.length })} onYop={() => setOyna(null)} xato={xabar.turi === 'xato' ? xabar.matn : ''}>
           <div className="stack">
             <KategoriyaForma onYuborish={(b) => bajar(() => kategoriyaYarat(b), t("Kategoriya qo'shildi."))} />
             {kats.map((k) => (
@@ -364,7 +367,7 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
 
       <div className="libos-joy">
       {/* Keng ekranda chapda filtr ustuni (maket: kategoriya, o'lcham, holat — yonida soni); torroqda — asboblar panelidagi tablar */}
-      <aside className="blok libos-filtr" aria-label={t('Filtrlar')} ref={filtrRef}>
+      <aside className="blok libos-filtr-ustun" aria-label={t('Filtrlar')} ref={filtrRef}>
         <div className="libos-filtr-guruh">
           <h4>{t('Kategoriya')}{rahbar && <button type="button" className="havola libos-kat-tahrir" aria-label={t('Kategoriyalar')} title={t('Kategoriyalar')} onClick={() => setOyna('kategoriya')}><NavIkona nom="sozlamalar" className="tugma-ikon" /></button>}</h4>
           <ul>
@@ -418,8 +421,9 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
           <select className="kichik-tanlov tor-filtr" value={holat} aria-label={t('Holat')} onChange={(e) => setHolat(e.target.value)}>
             {holatFiltrlari.map(([k, nom]) => <option key={k} value={k}>{nom}</option>)}
           </select>
-          {rahbar && fil.length > 0 && (
-            <select className="kichik-tanlov" value={filial} aria-label={t('Filial')} onChange={(e) => setFilial(e.target.value)}>
+          {rahbar && fil.length > 0 && !qotirilgan && (
+            <select className="kichik-tanlov" value={joriyFil == null ? '' : String(joriyFil)} aria-label={t('Filial')}
+              onChange={(e) => filialniTanla(e.target.value).catch((err) => setXabar({ turi: 'xato', matn: xatoMatni(err) }))}>
               <option value="">{t('Barcha filiallar')}</option>
               {fil.map((f) => <option key={f.id} value={f.id}>{f.nomi}</option>)}
             </select>
@@ -460,12 +464,12 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
           <b>{tn(belgi.size, '{n} ta belgilandi')}</b>
           <button type="button" className="havola" onClick={() => setBelgi(new Set(korinadi.map((l) => l.id)))}>{tn(korinadi.length, "Ko'rinayotganlarning hammasi ({n})")}</button>
           {belgi.size > 0 && <button type="button" className="havola" onClick={() => setBelgi(new Set())}>{t('Belgini olib tashlash')}</button>}
-          <button type="button" className="pos-tugma kichik" disabled={!belgi.size} onClick={() => setAmalOyna(true)}>{t('Amal tanlash')}</button>
+          <button type="button" className="pos-tugma kichik" disabled={!belgi.size} onClick={() => { setXabar({ turi: '', matn: '' }); setAmalOyna(true) }}>{t('Amal tanlash')}</button>
         </div>
       )}
       {amalOyna && (
         <LibosKopAmal liboslar={katalogda.filter((l) => belgi.has(l.id))} kats={libosKats} fil={fil} ybs={ybs} holatNomi={HOLAT}
-          onYop={() => setAmalOyna(false)}
+          onYop={() => setAmalOyna(false)} xato={xabar.turi === 'xato' ? xabar.matn : ''}
           onBajar={async (fn, ok) => { const r = await bajar(fn, ok); if (r) belgidanChiq(); return r }} />
       )}
       <div className={`libos-tor panel-ichi${tanlangan !== null ? ' ochiq' : ''}`} ref={torRef}>
@@ -592,7 +596,7 @@ function Tafsilot({ l, rahbar, onSaqla, onRasm, onYashirildi, onZakaz, fil = [],
               {fil.length > 0 && (
                 <label>{t('Filial')}
                   <select value={j.filial} onChange={(e) => setJ({ ...j, filial: e.target.value })}>
-                    <option value="">{t('Biriktirilmagan (hamma filialda)')}</option>
+                    <option value="">{fil.filter((x) => x.faol !== false).length > 1 ? t("Biriktirilmagan (sotuvchilar ko'rmaydi)") : t('Biriktirilmagan (hamma filialda)')}</option>
                     {fil.map((x) => <option key={x.id} value={x.id}>{x.nomi}</option>)}
                   </select>
                 </label>
@@ -681,7 +685,7 @@ function MalumotTahrir({ l, kats, onSaqla }) {
   )
 }
 
-function TasdiqForma({ libos, onYuborish, onRad, rahbar, onRasm }) {
+function TasdiqForma({ libos, onYuborish, onRad, rahbar, onRasm, xato = '' }) {
   const [narx, setNarx] = useState(libos.ijara_narxi || '')
   const [tannarx, setTannarx] = useState('')
   const [radOyna, setRadOyna] = useState(false)
@@ -701,7 +705,7 @@ function TasdiqForma({ libos, onYuborish, onRad, rahbar, onRasm }) {
       </div>
       {(narx === '' || tannarx === '') && <p className="malumot r2-sabab">{t("To'ldiring: {nima}", { nima: [narx === '' && t('Ijara narxi'), tannarx === '' && t('Tannarx')].filter(Boolean).join(', ') })}</p>}
       {radOyna && (
-        <Oyna sarlavha={t('{nom} rad etilsinmi?', { nom: libos.artikul })} onYop={() => setRadOyna(false)}>
+        <Oyna sarlavha={t('{nom} rad etilsinmi?', { nom: libos.artikul })} onYop={() => setRadOyna(false)} xato={xato}>
           <div className="stack">
             <p className="malumot">{t("Xato yoki takror yozuv katalogga chiqmaydi: libos arxivga o'tadi, jurnalga yoziladi. {ism} buni ro'yxatda ko'rmaydi.", { ism: libos.qoshgan || t('Xodim') })}</p>
             <label>{t('Sabab (ixtiyoriy)')}<input value={sabab} maxLength={300} placeholder={t('masalan: takror yozuv — L012 bilan bir xil')} onChange={(e) => setSabab(e.target.value)} /></label>
@@ -1142,7 +1146,8 @@ function Pasport({ l, rahbar, onZakaz }) {
   }, [l.id, belgi])
   if (xato) return <p className="xato">{xato}</p>
   if (!p) return <div className="r2p-pasport" aria-busy="true"><p className="malumot">{t('Pasport yuklanmoqda…')}</p></div>
-  const zakaz = (z) => (onZakaz
+  // boshqa filial zakazi (filialsiz libos): raqami va mijozi ko'rsatilmaydi — faqat sanalar
+  const zakaz = (z) => (z.boshqa_filial ? <span className="malumot">{t('boshqa filialda')}</span> : onZakaz
     ? <button type="button" className="havola" onClick={() => onZakaz(z.zakaz_id)}>#{z.raqam}</button>
     : <span>#{z.raqam}</span>)
   const kelgusi = hammasi ? p.kelgusi : p.kelgusi.slice(0, ZAKAZ_KORINADI)
@@ -1154,7 +1159,7 @@ function Pasport({ l, rahbar, onZakaz }) {
         {p.hozir ? (
           <p>
             <span className={`holat ${p.hozir.kechikkan ? 'qarz' : 'berildi'}`}>{p.hozir.kechikkan ? t('Kechikmoqda') : t('Mijozda')}</span>{' '}
-            {zakaz(p.hozir)} · {p.hozir.mijoz}
+            {zakaz(p.hozir)}{p.hozir.mijoz ? ` · ${p.hozir.mijoz}` : ''}
             <small>{t('{sana} da qaytishi kerak', { sana: sanaMatniQisqa(p.hozir.qaytarish) })}</small>
           </p>
         ) : <p>{l.holat === 'bosh' ? t('Salonda — ijaraga tayyor') : `${t('Salonda')} · ${HOLAT[l.holat] || l.holat}`}</p>}
@@ -1163,8 +1168,8 @@ function Pasport({ l, rahbar, onZakaz }) {
         <h4>{t('Kelgusi bronlar')}{p.kelgusi.length > 0 && <span className="tab-son">{p.kelgusi.length}</span>}</h4>
         {p.kelgusi.length === 0 ? <p className="malumot">{t("Bron yo'q — istalgan sanaga berish mumkin.")}</p> : (
           <ul className="r2p-bronlar">
-            {kelgusi.map((z) => (
-              <li key={z.zakaz_id}>
+            {kelgusi.map((z, i) => (
+              <li key={z.zakaz_id ?? `b${i}`}>
                 <b>{sanaMatniQisqa(z.olib_ketish).slice(0, 5)}–{sanaMatniQisqa(z.qaytarish).slice(0, 5)}</b> {zakaz(z)} <span className="malumot">{z.mijoz}</span>
               </li>
             ))}

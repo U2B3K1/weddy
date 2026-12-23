@@ -66,7 +66,7 @@ export default function YetkazibBeruvchilar() {
       </section>
 
       {oyna && (
-        <Oyna sarlavha={t("Yetkazib beruvchi qo'shish")} onYop={() => setOyna(false)}>
+        <Oyna sarlavha={t("Yetkazib beruvchi qo'shish")} onYop={() => setOyna(false)} xato={xabar.turi === 'xato' ? xabar.matn : ''}>
           <YangiForma onYuborish={async (b) => { const ok = await bajar(() => yetkazibYarat(b), t("Yetkazib beruvchi qo'shildi.")); if (ok) setOyna(false); return ok }} />
         </Oyna>
       )}

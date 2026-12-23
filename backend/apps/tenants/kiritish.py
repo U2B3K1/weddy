@@ -69,7 +69,7 @@ def xato_ishlovchi(exc, context):
     """
     import logging
 
-    from django.db import DataError, OperationalError
+    from django.db import DataError, IntegrityError, OperationalError
     from rest_framework.response import Response
     from rest_framework.views import exception_handler
 
@@ -83,6 +83,24 @@ def xato_ishlovchi(exc, context):
         # ikki qurilma bir-birini kutib qoldi (deadlock): baza bittasini bekor qildi, hech narsa yozilmagan — qayta bosish yetarli
         logging.getLogger(__name__).warning('Bir vaqtda ikki amal: %s', str(exc)[:200])
         return Response({'detail': "Shu payt boshqa qurilmada ham amal bajarildi. Qayta bosing."}, status=409)
+    from django.db.models.deletion import ProtectedError, RestrictedError
+    if isinstance(exc, (ProtectedError, RestrictedError)):
+        # o'chirishdan oldingi «bog'langan yozuv yo'q» tekshiruvidan keyin boshqa qurilmada bog'lanish paydo bo'ldi —
+        # baza o'chirishni to'xtatdi, hech narsa o'chmagan. Avval 500 «server xatosi» chiqardi
+        logging.getLogger(__name__).warning("Bog'langan yozuv sabab o'chirilmadi: %s", str(exc)[:200])
+        return Response({'detail': "O'chirib bo'lmadi: hozirgina unga bog'langan yozuv qo'shildi. Ro'yxatni yangilab "
+                                   "tekshiring."}, status=409)
+    if isinstance(exc, IntegrityError) and getattr(exc.__cause__, 'sqlstate', None) == '23P01':
+        # bron to'qnashuvi (`ikki_marta_bron_yoq`): tekshiruvdan keyin boshqa qurilma shu kunlarni band qildi. Avval 500
+        logging.getLogger(__name__).warning("Bir vaqtda bron to'qnashuvi: %s", str(exc)[:200])
+        return Response({'detail': "Shu kunlar hozirgina boshqa zakazga band qilindi. Ro'yxatni yangilab tekshiring."},
+                        status=409)
+    if isinstance(exc, IntegrityError) and getattr(exc.__cause__, 'sqlstate', None) == '23505':
+        # noyoblik: servis «bunday nom bor» ni tekshirgan, lekin ikki qurilma (yoki ikki tez bosish) bir vaqtda o'tib ketdi —
+        # bazadagi cheklov ikkinchisini to'xtatdi, hech narsa yozilmagan. Avval 500 «server xatosi» chiqardi
+        logging.getLogger(__name__).warning('Bir vaqtda takror yozuv: %s', str(exc)[:200])
+        return Response({'detail': "Shu yozuv hozirgina boshqa qurilmada (yoki ikkinchi bosishda) qo'shildi. Ro'yxatni "
+                                   "yangilab tekshiring."}, status=409)
     javob = exception_handler(exc, context)
     if javob is not None and 400 <= javob.status_code < 500:
         javob.data = _ozbekcha(javob.data)

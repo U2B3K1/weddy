@@ -3,8 +3,10 @@
 Mijozlarning to'liq ro'yxatini faqat rahbar ko'radi (Ilova B). Sotuvchi faqat qidiradi: telefon yoki ismning kamida
 4 ta belgisi bilan, shunda u butun bazani varaqlab chiqa olmaydi. Ro'yxatni fayl qilib yuklab olish yo'q (7.4).
 """
+import re
 from datetime import timedelta
 
+from django.db import transaction
 from django.db.models import Count, F, Max, Min, Q, Sum
 from django.utils import timezone
 from rest_framework import serializers
@@ -15,7 +17,7 @@ from rest_framework.views import APIView
 from apps.tenants.models import Xodim, jurnalga_yoz
 from apps.tenants.permissions import IsRahbar, IsStaff, SalonYozishRuxsati, yozish_taqiqi
 
-from .models import Mijoz, Zakaz
+from .models import Mijoz, Zakaz, telefon_normal
 
 OLCHAMLAR = ('kokrak', 'bel', 'son', 'boy', 'oyoq_olchami')
 QIDIRUV_MIN = 4
@@ -48,10 +50,11 @@ def mijoz_json(m, tolik=False):
     return d
 
 
-def _oxirgi_va_qoldiq(mijoz_idlari):
-    """Kanvas jadvali: har mijozning oxirgi zakazi (raqam, holat, libos) va to'lanmagan qoldig'i — sahifa uchun bitta so'rov."""
+def _oxirgi_va_qoldiq(mijoz_idlari, shart=Q()):
+    """Kanvas jadvali: har mijozning oxirgi zakazi (raqam, holat, libos) va to'lanmagan qoldig'i — sahifa uchun bitta so'rov.
+    `shart` — xodimga ko'rinadigan zakazlar (o'z filiali)."""
     from .views_royxat import TOLANGAN
-    zs = (Zakaz.objects.filter(mijoz_id__in=mijoz_idlari).exclude(holat=Zakaz.Holat.BEKOR).annotate(tolangan_s=TOLANGAN)
+    zs = (Zakaz.objects.filter(shart, mijoz_id__in=mijoz_idlari).exclude(holat=Zakaz.Holat.BEKOR).annotate(tolangan_s=TOLANGAN)
           .prefetch_related('pozitsiyalar__libos').order_by('mijoz_id', '-olib_ketish', '-id'))
     oxirgi, qoldiq = {}, {}
     for z in zs:
@@ -72,12 +75,19 @@ class MijozlarView(APIView):
         if not rahbar and len(q) < QIDIRUV_MIN:
             return Response({'detail': f"Qidirish uchun telefon yoki ismning kamida {QIDIRUV_MIN} ta belgisini kiriting."},
                             status=400)
-        faol = ~Q(zakazlar__holat=Zakaz.Holat.BEKOR)
-        qs = Mijoz.objects.filter(salon=request.salon).annotate(
+        from apps.tenants.views_filial import filial_sharti, royxat_sharti
+        # mijoz — filialniki (2026-12-22): sotuvchiga o'z filiali yozuvlari, rahbarga — yuqori paneldagi filtr bo'yicha
+        faol = ~Q(zakazlar__holat=Zakaz.Holat.BEKOR) & filial_sharti(request, 'zakazlar__filial')
+        qs = Mijoz.objects.filter(royxat_sharti(request), salon=request.salon).annotate(
             zakazlar_soni=Count('zakazlar', filter=faol), jami_summa=Sum('zakazlar__jami', filter=faol),
             oxirgi_zakaz=Max('zakazlar__olib_ketish', filter=faol))
         if q:
-            qs = qs.filter(Q(telefon__icontains=q) | Q(fio__icontains=q) | Q(qoshimcha_telefon__icontains=q))
+            f = Q(telefon__icontains=q) | Q(fio__icontains=q) | Q(qoshimcha_telefon__icontains=q)
+            # «+998 90 123-45-67» (Telegramdan nusxa) — bazada «+998901234567»: zakazlar qidiruvi kabi faqat raqamlar bo'yicha ham
+            raqamlar = re.sub(r'[\s+\-()]', '', q)
+            if raqamlar.isdecimal() and len(raqamlar) >= QIDIRUV_MIN:
+                f |= Q(telefon__contains=raqamlar) | Q(qoshimcha_telefon__contains=raqamlar)
+            qs = qs.filter(f)
         if request.query_params.get('qora_royxat') == '1':
             qs = qs.filter(qora_royxat=True)
         if rahbar:
@@ -89,9 +99,11 @@ class MijozlarView(APIView):
         kesim = 50 if not rahbar else 200
         if request.query_params.get('sahifa'):  # {natija, jami}: «200 tadan ko'p» xabari va «Yana» uchun
             limit = _butun(request.query_params.get('limit'), kesim, 1, kesim)
-            offset = _butun(request.query_params.get('offset'), 0)
+            # sotuvchi varaqlamaydi (7.4): «+998» kabi keng qidiruv bilan «Yana» bosib butun bazani ko'rib chiqmasin —
+            # faqat birinchi 50 ta, ko'p bo'lsa qidiruvni aniqlashtiradi
+            offset = _butun(request.query_params.get('offset'), 0) if rahbar else 0
             sahifa = list(qs[offset:offset + limit])
-            oxirgi, qoldiq = _oxirgi_va_qoldiq([m.id for m in sahifa])
+            oxirgi, qoldiq = _oxirgi_va_qoldiq([m.id for m in sahifa], filial_sharti(request))
             return Response({'natija': [{**mijoz_json(m), 'oxirgi': oxirgi.get(m.id), 'qoldiq': qoldiq.get(m.id, 0)} for m in sahifa],
                              'jami': qs.count()})
         return Response([mijoz_json(m) for m in qs[:kesim]])
@@ -102,13 +114,18 @@ class MijozSonlariView(APIView):
     permission_classes = [IsRahbar]
 
     def get(self, request):
-        qs = Mijoz.objects.filter(salon=request.salon)
+        from apps.tenants.views_filial import royxat_filiali, royxat_sharti
+        qs = Mijoz.objects.filter(royxat_sharti(request), salon=request.salon)
         from .views_royxat import qarz_jami
-        qarz = qarz_jami(request.salon)
-        return Response({'jami': qs.count(), 'yangi': mijoz_filtri(qs, 'yangi', request.salon).count(),
-                         'toy': mijoz_filtri(qs, 'toy', request.salon).count(),
+        f = royxat_filiali(request)
+        qarz = qarz_jami(request.salon, {'filial_id': f} if f is not None else None)
+
+        def odam(q):  # «Barcha filiallar»da ikki filialdagi bitta odam bir marta sanaladi (telefon bo'yicha)
+            return q.values('telefon').distinct().count()
+        return Response({'jami': odam(qs), 'yangi': odam(mijoz_filtri(qs, 'yangi', request.salon)),
+                         'toy': odam(mijoz_filtri(qs, 'toy', request.salon)),
                          'qarzdor': qarz['soni'], 'qarz_jami': qarz['jami'],
-                         'qora': qs.filter(qora_royxat=True).count(), 'davr': DAVR})
+                         'qora': odam(qs.filter(qora_royxat=True)), 'davr': DAVR})
 
 
 def _butun(qiymat, standart, kichik=0, katta=None):
@@ -137,13 +154,18 @@ class MijozSerializer(serializers.Serializer):
     boy = serializers.IntegerField(min_value=100, max_value=230, required=False, allow_null=True)
     oyoq_olchami = serializers.IntegerField(min_value=28, max_value=50, required=False, allow_null=True)
 
+    def validate_qoshimcha_telefon(self, v):
+        # asosiy telefon kabi bir xil ko'rinishda («90 111 22 33» → «+998901112233»): raqam bilan qidiruv uni ham topsin
+        return telefon_normal(v) if v.strip() else ''
+
 
 class MijozView(APIView):
     """Mijoz kartasi: ma'lumot, o'lchamlar, zakazlar tarixi. Tahrirlashni sotuvchi ham qila oladi (FT-8.1)."""
     permission_classes = [IsStaff]
 
     def _mijoz(self, request, pk):
-        m = Mijoz.objects.filter(salon=request.salon, id=pk).first()
+        from apps.tenants.views_filial import filial_sharti
+        m = Mijoz.objects.filter(filial_sharti(request), salon=request.salon, id=pk).first()  # boshqa filial mijozi — 404
         if not m:
             raise NotFound('Mijoz topilmadi.')
         return m
@@ -154,7 +176,8 @@ class MijozView(APIView):
         from apps.tenants.views_filial import filial_sharti
         tarix = (m.zakazlar.filter(filial_sharti(request)).annotate(tolangan_s=TOLANGAN).prefetch_related('pozitsiyalar__libos__rasmlar')
                  .select_related('sotuvchi').order_by('-raqam'))  # hammasi: kartadagi son, jami va qoldiq shundan hisoblanadi
-        birinchi = m.zakazlar.order_by('yaratilgan').select_related('sotuvchi').first()
+        # «kim qo'shgan» ham tarix chegarasida: filialsiz (eski) zakaz — faqat rahbarga (2026-12-22)
+        birinchi = m.zakazlar.filter(filial_sharti(request)).order_by('yaratilgan').select_related('sotuvchi').first()
 
         def qator(z):
             poz = next(iter(z.pozitsiyalar.all()), None)
@@ -185,6 +208,7 @@ class QoraRoyxatView(APIView):
     """FT-8.3: qora ro'yxatga faqat rahbar qo'shadi yoki chiqaradi; sabab majburiy va jurnalga yoziladi."""
     permission_classes = [IsRahbar, SalonYozishRuxsati]
 
+    @transaction.atomic  # jurnal va salon bo'yicha belgi birga
     def post(self, request, pk):
         m = Mijoz.objects.filter(salon=request.salon, id=pk).first()
         if not m:
@@ -196,5 +220,7 @@ class QoraRoyxatView(APIView):
         jurnalga_yoz(request.salon, request.user, 'qora_royxat', f'mijoz {m.telefon}', m.qora_royxat,
                      f'{yoq}: {sabab}' if yoq else yoq)
         m.qora_royxat, m.qora_royxat_sabab = yoq, (sabab if yoq else '')
-        m.save(update_fields=['qora_royxat', 'qora_royxat_sabab'])
+        # qora ro'yxat — butun salon bo'yicha: shu odamning boshqa filiallardagi yozuvlari ham (2026-12-22)
+        Mijoz.objects.filter(salon=request.salon, telefon=m.telefon).update(qora_royxat=m.qora_royxat,
+                                                                            qora_royxat_sabab=m.qora_royxat_sabab)
         return Response(mijoz_json(m, tolik=True))

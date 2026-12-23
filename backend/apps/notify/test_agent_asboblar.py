@@ -185,8 +185,17 @@ class DevorTests(Asos):
         Zakaz.objects.filter(id=self.z.id).update(filial=f2)
         self.assertFalse(aa.bajar(self.malika, 'zakaz', {'raqam': self.z.raqam})['topildi'])
         self.assertTrue(aa.bajar(self.rahbar, 'zakaz', {'raqam': self.z.raqam})['topildi'])
-        Zakaz.objects.filter(id=self.z.id).update(filial=None)  # filiali belgilanmagan (eski) zakaz — hammaga
+        # filiali belgilanmagan (eski) zakaz: bir nechta filialda faqat rahbarga (ilovadagidek, 2026-12-22), bittasida — hammaga
+        Zakaz.objects.filter(id=self.z.id).update(filial=None)
+        self.assertFalse(aa.bajar(self.malika, 'zakaz', {'raqam': self.z.raqam})['topildi'])
+        self.assertTrue(aa.bajar(self.rahbar, 'zakaz', {'raqam': self.z.raqam})['topildi'])
+        Filial.objects.filter(id=f2.id).update(faol=False)
         self.assertTrue(aa.bajar(self.malika, 'zakaz', {'raqam': self.z.raqam})['topildi'])
+        # filialga biriktirilmagan sotuvchi bir nechta filialli salonda hech qaysi filial zakazini ko'rmaydi
+        Filial.objects.filter(id=f2.id).update(faol=True)
+        Xodim.objects.filter(id=self.malika.id).update(filial=None)
+        Zakaz.objects.filter(id=self.z.id).update(filial=f1)
+        self.assertFalse(aa.bajar(self.malika, 'zakaz', {'raqam': self.z.raqam})['topildi'])
 
     def test_faqat_oqiydi(self):
         yoq()

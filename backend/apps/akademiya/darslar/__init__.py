@@ -55,7 +55,7 @@ BOBLAR = [
      ['R1', 'R3', 'R3B', 'R2', 'R4', 'R4B', 'R4C']),
     ('libos', 'Yangi libos', 'libos va narxni belgilaysiz',
      "Libos qo'shasiz, bron va garov qoidalarini, chegirma va ustamalarni o'rnatasiz.",
-     "Yangi kolleksiya keldi. Har libosning narxi, garovi va tozalash kuni bor — ularni rahbar belgilaydi, sotuvchi esa faqat tanlaydi.",
+     "Yangi kolleksiya keldi. Har libosning narxi va tozalash kuni bor — ularni rahbar belgilaydi, sotuvchi esa faqat tanlaydi.",
      ['R5', 'R5B', 'R6', 'R6B', 'R7', 'R7B', 'R7C']),
     ('kelishuv', 'Kelishuv', "qoidalarni yozib qo'yasiz",
      "Kechikish jarimasi, avans qaytarish va shartnoma bandlari — tortishuv chiqmasligi uchun.",

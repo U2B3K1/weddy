@@ -67,9 +67,21 @@ class LibosAlmashtirishView(APIView):
         yangi = Libos.objects.filter(filial_sharti(request), salon=request.salon, id=d['yangi']).first()
         if not eski or not yangi:
             raise NotFound('Libos topilmadi.')
-        zakaz, err = _bajar(libosni_almashtirish, salon=request.salon, xodim=request.user,
-                            zakaz=_zakaz(request, pk), eski_libos=eski, yangi_libos=yangi,
-                            sabab=d['sabab'], usul=d.get('usul'))
+        z = _zakaz(request, pk)
+        if z.filial_id and yangi.filial_id not in (None, z.filial_id):  # rahbar ham: zakaz va libos bitta filialda
+            return Response({'detail': "Bu libos boshqa filialda. Avval uni zakaz filialiga ko'chiring."}, status=409)
+        from django.db import transaction
+        from apps.tenants.views_filial import qattiq_filial
+        # ko'chirish va almashtirish birga: almashtirish rad etilsa (libos band va h.k.) libos filialsiz qoladi
+        with transaction.atomic():
+            if z.filial_id and yangi.filial_id is None and qattiq_filial(request):  # filialsiz libos zakaz filialiga o'tadi
+                yangi.filial_id = z.filial_id
+                yangi.save(update_fields=['filial'])
+            zakaz, err = _bajar(libosni_almashtirish, salon=request.salon, xodim=request.user,
+                                zakaz=z, eski_libos=eski, yangi_libos=yangi,
+                                sabab=d['sabab'], usul=d.get('usul'))
+            if err:
+                transaction.set_rollback(True)
         return err or Response(zakaz_json(zakaz))
 
 

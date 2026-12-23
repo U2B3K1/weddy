@@ -14,7 +14,7 @@ import { t, tn } from '../lugat'
 // qo'ng'iroq, qarzdorlar, qoldiq): faqat ish bor bo'lsa chiqadi; xuddi shu turlar qo'ng'iroqchada ham (A-08, A-09).
 // `yuqori` — rahbar dashbordi: (bugungiIshlar) => <Dashbord orta={…} />, panel kun varaqasi va grafiklar orasiga qo'yiladi.
 // `tab` — qo'ng'iroqchadan kelgan tur ({ tab, n }): o'sha karta belgilanadi va unga suriladi (A-09).
-export default function BoshEkran({ onZakaz, onKassa, onBolim, rahbar, yuqori, tab: boshTab, pulOladi = true }) {
+export default function BoshEkran({ onZakaz, onKassa, onBolim, rahbar, yuqori, tab: boshTab, pulOladi = true, yangiYopiq = null }) {
   const [d, setD] = useState(null)
   const [xato, setXato] = useState('')
   const [qarz, setQarz] = useState(null)
@@ -43,7 +43,7 @@ export default function BoshEkran({ onZakaz, onKassa, onBolim, rahbar, yuqori, t
   const [bugunMs] = useState(() => Date.now())  // kechikkan kunlarini sanash uchun (render ichida Date chaqirilmasin)
 
   if (!rahbar) {
-    return <XodimBosh d={d} xato={xato} qoldiqlar={qoldiqlar} pulOladi={pulOladi} onZakaz={onZakaz} onKassa={onKassa} onBolim={onBolim}
+    return <XodimBosh d={d} xato={xato} qoldiqlar={qoldiqlar} pulOladi={pulOladi} onZakaz={onZakaz} onKassa={onKassa} onBolim={onBolim} yangiYopiq={yangiYopiq}
       onYangila={yukla} boshTab={boshTab} bugunMs={bugunMs} />
   }
 
@@ -261,7 +261,7 @@ const KUNLAR = [t('Yakshanba'), t('Dushanba'), t('Seshanba'), t('Chorshanba'), t
 const OYLAR_T = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr']
 const HOLAT_RANG = { vaqtinchalik: ['ogoh', t('vaqtinchalik')], chegirma_kutilmoqda: ['ogoh', t('chegirma kutilmoqda')], bron: ['tilla', t('bron')], berildi: ['kok', t('mijozda')] }
 
-function XodimBosh({ d, xato, qoldiqlar, pulOladi, onZakaz, onKassa, onBolim, onYangila, boshTab, bugunMs }) {
+function XodimBosh({ d, xato, qoldiqlar, pulOladi, onZakaz, onKassa, onBolim, onYangila, boshTab, bugunMs, yangiYopiq }) {
   const hozir = new Date(bugunMs)
   const kun = (iso) => Math.max(1, Math.floor((bugunMs - new Date(`${iso}T00:00:00`).getTime()) / 864e5))
   const ishlar = d ? [
@@ -282,7 +282,7 @@ function XodimBosh({ d, xato, qoldiqlar, pulOladi, onZakaz, onKassa, onBolim, on
   return (
     <div className="bosh-sahifa xodim-bosh">
       <BoshAmal>
-        <button type="button" className="bosh-tugma" onClick={() => onBolim?.('yangi')}><NavIkona nom="qosh" className="tugma-ikon" />{t('Yangi zakaz')}</button>
+        <button type="button" className="bosh-tugma" onClick={() => onBolim?.('yangi')} disabled={!!yangiYopiq} title={yangiYopiq || undefined}><NavIkona nom="qosh" className="tugma-ikon" />{t('Yangi zakaz')}</button>
       </BoshAmal>
       <BoshXulosa>{`${KUNLAR[hozir.getDay()]}, ${hozir.getDate()} ${t(OYLAR_T[hozir.getMonth()])}${d ? ` · ${tn(ishlar.length, 'bugun {n} ta ish')}` : ''}`}</BoshXulosa>{/* lugat: dinamik — oylar ru.js DINAMIK da */}
       {!pulOladi && (

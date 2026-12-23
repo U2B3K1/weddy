@@ -14,6 +14,10 @@ def telefon_normal(telefon):
     """
     t = (telefon or '').strip()
     raqam = re.sub(r'\D', '', t)
+    if len(raqam) == 14 and raqam.startswith('00998'):  # xalqaro prefiks: 00 998 90 123 45 67
+        raqam = raqam[2:]
+    elif len(raqam) == 10 and raqam.startswith('8') and not t.startswith('+'):  # eski terish: 8 90 123 45 67
+        raqam = raqam[1:]
     if len(raqam) == 9:
         return '+998' + raqam
     if len(raqam) == 12 and raqam.startswith('998'):
@@ -45,10 +49,16 @@ class Mijoz(SalonModel):
     oyoq_olchami = models.PositiveSmallIntegerField(null=True, blank=True)
     kiyim_olchami = models.CharField(max_length=20, blank=True)  # libos o'lchami bilan bir xil yoziladi (44, M ...)
     izoh = models.CharField(max_length=300, blank=True)
+    # Filiallar mustaqil (egasi, 2026-12-22): har filialda o'z mijoz yozuvi — bitta odam ikki filialda ikki yozuv. Zakazning
+    # mijozi doim o'sha zakaz filialiniki (`mijoz_filiali.mijozlarni_moslash`); filialsiz — filial yo'q salon yoki taqsimlanmagan
+    filial = models.ForeignKey('tenants.Filial', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=['salon', 'telefon'], name='mijoz_telefoni_salonda_noyob'),
+            models.UniqueConstraint(fields=['salon', 'filial', 'telefon'], condition=models.Q(filial__isnull=False),
+                                    name='mijoz_telefoni_filialda_noyob'),
+            models.UniqueConstraint(fields=['salon', 'telefon'], condition=models.Q(filial__isnull=True),
+                                    name='filialsiz_mijoz_telefoni_noyob'),
         ]
 
     def __str__(self):

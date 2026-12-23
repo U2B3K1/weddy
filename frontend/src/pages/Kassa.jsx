@@ -82,7 +82,7 @@ const STATIK = ['xarajat', 'tolov', 'inkassatsiya', 'hisobot', 'yangi', 'tarix',
 // ostida ichki bo'limlar (App'dagi segment): yangi zakaz, to'lov qabul qilish, xarajat, inkassatsiya, garovlar,
 // smena hisoboti, tarix. Summalar raqamli klaviaturadan kiritiladi — planshetda barmoq bilan qulay.
 // `onZakaz(id, amal)` (ixtiyoriy, App) — to'lovdan keyin zakaz kartasini ochish; amal 'berish' — berish formasiga
-export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZakaz, tolovZakaz, onZakaz, onSahifa }) {
+export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZakaz, yangiYopiq, tolovZakaz, onZakaz, onSahifa }) {
   const [s, setS] = useState(null)
   const [xabar, setXabar] = useState({ turi: '', matn: '' })
   const [oyna, setOyna] = useState(null) // 'ochish' | 'chiqish' | 'yopish'
@@ -141,15 +141,19 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
     const ot = (id) => { onBolim(id); window.scrollTo(0, 0) }
     return (
       <div className="pos kassa-tel kassa-uy">
-        <span className={`ku-smena${s.ochiq ? ' ochiq' : ''}`}><i aria-hidden="true" />{s.ochiq ? t('Smena ochiq') : t('Smena yopiq')}</span>
+        <span className={`ku-smena${s.ochiq ? ' ochiq' : ''}`}><i aria-hidden="true" />{s.ochiq ? t('Smena ochiq') : t('Smena yopiq')}{s.filial ? ` · ${s.filial}` : s.umumiy_kassa ? ` · ${t('Umumiy kassa')}` : ''}</span>
         <AmalToast xabar={xabar} onYop={() => setXabar({ turi: '', matn: '' })} />
         {kutayotgan}
         <section className="blok tb-karta ku-naqd" aria-label={t('Kassadagi naqd')}>
           <h3><NavIkona nom="kassa" />{t('Kassadagi naqd')}</h3>
           {s.ochiq ? <b>{som(s.hisobot.hisobdagi_qoldiq)}</b> : (
             <>
-              <p className="malumot">{t("Smena yopiq — to'lov qabul qilish uchun smenani oching.")}</p>
-              <button type="button" className="bosh-tugma" onClick={() => ochOyna('ochish')}>{t('Smenani ochish')}</button>
+              {s.filial_kerak ? <p className="malumot">{t("Har filialning o'z kassasi bor. Smena ochish uchun yuqori panelda filialni tanlang.")}</p> : (
+                <>
+                  <p className="malumot">{t("Smena yopiq — to'lov qabul qilish uchun smenani oching.")}</p>
+                  <button type="button" className="bosh-tugma" onClick={() => ochOyna('ochish')}>{t('Smenani ochish')}</button>
+                </>
+              )}
             </>
           )}
         </section>
@@ -165,7 +169,8 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
           <button type="button" className="blok tb-karta ku-amal" onClick={() => ot('xarajat')}><i className="ku-minus" aria-hidden="true" /><span>{t('Chiqim')}</span></button>
         </div>
         {qatorlar.map(([id, nom, ikon]) => (
-          <button key={id} type="button" className="blok tb-karta tb-qator" onClick={() => ot(id)}>
+          <button key={id} type="button" className="blok tb-karta tb-qator" onClick={() => ot(id)}
+            disabled={id === 'yangi' && !!yangiYopiq} title={id === 'yangi' && yangiYopiq ? yangiYopiq : undefined}>
             <NavIkona nom={ikon} /><span>{nom}</span><NavIkona nom="ong" className="nav-ikon tb-ong" />
           </button>
         ))}
@@ -200,7 +205,7 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
       <button type="button" className="havola kassa-orqaga" onClick={() => { onBolim('uy'); window.scrollTo(0, 0) }}><NavIkona nom="chap" className="tugma-ikon" />{t('Kassa')}</button>
       {/* «Yangi zakaz»da smena — ikkinchi darajali: telefonda bir qator (holat va naqd). «Smena hisoboti»da amallar «Kun yakuni»da. */}
       <SmenaPaneli s={s} rahbar={rahbar} ixcham={bolim === 'yangi'} amalsiz={bolim === 'hisobot' && s.men_ishtirokchi}
-        ochishTugmasi={!smenaYoq} onOch={() => ochOyna('ochish')} onQoshil={() => bajar(smenaQoshilish, t("Smenaga qo'shildingiz."))}
+        ochishTugmasi={!smenaYoq && !s.filial_kerak} onOch={() => ochOyna('ochish')} onQoshil={() => bajar(smenaQoshilish, t("Smenaga qo'shildingiz."))}
         onChiq={() => ochOyna('chiqish')} onYop={() => ochOyna('yopish')} onHisobot={() => onBolim('hisobot')} />
       {kutayotgan}
       {xabar.bolim === bolim && (  // eski xabar boshqa bo'limga o'tganda qolib ketmasin
@@ -216,8 +221,12 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
         <section className="blok pos-bosh varaq">
           <h3>{t('Smena yopiq')}</h3>
           <Bezak />
-          <p className="varaq-izoh">{t("To'lov, xarajat va inkassatsiya uchun avval smenani oching — kassadagi naqd pul sanaladi.")}</p>
-          <button onClick={() => ochOyna('ochish')}>{t('Smenani ochish')}</button>
+          {s.filial_kerak ? <p className="varaq-izoh">{t("Har filialning o'z kassasi bor. Smena ochish uchun yuqori panelda filialni tanlang.")}</p> : (
+            <>
+              <p className="varaq-izoh">{t("To'lov, xarajat va inkassatsiya uchun avval smenani oching — kassadagi naqd pul sanaladi.")}</p>
+              <button onClick={() => ochOyna('ochish')}>{t('Smenani ochish')}</button>
+            </>
+          )}
         </section>
       ) : (
         <>
@@ -306,7 +315,7 @@ function SmenaPaneli({ s, rahbar, ixcham, amalsiz, ochishTugmasi, onOch, onQoshi
           kechadan beri ochiq bo'lsa — sariq */}
       <span className="smena-holat ochiq"><i aria-hidden="true" />
         <span className="smena-holat-matn">
-          <span>{t('Smena ochiq')} · {s.ishtirokchilar.join(', ')}{s.filial ? ` · ${s.filial}` : ''}</span>
+          <span>{t('Smena ochiq')} · {s.ishtirokchilar.join(', ')}{s.filial ? ` · ${s.filial}` : s.umumiy_kassa ? ` · ${t('Umumiy kassa')}` : ''}</span>
           {s.ochilgan && (
             <small className={kunYozuvi(s.ochilgan) !== t('Bugun') ? 'uzoq' : undefined}>
               {t('{v} dan · {d} ochiq', { v: kunliSoat(s.ochilgan), d: davomiylik(s.ochilgan) })}

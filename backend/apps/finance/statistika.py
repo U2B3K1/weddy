@@ -21,7 +21,7 @@ from apps.orders.models import (ChegirmaSorovi, Mijoz, QaytarishAkti, Salonchi, 
 from apps.tenants.models import Xodim
 
 from .models import Xarajat
-from .reports import farq_zakazlari, kirim_boyicha, storno_zakazlari, tushum_zakazlari, yangi_zakazlar
+from .reports import farq_zakazlari, kirim_boyicha, storno_zakazlari, tolov_filiali, tushum_zakazlari, yangi_zakazlar
 
 BERILGAN = (Zakaz.Holat.BERILDI, Zakaz.Holat.QAYTARILDI, Zakaz.Holat.YOPILDI)
 FAOL_LIBOS = (Libos.Holat.BOSH, Libos.Holat.TOZALASHDA, Libos.Holat.TAMIRDA)
@@ -178,14 +178,14 @@ def sotuvchilar(salon, dan, gacha, filial=None, **_):
             'jami': ['Jami', sum(q[1] for q in qatorlar), sum(q[2] for q in qatorlar), sum(q[3] for q in qatorlar), None, None]}
 
 
-def salonchilar(salon, dan, gacha, sotuvchi=None, **_):
-    tol = _sof(_tolangan(salon, dan, gacha, sotuvchi).filter(salonchi__isnull=False),
-               _storno(salon, dan, gacha, sotuvchi).filter(salonchi__isnull=False), 'salonchi_id',
-               farq_qs=_farq(salon, dan, gacha, sotuvchi).filter(salonchi__isnull=False))
+def salonchilar(salon, dan, gacha, sotuvchi=None, filial=None, **_):
+    tol = _sof(_tolangan(salon, dan, gacha, sotuvchi, filial).filter(salonchi__isnull=False),
+               _storno(salon, dan, gacha, sotuvchi, filial).filter(salonchi__isnull=False), 'salonchi_id',
+               farq_qs=_farq(salon, dan, gacha, sotuvchi, filial).filter(salonchi__isnull=False))
     # mijozlar soni — summa bilan bir asosda: davrda to'liq to'langan zakazlar (avval yaratilgan sana bo'yicha edi —
     # «0 mijoz, 28 mln» kabi qator chiqardi, 2026-12-12)
-    mij = dict(_tolangan(salon, dan, gacha, sotuvchi).filter(salonchi__isnull=False)
-               .values_list('salonchi_id').annotate(n=Count('mijoz', distinct=True)))
+    mij = dict(_tolangan(salon, dan, gacha, sotuvchi, filial).filter(salonchi__isnull=False)
+               .values_list('salonchi_id').annotate(n=Count('mijoz__telefon', distinct=True)))
     royxat = [s for s in Salonchi.objects.filter(salon=salon).order_by('ism') if s.faol or s.id in mij or s.id in tol]
     qatorlar = [[s.ism, s.salon_nomi, mij.get(s.id, 0), tol.get(s.id, 0)] for s in royxat]
     return {'kalitlar': [s.id for s in royxat], 'sarlavha': 'Salonchilar', 'izoh': "Davrda to'liq to'langan zakazlar. Komissiya berilmaydi — faqat statistika.",
@@ -221,10 +221,11 @@ def salonchi_xizmatlari(salon, dan, gacha, filial=None, **_):
                      sum(q[6] for q in qatorlar), '']}
 
 
-def mijoz_manbalari(salon, dan, gacha, sotuvchi=None, **_):
-    tol = _sof(_tolangan(salon, dan, gacha, sotuvchi), _storno(salon, dan, gacha, sotuvchi), 'mijoz__manba',
-               farq_qs=_farq(salon, dan, gacha, sotuvchi))
-    mij = dict(_tolangan(salon, dan, gacha, sotuvchi).values_list('mijoz__manba').annotate(n=Count('mijoz', distinct=True)))
+def mijoz_manbalari(salon, dan, gacha, sotuvchi=None, filial=None, **_):
+    tol = _sof(_tolangan(salon, dan, gacha, sotuvchi, filial), _storno(salon, dan, gacha, sotuvchi, filial), 'mijoz__manba',
+               farq_qs=_farq(salon, dan, gacha, sotuvchi, filial))
+    mij = dict(_tolangan(salon, dan, gacha, sotuvchi, filial).values_list('mijoz__manba')
+               .annotate(n=Count('mijoz__telefon', distinct=True)))  # odam — telefon bo'yicha (mijoz filialda alohida)
     qatorlar = [[nom, mij.get(k, 0), tol.get(k) or 0] for k, nom in Mijoz.Manba.choices]
     return {'kalitlar': [k for k, _nom in Mijoz.Manba.choices], 'sarlavha': 'Mijoz manbalari',
             'izoh': "Davrda to'liq to'langan zakazlar: mijozlar soni va zakazlar summasi.",
@@ -235,18 +236,18 @@ def mijoz_manbalari(salon, dan, gacha, sotuvchi=None, **_):
 SALONDA = (Zalog.Holat.SAQLANMOQDA, Zalog.Holat.USHLAB_QOLINDI)
 
 
-def zaloglar(salon, dan, gacha, **_):
+def zaloglar(salon, dan, gacha, filial=None, **_):
     """Garovlar (avvalgi «Garovlar reestri» va «Garov statistikasi» birlashgan): tepada hozir salonda turganlari (qachon
     olinganidan qat'i nazar), keyin davrda olinib qaytarilganlari; `qoshimcha` — davrda olinganlar turi bo'yicha."""
-    royxat = list(Zalog.objects.filter(salon=salon).filter(Q(holat__in=SALONDA) | Q(olingan__date__range=(dan, gacha)))
-                  .select_related('zakaz__mijoz'))
+    royxat = list(Zalog.objects.filter(salon=salon, **({'zakaz__filial_id': filial} if filial else {}))
+                  .filter(Q(holat__in=SALONDA) | Q(olingan__date__range=(dan, gacha))).select_related('zakaz__mijoz'))
     royxat.sort(key=lambda g: (g.holat not in SALONDA, g.olingan))
     qatorlar = [[g.yorliq, g.get_turi_display(), f'#{g.zakaz.raqam}', g.zakaz.mijoz.fio or g.zakaz.mijoz.telefon,
                  g.summa if g.turi == Zalog.Turi.PUL else None, timezone.localtime(g.olingan).date(), g.get_holat_display()]
                 for g in royxat]
     salonda = [g for g in royxat if g.holat in SALONDA]
     pul = sum(g.summa or 0 for g in salonda if g.turi == Zalog.Turi.PUL)
-    st = zalog_statistikasi(salon, dan, gacha)
+    st = zalog_statistikasi(salon, dan, gacha, filial=filial)
     return {'zakazlar': [g.zakaz_id for g in royxat], 'sarlavha': 'Garovlar',
             'izoh': "Tepada — hozir salonda turgan garovlar (qachon olinganidan qat'i nazar), keyin davrda olinib qaytarilganlari. "
                     "Jami qatordagi pul — faqat salonda turgan pul garovlari.",
@@ -256,8 +257,8 @@ def zaloglar(salon, dan, gacha, **_):
             'qoshimcha': {'sarlavha': "Davrda olinganlar — turi bo'yicha", 'ustunlar': st['ustunlar'], 'qatorlar': st['qatorlar']}}
 
 
-def zalog_statistikasi(salon, dan, gacha, **_):
-    q = Zalog.objects.filter(salon=salon, olingan__date__range=(dan, gacha))
+def zalog_statistikasi(salon, dan, gacha, filial=None, **_):
+    q = Zalog.objects.filter(salon=salon, olingan__date__range=(dan, gacha), **({'zakaz__filial_id': filial} if filial else {}))
     qatorlar = []
     for k, nom in Zalog.Turi.choices:
         t = q.filter(turi=k)
@@ -295,9 +296,9 @@ def bosh_liboslar(salon, dan, gacha, kun=None, kategoriya=None, filial=None, **_
             'qatorlar': qatorlar, 'jami': None}
 
 
-def bekor_qilinganlar(salon, dan, gacha, sotuvchi=None, **_):
+def bekor_qilinganlar(salon, dan, gacha, sotuvchi=None, filial=None, **_):
     royxat = list(Zakaz.objects.filter(salon=salon, holat=Zakaz.Holat.BEKOR, bekor_vaqti__date__range=(dan, gacha),
-                                       **({'sotuvchi_id': sotuvchi} if sotuvchi else {}))
+                                       **_filtr(sotuvchi, filial))
                   .select_related('mijoz').order_by('bekor_vaqti'))
     qatorlar = [[f'#{z.raqam}', z.mijoz.fio or z.mijoz.telefon, timezone.localtime(z.bekor_vaqti).date(), z.bekor_sabab,
                  z.qaytarilgan_avans, z.ushlab_qolingan_avans] for z in royxat]
@@ -307,9 +308,9 @@ def bekor_qilinganlar(salon, dan, gacha, sotuvchi=None, **_):
             'qatorlar': qatorlar, 'jami': [f'{len(qatorlar)} ta', '', None, '', sum(q[4] for q in qatorlar), sum(q[5] for q in qatorlar)]}
 
 
-def kechikish_va_jarimalar(salon, dan, gacha, sotuvchi=None, **_):
+def kechikish_va_jarimalar(salon, dan, gacha, sotuvchi=None, filial=None, **_):
     aktlar = (QaytarishAkti.objects.filter(salon=salon, sana__range=(dan, gacha),
-                                           **({'zakaz__sotuvchi_id': sotuvchi} if sotuvchi else {}))
+                                           **{f'zakaz__{k}': v for k, v in _filtr(sotuvchi, filial).items()})
               .filter(Q(kechikish_kunlari__gt=0) | Q(jarima__gt=0)).select_related('zakaz__mijoz').order_by('sana'))
     qatorlar = [[f'#{a.zakaz.raqam}', a.zakaz.mijoz.fio or a.zakaz.mijoz.telefon, a.sana, a.get_tekshiruv_display(),
                  a.kechikish_kunlari, a.jarima, a.ushlab_qolingan, a.qarz] for a in aktlar]
@@ -321,8 +322,9 @@ def kechikish_va_jarimalar(salon, dan, gacha, sotuvchi=None, **_):
                      sum(q[7] for q in qatorlar)]}
 
 
-def xarajatlar(salon, dan, gacha, **_):
-    q = Xarajat.objects.filter(salon=salon, sana__range=(dan, gacha))
+def xarajatlar(salon, dan, gacha, filial=None, **_):
+    # filial tanlangan bo'lsa — faqat shu filial xarajatlari (butun salonga umumiy xarajat «Oylik foyda»dagidek kirmaydi)
+    q = Xarajat.objects.filter(salon=salon, sana__range=(dan, gacha), **({'filial_id': filial} if filial else {}))
     from .moddalar import modda_nomlari
     nomlar = modda_nomlari(salon)
     tasdiq = dict(q.filter(holat=Xarajat.Holat.TASDIQLANDI).values_list('modda').annotate(s=Sum('summa')))
@@ -335,10 +337,12 @@ def xarajatlar(salon, dan, gacha, **_):
             'qatorlar': qatorlar, 'jami': ['Jami', sum(q[1] for q in qatorlar), sum(q[2] for q in qatorlar)]}
 
 
-def pul_oqimi(salon, dan, gacha, **_):
-    """Haqiqatda kirgan va chiqqan pul, to'lov usullari bo'yicha (6.1). Garov daromad emas, lekin pul harakati."""
-    q = Tolov.objects.filter(salon=salon, vaqt__date__range=(dan, gacha))
-    kirim = kirim_boyicha(salon, dan, gacha, 'usul')  # «kelmadi» belgilangan kuni ayiriladi — Oylik foyda bilan bir xil
+def pul_oqimi(salon, dan, gacha, filial=None, **_):
+    """Haqiqatda kirgan va chiqqan pul, to'lov usullari bo'yicha (6.1). Garov daromad emas, lekin pul harakati.
+    Filial tanlansa — shu filial puli: zakaz to'lovi zakaz filialiga, zakazsiz (xarajat, inkassatsiya) — smena filialiga
+    (`tolov_filiali`, Oylik foyda bilan bir xil). Filiallar mustaqil (349) — filial yig'indisi butun salonga teng."""
+    q = Tolov.objects.filter(tolov_filiali(filial), salon=salon, vaqt__date__range=(dan, gacha))
+    kirim = kirim_boyicha(salon, dan, gacha, 'usul', filial)  # «kelmadi» belgilangan kuni ayiriladi — Oylik foyda bilan bir xil
     qatorlar = []
     for usul, nom in Tolov.Usul.choices:
         u = q.filter(usul=usul)
@@ -464,12 +468,12 @@ def bandlik(salon, dan, gacha, kategoriya=None, filial=None, **_):
             'jami': ['Jami', jami_band, round(jami_band / (kunlar * len(qatorlar)) * 100, 1) if qatorlar else None]}
 
 
-def kelgusi_bronlar(salon, dan, gacha, **_):
+def kelgusi_bronlar(salon, dan, gacha, filial=None, **_):
     """Kelgusi oylarga band qilingan zakazlar: avanslar portfeli (FT-18.5). Davr emas, bugundan keyingi bronlar."""
     from apps.cash.services import tolangan_summa
     bugun = timezone.localdate()
     oylar = defaultdict(lambda: [0, 0, 0])
-    for z in Zakaz.objects.filter(salon=salon, olib_ketish__gte=bugun,
+    for z in Zakaz.objects.filter(salon=salon, olib_ketish__gte=bugun, **_filtr(filial=filial),
                                  holat__in=[Zakaz.Holat.BRON, Zakaz.Holat.CHEGIRMA_KUTILMOQDA, Zakaz.Holat.VAQTINCHALIK]):
         t = tolangan_summa(z)
         o = oylar[z.olib_ketish.strftime('%Y-%m')]
@@ -480,10 +484,11 @@ def kelgusi_bronlar(salon, dan, gacha, **_):
             'qatorlar': qatorlar, 'jami': ['Jami', sum(q[1] for q in qatorlar), sum(q[2] for q in qatorlar), sum(q[3] for q in qatorlar)]}
 
 
-def chegirmalar(salon, dan, gacha, sotuvchi=None, **_):
+def chegirmalar(salon, dan, gacha, sotuvchi=None, filial=None, **_):
     qatorlar, zakazlar = [], []
     for s in (ChegirmaSorovi.objects.filter(salon=salon, yaratilgan__date__range=(dan, gacha),
-                                            **({'sotuvchi_id': sotuvchi} if sotuvchi else {}))
+                                            **({'sotuvchi_id': sotuvchi} if sotuvchi else {}),
+                                            **({'zakaz__filial_id': filial} if filial else {}))
               .select_related('zakaz', 'sotuvchi', 'rahbar').order_by('yaratilgan')):
         soralgan = f'{float(s.foiz):g}%' if s.foiz is not None else (f'{s.summa:,}'.replace(',', ' ') if s.summa else '')
         zakazlar.append(s.zakaz_id)
@@ -635,8 +640,9 @@ ROYXATDA_YOQ = {'xarajat'}
 FILTRLAR = {
     'libos': ('kategoriya', 'filial'), 'bosh-liboslar': ('kategoriya', 'filial'), 'bandlik': ('kategoriya', 'filial'),
     'kategoriya': ('sotuvchi', 'filial'), 'sotuvchi': ('filial',), 'kassa': ('filial',),
-    'salonchi': ('sotuvchi',), 'salonchi-xizmat': ('filial',), 'manba': ('sotuvchi',), 'bekor': ('sotuvchi',),
-    'kechikish': ('sotuvchi',), 'chegirma': ('sotuvchi',),
+    'salonchi': ('sotuvchi', 'filial'), 'salonchi-xizmat': ('filial',), 'manba': ('sotuvchi', 'filial'),
+    'bekor': ('sotuvchi', 'filial'), 'kechikish': ('sotuvchi', 'filial'), 'chegirma': ('sotuvchi', 'filial'),
+    'zalog': ('filial',), 'kelgusi': ('filial',), 'xarajat': ('filial',), 'pul-oqimi': ('filial',),
 }
 
 

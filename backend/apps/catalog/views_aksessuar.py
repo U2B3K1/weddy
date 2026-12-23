@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.db.models import Prefetch
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
@@ -14,6 +15,8 @@ from .models import Aksessuar, AksessuarDona, AksessuarPartiya, DonaTamiri, Kate
 from .rasm import aksessuar_rasmi, aksessuar_rasmini_ochirish
 from .services import (KatalogXatosi, aksessuar_qoshish, aksessuarni_ozgartirish,
                        aksessuarni_rad_etish, aksessuarni_tasdiqlash, donalar_qoshish)
+from apps.tenants.views_filial import filial_sharti, korish_filiali, qattiq_filial, royxat_sharti, yozish_filiali
+
 from .views import _bajar, _rahbar
 from .yetkazib import YetkazibXatosi, aksessuar_xaridi_yoz, partiya_json, partiyani_ozgartirish
 
@@ -25,7 +28,7 @@ def aksessuar_rasm_json(a, request):
     return {'rasm': url(a.rasm_kichik), 'rasm_katta': url(a.rasm)}
 
 
-def dona_bandligi(donalar):
+def dona_bandligi(donalar, filial_id=None, qattiq=False):
     """Har dona hozir kimda: {dona_id: {'turi': 'mijozda'|'bron', 'zakaz': raqam, 'mijoz': fio, 'sana': boshlanish}}.
     Mijozga berilgan zakaz (BERILDI) ustun; aks holda eng yaqin kelgusi bron. Yakunlangan zakazlar hisobga olinmaydi."""
     from apps.bookings.models import AksessuarBron
@@ -34,8 +37,11 @@ def dona_bandligi(donalar):
         mijozda = b.zakaz_id and b.zakaz.holat == 'berildi'
         if b.dona_id in natija and not (mijozda and natija[b.dona_id]['turi'] != 'mijozda'):
             continue
-        natija[b.dona_id] = {'turi': 'mijozda' if mijozda else 'bron', 'zakaz': b.zakaz.raqam if b.zakaz_id else None,
-                             'mijoz': (b.zakaz.mijoz.fio or b.zakaz.mijoz.telefon) if b.zakaz_id else '', 'sana': b.oraliq.lower}
+        # filialsiz dona boshqa filial zakazida: sotuvchiga faqat «band» (mijoz va zakaz raqami ko'rinmaydi)
+        from apps.tenants.filial_biriktirish import korinadimi
+        yashirin = not b.zakaz_id or not korinadimi(b.zakaz.filial_id, filial_id, qattiq)
+        natija[b.dona_id] = {'turi': 'mijozda' if mijozda else 'bron', 'zakaz': None if yashirin else b.zakaz.raqam,
+                             'mijoz': '' if yashirin else (b.zakaz.mijoz.fio or b.zakaz.mijoz.telefon), 'sana': b.oraliq.lower}
     return natija
 
 
@@ -50,7 +56,7 @@ def aksessuar_json(request, a, rahbar, donalar=False, band=None):
     """Tannarx faqat rahbarga ko'rinadi (FT-3.5). `band` — dona_bandligi() natijasi (ro'yxatda hamma aksessuar uchun bitta so'rov)."""
     d = a.donalar.all()
     if band is None:
-        band = dona_bandligi(list(d))
+        band = dona_bandligi(list(d), korish_filiali(request), qattiq_filial(request))
     j = {'id': a.id, 'nomi': a.nomi, 'kod': a.kod, 'kategoriya': a.kategoriya.nomi,
          'kategoriya_id': a.kategoriya_id, 'ijara_narxi': a.ijara_narxi, 'holat': a.holat,
          # arxivdagi dona sanalmaydi — tepadagi «Jami donalar» va kataklar bilan bir xil
@@ -71,7 +77,8 @@ def aksessuar_json(request, a, rahbar, donalar=False, band=None):
         from apps.orders.models import Zakaz, ZakazAksessuar
         H = Zakaz.Holat
         j['bu_yil_berildi'] = ZakazAksessuar.objects.filter(
-            dona__aksessuar=a, zakaz__holat__in=[H.BERILDI, H.QAYTARILDI, H.YOPILDI],
+            # kartadagi donalar bilan bir chegarada: aksessuar turi umumiy, donasi filialniki — boshqa filial ijarasi sanalmaydi
+            dona__in=d, zakaz__holat__in=[H.BERILDI, H.QAYTARILDI, H.YOPILDI],
             zakaz__olib_ketish__year=timezone.localdate().year).count()
     if rahbar:
         j['tannarx'] = a.tannarx
@@ -92,8 +99,15 @@ def _xarid_maydonlari(request, yb_id, tolandi, jami):
     return yb, None
 
 
+def _donalar(request, royxat=False):
+    """Xodim faqat o'z filiali donalarini ko'radi (egasi, 2026-12-21); rahbar — hammasini, ro'yxatda esa yuqori paneldagi
+    filtri bo'yicha (`royxat`)."""
+    shart = royxat_sharti(request) if royxat else filial_sharti(request)
+    return Prefetch('donalar', queryset=AksessuarDona.objects.filter(shart).order_by('yorliq'))
+
+
 def _aksessuar(request, pk):
-    a = (Aksessuar.objects.select_related('kategoriya', 'qoshgan').prefetch_related('donalar', 'partiyalar')
+    a = (Aksessuar.objects.select_related('kategoriya', 'qoshgan').prefetch_related(_donalar(request), 'partiyalar')
          .filter(salon=request.salon, id=pk).first())
     if not a:
         raise NotFound('Aksessuar topilmadi.')
@@ -117,12 +131,12 @@ class AksessuarlarView(APIView):
 
     def get(self, request):
         qs = (Aksessuar.objects.filter(salon=request.salon).select_related('kategoriya', 'qoshgan')
-              .prefetch_related('donalar'))
+              .prefetch_related(_donalar(request, royxat=True)))
         if not _rahbar(request) or request.query_params.get('faol') == '1':
             qs = qs.exclude(holat=Aksessuar.Holat.ARXIV)
         rahbar = _rahbar(request)
         qs = list(qs)
-        band = dona_bandligi([x for a in qs for x in a.donalar.all()])
+        band = dona_bandligi([x for a in qs for x in a.donalar.all()], korish_filiali(request), qattiq_filial(request))
         return Response([aksessuar_json(request, a, rahbar, band=band) for a in qs])
 
     def post(self, request):
@@ -141,7 +155,8 @@ class AksessuarlarView(APIView):
         if err:
             return err
         with transaction.atomic():
-            a, err = _bajar(aksessuar_qoshish, salon=request.salon, xodim=request.user, kategoriya=kat, **d)
+            a, err = _bajar(aksessuar_qoshish, salon=request.salon, xodim=request.user, kategoriya=kat,
+                            filial=yozish_filiali(request), **d)
             if yb and a is not None:
                 aksessuar_xaridi_yoz(salon=request.salon, rahbar=request.user, partiya=a.partiyalar.get(), yb=yb,
                                      tolandi=tolandi)
@@ -265,7 +280,8 @@ class DonalarView(APIView):
         if err:
             return err
         with transaction.atomic():
-            p, err = _bajar(donalar_qoshish, salon=request.salon, aksessuar=a, soni=d['soni'], narx=narx, xodim=request.user)
+            p, err = _bajar(donalar_qoshish, salon=request.salon, aksessuar=a, soni=d['soni'], narx=narx, xodim=request.user,
+                            filial=yozish_filiali(request))
             if yb and p is not None:
                 aksessuar_xaridi_yoz(salon=request.salon, rahbar=request.user, partiya=p, yb=yb, tolandi=d.get('tolandi'))
         return err or Response(aksessuar_json(request, _aksessuar(request, pk), True, donalar=True), status=201)
@@ -313,6 +329,10 @@ class DonaView(APIView):
         if 'filial' in request.data:  # donani filialga ko'chirish (null — biriktirilmagan)
             from apps.tenants.views_filial import sorovdagi_filial
             filial = sorovdagi_filial(request)
+            if filial != dona.filial:
+                from .views import kochirish_ogohlantirishi
+                if (ogoh := kochirish_ogohlantirishi(request, donalar=[dona.id], filial=filial)):
+                    return ogoh
         holat = dona.holat
         if 'holat' in request.data:
             holat = serializers.ChoiceField(choices=AksessuarDona.Holat.values).run_validation(request.data.get('holat'))
@@ -328,8 +348,12 @@ class DonaView(APIView):
                                 status=409)
             from apps.tenants.models import jurnalga_yoz
             jurnalga_yoz(request.salon, request.user, 'dona_holati', f'dona {dona.yorliq}', dona.holat, holat)
+        kochdi = filial != dona.filial
         dona.holat, dona.filial = holat, filial
         dona.save(update_fields=['holat', 'filial'])
+        if kochdi:  # filialsiz faol zakazi dona bilan birga o'sha filialga
+            from apps.tenants.filial_biriktirish import avtomatik_biriktir
+            avtomatik_biriktir(request.salon.id)
         return Response({'id': dona.id, 'yorliq': dona.yorliq, 'holat': dona.holat, 'filial': dona.filial_id})
 
 
@@ -338,7 +362,7 @@ class DonaTamirView(APIView):
     permission_classes = [IsStaff]
 
     def _dona(self, request, pk):
-        dona = AksessuarDona.objects.filter(salon=request.salon, id=pk).first()
+        dona = AksessuarDona.objects.filter(filial_sharti(request), salon=request.salon, id=pk).first()  # o'z filiali
         if not dona:
             raise NotFound('Dona topilmadi.')
         return dona
@@ -365,7 +389,7 @@ class DonaTamirTugatishView(APIView):
     permission_classes = [IsStaff, SalonYozishRuxsati]
 
     def post(self, request, pk):
-        yozuv = DonaTamiri.objects.filter(salon=request.salon, id=pk).first()
+        yozuv = DonaTamiri.objects.filter(filial_sharti(request, 'dona__filial'), salon=request.salon, id=pk).first()
         if not yozuv:
             raise NotFound("Ta'mir yozuvi topilmadi.")
 

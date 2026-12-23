@@ -19,7 +19,7 @@ import logging
 import re
 from datetime import timedelta
 
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.utils import timezone
 
 from apps.tenants.models import Ariza, Salon, Xodim, platforma_sozlama, sozlama
@@ -220,8 +220,13 @@ def zakaz_matni(z, sarlavha=''):
 
 def _kassa(x):
     from apps.cash.models import Smena
-    from apps.cash.services import kassa_hisobot, smena_usullari
-    smenalar = list(Smena.objects.filter(salon=x.salon, yopilgan__isnull=True).select_related('ochgan', 'filial'))
+    from apps.cash.services import filialli_kassa, kassa_hisobot, smena_usullari, xodim_smenasi
+    qs = Smena.objects.filter(salon=x.salon, yopilgan__isnull=True)
+    if oz_filiali(x):  # kassir — ilovadagidek: o'z filiali kassasi va o'zi ishlayotgan smena (eski umumiy kassa hammaniki emas)
+        ish = xodim_smenasi(x.salon, x)
+        qs = qs.filter(Q(filial_id=oz_filiali(x)) | Q(id=ish.id if ish else None))
+    smenalar = list(qs.select_related('ochgan', 'filial'))
+    filialli = filialli_kassa(x.salon)  # filiallari bor salonda filialsiz (eski) kassa — «Umumiy kassa»
     if not smenalar:
         return [("Kassa yopiq: ochiq smena yo'q.", None)]
     javob = []
@@ -230,6 +235,7 @@ def _kassa(x):
         naqdsiz = ' · '.join(f'{nom}: {som(summa)}' for nom, summa in _usullar(smena_usullari(s)))
         ochgan = f' ({s.ochgan.ism})' if s.ochgan_id else ''
         javob.append(('\n'.join(q for q in [
+            f"💰 Kassa · Umumiy kassa — smena ochiq{ochgan}" if filialli and not s.filial_id else
             f"💰 Kassa{' · ' + s.filial.nomi if s.filial_id else ''} — smena ochiq{ochgan}",
             f"Kassadagi naqd (hisob bo'yicha): {som(h['hisobdagi_qoldiq'])}",
             f"Smenadagi naqd tushum: {som(h['tushum'])}",  # smena bir necha kun ochiq turishi mumkin — «bugungi» emas
@@ -259,8 +265,10 @@ def _royxat(qs, sarlavha, filial=False):
 
 
 def oz_filiali(x):
-    """Filialga biriktirilgan sotuvchi/kassir — faqat o'z filiali ishlarini ko'radi; rahbar va biriktirilmaganlar — hammasini."""
-    return x.ish_filiali
+    """Filialga biriktirilgan sotuvchi/kassir — faqat o'z filiali ishlarini ko'radi; rahbar — hammasini. Biriktirilmagan
+    xodim bir nechta filialli salonda hech qaysi filial ishini ko'rmaydi (`HECH_QAYSI`, ilovadagidek); bitta filialda — hammasini."""
+    from apps.tenants.filial_biriktirish import xodim_filiali
+    return xodim_filiali(x)
 
 
 def _zakazlar(x):
@@ -268,13 +276,14 @@ def _zakazlar(x):
 
     from apps.orders.models import Zakaz
     qs = Zakaz.objects.filter(salon=x.salon)
-    if oz_filiali(x):  # filiali belgilanmagan (eski) zakazlar hammaga ko'rinadi
-        qs = qs.filter(Q(filial_id=oz_filiali(x)) | Q(filial__isnull=True))
+    if oz_filiali(x):  # filialsiz (eski) zakaz — bitta filialli salonda hammaniki, bir nechta filialda faqat rahbarniki
+        from apps.tenants.filial_biriktirish import oz_filial_sharti
+        qs = qs.filter(oz_filial_sharti(x.salon, oz_filiali(x)))
     return qs
 
 
 def _filial_yorligi(x):
-    return f' · {x.filial.nomi}' if oz_filiali(x) else ''
+    return f' · {x.filial.nomi}' if x.ish_filiali else ''
 
 
 def _ishlar(x):
@@ -295,8 +304,8 @@ def _primerkalar(x):
                                  holat=Primerka.Holat.REJALASHTIRILGAN,  # ilovadagi «Bugun» bilan bir xil shart
                                  zakaz__holat__in=[Zakaz.Holat.BRON, Zakaz.Holat.VAQTINCHALIK]).select_related('zakaz__mijoz').order_by('vaqt')
     if oz_filiali(x):
-        from django.db.models import Q
-        qs = qs.filter(Q(zakaz__filial_id=oz_filiali(x)) | Q(zakaz__filial__isnull=True))
+        from apps.tenants.filial_biriktirish import oz_filial_sharti
+        qs = qs.filter(oz_filial_sharti(x.salon, oz_filiali(x), 'zakaz__filial'))
     pp = list(qs[:ROYXAT_MAKS + 1])
     if not pp:
         return ''
@@ -506,7 +515,7 @@ def _tolov(x):
     """Rahbar: obuna holati, tarif narxi va ega kiritgan to'lov ma'lumoti; «To'ladim» egaga xabar beradi."""
     s = x.salon
     qatorlar = [f"💳 To'lov · {s.nomi}", obuna_holati_matni(s)]
-    if s.holat == Salon.Holat.FAQAT_KORISH:
+    if s.obuna_holati()[0] == Salon.Holat.FAQAT_KORISH:  # sanadan: saqlangan holat ilovaga kirilmasa yangilanmaydi
         qatorlar.append("Salon hozir «faqat ko'rish» rejimida — to'lovdan keyin to'liq ochiladi.")
     if s.tarif_id:
         qatorlar.append(tarif_qatori(s.tarif))
@@ -1135,7 +1144,7 @@ def obuna_ogohlantirishi(bugun=None, hozir=None):
 TASDIQ_SORAV = "✍️ Tasdiqlash uchun shu xabarga javob qilib yozing."
 JAMI_SOZ = re.compile(r'\b(jami|всего)\b', re.IGNORECASE)
 TASDIQ_BELGI = re.compile(r'Belgi: ([la])(\d+)-(\d+)-(\d+)')
-TASDIQ_MAKS = 10 ** 11  # bitta narx: 100 mlrd so'mdan oshmasin (xato terishga qarshi)
+TASDIQ_MAKS = 2_147_483_647  # bitta narx: bazadagi maydonga sig'adigan eng katta son (~2,1 mlrd so'm)
 
 
 def tasdiq_sorovimi(javobga):
@@ -1204,8 +1213,10 @@ def _sonlar(matn, nechta):
     qismlar = [q for q in re.split(r'[,;/\n]+', matn or '') if q.strip()]
     if nechta == 2 and len(qismlar) == 1:
         qismlar = qismlar[0].split()
-    sonlar = [int(r) for r in (re.sub(r'\D', '', q) for q in qismlar) if r]
-    if len(sonlar) != nechta or len(qismlar) != nechta or any(not 0 < s <= TASDIQ_MAKS for s in sonlar):
+    # «1 500 000.00» — kasr qismi tashlanadi: raqamlarga qo'shilib tannarx 100 baravar yozilardi (tasdiqsiz). Vergul bu yerda
+    # ajratgich, shuning uchun faqat nuqtali kasr; «1.500.000» (3 xonali guruh) kasr emas
+    sonlar = [int(r) for r in (re.sub(r'\D', '', re.sub(r'\.\d{1,2}(?=\D*$)', '', q)) for q in qismlar) if r]
+    if len(sonlar) != nechta or len(qismlar) != nechta or any(s <= 0 for s in sonlar):
         return None
     return sonlar
 
@@ -1227,6 +1238,9 @@ def tasdiq_javobi(chat_id, matn, javobga):
     if sonlar is None:
         misol = "2500000, 1500000" if ikkita else "1500000"
         return [(f"Son tushunilmadi. So'rovga yana javob qilib yozing. Masalan: {misol}", None)]
+    if any(s > TASDIQ_MAKS for s in sonlar):
+        # ortiqcha nol: bazaga sig'maydi — avval xato jim yiqilardi va rahbarga hech qanday javob bormasdi
+        return [("Son juda katta — ortiqcha nol yozilmadimi? So'rovga yana javob qilib yozing.", None)]
     narx, tannarx = (sonlar[0], sonlar[1]) if ikkita else (None, sonlar[0])
     nomi = _toplam_nomi(tur, toplam)
     try:

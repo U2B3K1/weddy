@@ -49,8 +49,8 @@ RU = {
         'задаёте платья и цены',
     "Libos qo'shasiz, bron va garov qoidalarini, chegirma va ustamalarni o'rnatasiz.":
         'Добавляете платья, задаёте правила брони и залога, скидки и надбавки.',
-    'Yangi kolleksiya keldi. Har libosning narxi, garovi va tozalash kuni bor — ularni rahbar belgilaydi, sotuvchi esa faqat tanlaydi.':
-        'Пришла новая коллекция. У каждого платья есть цена, залог и дни чистки — их задаёт руководитель, а продавец только выбирает.',
+    'Yangi kolleksiya keldi. Har libosning narxi va tozalash kuni bor — ularni rahbar belgilaydi, sotuvchi esa faqat tanlaydi.':
+        'Пришла новая коллекция. У каждого платья есть цена и дни чистки — их задаёт руководитель, а продавец только выбирает.',
     'Kelishuv':
         'Договорённость',
     "qoidalarni yozib qo'yasiz":

@@ -148,7 +148,8 @@ class ManekinApiTests(TestCase):
         self.qatlam()
         yol = Rasm.objects.get().fonsiz.path
         self.assertTrue(os.path.exists(yol))
-        self.assertEqual(self.c.delete(f'/api/rasmlar/{self.rasm_id}/').status_code, 204)
+        with self.captureOnCommitCallbacks(execute=True):  # fayl tranzaksiya saqlangach o'chadi
+            self.assertEqual(self.c.delete(f'/api/rasmlar/{self.rasm_id}/').status_code, 204)
         self.assertFalse(os.path.exists(yol))
         self.assertIsNone(self.c.get(f'/api/liboslar/{self.libos.id}/manekin/').data['manekin'])
 

@@ -162,8 +162,8 @@ export function Tuzilma({ t: tz, kun }) {
   const boshlar = uzlar.map((_, i) => uzlar.slice(0, i).reduce((a, b) => a + b, 0))
   return (
     <section className="dm-k dm-tuzilma" aria-label={t('Ijara tuzilmasi')}>
-      <KartaSarlavha nom={t('Ijara tuzilmasi')} izoh={tn(kun, "Oxirgi {n} kunda to'lov olingan zakazlardagi liboslar — kategoriyalar bo'yicha ijara narxi (kassa tushumi emas: bitta to'lov kategoriyalarga bo'linmaydi)")} />
-      {tz.jami === 0 ? <p className="dm-bosh">{t("Bu davrda ijaraga berilgan libos yo'q.")}</p> : (
+      <KartaSarlavha nom={t('Ijara tuzilmasi')} izoh={tn(kun, "Oxirgi {n} kundagi yangi zakazlar (birinchi to'lovi shu davrda olingan) liboslari — kategoriyalar bo'yicha ijara narxi. Eski zakazning qoldiq to'lovi bu yerga kirmaydi; kassa tushumi emas: bitta to'lov kategoriyalarga bo'linmaydi")} />
+      {tz.jami === 0 ? <p className="dm-bosh">{t("Bu davrda yangi zakaz yo'q.")}</p> : (
         <div className="dm-tuzilma-ichi">
           <svg className="dm-halqa" width={ol} height={ol} viewBox={`0 0 ${ol} ${ol}`} role="img"
             aria-label={t('Ijara tuzilmasi, jami {s}: {qismlar}', { s: som(tz.jami), qismlar: tz.qator.map((x, i) => `${x.nomi} ${ulush[i]}%`).join(', ') })}>
@@ -240,13 +240,15 @@ export function LiboslarHolati({ l, children }) {
   )
 }
 
-export function Bosqichlar({ b, onBolim }) {
+export function Bosqichlar({ b, dan, onBolim }) {
   const jami = b.bron + b.mijozda + b.kechikkan + b.qaytdi
   // telefonda yorliq qisqa («Bron») — ikki qatorga bo'linib karta cho'zilmasin
   const qadamlar = [
-    ['bron', <>{t('Bron')}<span className="dm-uzun">{t(' qilingan')}</span></>, b.bron, 'zakazlar:bron'],
-    ['libos', t('Mijozda'), b.mijozda, 'zakazlar:berildi'],
-    ['qaytish', t('Qaytdi'), b.qaytdi, 'zakazlar:yopildi'],
+    // ro'yxat filtri kartadagi son bilan bir xil ta'rifda (views_royxat BUGUN_FILTRLARI, `qaytdi_<sana>`): avval «Bron»
+    // vaqtinchaliklarsiz, «Mijozda» kechikkanlari bilan, «Qaytdi» hamma vaqtdagi yopilganlar bilan ochilardi
+    ['bron', <>{t('Bron')}<span className="dm-uzun">{t(' qilingan')}</span></>, b.bron, 'zakazlar:bron_qilingan'],
+    ['libos', t('Mijozda'), b.mijozda, 'zakazlar:muddatida'],
+    ['qaytish', t('Qaytdi'), b.qaytdi, dan ? `zakazlar:qaytdi_${dan}` : 'zakazlar:yopildi'],
     ['soat', t('Kechikkan'), b.kechikkan, 'zakazlar:kechikkan'],
   ]
   const ul = ulushlar(qadamlar.map((q) => q[2]), jami)  // yig'indi 100% (alohida yaxlitlansa 99 yoki 101 chiqardi)
@@ -276,7 +278,10 @@ export function Bosqichlar({ b, onBolim }) {
 // (shtrixli). HTML bilan chizilgan: yozuvlar karta eniga qarab kichraymaydi (telefonda ham 12 px). Ostida — shu oyning tushum
 // rejasi (sozlamadagi; avval alohida yoy edi): foiz, kirgan / reja va qolgan kun. Reja qo'yilmagan bo'lsa — «Reja qo'yish»
 // (`onRejaQoy`; filial ko'rinishida berilmaydi — reja butun salonga).
-export function OylikUstunlar({ qator, oz, reja, onRejaQoy }) {
+export function OylikUstunlar({ qator, oz, oldin, reja, onRejaQoy }) {
+  // sarlavhadagi belgi (↑ 98 barobar) to'liq oy bilan emas, o'tgan oyning shu kunigacha bo'lgan puli bilan solishtiradi —
+  // ustunda esa o'tgan oyning to'liq summasi turadi; shu son ko'rinmasa «9,8 va 2,8 — 98 barobar?» degan savol tug'iladi
+  const oldinMatn = oldin != null && <span className="dm-oldin">{t("O'tgan oy shu kungacha: {s}", { s: qisqa(oldin) })}</span>
   const maks = Math.max(1, ...qator.map((q) => q.tushum))
   const oyNomi = (q) => oyQisqa(Number(q.oy.slice(5)) - 1)
   // ustun ustida faqat son («79,3»), birligi bir marta sarlavhada — «79,3 mln» tor ustunlarda bir-biriga tegardi
@@ -303,11 +308,12 @@ export function OylikUstunlar({ qator, oz, reja, onRejaQoy }) {
       {reja ? (
         <div className="dm-reja" title={t('Sozlamadagi oylik tushum rejasi: shu kalendar oyda kirgan pul')}>
           <span>{t('Bu oy rejasi')}: <b>{reja.foiz}%</b> — {qisqa(reja.kirdi)} / {qisqa(reja.reja)}{reja.qolgan_kun ? `, ${tn(reja.qolgan_kun, '{n} kun qoldi')}` : ''}</span>
+          {oldinMatn}
           <span className="dm-chiziq" aria-hidden="true"><span style={{ width: `${Math.min(100, reja.foiz)}%` }} /></span>
         </div>
       ) : onRejaQoy ? (
-        <div className="dm-reja"><span>{t("Oylik reja qo'yilmagan")}</span><button type="button" className="dm-havola" onClick={onRejaQoy}>{t("Reja qo'yish")}</button></div>
-      ) : null}
+        <div className="dm-reja"><span>{t("Oylik reja qo'yilmagan")}</span><button type="button" className="dm-havola" onClick={onRejaQoy}>{t("Reja qo'yish")}</button>{oldinMatn}</div>
+      ) : oldinMatn ? <div className="dm-reja">{oldinMatn}</div> : null}
     </section>
   )
 }

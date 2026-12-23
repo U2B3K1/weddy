@@ -19,7 +19,7 @@ import { Almash, BelgiKarta, Qadam, RadioKarta, SPanel, SQator, Yorliq } from '.
 import { ESKI_BOLIM, GURUHLAR, SOZLAMA_BOLIMLAR, guruhNomi, sozlamaQidir } from './sozlamaBolimlari'
 import { bogin } from '../nomlar'
 import { t, tn } from '../lugat'
-import { filiallar, filialOzgartir, filialQosh, guruhla, som, qurilmaFilial, qurilmalar, qurilmaOchirish, qurilmaTasdiq, salonParol, salonRekvizit, salonRekvizitSaqla, smsJurnali, sozlamalar, sozlamaSaqla, telefonMatni, xatoMatni, xodimlarBoshqaruv, xodimOzgartir, xodimQosh, xodimTelegramUlash } from '../api'
+import { filiallar, filialgaBiriktir, filialOzgartir, filialQosh, filialsizlar, guruhla, som, qurilmaFilial, qurilmalar, qurilmaOchirish, qurilmaTasdiq, salonParol, salonRekvizit, salonRekvizitSaqla, smsJurnali, sozlamalar, sozlamaSaqla, telefonMatni, xatoMatni, xodimlarBoshqaruv, xodimOzgartir, xodimQosh, xodimTelegramUlash } from '../api'
 
 // GET /sozlamalar/ javobidagi faqat o'qiladigan belgilar (integratsiyalardan) saqlashga yuborilmaydi
 const faqatSozlama = ({ fiskal_eslatma: _f, fiskal_izoh: _i, tolov_havolasi: _t, ...qolgan }) => qolgan
@@ -70,6 +70,7 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
   const [yangiParol, setYangiParol] = useState('')
   const [parolOchiq, setParolOchiq] = useState(false)
   const [fil, setFil] = useState([])
+  const [filQoshish, setFilQoshish] = useState(false)  // faqat o'quv salonida; haqiqiy filialni platforma egasi qo'shadi
   const [sms, setSms] = useState(null)
   useEffect(() => { smsJurnali().then(setSms).catch(() => {}) }, [])
   const [yangiFilial, setYangiFilial] = useState({ nomi: '', manzil: '' })
@@ -91,7 +92,7 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
     // Boshqa amaldan keyin (xodim, filial, qurilma) sahifa yangilansa, hali saqlanmagan o'zgarishlar yo'qolmaydi (329)
     const e = tahrir.current
     setS(e.s ? { ...a, ...faqatOzgargan(e.s, e.asl) } : a); setAsl(JSON.stringify(a)); setXodimlar(b)
-    setRek(e.rek ? { ...c, ...faqatOzgargan(e.rek, e.rekAsl) } : c); setRekAsl(JSON.stringify(c)); setQur(d); setFil(f.filiallar)
+    setRek(e.rek ? { ...c, ...faqatOzgargan(e.rek, e.rekAsl) } : c); setRekAsl(JSON.stringify(c)); setQur(d); setFil(f.filiallar); setFilQoshish(!!f.qoshish_mumkin)
   }, [])
   useEffect(() => { yukla().catch((e) => setXabar({ turi: 'xato', matn: xatoMatni(e) })) }, [yukla])
 
@@ -328,7 +329,7 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
           <p className="soz-izoh">{t("Telegram ulanmagan xodimga pul topshirish tasdig'i va eslatmalar bormaydi — xodim menyusidan ulang.")}</p>
         )}
         {xodimOyna && (
-          <Oyna sarlavha={t("Xodim qo'shish")} onYop={() => setXodimOyna(false)}>
+          <Oyna sarlavha={t("Xodim qo'shish")} onYop={() => setXodimOyna(false)} xato={xabar.turi === 'xato' ? xabar.matn : ''}>
             <XodimForma filiallar={fil} onYuborish={async (b) => { const ok = await bajar(() => xodimQosh(b), t("Xodim qo'shildi.")); if (ok) setXodimOyna(false); return ok }} />
           </Oyna>
         )}
@@ -376,8 +377,8 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
       </SPanel>
     ),
     filiallar: () => (
-      <SPanel id="filiallar" ikon="joy" nomi={t('Filiallar')} izoh={t("Qurilma qaysi filialga biriktirilgan bo'lsa, zakaz o'shanga yoziladi")}
-        ong={<button type="button" className="ikkinchi kichik" aria-expanded={filialForma} onClick={() => setFilialForma(!filialForma)}>{filialForma ? t('Yopish') : t("Filial qo'shish")}</button>}>
+      <SPanel id="filiallar" ikon="joy" nomi={t('Filiallar')} izoh={t("Har filial o'z logini bilan kiradi; sotuvchi va kassir faqat o'z filialida ishlaydi")}
+        ong={filQoshish ? <button type="button" className="ikkinchi kichik" aria-expanded={filialForma} onClick={() => setFilialForma(!filialForma)}>{filialForma ? t('Yopish') : t("Filial qo'shish")}</button> : null}>
         {fil.length === 0 && <p className="soz-izoh">{t("Filial yo'q — salon bitta joyda ishlaydi.")}</p>}
         {fil.map((f) => (
           <FilialQator key={f.id} f={f} qurilma={qur.filter((q) => q.filial === f.id).length}
@@ -395,9 +396,9 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
             </div>
           </div>
         )}
-        {faolFilial && almashQator('filial_kassasi', t('Har filialda alohida kassa'),
-          t("Yoqilsa, har filial qurilmasi o'z smenasini ochadi; o'chiq bo'lsa salonda bitta umumiy kassa. Ochiq smenalarni avval yoping."))}
-        <p className="soz-izoh">{t('Filiallar soni tarif bilan cheklangan.')}</p>
+        {faolFilial && <FilialTaqsimi key={fil.map((f) => `${f.id}${f.faol}`).join()} />}
+        {faolFilial && <p className="soz-izoh">{t("Har filialning o'z kassasi va smenasi bor; libos, zakaz, mijoz va pul filiallar orasida aralashmaydi. Narx, kategoriya va sozlamalar — umumiy.")}</p>}
+        <p className="soz-izoh">{filQoshish ? t('Filiallar soni tarif bilan cheklangan.') : t("Yangi filialni platforma egasi qo'shadi va uning login-parolini beradi. Filiallar soni tarif bilan cheklangan.")}</p>
       </SPanel>
     ),
     dastur: () => <DasturKorinishi />,
@@ -630,7 +631,8 @@ function AvansFoizi({ s, set }) {
 // Filial — matnda; «Filial» bosilsa tanlov ochiladi (har qatorda doim ochiq tanlov ro'yxatni og'irlashtirardi)
 function QurilmaQator({ q, fil, onChiqar, onRuxsat, onFilial }) {
   const [filialOchiq, setFilialOchiq] = useState(false)
-  const filialNomi = fil && (fil.find((f) => f.id === q.filial)?.nomi || t('filialsiz'))
+  const filialNomi = fil && (q.filial_logini ? t('{f} logini bilan', { f: fil.find((f) => f.id === q.filial)?.nomi || '' })
+    : (fil.find((f) => f.id === q.filial)?.nomi || t('filialsiz')))
   return (
     <div className={`soz-qurilma${q.tasdiqlangan ? '' : ' kutadi'}`}>
       <span className="soz-plitka kichik" aria-hidden="true"><NavIkona nom="qurilma" className="tugma-ikon" /></span>
@@ -641,7 +643,7 @@ function QurilmaQator({ q, fil, onChiqar, onRuxsat, onFilial }) {
         {fil && filialOchiq && <QurilmaFiliali q={q} fil={fil} onSaqla={(v) => onFilial(v).then((ok) => ok && setFilialOchiq(false))} />}
       </span>
       <span className="soz-ong">
-        {fil && <button type="button" className="havola soz-mute-havola" aria-expanded={filialOchiq} onClick={() => setFilialOchiq(!filialOchiq)}>{t('Filial')}</button>}
+        {fil && !q.filial_logini && <button type="button" className="havola soz-mute-havola" aria-expanded={filialOchiq} onClick={() => setFilialOchiq(!filialOchiq)}>{t('Filial')}</button>}
         {q.tasdiqlangan ? <button type="button" className="havola" onClick={onChiqar}>{t('Chiqarish')}</button> : (
           <>
             <button type="button" className="ikkinchi kichik" onClick={onChiqar}>{t('Rad etish')}</button>
@@ -740,13 +742,84 @@ function BolimRoyxati({ bolim, guruh, onTanla, diqqat }) {
   )
 }
 
+// Filialga biriktirilmagan liboslar, donalar va faol zakazlar (egasi, 2026-12-22): bir nechta filialli salonda ularni
+// sotuvchilar ko'rmaydi — rahbar shu yerda taqsimlaydi. Hammasi taqsimlangach blok o'zi yo'qoladi
+function FilialTaqsimi() {
+  const [d, setD] = useState(null)
+  const [xabar, setXabar] = useState({ turi: '', matn: '' })
+  useEffect(() => { filialsizlar().then(setD).catch(() => {}) }, [])
+  if (!d || !d.kerak) return null
+  const guruhlar = [
+    ['libos', t('Liboslar'), d.liboslar, (l) => `${l.artikul} · ${l.nomi} · ${l.kategoriya}`, null],
+    ['dona', t('Aksessuar donalari'), d.donalar, (x) => `${x.yorliq} · ${x.aksessuar}`, null],
+    ['zakaz', t('Faol zakazlar'), d.zakazlar, (z) => `#${z.raqam} · ${z.mijoz} · ${z.holat_nomi}`,
+      t("Zakaz biriktirilsa, u o'sha filial hisobotiga qo'shiladi; salonning umumiy hisobi o'zgarmaydi.")],
+  ].filter((g) => g[2].length > 0)
+  if (!guruhlar.length && !d.xodimlar.length) return null
+  const biriktir = async (turi, idlar, filial) => {
+    setXabar({ turi: '', matn: '' })
+    try {
+      const j = await filialgaBiriktir({ turi, idlar, filial: Number(filial) })
+      const ozi = j.ozi.zakaz + j.ozi.libos + j.ozi.dona
+      setD(j)
+      setXabar({ turi: 'ok', matn: ozi ? t("{n} ta biriktirildi, yana {m} tasi o'zi ergashdi.", { n: j.biriktirildi, m: ozi })
+        : t('{n} ta biriktirildi.', { n: j.biriktirildi }) })
+    } catch (e) { setXabar({ turi: 'xato', matn: xatoMatni(e) }) }
+  }
+  return (
+    <div className="soz-taqsim" role="region" aria-label={t('Filialga biriktirilmaganlar')}>
+      <h4 className="r2-kichik-sarlavha">{t('Filialga biriktirilmaganlar')}</h4>
+      <p className="soz-izoh">{t("Bularni sotuvchilar ko'rmaydi — har birini o'z filialiga biriktiring. Libos biriktirilsa, uning zakazi ham o'sha filialga o'tadi.")}</p>
+      {xabar.matn && <p className={`amal-xabar${xabar.turi === 'xato' ? ' xato' : ''}`} role="status">{xabar.matn}</p>}
+      {guruhlar.map(([turi, nomi, royxat, matn, izoh]) => (
+        <TaqsimGuruhi key={turi} nomi={nomi} royxat={royxat} matn={matn} izoh={izoh} filiallar={d.filiallar}
+          onBiriktir={(idlar, filial) => biriktir(turi, idlar, filial)} />
+      ))}
+      {d.xodimlar.length > 0 && (
+        <p className="soz-izoh">{t("Filiali tanlanmagan xodimlar: {ismlar}. Ularning filialini «Xodimlar» bo'limida tanlang.",
+          { ismlar: d.xodimlar.map((x) => x.ism).join(', ') })}</p>
+      )}
+    </div>
+  )
+}
+
+function TaqsimGuruhi({ nomi, royxat, matn, izoh, filiallar, onBiriktir }) {
+  const [tanlangan, setTanlangan] = useState(() => new Set())
+  const [filial, setFilial] = useState('')
+  const [band, setBand] = useState(false)
+  const hammasi = tanlangan.size === royxat.length
+  const almash = (id) => setTanlangan((s) => { const y = new Set(s); if (y.has(id)) y.delete(id); else y.add(id); return y })
+  return (
+    <fieldset className="soz-taqsim-guruh">
+      <legend>{nomi} <span className="tab-son">{royxat.length}</span></legend>
+      <label className="soz-taqsim-q"><input type="checkbox" checked={hammasi}
+        onChange={() => setTanlangan(hammasi ? new Set() : new Set(royxat.map((x) => x.id)))} />{t('Hammasini belgilash')}</label>
+      <div className="soz-taqsim-royxat">
+        {royxat.map((x) => (
+          <label key={x.id} className="soz-taqsim-q"><input type="checkbox" checked={tanlangan.has(x.id)} onChange={() => almash(x.id)} />{matn(x)}</label>
+        ))}
+      </div>
+      {izoh && <p className="soz-izoh">{izoh}</p>}
+      <div className="soz-tugmalar">
+        <select className="soz-tanlov" value={filial} aria-label={t('Qaysi filialga')} onChange={(e) => setFilial(e.target.value)}>
+          <option value="">{t('Filialni tanlang')}</option>
+          {filiallar.map((f) => <option key={f.id} value={f.id}>{f.nomi}</option>)}
+        </select>
+        <button type="button" className="kichik" disabled={!filial || !tanlangan.size || band}
+          onClick={async () => { setBand(true); await onBiriktir([...tanlangan], filial); setTanlangan(new Set()); setBand(false) }}>
+          {tanlangan.size ? t('Biriktirish ({n})', { n: tanlangan.size }) : t('Biriktirish')}</button>
+      </div>
+    </fieldset>
+  )
+}
+
 function FilialQator({ f, qurilma, onFaol, onSaqla }) {
   const [tahrir, setTahrir] = useState(false)
   return (
     <div className={`tasdiq soz-filial${f.faol ? '' : ' bajarilgan'}`}>
       <div className="soz-qator">
         <span className="soz-matn"><b>{f.nomi}</b>
-          <small>{[f.manzil, qurilma ? tn(qurilma, '{n} qurilma') : ''].filter(Boolean).join(' · ') || t('manzil kiritilmagan')}</small>
+          <small>{[f.manzil, f.login ? t('login: {l}', { l: f.login }) : '', qurilma ? tn(qurilma, '{n} qurilma') : ''].filter(Boolean).join(' · ') || t('manzil kiritilmagan')}</small>
         </span>
         <span className="soz-ong">
           <Yorliq tur={f.faol ? 'yashil' : 'yopiq'}>{f.faol ? t('Faol') : t('Nofaol')}</Yorliq>
@@ -782,9 +855,10 @@ function Xodim({ x, men, filiallar, onOzgartir }) {
   const [ism, setIsm] = useState(x.ism)
   const [telefon, setTelefon] = useState(x.telefon || '')
   const rolNomi = ROLLAR.find(([k]) => k === x.rol)?.[1]
-  // Filial — faqat salonda filial bo'lsa (biriktirilmagan xodim — barcha filiallarda)
+  // Filial — faqat salonda filial bo'lsa. Sotuvchi va kassir faqat o'z filialida ishlaydi; rahbar — hamma filialda
   const filialBor = filiallar.some((f) => f.faol) || x.filial != null
-  const filialNomi = filialBor ? (filiallar.find((f) => f.id === x.filial)?.nomi || t('barcha filiallar')) : null
+  const filialNomi = !filialBor ? null : x.rol === 'rahbar' ? t('barcha filiallar')
+    : (filiallar.find((f) => f.id === x.filial)?.nomi || t('filial tanlanmagan'))
   return (
     <div className={`soz-xodim${x.faol ? '' : ' nofaol'}`}>
       <div className="soz-xq">
@@ -819,10 +893,10 @@ function Xodim({ x, men, filiallar, onOzgartir }) {
               {ROLLAR.map(([k, nom]) => <option key={k} value={k}>{nom}</option>)}
             </select>
           </label>
-          {filialBor && (
+          {filialBor && x.rol !== 'rahbar' && (
             <label>{t('Filial')}
-              <select value={x.filial ?? ''} onChange={(e) => onOzgartir({ filial: e.target.value ? Number(e.target.value) : null }, t("Xodim filiali o'zgartirildi."))}>
-                <option value="">{t('Barcha filiallar')}</option>
+              <select value={x.filial ?? ''} onChange={(e) => e.target.value && onOzgartir({ filial: Number(e.target.value) }, t("Xodim filiali o'zgartirildi."))}>
+                {x.filial == null && <option value="" disabled>{t('Filialni tanlang')}</option>}
                 {filiallar.filter((f) => f.faol || f.id === x.filial).map((f) => (
                   <option key={f.id} value={f.id}>{f.nomi}{f.faol ? '' : ` (${t('nofaol')})`}</option>
                 ))}
@@ -893,6 +967,9 @@ function XodimForma({ filiallar, onYuborish }) {
   const [f, setF] = useState({ rol: 'sotuvchi' })
   const faollar = filiallar.filter((v) => v.faol)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
+  // filialli salonda sotuvchi va kassir filialsiz qo'shilmaydi (har kim faqat o'z filialida ishlaydi)
+  const filialKerak = faollar.length > 0 && f.rol !== 'rahbar'
+  const yetishmaydi = [!f.ism?.trim() && t('Ism'), !/^\d{4,6}$/.test(f.pin || '') && t('PIN (4–6 raqam)'), filialKerak && !f.filial && t('Filial')].filter(Boolean)
   return (
     <div className="stack">
         <label>{t('Ism *')}<input value={f.ism || ''} onChange={set('ism')} /></label>
@@ -902,10 +979,10 @@ function XodimForma({ filiallar, onYuborish }) {
             {ROLLAR.map(([k, nom]) => <option key={k} value={k}>{nom}</option>)}
           </select>
         </label>
-        {faollar.length > 0 && (
-          <label>{t('Filial')}
+        {filialKerak && (
+          <label>{t('Filial *')}
             <select value={f.filial || ''} onChange={set('filial')}>
-              <option value="">{t('Barcha filiallar')}</option>
+              <option value="" disabled>{t('Filialni tanlang')}</option>
               {faollar.map((v) => <option key={v.id} value={v.id}>{v.nomi}</option>)}
             </select>
           </label>
@@ -913,13 +990,13 @@ function XodimForma({ filiallar, onYuborish }) {
         <label>{t('PIN (4–6 raqam) *')}
           <input type="password" inputMode="numeric" maxLength={6} value={f.pin || ''} onChange={set('pin')} />
         </label>
-        <button disabled={!f.ism?.trim() || !/^\d{4,6}$/.test(f.pin || '')}
-          onClick={() => onYuborish({ ism: f.ism, telefon: f.telefon || '', rol: f.rol, pin: f.pin, filial: f.filial ? Number(f.filial) : null })
+        <button disabled={yetishmaydi.length > 0}
+          onClick={() => onYuborish({ ism: f.ism, telefon: f.telefon || '', rol: f.rol, pin: f.pin, filial: filialKerak && f.filial ? Number(f.filial) : null })
             .then((ok) => ok && setF({ rol: 'sotuvchi' }))}>
           {t("Qo'shish")}
         </button>
-        {(!f.ism?.trim() || !/^\d{4,6}$/.test(f.pin || '')) && (
-          <p className="malumot r2-sabab">{t("To'ldiring")}: {[!f.ism?.trim() && t('Ism'), !/^\d{4,6}$/.test(f.pin || '') && t('PIN (4–6 raqam)')].filter(Boolean).join(', ')}</p>
+        {yetishmaydi.length > 0 && (
+          <p className="malumot r2-sabab">{t("To'ldiring")}: {yetishmaydi.join(', ')}</p>
         )}
     </div>
   )

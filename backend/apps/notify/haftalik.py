@@ -6,6 +6,7 @@ qoldiq + jarima, «kelmadi» ayirilgan; mijozga qaytarilgan pul alohida qatorda 
 «Bo'sh turgan» — salondagi (sotilmagan, chiqarilmagan), kamida 30 kundan beri bor, oxirgi 30 kunda mijozda bo'lmagan va
 kelgusiga ham zakaz qilinmagan liboslar.
 """
+import logging
 from datetime import timedelta
 
 from django.db.models import Count, Q
@@ -85,6 +86,9 @@ def haftalik_xulosalarni_yoz(bugun=None, hozir=None):
         return 0
     soni = 0
     for salon in Salon.objects.filter(chiqish_sanasi__isnull=True, oquv=False).exclude(holat=Salon.Holat.BLOKLANGAN):
-        soni += sum(1 for x in rahbarlarga(salon, 'haftalik_xulosa', haftalik_matn(salon, bugun),
-                                           kalit=f'haftalik:{bugun}', darhol=False) if x)
+        try:
+            soni += sum(1 for x in rahbarlarga(salon, 'haftalik_xulosa', haftalik_matn(salon, bugun),
+                                               kalit=f'haftalik:{bugun}', darhol=False) if x)
+        except Exception:  # noqa: BLE001 — bir salondagi xato boshqalarini (va soatlik cronning keyingi qadamlarini) to'xtatmasin
+            logging.getLogger(__name__).exception('Haftalik xulosada xato: %s', salon.id)
     return soni

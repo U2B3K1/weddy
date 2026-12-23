@@ -53,6 +53,29 @@ class MijozTests(TestCase):
         self.assertEqual([m['fio'] for m in c.get('/api/mijozlar/?q=1122').json()], ['Dilnoza Karimova'])
         self.assertEqual([m['fio'] for m in c.get('/api/mijozlar/?q=nodi').json()], ['Nodira'])
         self.assertEqual(c.get('/api/mijozlar/?q=yoqq').json(), [])
+        # Telegramdan nusxa olingan, bo'shliq va chiziqchali raqam ham topiladi (bazada «+998…» yaxlit)
+        tel = Mijoz.objects.get(fio='Dilnoza Karimova').telefon
+        yozilgan = f'{tel[:4]} {tel[4:6]} {tel[6:9]}-{tel[9:11]}-{tel[11:]}'
+        self.assertEqual([m['fio'] for m in c.get('/api/mijozlar/', {'q': yozilgan}).json()], ['Dilnoza Karimova'])
+
+    def test_sotuvchi_varaqlamaydi(self):
+        # sotuvchi butun bazani «Yana» bilan ko'rib chiqmasin (7.4): offset unga e'tiborsiz, rahbarga ishlaydi
+        for i in range(3):
+            Mijoz.objects.create(salon=self.salon, fio=f'Varaq {i}', telefon=f'+99890777000{i}')
+        c = self.api(self.malika)
+        bir = c.get('/api/mijozlar/', {'q': '+99890777', 'sahifa': 1, 'limit': 1}).json()
+        ikki = c.get('/api/mijozlar/', {'q': '+99890777', 'sahifa': 1, 'limit': 1, 'offset': 1}).json()
+        self.assertEqual((bir['jami'], ikki['natija']), (3, bir['natija']))
+        r = self.api(self.rahbar).get('/api/mijozlar/', {'q': '+99890777', 'sahifa': 1, 'limit': 1, 'offset': 1}).json()
+        self.assertNotEqual(r['natija'], bir['natija'])
+
+    def test_qoshimcha_telefon_bir_xil_saqlanadi(self):
+        # asosiy telefon kabi: «90 111 22 33» → «+998901112233»; aks holda raqam bilan qidiruv uni topmasdi
+        c = self.api(self.malika)
+        d = c.patch(f'/api/mijozlar/{self.m.id}/', {'qoshimcha_telefon': '90 111-22-33'}, format='json').json()
+        self.assertEqual(d['qoshimcha_telefon'], '+998901112233')
+        self.assertEqual([m['fio'] for m in c.get('/api/mijozlar/', {'q': '901112233'}).json()], ['Dilnoza Karimova'])
+        self.assertEqual(c.patch(f'/api/mijozlar/{self.m.id}/', {'qoshimcha_telefon': ''}, format='json').json()['qoshimcha_telefon'], '')
 
     def test_karta_tarix_va_tahrirlash(self):
         c = self.api(self.malika)

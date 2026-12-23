@@ -35,11 +35,16 @@ class FilialDonaVaTafsilotTests(TestCase):
         self.c.patch(f'/api/donalar/{d3.id}/', {'filial': self.f2.id}, format='json')
         donalar = self.c.get(f'/api/aksessuarlar/{fata.id}/').data['donalar']
         self.assertEqual([d['filial'] for d in donalar], [self.f1.id, None, self.f2.id])
-        # Yunusobod filialidagi zakazga avval o'sha filial donasi (FT-03), keyin biriktirilmagan (FT-02) beriladi
-        l = libos_yarat(self.salon, self.kat, 'A', ijara_narxi=1_000_000)
+        # Yunusobod filialidagi zakazga faqat o'sha filial donasi (FT-03) beriladi; biriktirilmagan FT-02 — ikki filialli
+        # salonda hech qaysi filialniki emas (egasi, 2026-12-22: rahbar avval taqsimlaydi)
+        l = libos_yarat(self.salon, self.kat, 'A', ijara_narxi=1_000_000, filial=self.f2)
+        from apps.bookings.services import BandlikXatosi
+        with self.assertRaises(BandlikXatosi):
+            zakaz_yaratish(salon=self.salon, xodim=self.malika, telefon='+998901', olib_ketish=date(2027, 5, 1),
+                           qaytarish=date(2027, 5, 2), libos_idlari=[l.id], aksessuar_idlari=[fata.id, fata.id], filial=self.f2)
         z = zakaz_yaratish(salon=self.salon, xodim=self.malika, telefon='+998901', olib_ketish=date(2027, 5, 1), qaytarish=date(2027, 5, 2),
-                           libos_idlari=[l.id], aksessuar_idlari=[fata.id, fata.id], filial=self.f2)
-        self.assertEqual(sorted(ZakazAksessuar.objects.filter(zakaz=z).values_list('dona__yorliq', flat=True)), ['FT-02', 'FT-03'])
+                           libos_idlari=[l.id], aksessuar_idlari=[fata.id], filial=self.f2)
+        self.assertEqual(sorted(ZakazAksessuar.objects.filter(zakaz=z).values_list('dona__yorliq', flat=True)), ['FT-03'])
         # boshqa salon filialiga ko'chirib bo'lmaydi
         salon2, _, _ = salon_yarat('boshqa')
         begona = Filial.objects.create(salon=salon2, nomi='Begona')

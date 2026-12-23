@@ -43,13 +43,27 @@ def _sanoqdan_chiqdi(q, filial_id):
     return n.holat not in (FAOL if q.libos_id else FAOL_DONA) or bool(filial_id and n.filial_id != filial_id)
 
 
-def ochiq_sanoq(salon):
-    return Sanoq.objects.filter(salon=salon, yakunlangan__isnull=True).select_related('filial', 'boshlagan').first()
+def ochiq_sanoq(salon, filial_id=False):
+    """Ochiq sanoq. `filial_id` berilmasa — istalgan (rahbar); berilsa — aynan shu filialniki (None — butun salon sanog'i).
+    Har filialda o'z sanog'i bir vaqtda ochiq bo'la oladi (egasi, 2026-12-21)."""
+    qs = Sanoq.objects.filter(salon=salon, yakunlangan__isnull=True)
+    if filial_id is not False:
+        qs = qs.filter(filial_id=filial_id)
+    return qs.select_related('filial', 'boshlagan').order_by('id').first()
 
 
 @transaction.atomic
 def sanoq_boshlash(*, salon, xodim, filial=None):
-    """Ro'yxat shu paytdagi faol liboslar va aksessuar donalaridan tuziladi (filial berilsa — faqat shu filialdagilar)."""
+    """Ro'yxat shu paytdagi faol liboslar va aksessuar donalaridan tuziladi (filial berilsa — faqat shu filialdagilar).
+    Filial sanoqlari bir vaqtda ochiq bo'la oladi; butun salon sanog'i esa boshqa hech qaysi sanoq bilan birga emas
+    (bir libos ikki ochiq ro'yxatda bo'lmasin)."""
+    from apps.tenants.models import Salon
+    Salon.objects.select_for_update(no_key=True).filter(id=salon.id).first()  # ikki qurilma bir vaqtda boshlasa — navbat bilan
+    ochiqlar = Sanoq.objects.filter(salon=salon, yakunlangan__isnull=True)
+    if filial is None and ochiqlar.exclude(filial=None).exists():
+        raise KatalogXatosi("Filial sanog'i ochiq: butun salon sanog'ini u yakunlangandan keyin boshlang.")
+    if filial is not None and ochiqlar.filter(filial=None).exists():
+        raise KatalogXatosi("Butun salon sanog'i ochiq: avval uni yakunlang.")
     try:
         with transaction.atomic():
             sanoq = Sanoq.objects.create(salon=salon, boshlagan=xodim, filial=filial)
@@ -180,7 +194,7 @@ def qator_json(q, request=None):
 
 def sanoq_json(sanoq, qatorlar=False, request=None):
     # Vaqt mahalliy vaqtda: UTC da 07.11 02:10 dagi sanoq «06.11» bo'lib ko'rinardi (frontend sanani kesib oladi)
-    d = {'id': sanoq.id, 'filial': sanoq.filial.nomi if sanoq.filial_id else None,
+    d = {'id': sanoq.id, 'filial': sanoq.filial.nomi if sanoq.filial_id else None, 'filial_id': sanoq.filial_id,
          'boshlagan': sanoq.boshlagan.ism, 'boshlangan': timezone.localtime(sanoq.boshlangan),
          'yakunlagan': sanoq.yakunlagan.ism if sanoq.yakunlagan_id else None,
          'yakunlangan': timezone.localtime(sanoq.yakunlangan) if sanoq.yakunlangan else None,

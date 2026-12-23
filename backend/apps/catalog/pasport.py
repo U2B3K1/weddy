@@ -12,12 +12,16 @@ BERILGAN = ('berildi', 'qaytarildi', 'yopildi')
 KELGUSI = ('vaqtinchalik', 'chegirma_kutilmoqda', 'bron')
 
 
-def _zakaz(z):
+def _zakaz(z, filial_id=None, qattiq=False):
+    from apps.tenants.filial_biriktirish import korinadimi
+    if not korinadimi(z.filial_id, filial_id, qattiq):  # libos sotuvchiga ko'rinmaydigan zakazda: faqat sanalar
+        return {'zakaz_id': None, 'raqam': None, 'mijoz': None, 'telefon': None, 'olib_ketish': z.olib_ketish,
+                'qaytarish': z.qaytarish, 'holat': z.holat, 'holat_nomi': z.get_holat_display(), 'boshqa_filial': True}
     return {'zakaz_id': z.id, 'raqam': z.raqam, 'mijoz': z.mijoz.fio or z.mijoz.telefon, 'telefon': z.mijoz.telefon,
             'olib_ketish': z.olib_ketish, 'qaytarish': z.qaytarish, 'holat': z.holat, 'holat_nomi': z.get_holat_display()}
 
 
-def libos_pasporti(salon, libos, rahbar=False):
+def libos_pasporti(salon, libos, rahbar=False, filial_id=None, qattiq=False):
     from apps.bookings.models import Bron  # faqat o'qish
     from apps.orders.models import Zakaz, ZakazPozitsiya
 
@@ -29,8 +33,8 @@ def libos_pasporti(salon, libos, rahbar=False):
                    .values_list('zakaz_id', flat=True))
     kelgusi = (Zakaz.objects.filter(id__in=list(zakaz_idlar)).select_related('mijoz').order_by('olib_ketish', 'raqam'))
     d = {
-        'hozir': {**_zakaz(hozir), 'kechikkan': hozir.qaytarish < bugun} if hozir else None,
-        'kelgusi': [_zakaz(z) for z in kelgusi],
+        'hozir': {**_zakaz(hozir, filial_id, qattiq), 'kechikkan': hozir.qaytarish < bugun} if hozir else None,
+        'kelgusi': [_zakaz(z, filial_id, qattiq) for z in kelgusi],
     }
     if rahbar:
         poz = ZakazPozitsiya.objects.filter(salon=salon, libos=libos)

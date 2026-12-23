@@ -10,8 +10,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import cheklov
-from .auth import make_device_token, make_staff_token, qurilma_holati
-from .models import Ariza, IshonchliQurilma, Salon, Xodim, jurnalga_yoz, sozlama
+from .auth import BOSHQA_FILIAL, boshqa_filial_qurilmasimi, make_device_token, make_staff_token, qurilma_holati
+from .models import Ariza, Filial, IshonchliQurilma, Salon, Xodim, jurnalga_yoz, sozlama
 from .brend import brend_json
 from .permissions import salon_yoza_oladimi
 
@@ -73,8 +73,14 @@ class SalonLoginView(OchiqView):
         # Parolni tanlab topishga qarshi: salon emas, xato terayotgan IP to'xtatiladi (cheklov.py)
         if cheklov.bloklanganmi(request, 'salon', d['login']):
             raise PermissionDenied("Parol ko'p marta xato kiritildi: kirish 15 daqiqaga to'xtatildi.")
-        salon = Salon.objects.filter(login=d['login']).first()
-        if not salon or not salon.check_parol(d['parol']) or salon.holat == Salon.Holat.BLOKLANGAN:
+        # Salon logini yoki filial logini (egasi, 2026-12-21): filial logini bilan kirgan qurilma shu filialga qotiriladi
+        salon, filial = Salon.objects.filter(login=d['login']).first(), None
+        if salon is None:
+            filial = Filial.objects.select_related('salon').filter(login=d['login'], faol=True).first()
+            salon = filial.salon if filial and filial.check_parol(d['parol']) else None
+        elif not salon.check_parol(d['parol']):
+            salon = None
+        if not salon or salon.holat == Salon.Holat.BLOKLANGAN:
             cheklov.xato_yoz(request, 'salon', d['login'])
             raise AuthenticationFailed("Login yoki parol noto'g'ri.")
         cheklov.tozala(request, 'salon', d['login'])
@@ -83,12 +89,13 @@ class SalonLoginView(OchiqView):
         birinchi = salon.qurilma_avto_tasdiq or not IshonchliQurilma.objects.filter(
             salon=salon, faol=True, tasdiqlangan=True).exists()
         qurilma = IshonchliQurilma.objects.create(salon=salon, nomi=d['qurilma_nomi'][:100],
-                                                  modeli=d['qurilma_modeli'][:200], tasdiqlangan=birinchi)
+                                                  modeli=d['qurilma_modeli'][:200], tasdiqlangan=birinchi,
+                                                  filial=filial, filial_logini=filial is not None)
         if not birinchi:  # rahbarlarga «Ruxsat / Rad» tugmali xabar (xato kirishni buzmaydi)
             from apps.notify.services import qurilma_kutmoqda_xabari
             transaction.on_commit(lambda: qurilma_kutmoqda_xabari(qurilma))
         return Response({'qurilma_token': make_device_token(salon, qurilma), 'kutilmoqda': not birinchi,
-                         'salon': {'nomi': salon.nomi, 'rang': salon.rang}})
+                         'salon': {'nomi': salon.nomi, 'rang': salon.rang}, 'filial': filial.nomi if filial else None})
 
 
 def _device(request):
@@ -180,16 +187,12 @@ class XodimlarRoyxatiView(OchiqView):
         salon, qurilma = _device(request)
         xodimlar = Xodim.objects.filter(salon=salon, faol=True).select_related('filial').order_by('ism')
 
-        # qurilma filiali nofaol qilingan bo'lsa — filialsiz qurilma kabi (joriy_filial bilan bir xil ta'rif)
+        # qurilma filiali nofaol qilingan bo'lsa — filialsiz qurilma kabi (joriy_filial bilan bir xil ta'rif).
+        # Boshqa filial sotuvchi/kassiri ro'yxatda chiqmaydi va kira olmaydi (egasi, 2026-12-21: «har kim faqat o'z
+        # filialida ishlaydi»); `asosiy` — eski ilova versiyalari uchun (hammasi birinchi ro'yxatda).
         qf = qurilma.filial_id if qurilma.filial_id and qurilma.filial.faol else None
-
-        def asosiy(x):
-            """Kirish ekranida birinchi ko'rinadimi: qurilma filialsiz, xodim filialsiz (yoki filiali nofaol qilingan),
-            shu filial xodimi yoki rahbar. Qolganlari «Boshqa filial xodimi» ortida — yordamga kelgan sotuvchi ham kiradi."""
-            return (qf is None or x.filial_id is None or not x.filial.faol
-                    or x.filial_id == qf or x.rol == Xodim.Rol.RAHBAR)
-        return Response([{'id': x.id, 'ism': x.ism, 'rol': x.rol, 'rasm': rasm_url(x, request), 'asosiy': asosiy(x)}
-                         for x in xodimlar])
+        return Response([{'id': x.id, 'ism': x.ism, 'rol': x.rol, 'rasm': rasm_url(x, request), 'asosiy': True}
+                         for x in xodimlar if not boshqa_filial_qurilmasimi(x, qf)])
 
 
 def pin_tekshir(xodim, pin):
@@ -227,6 +230,9 @@ class PinLoginView(OchiqView):
             xodim = Xodim.objects.get(salon=salon, id=request.data.get('xodim_id'), faol=True)
         except (Xodim.DoesNotExist, ValueError, TypeError):
             raise NotFound('Xodim topilmadi.')
+        qf = qurilma.filial_id if qurilma.filial_id and qurilma.filial.faol else None
+        if boshqa_filial_qurilmasimi(xodim, qf):  # PIN tekshirilmaydi: boshqa filial qurilmasidan taxmin qilib bo'lmasin
+            raise PermissionDenied(BOSHQA_FILIAL)
         pin_tekshir(xodim, pin)
         from apps.notify import services as notify
         # FT-1.1, FT-22.3: rahbar kirishi Telegram kod bilan tasdiqlanadi. Qurilmani hozirgina Telegramdan

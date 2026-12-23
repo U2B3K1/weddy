@@ -224,6 +224,20 @@ class TolovTuzatishTests(Base):
         self.assertEqual(self.tuzat(t, usul='otkazma').data['tasdiq'], 'kutilmoqda')
         self.assertTrue(Xabar.objects.filter(xodim=self.rahbar, tur='otkazma_tasdiq').exists())
 
+    def test_yopilgan_oy_tolovi_tuzatilmaydi(self):
+        # smena oy oxiridan keyin ham ochiq qolgan: o'tgan (yopilgan) oydagi to'lov tuzatilsa, oy hisoboti o'zgarardi
+        from datetime import timedelta
+        from apps.finance.services import oyni_yopish
+        t = self.tolov(2_000_000, U.NAQD)
+        otgan = timezone.localtime(t.vaqt).replace(day=1) - timedelta(days=1)
+        Tolov.objects.filter(id=t.id).update(vaqt=otgan)
+        oyni_yopish(salon=self.salon, yil=otgan.year, oy=otgan.month)
+        oldin = reports.foyda_zarar(self.salon, otgan.year, otgan.month)['kirim']
+        r = self.tuzat(t, summa=200_000)
+        self.assertEqual(r.status_code, 409)
+        self.assertIn('yopilgan oyda', r.data['detail'])
+        self.assertEqual(reports.foyda_zarar(self.salon, otgan.year, otgan.month)['kirim'], oldin)
+
     def test_cheklovlar(self):
         t = self.tolov(500_000, U.NAQD)
         self.assertEqual(self.tuzat(t, self.malika, usul='karta').status_code, 403)  # sotuvchi o'zi tuzatmaydi

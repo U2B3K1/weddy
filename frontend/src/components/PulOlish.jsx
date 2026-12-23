@@ -48,7 +48,7 @@ function KassaPuli({ h, onOl, band }) {
   return (
     <div className="po-tor">
       <section className="blok kassa-panel" aria-label={t("Yig'ilgan pul hisoboti")}>
-        <div className="kassa-panel-bosh"><h3><NavIkona nom="hujjat" className="tugma-ikon" />{h.filial_nomi || t("Yig'ilgan pul")}</h3><span className="malumot">{davr(h)}</span></div>
+        <div className="kassa-panel-bosh"><h3><NavIkona nom="hujjat" className="tugma-ikon" />{h.filial_nomi || (h.umumiy ? t('Umumiy kassa') : t("Yig'ilgan pul"))}</h3><span className="malumot">{davr(h)}</span></div>
         {h.oxirgi && <p className="malumot">{t('Oxirgi marta olingan: {vaqt}, {ism}, {summa}', { vaqt: vaqtMatni(h.oxirgi.vaqt), ism: h.oxirgi.rahbar, summa: som(h.oxirgi.summa) })}</p>}
         <Jadval h={h.hisobot} />
         {h.hisobot.tasdiqlanmagan > 0 && <p className="malumot">{t("O'tkazmaning {summa} qismi hali tasdiqlanmagan.", { summa: som(h.hisobot.tasdiqlanmagan) })}</p>}
@@ -128,7 +128,7 @@ export default function PulOlish({ onOlindi }) {
           <Sahifali royxat={d.tarix} hajm={10} kalit="olish">{(qism) => qism.map((o) => (
             <div key={o.id} className="po-tarix">
               <button type="button" className="po-tarix-bosh" aria-expanded={ochiq === o.id} onClick={() => setOchiq(ochiq === o.id ? null : o.id)}>
-                <span><b>{vaqtMatni(o.vaqt)}</b><small>{o.rahbar}{o.filial_nomi ? ` · ${o.filial_nomi}` : ''} · {o.kun ? davr(o) : t('Bugungi pul')}{o.kun > 0 && o.bugungi ? ` ${t('va bugungi pul')}` : ''}</small></span>
+                <span><b>{vaqtMatni(o.vaqt)}</b><small>{o.rahbar}{o.filial_nomi ? ` · ${o.filial_nomi}` : o.umumiy ? ` · ${t('Umumiy kassa')}` : ''} · {o.kun ? davr(o) : t('Bugungi pul')}{o.kun > 0 && o.bugungi ? ` ${t('va bugungi pul')}` : ''}</small></span>
                 <b>{som(o.summa)}</b>
               </button>
               {ochiq === o.id && (

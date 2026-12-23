@@ -18,8 +18,8 @@ from rest_framework.views import APIView
 
 from . import arxiv, cheklov, elon, obuna
 from .auth import PlatformTokenAuthentication, make_platform_token
-from .models import (Ariza, IshonchliQurilma, ObunaTolovi, PlatformaAdmini, PlatformaElon,
-                     Salon, Tarif, Xodim, jurnalga_yoz,
+from .models import (Ariza, Filial, IshonchliQurilma, ObunaTolovi, PlatformaAdmini, PlatformaElon,
+                     Salon, Tarif, Xodim, jurnalga_yoz, login_bandmi,
                      platforma_sozlama, sozlama)
 
 SINOV_KUN = 14  # FT-22.8
@@ -119,6 +119,8 @@ class PlatformaSalonlarView(PlatformaView):
                       tarif=tarif, holat=Salon.Holat.SINOV,
                       sinov_tugaydi=timezone.localdate() + timedelta(days=SINOV_KUN))
         salon.set_parol(d['parol'])
+        if login_bandmi(d['login']):  # filial loginlari bilan bitta to'plam (kirish ekrani bitta)
+            return Response({'detail': 'Bu login band.'}, status=409)
         try:
             with transaction.atomic():
                 salon.save()
@@ -158,6 +160,8 @@ class PlatformaSalonView(PlatformaView):
         if not Salon.objects.select_for_update(no_key=True).filter(id=pk).first():
             raise NotFound('Salon topilmadi.')
         s = self._salon(pk)
+        if d.get('bloklangan') is False and s.chiqish_sanasi:  # rad etish — hech narsa o'zgarmasdan oldin (qurilmalar ham)
+            return Response({'detail': "Salon platformadan chiqqan: avval chiqishni bekor qiling."}, status=409)
         eski_tarif = s.tarif
         if 'tarif' in d:
             tarif = Tarif.objects.filter(id=d['tarif'], faol=True).first() if d['tarif'] else None
@@ -175,8 +179,6 @@ class PlatformaSalonView(PlatformaView):
             IshonchliQurilma.objects.filter(salon=s, faol=True).update(faol=False)
         if d.get('bloklangan') is True:
             s.holat = Salon.Holat.BLOKLANGAN
-        elif d.get('bloklangan') is False and s.chiqish_sanasi:
-            return Response({'detail': "Salon platformadan chiqqan: avval chiqishni bekor qiling."}, status=409)
         elif d.get('bloklangan') is False and s.holat == Salon.Holat.BLOKLANGAN:
             s.holat = Salon.Holat.FAOL  # quyida sanalarga ko'ra aniqlashtiriladi
         s.save()
@@ -184,6 +186,98 @@ class PlatformaSalonView(PlatformaView):
         if s.tarif_id != (eski_tarif.id if eski_tarif else None):  # jurnal va rahbarga xabar — botdagidek
             obuna.tarif_ozgardi(s, eski_tarif, request.user.login)
         return Response(salon_json(s))
+
+
+def _login_maydoni(**kw):
+    return serializers.RegexField(r'^[a-z0-9_-]{3,64}$',
+                                  error_messages={'invalid': "Login: 3–64 ta kichik lotin harfi, raqam, - yoki _."}, **kw)
+
+
+def platforma_filial_json(f):
+    """Parol (xeshi ham) qaytarilmaydi — faqat bor-yo'qligi."""
+    return {'id': f.id, 'nomi': f.nomi, 'manzil': f.manzil, 'faol': f.faol, 'login': f.login, 'parol_bor': bool(f.parol),
+            'qurilmalar': f.qurilmalar.filter(faol=True).count()}
+
+
+class PlatformaFiliallarView(PlatformaView):
+    """Salon filiallari (egasi, 2026-12-21: «filialni platforma egasi salonga bog'lab, alohida login parolini beradi»).
+    GET — ro'yxat; POST {nomi, manzil?, login, parol} — yangi filial (tarifdagi filial limiti bilan)."""
+
+    def _salon(self, pk):
+        s = Salon.objects.select_related('tarif').filter(id=pk).first()
+        if not s:
+            raise NotFound('Salon topilmadi.')
+        return s
+
+    def get(self, request, pk):
+        return Response([platforma_filial_json(f) for f in Filial.objects.filter(salon=self._salon(pk))])
+
+    @transaction.atomic
+    def post(self, request, pk):
+        from .views_filial import _limit_xatosi
+
+        class S(serializers.Serializer):
+            nomi = serializers.CharField(max_length=100)
+            manzil = serializers.CharField(max_length=300, required=False, allow_blank=True, default='')
+            login = _login_maydoni()
+            parol = serializers.CharField(min_length=8, max_length=128)
+
+        ser = S(data=request.data)
+        ser.is_valid(raise_exception=True)
+        d = ser.validated_data
+        if not Salon.objects.select_for_update(no_key=True).filter(id=pk).first():  # limit navbat bilan (329)
+            raise NotFound('Salon topilmadi.')
+        salon = self._salon(pk)
+        if (xato := _limit_xatosi(salon)):
+            return xato
+        if Filial.objects.filter(salon=salon, nomi__iexact=d['nomi'].strip()).exists():
+            return Response({'detail': 'Bunday nomli filial bor.'}, status=409)
+        if login_bandmi(d['login']):
+            return Response({'detail': 'Bu login band.'}, status=409)
+        from .filial_biriktirish import avtomatik_biriktir, yagona_filialga_biriktir
+        with transaction.atomic():
+            yagona_filialga_biriktir(salon.id)  # ikkinchi filialdan oldin: filialsiz yozuvlar birinchisiniki (katalog yo'qolmasin)
+            f = Filial(salon=salon, nomi=d['nomi'].strip(), manzil=d['manzil'], login=d['login'])
+            f.set_parol(d['parol'])
+            f.save()
+            avtomatik_biriktir(f.salon_id)  # filiallar soni o'zgardi: shubhasiz filialsiz yozuvlar o'zi biriktiriladi
+        jurnalga_yoz(salon, None, 'filial_qoshildi', f.nomi, '', f'platforma: {request.user.login}')
+        return Response(platforma_filial_json(f), status=201)
+
+
+class PlatformaFilialView(PlatformaView):
+    """PATCH {nomi?, manzil?, login?, parol?} — filial ma'lumoti, logini va paroli (eski filialga login berish ham)."""
+
+    @transaction.atomic
+    def patch(self, request, pk):
+        class S(serializers.Serializer):
+            nomi = serializers.CharField(max_length=100, required=False)
+            manzil = serializers.CharField(max_length=300, required=False, allow_blank=True)
+            login = _login_maydoni(required=False)
+            parol = serializers.CharField(min_length=8, max_length=128, required=False)
+
+        ser = S(data=request.data)
+        ser.is_valid(raise_exception=True)
+        d = ser.validated_data
+        f = Filial.objects.select_for_update().select_related('salon').filter(id=pk).first()
+        if not f:
+            raise NotFound('Filial topilmadi.')
+        if 'nomi' in d and Filial.objects.filter(salon=f.salon, nomi__iexact=d['nomi'].strip()).exclude(id=f.id).exists():
+            return Response({'detail': 'Bunday nomli filial bor.'}, status=409)
+        if 'login' in d and d['login'] != f.login and login_bandmi(d['login'], filial_id=f.id):
+            return Response({'detail': 'Bu login band.'}, status=409)
+        if 'login' in d and not f.parol and 'parol' not in d:
+            return Response({'parol': ['Login berilganda parol ham kiritilsin.']}, status=400)
+        for nom in ('nomi', 'manzil', 'login'):
+            if nom in d:
+                setattr(f, nom, d[nom].strip())
+        if 'parol' in d:
+            if not f.login:
+                return Response({'login': ['Avval filialga login bering.']}, status=400)
+            f.set_parol(d['parol'])
+            jurnalga_yoz(f.salon, None, 'filial_paroli', f.nomi, '', f'platforma: {request.user.login}')
+        f.save()
+        return Response(platforma_filial_json(f))
 
 
 class PlatformaChiqishView(PlatformaView):

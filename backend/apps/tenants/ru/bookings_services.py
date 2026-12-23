@@ -19,4 +19,6 @@ RU = {
         'Количество аксессуаров должно быть не меньше 1.',
     "«{aksessuar.nomi}» aksessuaridan {soni} dona bo'sh emas.":
         'Аксессуара «{aksessuar.nomi}» нет свободных {soni} шт.',
+    "«{aksessuar.nomi}» aksessuarining «{zakaz.filial.nomi}» filialida {soni} ta bo'sh donasi yo'q.":
+        'В филиале «{zakaz.filial.nomi}» нет {soni} свободных шт. аксессуара «{aksessuar.nomi}».',
 }

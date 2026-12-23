@@ -39,6 +39,8 @@ RU = {
         'Продавец: {z.sotuvchi.ism}',
     "Kassa yopiq: ochiq smena yo'q.":
         'Касса закрыта: открытой смены нет.',
+    '💰 Kassa · Umumiy kassa — smena ochiq{ochgan}':
+        '💰 Касса · Общая касса — смена открыта{ochgan}',
     "💰 Kassa{' · ' + s.filial.nomi if s.filial_id else ''} — smena ochiq{ochgan}":
         "💰 Касса{' · ' + s.filial.nomi if s.filial_id else ''} — смена открыта{ochgan}",
     "Kassadagi naqd (hisob bo'yicha): {som(h['hisobdagi_qoldiq'])}":
@@ -247,6 +249,8 @@ RU = {
         'Запрос не найден. Нажмите кнопку «✅ Подтвердить» под сообщением ещё раз.',
     "Son tushunilmadi. So'rovga yana javob qilib yozing. Masalan: {misol}":
         'Число не распознано. Напишите ещё раз ответом на запрос. Например: {misol}',
+    "Son juda katta — ortiqcha nol yozilmadimi? So'rovga yana javob qilib yozing.":
+        'Число слишком большое — не лишний ли ноль? Напишите ещё раз ответом на запрос.',
     'Ijara narxi: {som(narx)}, tannarx: {tn_matn}.':
         'Цена проката: {som(narx)}, себестоимость: {tn_matn}.',
     'Tannarx: {tn_matn}.':

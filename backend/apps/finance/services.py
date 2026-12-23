@@ -97,11 +97,13 @@ def xarajat_qarori(*, salon, rahbar, xarajat, tasdiqlash, summa=None):
     return xarajat
 
 
-def rad_xarajatlar(salon, dan, gacha):
-    """Kassadan to'langan, lekin rahbar rad etgan xarajatlar: xodim id -> (soni, summa). Bu xodim kamomadi."""
+def rad_xarajatlar(salon, dan, gacha, filial=None):
+    """Kassadan to'langan, lekin rahbar rad etgan xarajatlar: xodim id -> (soni, summa). Bu xodim kamomadi.
+    `filial` — faqat shu filial kassasidan to'langanlari."""
     from django.db.models import Count, Sum
     return {r['kiritgan']: (r['n'], r['s']) for r in Xarajat.objects.filter(
-        salon=salon, holat=Xarajat.Holat.RAD, tolov__isnull=False, kiritgan__isnull=False, sana__range=(dan, gacha))
+        salon=salon, holat=Xarajat.Holat.RAD, tolov__isnull=False, kiritgan__isnull=False, sana__range=(dan, gacha),
+        **({'tolov__smena__filial_id': filial} if filial else {}))
         .values('kiritgan').annotate(n=Count('id'), s=Sum('summa'))}
 
 

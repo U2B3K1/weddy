@@ -38,7 +38,7 @@ RU = {
     'Bot chatidagi «Libosa» tugmasi → «Sozlamalar» da moslayman':
         'Настрою в чате бота: кнопка «Libosa» → «Настройки»',
     "To'g'ri: «Qaysi xabarlar kelsin» da keraksiz turini o'chirasiz, «Eslatma vaqti» da soatni tanlaysiz. Yangi zakaz, qaror va pul bilan bog'liq xabarlar doim keladi.":
-        'Верно: в «Какие сообщения присылать» отключаете ненужный вид, в «Время напоминания» выбираете час. Сообщения о новых заказах, решениях и деньгах приходят всегда.',
+        'Верно: в «Какие сообщения присылать» отключаете ненужный вид, в «Время напоминаний» выбираете час. Сообщения о новых заказах, решениях и деньгах приходят всегда.',
     "Chidayman — boshqa yo'li yo'q":
         'Потерплю — другого пути нет',
     "Yo'li bor: bot chatidagi «Libosa» tugmasi → «Sozlamalar».":

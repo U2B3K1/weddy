@@ -55,9 +55,10 @@ def _foiz(hozir, oldin):
 
 
 def _yangi_mijozlar(salon, boshi, oxiri, filial):
-    """Birinchi zakazi shu davrda ochilgan mijozlar soni."""
+    """Birinchi zakazi shu davrda ochilgan mijozlar soni. Mijoz har filialda alohida yozuv (2026-12-22) — odam telefon
+    bo'yicha sanaladi: «Barcha filiallar»da ikki filialda zakaz qilgan bitta odam ikki «yangi» bo'lib chiqmasin."""
     zf = Q(zakazlar__filial_id=filial) if filial else Q()
-    return (Mijoz.objects.filter(zf, salon=salon).annotate(birinchi=Min('zakazlar__yaratilgan'))
+    return (Mijoz.objects.filter(zf, salon=salon).values('telefon').annotate(birinchi=Min('zakazlar__yaratilgan'))
             .filter(birinchi__date__range=(boshi, oxiri)).count())
 
 
@@ -81,7 +82,7 @@ def _kunlik_zakazlar(salon, boshi, oxiri, filial):
 def _kunlik_mijozlar(salon, boshi, oxiri, filial):
     """Har kungi yangi mijozlar (birinchi zakazi shu kuni ochilgan) — jami `_yangi_mijozlar` ga teng."""
     zf = Q(zakazlar__filial_id=filial) if filial else Q()
-    q = (Mijoz.objects.filter(zf, salon=salon).annotate(birinchi=Min('zakazlar__yaratilgan'))
+    q = (Mijoz.objects.filter(zf, salon=salon).values('telefon').annotate(birinchi=Min('zakazlar__yaratilgan'))
          .filter(birinchi__date__range=(boshi, oxiri)))
     return _kunlar(boshi, oxiri, q.values_list('birinchi', flat=True))
 
@@ -90,7 +91,7 @@ def _kunlik_faol(salon, boshi, oxiri, zf):
     """Har kuni qo'shilgan faol mijozlar: davrdagi birinchi ijara zakazi shu kuni ochilgan mijozlar soni. Kunlar yig'indisi
     `_faol_mijozlar` dagi faol soniga teng — «Faol mijozlar» kartasidagi kichik grafik (yig'ilib boradi) shu raqamga keladi."""
     q = (Zakaz.objects.filter(salon=salon, holat__in=IJARA_HOLATLARI, yaratilgan__date__range=(boshi, oxiri), **zf)
-         .values('mijoz_id').annotate(b=Min('yaratilgan')))
+         .values('mijoz__telefon').annotate(b=Min('yaratilgan')))  # odam — telefon bo'yicha (`_yangi_mijozlar`)
     return _kunlar(boshi, oxiri, [r['b'] for r in q])
 
 
@@ -117,9 +118,9 @@ def _faol_mijozlar(salon, boshi, oxiri, zf):
     bo'ladi. Avval «2 va undan ko'p zakaz» edi — shu davrda ikki marta kelgan yangi mijoz ham yangi, ham qaytgan bo'lib
     qolardi (sinov saloni, 2026-12-02: 9 yangi + 8 qaytgan > 14 faol). «Oldin» — butun salon bo'yicha (filial ko'rinishida ham)."""
     ids = set(Zakaz.objects.filter(salon=salon, holat__in=IJARA_HOLATLARI, yaratilgan__date__range=(boshi, oxiri), **zf)
-              .values_list('mijoz_id', flat=True))
-    qaytgan = (Zakaz.objects.filter(salon=salon, holat__in=IJARA_HOLATLARI, mijoz_id__in=ids, yaratilgan__date__lt=boshi)
-               .values('mijoz_id').distinct().count()) if ids else 0
+              .values_list('mijoz__telefon', flat=True))  # odam — telefon bo'yicha (mijoz har filialda alohida yozuv)
+    qaytgan = (Zakaz.objects.filter(salon=salon, holat__in=IJARA_HOLATLARI, mijoz__telefon__in=ids, yaratilgan__date__lt=boshi)
+               .values('mijoz__telefon').distinct().count()) if ids else 0
     return len(ids), qaytgan
 
 
@@ -183,12 +184,8 @@ class DashbordPanelView(APIView):
             kun = 0
         if kun not in KUNLAR:
             raise ValidationError({'kun': "7, 30, 90 yoki 365 bo'lishi kerak."})
-        filial = request.query_params.get('filial', '')
-        if filial:
-            from apps.tenants.models import Filial
-            if not filial.isdecimal() or not Filial.objects.filter(salon=salon, id=int(filial)).exists():
-                raise ValidationError({'filial': 'Filial topilmadi.'})
-        filial = int(filial) if filial else None
+        from .views_royxat import _tanlangan_filial
+        filial = _tanlangan_filial(request)
         zf = {'filial_id': filial} if filial else {}
 
         boshi = bugun - timedelta(days=kun - 1)
@@ -255,7 +252,8 @@ class DashbordPanelView(APIView):
                     filiallar.append({'id': None, 'nomi': 'Filialsiz', 'zakazlar': qz, 'tushum': qk,
                                       'ozgarish_foiz': _foiz(qk, oldin_kirdi - oldin_filiallarda)})
 
-        mijoz_q = Mijoz.objects.filter(salon=salon, **({'zakazlar__filial_id': filial} if filial else {})).distinct()
+        mijoz_q = (Mijoz.objects.filter(salon=salon, **({'zakazlar__filial_id': filial} if filial else {}))
+                   .values('telefon').distinct())  # odam — telefon bo'yicha
         yangi_m, oldin_m = (_yangi_mijozlar(salon, boshi, bugun, filial),
                             _yangi_mijozlar(salon, oldin_boshi, oldin_oxiri, filial))
         # Zakazlar bosqichi (hozirgi holat): bron qilingan → mijozda → kechikkan; qaytgani — davrda qaytarilganlar

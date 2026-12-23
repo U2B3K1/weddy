@@ -184,13 +184,13 @@ class KirishRoyxatiFilialTests(Base):
 
         self.assertTrue(all(royxat().values()))  # qurilma filialsiz — hamma birinchi qatorda
         IshonchliQurilma.objects.filter(salon=self.salon).update(filial=chil)
-        r = royxat()
-        self.assertEqual((r['Sevara'], r[self.malika.ism], r['Rahbar'], r['Dilnoza']), (True, True, True, False))
-        # boshqa filial xodimi ham shu qurilmada kira oladi (yordamga kelgan sotuvchi) — ro'yxat faqat tartib, cheklov emas
-        self.assertEqual(self.pin(token, dilnoza, '2222').status_code, 200)
+        # boshqa filial xodimi ro'yxatda yo'q va kira olmaydi (egasi, 2026-12-21: har kim faqat o'z filialida)
+        self.assertEqual(royxat(), {'Sevara': True, self.malika.ism: True, 'Rahbar': True})
+        self.assertEqual(self.pin(token, dilnoza, '2222').status_code, 403)
         yunus.faol = False; yunus.save()  # filiali nofaol qilingan xodim kirish ekranida yo'qolib qolmaydi
         self.assertTrue(royxat()['Dilnoza'])
         yunus.faol = True; yunus.save()
-        self.assertFalse(royxat()['Dilnoza'])
-        chil.faol = False; chil.save()  # qurilmaning o'z filiali nofaol — filialsiz qurilma kabi, hamma birinchi qatorda
+        self.assertNotIn('Dilnoza', royxat())
+        chil.faol = False; chil.save()  # qurilmaning o'z filiali nofaol — filialsiz qurilma kabi, hamma ro'yxatda
         self.assertTrue(all(royxat().values()))
+        self.assertIn('Dilnoza', royxat())

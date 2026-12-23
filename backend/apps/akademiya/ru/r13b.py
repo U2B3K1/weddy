@@ -29,11 +29,11 @@ RU = {
         'Клиенты забывают день выдачи, иногда возникают споры об оплаченной сумме. Включите оба SMS: напоминание накануне и квитанцию после оплаты. Затем посмотрите «Интеграции» на этой же странице.',
     'Ertangi eslatma SMS i yoqildi.':
         'SMS-напоминание накануне включено.',
-    "«Ertangi eslatma» hali o'chiq.":
+    "«Ertaga olib ketish va qaytarish eslatmasi» hali o'chiq.":
         '«Напоминание о завтрашней выдаче и возврате» ещё выключено.',
     'SMS kvitansiya yoqildi.':
         'SMS-квитанция включена.',
-    "«SMS kvitansiya» hali o'chiq.":
+    "«To'lovdan keyin SMS kvitansiya» hali o'chiq.":
         '«SMS-квитанция после оплаты» ещё выключена.',
     "Menyuda «Sozlama» ni oching va «SMS eslatma» bo'limiga kiring.":
         'Откройте в меню «Настройки» и перейдите в раздел «SMS-напоминание».',

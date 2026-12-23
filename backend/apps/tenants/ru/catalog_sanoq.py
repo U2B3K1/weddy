@@ -1,6 +1,10 @@
 """catalog/sanoq.py — ruscha tarjima (apps/tenants/tarjima.py). Kalit — o'zbekcha satr."""
 
 RU = {
+    "Filial sanog'i ochiq: butun salon sanog'ini u yakunlangandan keyin boshlang.":
+        'Открыт пересчёт филиала: пересчёт всего салона начните после его завершения.',
+    "Butun salon sanog'i ochiq: avval uni yakunlang.":
+        'Открыт пересчёт всего салона: сначала завершите его.',
     'Sanoq allaqachon boshlangan: uni davom ettiring yoki yakunlang.':
         'Инвентаризация уже начата: продолжите или завершите её.',
     "Sanaladigan libos yoki aksessuar yo'q.":

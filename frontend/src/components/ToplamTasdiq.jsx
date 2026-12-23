@@ -31,7 +31,7 @@ export const narxgaBolinadi = (jami, narxlar) => {
   return asos
 }
 
-export default function ToplamTasdiq({ toplam, liboslar, ybs = [], onBajar, onRasm }) {
+export default function ToplamTasdiq({ toplam, liboslar, ybs = [], onBajar, onRasm, xato = '' }) {
   const [ochiq, setOchiq] = useState(false)
   const [qiymat, setQiymat] = useState(() => Object.fromEntries(liboslar.map((l) => [l.id, { narx: l.ijara_narxi ? String(l.ijara_narxi) : '', tannarx: l.tannarx != null ? String(l.tannarx) : '' }])))
   const [belgi, setBelgi] = useState(() => new Set(liboslar.map((l) => l.id)))
@@ -177,7 +177,7 @@ export default function ToplamTasdiq({ toplam, liboslar, ybs = [], onBajar, onRa
         </div>
       )}
       {radOyna && (
-        <Oyna sarlavha={tn(tanlanganlar.length, '{n} ta libos rad etilsinmi?')} onYop={() => setRadOyna(false)}>
+        <Oyna sarlavha={tn(tanlanganlar.length, '{n} ta libos rad etilsinmi?')} onYop={() => setRadOyna(false)} xato={xato}>
           <div className="stack">
             <p className="malumot">{t("Xato yoki takror yozuvlar katalogga chiqmaydi: liboslar arxivga o'tadi, jurnalga yoziladi, yetkazib beruvchi qarziga kirmaydi.")}</p>
             <label>{t('Sabab (ixtiyoriy)')}<input value={sabab} maxLength={300} placeholder={t("masalan: oraliq xato terilgan")} onChange={(e) => setSabab(e.target.value)} /></label>

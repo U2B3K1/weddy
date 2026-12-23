@@ -3,6 +3,10 @@
 RU = {
     'Salonda pulni kassir qabul qiladi: mijozni kassaga yuboring.':
         'В салоне деньги принимает кассир: направьте клиента в кассу.',
+    'Eski umumiy kassada smena hali ochiq — filial smenasi undan keyin ochiladi. Rahbar uni yopadi (yuqori panelda «Barcha filiallar» → Kassa); rahbarga xabar berildi.':
+        'В старой общей кассе ещё открыта смена — смена филиала откроется после неё. Руководитель её закроет (на верхней панели «Все филиалы» → Касса); руководителю отправлено уведомление.',
+    'Eski umumiy kassada pul qolgan — filial smenasi undan keyin ochiladi. Rahbar uni oladi (Kassa → Pul olish → «Umumiy kassa»); rahbarga xabar berildi.':
+        'В старой общей кассе остались деньги — смена филиала откроется после этого. Руководитель их заберёт (Касса → Забрать деньги → «Общая касса»); руководителю отправлено уведомление.',
     'Siz boshqa kassaning ochiq smenasidasiz: avval undan chiqing.':
         'Вы в открытой смене другой кассы: сначала выйдите из неё.',
     "Smena allaqachon ochiq. Unga qo'shiling.":
@@ -25,6 +29,8 @@ RU = {
         'Без открытой смены оплата не принимается.',
     "Avval smenaga qo'shiling.":
         'Сначала присоединитесь к смене.',
+    "Bu zakaz «{zakaz.filial.nomi}» filialiniki — puli o'sha filial kassasida qabul qilinadi (siz «{smena.filial.nomi}» smenasidasiz).":
+        'Этот заказ филиала «{zakaz.filial.nomi}» — деньги по нему принимаются в кассе того филиала (вы в смене «{smena.filial.nomi}»).',
     "Bu zakazga to'lov qabul qilib bo'lmaydi.":
         'По этому заказу нельзя принять оплату.',
     "Chegirma tasdig'i kutilmoqda.":
@@ -85,6 +91,8 @@ RU = {
         'Ничего не изменилось.',
     "Zakaz bekor qilingan: uning to'lovi endi tuzatilmaydi.":
         'Заказ отменён: его оплату больше нельзя исправить.',
+    "Bu to'lov yopilgan oyda: endi tuzatilmaydi. Xato bo'lsa, oyga «Tuzatish» kiriting.":
+        'Этот платёж относится к закрытому месяцу: исправить его уже нельзя. Если есть ошибка, запишите «Корректировку» за этот месяц.',
     "✏️ Zakaz #{zakaz.raqam} to'lovingizni rahbar tuzatdi: {eski} → {yangi}. Sabab: {sabab.strip()}":
         '✏️ Руководитель исправил вашу оплату по заказу #{zakaz.raqam}: {eski} → {yangi}. Причина: {sabab.strip()}',
     'Xarajat · {nomlar.get(x.modda, x.modda)}':
@@ -139,6 +147,8 @@ RU = {
         'Напишите комментарий: зачем добавляются деньги.',
     'Avval smenani oching.':
         'Сначала откройте смену.',
+    '{kimga.ism} boshqa filial xodimi — pulni faqat shu filialdagi hamkasbga topshiring.':
+        '{kimga.ism} — сотрудник другого филиала: передавайте деньги только коллеге из этого филиала.',
     '{kimga.ism} boshqa kassaning smenasida — avval u yerdan chiqsin.':
         '{kimga.ism} в смене другой кассы — пусть сначала выйдет оттуда.',
     'Bu pul sizga topshirilmagan.':

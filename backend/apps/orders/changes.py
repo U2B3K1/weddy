@@ -144,7 +144,9 @@ def _vaqtinchalik_muddat(zakaz):
     )), default=None)
 
 
-def _bronlash(zakaz, xodim, olib_ketish, qaytarish, muddati=None):
+def _bronlash(zakaz, xodim, olib_ketish, qaytarish, muddati=None, aks_vaqti=None):
+    """`aks_vaqti` — {dona_id: eski bronning yaratilgan vaqti}: qayta band qilingan aksessuar «qachon qo'shilgan» ni
+    saqlaydi (`_chegirmani_mosla` chegirmadan oldin/keyin qo'shilganini shu vaqtdan biladi)."""
     avans_bor = zakaz.holat == Zakaz.Holat.BRON
     for p in zakaz.pozitsiyalar.select_related('libos__kategoriya'):
         bron_qilish(salon=zakaz.salon, libos=p.libos, olib_ketish=olib_ketish, qaytarish=qaytarish,
@@ -153,15 +155,18 @@ def _bronlash(zakaz, xodim, olib_ketish, qaytarish, muddati=None):
     # Narx zakazdagi narx bo'yicha qoladi — katalog narxi keyin o'zgargan bo'lsa ham, sana ko'chirish narxni o'zgartirmaydi.
     qatorlar = list(zakaz.aksessuarlar.select_related('dona__aksessuar__kategoriya'))
     zakaz.aksessuarlar.all().delete()
-    narxlar, donalar = {}, {}
+    narxlar, donalar, vaqtlar = {}, {}, {}
     for q in qatorlar:
         narxlar.setdefault(q.dona.aksessuar, []).append(q.narx)
         donalar.setdefault(q.dona.aksessuar, []).append(q.dona)
+        vaqtlar.setdefault(q.dona.aksessuar, []).append((aks_vaqti or {}).get(q.dona_id))
     for a, n in narxlar.items():
-        for dona, narx in zip(aksessuar_bron_qilish(salon=zakaz.salon, aksessuar=a, soni=len(n), olib_ketish=olib_ketish,
-                                                    qaytarish=qaytarish, avans_bor=avans_bor, zakaz=zakaz,
-                                                    qayta=True, avvalgi=donalar[a], muddati=muddati), n):
+        for dona, narx, vaqt in zip(aksessuar_bron_qilish(salon=zakaz.salon, aksessuar=a, soni=len(n), olib_ketish=olib_ketish,
+                                                          qaytarish=qaytarish, avans_bor=avans_bor, zakaz=zakaz,
+                                                          qayta=True, avvalgi=donalar[a], muddati=muddati), n, vaqtlar[a]):
             ZakazAksessuar.objects.create(salon=zakaz.salon, zakaz=zakaz, dona=dona, narx=narx)
+            if vaqt:  # yangi bron «hozir qo'shilgan» bo'lib qolmasin — chegirma bilan birga kelgan buyum shunday qoladi
+                AksessuarBron.objects.filter(zakaz=zakaz, dona=dona).update(yaratilgan=vaqt)
 
 
 def _promokodni_yangila(zakaz):
@@ -285,8 +290,9 @@ def sanani_kochirish(*, salon, xodim, zakaz, olib_ketish, qaytarish, sabab=''):
         raise OzgartirishXatosi("Avanssiz bron muddati tugagan. Ko'chirishdan oldin avans qabul qiling "
                                 "(bron mustahkamlanadi) yoki zakazni qaytadan rasmiylashtiring.")
     Bron.objects.filter(zakaz=zakaz).delete()  # o'z bronlari yangi sanalarni to'smasligi uchun
+    aks_vaqti = dict(AksessuarBron.objects.filter(zakaz=zakaz).values_list('dona_id', 'yaratilgan'))
     AksessuarBron.objects.filter(zakaz=zakaz).delete()
-    _bronlash(zakaz, xodim, olib_ketish, qaytarish, eski_muddat)
+    _bronlash(zakaz, xodim, olib_ketish, qaytarish, eski_muddat, aks_vaqti)
     _toy_sanasini_kochir(zakaz.mijoz, zakaz.olib_ketish, zakaz.qaytarish, olib_ketish, qaytarish)
     zakaz.olib_ketish, zakaz.qaytarish = olib_ketish, qaytarish
     eski_narx = (zakaz.ustama_foiz, zakaz.chegirma, zakaz.promokod_chegirma)

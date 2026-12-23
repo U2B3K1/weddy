@@ -469,6 +469,20 @@ class QurilmaTelegramTasdiqTests(Base):
         self.assertIn("faqat ko'rish", self.tugma(111, f'qr:{self.q.id}:t'))
         self.assertFalse(self.holat().json()['tasdiqlangan'])
 
+    def test_muddati_otgan_salonda_bot_yozmaydi_holat_yangilanmagan_bolsa_ham(self):
+        # rahbar faqat botda ishlasa, salon yozuvidagi holat «faol» bo'lib qolardi (u faqat ilovaga kirganda yangilanadi):
+        # obuna va 7 kunlik imtiyoz o'tgan bo'lsa ham bot qaror qabul qilardi
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.tenants.models import Salon
+        from apps.tenants.permissions import salon_yoza_oladimi
+        Salon.objects.filter(id=self.salon.id).update(holat=Salon.Holat.FAOL,
+                                                      obuna_tugaydi=timezone.localdate() - timedelta(days=30))
+        self.assertFalse(salon_yoza_oladimi(Salon.objects.get(id=self.salon.id)))
+        self.assertIn("faqat ko'rish", self.tugma(111, f'qr:{self.q.id}:t'))
+        Salon.objects.filter(id=self.salon.id).update(obuna_tugaydi=timezone.localdate() - timedelta(days=3))
+        self.assertTrue(salon_yoza_oladimi(Salon.objects.get(id=self.salon.id)))  # imtiyoz davri: hali ishlaydi
+
     def test_pin_login_model_faqat_toliq_kirishda_yangilanadi(self):
         IshonchliQurilma.objects.filter(id=self.q.id).update(tasdiqlangan=True, modeli='')
         self.pin(self.rahbar, '1111', qurilma_modeli='Begona')  # 202: Telegram kod hali kiritilmagan
@@ -487,6 +501,31 @@ class BuyruqlarTests(Base):
         x = Xabar.objects.filter(xodim=self.malika).get()
         self.assertIn('Zakaz #1 · Dilnoza (+998901)', x.matn)
         self.assertIn("ijozga eslating", x.matn)  # R1 (A-29): eslatma summa bilan, «Mijozga/mijozga eslating»
+
+    def test_bir_salon_xatosi_boshqalarini_toxtatmaydi(self):
+        # soatlik cron: bitta salon hisobotida kutilmagan xato — qolgan salonlar xabarsiz qolmasin (oylarni_yop kabi)
+        from datetime import time
+        from . import haftalik
+        from .management.commands import kunlik_hisobot as kh
+        salon2, _, _ = salon_yarat('ikkinchi')
+        Xodim.objects.create(salon=salon2, ism='Rahbar2', rol=Xodim.Rol.RAHBAR, telegram_id=333)
+        asl_k, asl_h = kh.kunlik_matn, haftalik.haftalik_matn
+
+        def kunlik(salon, bugun, *a, **k):
+            if salon.id == self.salon.id:
+                raise ValueError('sinov')
+            return asl_k(salon, bugun, *a, **k)
+
+        def haft(salon, bugun):
+            if salon.id == self.salon.id:
+                raise ValueError('sinov')
+            return asl_h(salon, bugun)
+        with mock.patch.object(kh, 'kunlik_matn', kunlik), mock.patch.object(haftalik, 'haftalik_matn', haft), \
+                self.assertLogs(level='ERROR'):
+            self.assertEqual(kunlik_hisobotlarni_yoz(hozir=time(21, 0)), 1)
+            dushanba = timezone.localdate() - timedelta(days=timezone.localdate().weekday())
+            self.assertEqual(haftalik.haftalik_xulosalarni_yoz(bugun=dushanba, hozir=time(10, 0)), 1)
+        self.assertEqual(set(Xabar.objects.values_list('xodim__salon', flat=True)), {salon2.id})
 
     def test_kunlik_hisobot(self):
         self.zakaz()

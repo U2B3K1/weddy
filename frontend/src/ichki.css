@@ -2029,10 +2029,10 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
    (kategoriya, o'lcham, holat — yonida soni), o'ngda libos kartochkalari. Tor ekranda filtrlar asboblar panelida (tablar, tanlov). */
 @media (min-width: 1200px) { .ilova > main:has(.libos-sahifa) { max-width: 1720px; } }
 .libos-joy { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--o-4); align-items: start; }
-.libos-filtr { display: none; }
+.libos-filtr-ustun { display: none; }
 @media (min-width: 1280px) {
   .libos-joy { grid-template-columns: 250px minmax(0, 1fr); }
-  .libos-filtr { position: sticky; top: 76px; display: flex; flex-direction: column; gap: var(--o-4); max-height: calc(100vh - 92px);
+  .libos-filtr-ustun { position: sticky; top: 76px; display: flex; flex-direction: column; gap: var(--o-4); max-height: calc(100vh - 92px);
     overflow-y: auto; padding: var(--o-4) var(--o-3); }
   .libos-joy .tor-filtr { display: none; }
 }

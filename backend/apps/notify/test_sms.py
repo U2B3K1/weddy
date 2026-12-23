@@ -67,6 +67,28 @@ class EslatmaTests(SmsBase):
         self.assertEqual(SmsXabar.objects.get(tur='qaytarish_ertaga').telefon, '+998902223344')
         self.assertEqual(sms.eslatmalarni_yoz(), 0)  # takrorlanmaydi
 
+    def test_bir_salon_xatosi_boshqalarini_toxtatmaydi(self):
+        # (70) kabi: bitta salondagi kutilmagan xato qolgan salonlar mijozlarini eslatmasiz qoldirmasin
+        salon2, malika2, kat2 = salon_yarat('ikkinchi')
+        smena_ochish(salon=salon2, xodim=malika2, boshlangich_qoldiq=0)
+        soz = sozlama(salon2)
+        soz.sms_eslatma = True
+        soz.save()
+        self.zakaz('A', '+998901112233', self.ertaga, self.ertaga + timedelta(days=2))
+        l = libos_yarat(salon2, kat2, 'B', ijara_narxi=1_000_000)
+        z2 = zakaz_yaratish(salon=salon2, xodim=malika2, telefon='+998905556677', olib_ketish=self.ertaga,
+                            qaytarish=self.ertaga + timedelta(days=2), libos_idlari=[l.id])
+        tolov_qabul(salon=salon2, xodim=malika2, tur=Tolov.Tur.AVANS, summa=400_000, zakaz=z2)
+        asl = sms.shablon
+
+        def shablon(salon, tur):
+            if getattr(salon, 'id', salon) == self.salon.id:
+                raise ValueError('sinov')
+            return asl(salon, tur)
+        with mock.patch.object(sms, 'shablon', shablon), self.assertLogs(level='ERROR'):
+            self.assertEqual(sms.eslatmalarni_yoz(), 1)
+        self.assertEqual(list(SmsXabar.objects.values_list('salon_id', flat=True)), [salon2.id])
+
     def test_ochirilgan_salonga_yozilmaydi(self):  # standart holat
         soz = sozlama(self.salon)
         soz.sms_eslatma = False

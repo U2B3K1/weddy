@@ -62,6 +62,22 @@ class FilialPnlTests(TestCase):
         soz.save()
         self.assertEqual((self.r(self.f1)['sotuvchi_bonusi'], self.r()['sotuvchi_bonusi']), (200_000, 600_000))
 
+    def test_bonus_sahifasi_filial_boyicha(self):
+        # Bonus sahifasi yuqori paneldagi filialni oladi — Oylik foydaning filial ko'rinishidagi bonus bilan bir xil raqam;
+        # Bank sahifasi salonniki (filialga bo'linmaydi) — filial tanlanganda «butun salon» belgisi
+        soz = sozlama(self.salon)
+        soz.sotuvchi_bonusi, soz.bonus_foiz = True, 10
+        soz.save()
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION='Bearer ' + make_staff_token(self.rahbar))
+        jami = lambda d: sum(q['bonus'] for q in d['sotuvchilar'])
+        f1 = c.get('/api/hisobotlar/bonus/', {'oy': '2026-10', 'filial': self.f1.id}).data
+        hammasi = c.get('/api/hisobotlar/bonus/', {'oy': '2026-10'}).data
+        self.assertEqual((jami(f1), jami(hammasi)), (self.r(self.f1)['sotuvchi_bonusi'], self.r()['sotuvchi_bonusi']))
+        self.assertEqual((jami(f1), jami(hammasi)), (200_000, 600_000))
+        self.assertEqual((c.get('/api/hisobotlar/bank/', {'oy': '2026-10', 'filial': self.f1.id}).data['butun_salon'],
+                          c.get('/api/hisobotlar/bank/', {'oy': '2026-10'}).data['butun_salon']), (True, False))
+
     def test_kassadan_xarajat_smena_filialiga_yoziladi(self):
         soz = sozlama(self.salon)
         soz.filial_kassasi = True
@@ -79,7 +95,9 @@ class FilialPnlTests(TestCase):
         c.credentials(HTTP_AUTHORIZATION='Bearer ' + make_staff_token(self.rahbar, q))
         j = c.get('/api/hisobotlar/pnl/', {'oy': '2026-10', 'filial': self.f1.id})
         self.assertEqual((j.status_code, j.data['tushum'], j.data['filial']), (200, 2_000_000, self.f1.id))
-        self.assertEqual(c.get('/api/hisobotlar/pnl/', {'oy': '2026-10'}).data['tushum'], 6_000_000)
+        # filtrsiz — rahbarning yuqori paneldagi filiali (shu yerda planshet filiali); `filial=''` — barcha filiallar
+        self.assertEqual(c.get('/api/hisobotlar/pnl/', {'oy': '2026-10'}).data['tushum'], 2_000_000)
+        self.assertEqual(c.get('/api/hisobotlar/pnl/', {'oy': '2026-10', 'filial': ''}).data['tushum'], 6_000_000)
         # rahbar filial qurilmasidan kiritgan xarajat shu filialga yoziladi
         x = c.post('/api/xarajatlar/', {'modda': 'kommunal', 'summa': 100000}, format='json')
         self.assertEqual((x.status_code, x.data['filial']), (201, self.f1.id))

@@ -1,3 +1,5 @@
+import logging
+
 from django.core.management.base import BaseCommand
 from django.db.models import Sum
 from django.utils import timezone
@@ -114,9 +116,12 @@ def kunlik_hisobotlarni_yoz(bugun=None, hozir=None):
         # 4.16: yoq-o'ch + vaqt. Cron tez-tez ishlasa ham kuniga bir marta yoziladi (kalit bo'yicha)
         if not soz.kunlik_hisobot or hozir < soz.kunlik_hisobot_vaqti:
             continue
-        matn = kunlik_matn(salon, bugun)
-        # «ilovada ochish» tugmasi yo'q (egasi, 2026-11-29); «💰 Pulni olish» — kassadagi yig'ilgan pul (egasi, 2026-12-14)
-        soni += sum(1 for x in rahbarlarga(salon, 'kunlik_hisobot', matn, ochish_tugmasi(salon.id), kalit=f'kunlik:{bugun}') if x)
+        try:
+            matn = kunlik_matn(salon, bugun)
+            # «ilovada ochish» tugmasi yo'q (egasi, 2026-11-29); «💰 Pulni olish» — kassadagi yig'ilgan pul (egasi, 2026-12-14)
+            soni += sum(1 for x in rahbarlarga(salon, 'kunlik_hisobot', matn, ochish_tugmasi(salon.id), kalit=f'kunlik:{bugun}') if x)
+        except Exception:  # noqa: BLE001 — bir salondagi xato qolgan salonlar hisobotini to'xtatmasin
+            logging.getLogger(__name__).exception('Kunlik hisobotda xato: %s', salon.id)
     return soni
 
 

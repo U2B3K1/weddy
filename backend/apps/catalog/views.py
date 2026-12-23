@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound, ValidationError
@@ -12,7 +13,7 @@ from apps.tenants.permissions import IsRahbar, IsStaff, SalonYozishRuxsati, yozi
 
 from apps.cash.services import KassaXatosi, xato_tanasi
 from apps.finance.services import XarajatXatosi
-from apps.tenants.views_filial import filial_sharti
+from apps.tenants.views_filial import filial_sharti, royxat_sharti
 
 from .models import AksessuarDona, Kategoriya, Libos, LibosToplami, Rasm, Sanoq, TamirYozuvi, YetkazibBeruvchi
 from .manekin import joylashuvni_saqlash, manekin_json, qatlam_yaratish
@@ -92,6 +93,36 @@ def _rahbar(request):
     return request.user.rol == Xodim.Rol.RAHBAR
 
 
+def kochirish_ogohlantirishi(request, liboslar=(), donalar=(), filial=None):
+    """Libos/donani boshqa filialga ko'chirish taqiqi (egasi, 2026-12-22: «filiallar mustaqil, bir-biri bilan oldi-berdi
+    qilib chalkashmasin»): boshqa filialning kelgusi zakazi bor bo'lsa — 409 va soni, tasdiq bilan ham ko'chirilmaydi
+    (avval 2026-12-21 da faqat ogohlantirardi). Ko'chirilsa o'sha filial sotuvchisi zakazdagi libosni ko'rmay qolardi.
+    Taqiq kerak bo'lmasa None. `filial` — qayerga: shu filial zakazlari va filialsiz zakazlar (ular libosdan keyin o'sha
+    filialga o'tadi — `avtomatik_biriktir`) sanalmaydi: ular uchun hech narsa yo'qolmaydi."""
+    if not (liboslar or donalar):
+        return None
+    from apps.bookings.models import AksessuarBron, Bron
+    boshqa = Q(zakaz__filial__isnull=False) & ~Q(zakaz__filial_id=filial.id if filial else None)
+    zakazlar = set(Bron.kelgusi().filter(boshqa, libos_id__in=list(liboslar), zakaz__isnull=False)
+                   .values_list('zakaz_id', flat=True))
+    zakazlar |= set(AksessuarBron.kelgusi().filter(boshqa, dona_id__in=list(donalar), zakaz__isnull=False)
+                    .values_list('zakaz_id', flat=True))
+    if not zakazlar:
+        return None
+    n = len(zakazlar)
+    if len(liboslar) + len(donalar) > 1:
+        matn = (f"Belgilangan liboslarda boshqa filialning {n} ta kelgusi zakazi bor — ular o'sha filialda qoladi. "
+                "Zakazlar yopilgandan keyin ko'chiring yoki ularni belgidan olib tashlang.")
+    elif liboslar:
+        matn = (f"Bu libosda boshqa filialning {n} ta kelgusi zakazi bor — libos o'sha filialda qoladi. "
+                "Zakazlar yopilgandan keyin ko'chiring.")
+    else:
+        matn = (f"Bu donada boshqa filialning {n} ta kelgusi zakazi bor — dona o'sha filialda qoladi. "
+                "Zakazlar yopilgandan keyin ko'chiring.")
+    return Response({'detail': matn,
+                     'kod': 'kelgusi_zakaz', 'soni': len(zakazlar)}, status=409)
+
+
 def _libos(request, pk):
     libos = (Libos.objects.select_related('kategoriya', 'qoshgan').prefetch_related('rasmlar')
              .filter(filial_sharti(request), salon=request.salon, id=pk).first())
@@ -141,7 +172,8 @@ class LiboslarView(APIView):
 
     def get(self, request):
         tozalashni_yakunla(request.salon)  # bufer kuni o'tgan «tozalashda» liboslar bo'sh bo'ladi
-        qs = (Libos.objects.filter(filial_sharti(request), salon=request.salon).select_related('kategoriya', 'qoshgan')
+        # sotuvchi — o'z filiali; rahbar — yuqori paneldagi filtr (yoki ?filial=)
+        qs = (Libos.objects.filter(royxat_sharti(request), salon=request.salon).select_related('kategoriya', 'qoshgan')
               .prefetch_related('rasmlar'))
         p = request.query_params
         if p.get('holat'):
@@ -150,8 +182,6 @@ class LiboslarView(APIView):
             qs = qs.exclude(holat__in=[Libos.Holat.SOTILDI, Libos.Holat.HISOBDAN_CHIQARILDI, Libos.Holat.ARXIV])
         if p.get('kategoriya', '').isdecimal():
             qs = qs.filter(kategoriya_id=int(p['kategoriya']))
-        if p.get('filial', '').isdecimal():
-            qs = qs.filter(filial_id=int(p['filial']))
         if p.get('q'):
             qs = qs.filter(artikul__icontains=p['q']) | qs.filter(nomi__icontains=p['q'])
         rahbar = _rahbar(request)
@@ -185,13 +215,13 @@ class LiboslarView(APIView):
                 return Response({'yetkazib_beruvchi': ['Topilmadi.']}, status=400)
             if tolandi is not None and tolandi > (d.get('tannarx') or 0):
                 return Response({'tolandi': ["Tannarxdan ko'p bo'lishi mumkin emas."]}, status=400)
+        from apps.tenants.views_filial import yozish_filiali
+        filial = yozish_filiali(request)  # bir nechta filialda «Barcha filiallar» tanlangan bo'lsa — 409
         with transaction.atomic():
             libos, err = _bajar(libos_qoshish, salon=request.salon, xodim=request.user, kategoriya=kat, **d)
             if yb and libos is not None:
                 libos_xaridi_yoz(salon=request.salon, rahbar=request.user, libos=libos, yb=yb, tolandi=tolandi)
         if libos is not None:
-            from apps.tenants.views_filial import joriy_filial
-            filial = joriy_filial(request)
             if filial:
                 libos.filial = filial
                 libos.save(update_fields=['filial'])
@@ -230,10 +260,12 @@ class LiboslarOmmaviySerializer(serializers.Serializer):
                 if q.get(k) not in (None, ''):
                     try:
                         n = int(q[k])
-                    except (TypeError, ValueError):
-                        raise ValidationError(f'{a}: {k} son bo\'lsin.')
+                    except (TypeError, ValueError):  # maydon nomi alohida satrda — ruschaga o'girilsin (tarjima.py)
+                        raise ValidationError(f"{a}: ijara narxi son bo'lsin." if k == 'ijara_narxi'
+                                              else f"{a}: tannarx son bo'lsin.")
                     if n < 0:
-                        raise ValidationError(f'{a}: {k} manfiy bo\'lmasin.')
+                        raise ValidationError(f"{a}: ijara narxi manfiy bo'lmasin." if k == 'ijara_narxi'
+                                              else f"{a}: tannarx manfiy bo'lmasin.")
                     r[k] = n
             if r:
                 toza[str(a)] = r
@@ -261,12 +293,14 @@ class LiboslarOmmaviyView(APIView):
         kat = Kategoriya.objects.filter(salon=request.salon, id=d.pop('kategoriya')).first()
         if not kat:
             return Response({'kategoriya': ['Topilmadi.']}, status=400)
-        from apps.tenants.views_filial import joriy_filial, sorovdagi_filial
+        from apps.tenants.views_filial import FilialTanlanmagan, qattiq_filial, sorovdagi_filial, yozish_filiali
         d['yetkazib_beruvchi'] = _yb(request, d.get('yetkazib_beruvchi')) if _rahbar(request) else None
         tanlangan = 'filial' in d
         d.pop('filial', None)
         # sotuvchi filialni almashtira olmaydi (yuqori paneldagi tanlov ham faqat rahbarda) — doim shu qurilmaniki
-        filial = sorovdagi_filial(request) if tanlangan and _rahbar(request) else joriy_filial(request)
+        filial = sorovdagi_filial(request) if tanlangan and _rahbar(request) else yozish_filiali(request)
+        if filial is None and qattiq_filial(request):  # bir nechta filialda filialsiz libos hech kimniki emas
+            raise FilialTanlanmagan("Liboslar qaysi filialga qo'shilsin? Filialni tanlang.")
         natija, err = _bajar(liboslarni_ommaviy_qoshish, salon=request.salon, xodim=request.user, kategoriya=kat,
                              filial=filial, **d)
         return err or Response({**natija, 'maks': OMMAVIY_MAKS}, status=201)
@@ -329,15 +363,23 @@ class LiboslarAmalView(APIView):
         elif amal == 'filial':
             from apps.tenants.models import Filial
             if q not in (None, ''):
-                q = Filial.objects.filter(salon=request.salon, id=id_yoki_yoq(q)).first()
+                # faqat faol filial — bitta libos tahriri va aksessuar donasi bilan bir xil (`sorovdagi_filial`)
+                q = Filial.objects.filter(salon=request.salon, id=id_yoki_yoq(q), faol=True).first()
                 if not q:
                     raise ValidationError({'qiymat': ['Filial topilmadi.']})
             else:
                 q = None
+            ozgaradi = [i for i, f in Libos.objects.filter(salon=request.salon, id__in=d['idlar']).values_list('id', 'filial_id')
+                        if f != (q.id if q else None)]
+            if (ogoh := kochirish_ogohlantirishi(request, liboslar=ozgaradi, filial=q)):
+                return ogoh
         elif amal == 'yetkazib_beruvchi':
             q = _yb(request, id_yoki_yoq(q)) if q not in (None, '') else None
         natija, err = _bajar(liboslarga_amal, salon=request.salon, rahbar=request.user, idlar=d['idlar'], amal=amal, qiymat=q,
                              tolandi=d.get('tolandi'))
+        if not err and amal == 'filial':  # filialsiz faol zakazlar libosdan keyin o'sha filialga o'tadi
+            from apps.tenants.filial_biriktirish import avtomatik_biriktir
+            avtomatik_biriktir(request.salon.id)
         return err or Response(natija)
 
 
@@ -426,8 +468,9 @@ class XaridView(APIView):
 
 
 class LibosToplamlariView(APIView):
-    """GET — tasdiq kutayotgan liboslari bor to'plamlar: kim, qachon, oraliq, nechta kutmoqda (rahbarga — yetkazib beruvchi)."""
-    permission_classes = [IsStaff]
+    """GET — tasdiq kutayotgan liboslari bor to'plamlar: kim, qachon, oraliq, nechta kutmoqda, yetkazib beruvchi.
+    Faqat rahbar (tasdiq oynasi): sotuvchiga butun salonning — boshqa filiallarning ham — to'plamlari ko'rinmasin."""
+    permission_classes = [IsRahbar]
 
     def get(self, request):
         from django.db.models import Count, Q
@@ -541,6 +584,11 @@ class LibosTafsilotView(APIView):
         if filial_ozgaradi:  # libosni filialga ko'chirish (null — biriktirilmagan)
             from apps.tenants.views_filial import sorovdagi_filial
             filial = sorovdagi_filial(request)
+        if filial_ozgaradi:
+            joriy = _libos(request, pk)
+            if joriy.filial_id != (filial.id if filial else None) and (
+                    ogoh := kochirish_ogohlantirishi(request, liboslar=[joriy.id], filial=filial)):
+                return ogoh
         # Filial va qolgan maydonlar bitta tranzaksiyada: holat rad etilsa filial ham o'zgarmay qoladi
         with transaction.atomic():
             libos, err = _bajar(libosni_ozgartirish, salon=request.salon, rahbar=request.user,
@@ -550,6 +598,8 @@ class LibosTafsilotView(APIView):
                              filial.id if filial else '')
                 libos.filial = filial
                 libos.save(update_fields=['filial'])
+                from apps.tenants.filial_biriktirish import avtomatik_biriktir
+                avtomatik_biriktir(request.salon.id)  # filialsiz faol zakazlari (va ularning boshqa liboslari) o'sha filialga
             if not err and yb_ozgaradi and libos.yetkazib_beruvchi_id != (yb.id if yb else None):
                 # keyin biriktirilsa to'lov yozilmaydi — tannarx qarzga qo'shiladi, to'lov yetkazib beruvchi sahifasida
                 jurnalga_yoz(request.salon, request.user, 'libos_yetkazib_beruvchisi', libos.artikul,
@@ -575,7 +625,9 @@ class LibosPasportView(APIView):
 
     def get(self, request, pk):
         from .pasport import libos_pasporti
-        return Response(libos_pasporti(request.salon, _libos(request, pk), rahbar=_rahbar(request)))
+        from apps.tenants.views_filial import korish_filiali, qattiq_filial
+        return Response(libos_pasporti(request.salon, _libos(request, pk), rahbar=_rahbar(request),
+                                       filial_id=korish_filiali(request), qattiq=qattiq_filial(request)))
 
 
 class LibosTasdiqView(APIView):
@@ -629,6 +681,7 @@ class KategoriyaView(APIView):
             raise NotFound('Kategoriya topilmadi.')
         return k
 
+    @transaction.atomic  # nom bir vaqtda band bo'lsa (noyoblik — 409) jurnalda «o'zgardi» qolmasin
     def patch(self, request, pk):
         class S(serializers.Serializer):
             nomi = serializers.CharField(max_length=100, required=False)
@@ -655,8 +708,17 @@ class KategoriyaView(APIView):
         if soni:
             return Response({'detail': f"Kategoriyada {soni} ta mahsulot bor (arxivdagilar ham hisobda) — o'chirib bo'lmaydi."},
                             status=409)
-        jurnalga_yoz(request.salon, request.user, 'kategoriya_ochirildi', f'kategoriya {k.nomi}')
-        k.delete()
+        # faqat shu kategoriyaga cheklangan promokod kategoriya o'chsa cheklovsiz qolib, hamma liboslarga amal qilardi
+        from apps.orders.models import Promokod
+        kodlar = list(Promokod.objects.filter(salon=request.salon, kategoriyalar=k).exclude(holat=Promokod.Holat.ARXIV)
+                      .values_list('kod', flat=True)[:5])
+        if kodlar:
+            kodlar = ', '.join(kodlar)
+            return Response({'detail': f"Kategoriya promokodda ishlatilgan: {kodlar} — avval promokodni arxivlang."}, status=409)
+        with transaction.atomic():  # o'chmasa (shu payt mahsulot qo'shilgan — PROTECT) jurnalda «o'chirildi» qolmasin
+            nomi = k.nomi
+            k.delete()
+            jurnalga_yoz(request.salon, request.user, 'kategoriya_ochirildi', f'kategoriya {nomi}')
         return Response(status=204)
 
 
@@ -670,6 +732,19 @@ class JurnalView(APIView):
                           'xodim': j.xodim.ism if j.xodim else None, 'vaqt': j.vaqt} for j in qs])
 
 
+def _ochiq_sanoq(request):
+    """Shu xodimning ochiq sanog'i: sotuvchi/kassir — faqat o'z filialiniki (egasi, 2026-12-21); rahbar — `sanoq` (id)
+    berilsa o'sha, aks holda istalgan ochiq sanoq."""
+    if not _rahbar(request):
+        from apps.tenants.views_filial import korish_filiali
+        return ochiq_sanoq(request.salon, korish_filiali(request))
+    sid = str(request.data.get('sanoq') or request.query_params.get('sanoq') or '')
+    if sid.isdecimal():
+        return Sanoq.objects.filter(salon=request.salon, id=int(sid), yakunlangan__isnull=True).select_related(
+            'filial', 'boshlagan').first()
+    return ochiq_sanoq(request.salon)
+
+
 class SanoqView(APIView):
     """GET — ochiq sanoq (qatorlari bilan) va oxirgi yakunlanganlar; POST {filial?} — yangi sanoq boshlash;
     DELETE — ochiq sanoqni bekor qilish (tasodifan boshlangan bo'lsa: hech kimga xabar yuborilmaydi, tarixda qolmaydi)."""
@@ -678,20 +753,32 @@ class SanoqView(APIView):
         return [IsStaff()] if self.request.method == 'GET' else [SalonYozishRuxsati()]
 
     def get(self, request):
-        ochiq = ochiq_sanoq(request.salon)
-        tarix = (Sanoq.objects.filter(salon=request.salon, yakunlangan__isnull=False)
+        ochiq = _ochiq_sanoq(request)
+        # tarix: xodimga — o'z filiali; rahbarga — yuqori paneldagi filtri (Dashboard'dagi «oxirgi sanoq» bilan bir xil)
+        tarix = (Sanoq.objects.filter(royxat_sharti(request, umumiy=True), salon=request.salon, yakunlangan__isnull=False)
                  .select_related('filial', 'boshlagan', 'yakunlagan')[:20])
+        # rahbarga: barcha ochiq sanoqlar (har filialda bittadan bo'lishi mumkin) — sahifada bir-biriga o'tadi
+        ochiqlar = ([{'id': s.id, 'filial': s.filial.nomi if s.filial_id else None}
+                     for s in Sanoq.objects.filter(salon=request.salon, yakunlangan__isnull=True).select_related('filial')
+                     .order_by('id')] if _rahbar(request) else [])
         return Response({'ochiq': sanoq_json(ochiq, qatorlar=True, request=request) if ochiq else None,
-                         'tarix': [sanoq_json(s) for s in tarix]})
+                         'ochiqlar': ochiqlar, 'tarix': [sanoq_json(s) for s in tarix]})
 
     def post(self, request):
-        from apps.tenants.views_filial import sorovdagi_filial
-        filial = sorovdagi_filial(request) if request.data.get('filial') else None
+        from apps.tenants.views_filial import joriy_filial, sorovdagi_filial
+        # sotuvchi/kassir faqat o'z filialini sanaydi; filialni rahbar tanlaydi (bo'sh — butun salon)
+        if _rahbar(request):
+            filial = sorovdagi_filial(request) if request.data.get('filial') else None
+        else:
+            filial = joriy_filial(request)
+            from apps.tenants.views_filial import qattiq_filial
+            if filial is None and qattiq_filial(request):  # «butun salon» sanog'i — hamma filial liboslari unga ochilardi
+                return Response({'detail': "Siz hech qaysi filialga biriktirilmagansiz — sanoqni rahbar boshlaydi."}, status=409)
         s, err = _bajar(sanoq_boshlash, salon=request.salon, xodim=request.user, filial=filial)
         return err or Response(sanoq_json(s, qatorlar=True, request=request), status=201)
 
     def delete(self, request):
-        sanoq = ochiq_sanoq(request.salon)
+        sanoq = _ochiq_sanoq(request)
         if not sanoq:
             raise NotFound("Ochiq sanoq yo'q.")
         _, err = _bajar(sanoq_bekor, salon=request.salon, xodim=request.user, sanoq=sanoq)
@@ -715,7 +802,7 @@ class SanoqBelgilashView(APIView):
         d = ser.validated_data
         if not d['artikul'].strip() and 'libos' not in d and 'dona' not in d:
             raise ValidationError({'artikul': ['Artikul yoki yorliqni kiriting.']})
-        sanoq = ochiq_sanoq(request.salon)
+        sanoq = _ochiq_sanoq(request)
         if not sanoq:
             raise NotFound("Ochiq sanoq yo'q.")
         libos = dona = None
@@ -736,7 +823,7 @@ class SanoqYakunlashView(APIView):
     permission_classes = [SalonYozishRuxsati]
 
     def post(self, request):
-        sanoq = ochiq_sanoq(request.salon)
+        sanoq = _ochiq_sanoq(request)
         if not sanoq:
             raise NotFound("Ochiq sanoq yo'q.")
         izoh = str(request.data.get('izoh') or '')[:300]
@@ -838,7 +925,7 @@ class TamirTugatishView(APIView):
     permission_classes = [SalonYozishRuxsati]
 
     def post(self, request, pk):
-        yozuv = TamirYozuvi.objects.filter(salon=request.salon, id=pk).first()
+        yozuv = TamirYozuvi.objects.filter(filial_sharti(request, 'libos__filial'), salon=request.salon, id=pk).first()
         if not yozuv:
             raise NotFound("Ta'mir yozuvi topilmadi.")
 

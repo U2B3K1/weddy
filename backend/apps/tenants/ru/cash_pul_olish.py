@@ -37,6 +37,8 @@ RU = {
         'забрано {summa}',
     '{olish.rahbar.ism} kassadan pulni oldi':
         '{olish.rahbar.ism} забрал(а) деньги из кассы',
+    '💰 {olish.rahbar.ism} kassadan {som(olish.summa)} naqd oldi · Umumiy kassa.':
+        '💰 {olish.rahbar.ism} забрал(а) из кассы {som(olish.summa)} наличными · Общая касса.',
     '💰 {olish.rahbar.ism} kassadan {som(olish.summa)} naqd oldi{joy}.':
         '💰 {olish.rahbar.ism} забрал(а) из кассы {som(olish.summa)} наличными{joy}.',
     'Kassada qoldi: {som(qoldi)}.':
@@ -45,6 +47,10 @@ RU = {
         'Из них с вашего учёта: {som(q)}.',
     "💰 Kassadagi pul · {h['filial'].nomi}":
         "💰 Деньги в кассе · {h['filial'].nomi}",
+    'Umumiy kassa':
+        'Общая касса',
+    '💰 Kassadagi pul · Umumiy kassa':
+        '💰 Деньги в кассе · Общая касса',
     '💰 Kassadagi pul':
         '💰 Деньги в кассе',
     "{h['dan']:%d.%m.%Y} kuni uchun":

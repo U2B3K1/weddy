@@ -192,6 +192,8 @@ class ToplamTests(KatalogBase):
         self.yubor(self.malika, ijara_narxi=1_000_000)
         r = self.api(self.rahbar).get('/api/libos-toplamlari/')
         self.assertEqual([(x['kutmoqda'], x['birinchi'], x['qoshgan']) for x in r.json()], [(5, 'LB100', self.malika.ism)])
+        # tasdiq kutayotgan to'plamlar — rahbar oynasi; sotuvchiga (boshqa filialnikini ham) API orqali ham berilmaydi
+        self.assertEqual(self.api(self.malika).get('/api/libos-toplamlari/').status_code, 403)
         ids = list(Libos.objects.order_by('artikul').values_list('id', flat=True))
         yb = YetkazibBeruvchi.objects.create(salon=self.salon, nomi='Ali aka')
         qatorlar = [{'id': i, 'ijara_narxi': 1_500_000} for i in ids[:3]]

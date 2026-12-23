@@ -77,6 +77,18 @@ class HuquqTests(XizmatBase):
         z = zakazdagi_xizmatni_ozgartirish(salon=self.salon, xodim=self.rahbar, zakaz=z, qator_id=q.id, narx=450_000)
         self.assertEqual(z.jami, 2_450_000)
 
+    def test_xizmat_salonchisi_almashsa_tarixda_qoladi(self):
+        # haq (tannarx) shu salonchiga yoziladi: qatorni boshqa salonchiga o'tkazish iz qoldirsin
+        from .models import ZakazTarixi
+        z = self.qosh(self.zakaz(kun(10)), salonchi_id=self.salonchi.id)
+        q = z.salonchi_xizmatlari.get()
+        s2 = Salonchi.objects.create(salon=self.salon, ism='Gulnora')
+        zakazdagi_xizmatni_ozgartirish(salon=self.salon, xodim=self.malika, zakaz=z, qator_id=q.id, salonchi_id=s2.id)
+        t = ZakazTarixi.objects.filter(zakaz=z, harakat='xizmat_salonchi').get()
+        self.assertEqual((t.eski, t.yangi, t.xodim_id), ('Makiyaj: Dilfuza', 'Gulnora', self.malika.id))
+        zakazdagi_xizmatni_ozgartirish(salon=self.salon, xodim=self.malika, zakaz=z, qator_id=q.id, salonchi_id=s2.id)  # o'zgarmadi
+        self.assertEqual(ZakazTarixi.objects.filter(zakaz=z, harakat='xizmat_salonchi').count(), 1)
+
     def test_katalogni_faqat_rahbar_ozgartiradi(self):
         with self.assertRaises(OzgartirishXatosi):
             xizmat_turi_saqlash(salon=self.salon, xodim=self.malika, nomi='Soch', narx=100_000)
@@ -141,6 +153,23 @@ class APITests(XizmatBase):
         self.assertEqual((t['jami_xizmatsiz'], t['jami']), (2_000_000, 2_500_000))
         self.assertEqual(t['salonchi_xizmatlari'][0]['salonchi_id'], self.salonchi.id)  # zakazning salonchisi
 
+    def test_yaroqsiz_xizmat_qiymati_500_emas(self):
+        # `xizmatlar` — DictField: ichidagi qiymatlar tekshirilmasdi, «tur»: «abc» ORM da ValueError → 500
+        from .models import Zakaz
+        for i, x in enumerate([{'tur': 'abc'}, {'tur': self.makiyaj.id, 'salonchi': 'x'}, {'tur': [1]},
+                               {'tur': self.makiyaj.id, 'narx': 'abc'}, {}]):
+            tel = f'+99890555100{i}'
+            r = self.c1.post('/api/zakazlar/', {'telefon': tel, 'dan': str(kun(10)), 'gacha': str(kun(12)),
+                                                 'liboslar': [self.a.id], 'xizmatlar': [x]}, format='json')
+            self.assertIn(r.status_code, (400, 409), (x, r.status_code, r.content[:200]))
+            self.assertFalse(Zakaz.objects.filter(mijoz__telefon=tel).exists(), x)
+        # chegaradan katta narx — servisning aniq xabari (`detail` satr), ichma-ich maydon xatosi emas
+        r = self.c2.post('/api/zakazlar/', {'telefon': '+998905551009', 'dan': str(kun(10)), 'gacha': str(kun(12)),
+                                            'liboslar': [self.a.id], 'xizmatlar': [{'tur': self.makiyaj.id, 'narx': 200_000_000}]},
+                         format='json')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertIn('100 000 000', r.json()['detail'])
+
     def test_xato_xizmat_zakazni_ochmaydi(self):
         from .models import Zakaz
         r = self.c1.post('/api/zakazlar/', {'telefon': '+998905550001', 'dan': str(kun(10)), 'gacha': str(kun(12)),
@@ -163,6 +192,14 @@ class APITests(XizmatBase):
         self.assertEqual(r.status_code, 409)
         r = self.c1.delete(f'/api/zakazlar/{z.id}/xizmatlar/{qid}/')
         self.assertEqual((r.status_code, r.json()['jami']), (200, 2_000_000))
+
+    def test_tannarx_faqat_rahbarga(self):
+        # FT-3.5: tannarx faqat rahbarga — libos tannarxi kabi salonchi haqi (salon ulushi shundan ko'rinadi) ham
+        z = self.qosh(self.zakaz(kun(10)))
+        self.assertNotIn('tannarx', self.c1.get('/api/xizmat-turlari/').json()[0])
+        self.assertEqual(self.c2.get('/api/xizmat-turlari/').json()[0]['tannarx'], 300_000)
+        self.assertNotIn('tannarx', self.c1.get(f'/api/zakazlar/{z.id}/').json()['salonchi_xizmatlari'][0])
+        self.assertEqual(self.c2.get(f'/api/zakazlar/{z.id}/').json()['salonchi_xizmatlari'][0]['tannarx'], 300_000)
 
     def test_hujjatda_alohida_qator(self):
         from .hujjatlar import shartnoma

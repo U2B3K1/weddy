@@ -19,12 +19,20 @@ RU = {
         'PIN должен состоять из 4–6 цифр.',
     'Filial topilmadi yoki nofaol.':
         'Филиал не найден или неактивен.',
+    "Salonda filiallar bor: sotuvchi va kassirni filialga biriktiring (har kim faqat o'z filialida ishlaydi).":
+        'В салоне есть филиалы: привяжите продавца и кассира к филиалу (каждый работает только в своём филиале).',
     "Tarif bo'yicha xodimlar limiti ({request.salon.tarif.xodim_limit}) to'lgan.":
         'Лимит сотрудников по тарифу ({request.salon.tarif.xodim_limit}) исчерпан.',
     'Bu ismli faol xodim bor — kirish ekranida adashtiriladi.':
         'Активный сотрудник с таким именем уже есть — на экране входа их перепутают.',
     'xodim {x.ism}':
         'сотрудник {x.ism}',
+    "{x.ism} «{smena.filial.nomi}» kassasining ochiq smenasida. Avval smenadan chiqsin yoki smena yopilsin, keyin filialini o'zgartiring.":
+        '{x.ism} — в открытой смене кассы «{smena.filial.nomi}». Пусть сначала выйдет из смены или смена будет закрыта, потом меняйте филиал.',
+    "{x.ism} kassaning ochiq smenasida. Avval smenadan chiqsin (pulni topshirib) yoki smena yopilsin, keyin o'chiring.":
+        '{x.ism} — в открытой смене кассы. Пусть сначала выйдет из смены (сдав деньги) или смена будет закрыта, потом отключайте.',
+    "{x.ism} o'ziga topshirilgan pulni hali qabul qilmagan ({kutgan} ta). Avval Kassa'da qabul qilsin, keyin o'chiring.":
+        '{x.ism} ещё не принял(а) переданные ему деньги ({kutgan} шт.). Пусть сначала примет их в Кассе, потом отключайте.',
     'Salonda kamida bitta faol rahbar qolishi kerak.':
         'В салоне должен остаться хотя бы один активный руководитель.',
     "Tarif bo'yicha xodimlar limiti to'lgan.":

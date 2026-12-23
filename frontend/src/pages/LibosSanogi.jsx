@@ -5,7 +5,7 @@ import NavIkona from '../components/NavIkona'
 import StandartRasm from '../components/StandartRasm'
 import { bugunIso, oyKunliToliq } from '../components/kalendar/sana'
 import { t, tn } from '../lugat'
-import { filiallar, sanoq, sanoqBekor, sanoqBelgila, sanoqBoshla, sanoqYakunla, xatoMatni } from '../api'
+import { filiallar, saqlangan, sanoq, sanoqBekor, sanoqBelgila, sanoqBoshla, sanoqYakunla, xatoMatni } from '../api'
 
 // Maydonga o'zi fokus — faqat sichqoncha/skanerli kompyuterda. Planshet va telefonda (sensor ekran) fokus ekran klaviaturasini
 // chiqarib qo'yardi — maydonga bosilmasa ham (egasi, 2026-12-10)
@@ -41,8 +41,10 @@ export default function LibosSanogi() {
   const [filial, setFilial] = useState('')
   const [xabar, setXabar] = useState({ turi: '', matn: '' })
   const [natija, setNatija] = useState(null)
+  // sotuvchi va kassir faqat o'z filialini sanaydi (filialni server o'zi qo'yadi); filial tanlovi — rahbarda
+  const rahbarMi = saqlangan.xodim()?.rol === 'rahbar'
 
-  const yukla = useCallback(() => sanoq().then(setD).catch((e) => setXabar({ turi: 'xato', matn: xatoMatni(e) })), [])
+  const yukla = useCallback((id) => sanoq(id).then(setD).catch((e) => setXabar({ turi: 'xato', matn: xatoMatni(e) })), [])
   useEffect(() => { yukla(); filiallar().then((r) => setFil(r.filiallar)).catch(() => {}) }, [yukla])
 
   const boshla = async () => {
@@ -54,9 +56,17 @@ export default function LibosSanogi() {
 
   if (!d) return <p className={xabar.turi === 'xato' ? 'xato' : 'malumot'}>{xabar.matn || t('Yuklanmoqda…')}</p>
   if (d.ochiq) {
-    return <OchiqSanoq s={d.ochiq} tarix={d.tarix} onYangila={(s) => setD({ ...d, ochiq: s })}
+    // rahbar: bir necha filialda sanoq ochiq bo'lsa — qaysi birini ko'rishni tanlaydi
+    const tanlov = (d.ochiqlar || []).length > 1 && (
+      <label className="sanoq-tanlov">{t('Ochiq sanoq')}
+        <select value={d.ochiq.id} onChange={(e) => yukla(Number(e.target.value))}>
+          {d.ochiqlar.map((o) => <option key={o.id} value={o.id}>{o.filial || t('Butun salon')}</option>)}
+        </select>
+      </label>
+    )
+    return <>{tanlov}<OchiqSanoq key={d.ochiq.id} s={d.ochiq} tarix={d.tarix} onYangila={(s) => setD({ ...d, ochiq: s })}
       onYakun={(s) => { setNatija(s); yukla() }}
-      onBekor={() => { setXabar({ turi: 'ok', matn: t('Sanoq bekor qilindi — hech kimga xabar yuborilmadi.') }); yukla() }} />
+      onBekor={() => { setXabar({ turi: 'ok', matn: t('Sanoq bekor qilindi — hech kimga xabar yuborilmadi.') }); yukla() }} /></>
   }
   return (
     <div className="stack sanoq-sahifa">
@@ -68,7 +78,7 @@ export default function LibosSanogi() {
           <b>{t('Sanoq ochiq emas')}</b>
           <small>{t("Javondagi har bir libos va aksessuar donasini (fata, toj — yorlig'i bilan) belgilang: «salonda bo'lishi kerak edi, lekin yo'q» buyum shunday topiladi. Natija rahbarga Telegramda boradi.")}</small>
         </div>
-        {fil.length > 0 && (
+        {rahbarMi && fil.length > 0 && (
           <select className="kichik-tanlov" value={filial} aria-label={t('Filial')} onChange={(e) => setFilial(e.target.value)}>
             <option value="">{t('Barcha filiallar')}</option>
             {fil.map((f) => <option key={f.id} value={f.id}>{f.nomi}</option>)}
@@ -128,7 +138,7 @@ function OchiqSanoq({ s, tarix, onYangila, onYakun, onBekor }) {
   const belgila = async (body) => {
     setXabar({ turi: '', matn: '' })
     try {
-      const r = await sanoqBelgila(body)
+      const r = await sanoqBelgila({ ...body, sanoq: s.id })
       qatorniYangila(r)
       if (body.artikul) setXabar({ turi: 'ok', matn: `✓ ${r.artikul} ${r.nomi}${r.joy === 'mijozda' ? ` — ${t('tizimda mijozda turibdi!')}` : ''}` })
       return true
@@ -159,12 +169,12 @@ function OchiqSanoq({ s, tarix, onYangila, onYakun, onBekor }) {
   }
   const yakunla = async () => {
     setSurov(null); setBand(true)
-    try { onYakun(await sanoqYakunla({ izoh })) } catch (e) { setXabar({ turi: 'xato', matn: xatoMatni(e) }) } finally { setBand(false) }
+    try { onYakun(await sanoqYakunla({ izoh, sanoq: s.id })) } catch (e) { setXabar({ turi: 'xato', matn: xatoMatni(e) }) } finally { setBand(false) }
   }
   // Tasodifan boshlangan sanoq: Telegramga «N ta yo'q» degan yolg'on signal ketmasin (B-24)
   const bekorQil = async () => {
     setSurov(null); setBand(true)
-    try { await sanoqBekor(); onBekor() } catch (e) { setXabar({ turi: 'xato', matn: xatoMatni(e) }) } finally { setBand(false) }
+    try { await sanoqBekor(s.id); onBekor() } catch (e) { setXabar({ turi: 'xato', matn: xatoMatni(e) }) } finally { setBand(false) }
   }
 
   const salonda = s.qatorlar.filter((q) => q.joy === 'salonda')

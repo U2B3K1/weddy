@@ -45,6 +45,26 @@ class HujjatBase(TestCase):
 
 
 class ShartnomaTests(HujjatBase):
+    def test_filial_nomi_va_manzili(self):
+        """Filial — mustaqil joy: hujjatda salonning yuridik manzili qoladi, zakaz filiali alohida qatorda (nomi, manzili)."""
+        from apps.orders.models import Zakaz
+        from apps.tenants.models import Filial
+        f = Filial.objects.create(salon=self.salon, nomi='Yunusobod', manzil='Yunusobod, 4-kvartal')
+        Zakaz.objects.filter(id=self.zakaz.id).update(filial=f)
+        self.zakaz.refresh_from_db()
+        h = hujjatlar.shartnoma(self.zakaz)
+        self.assertEqual(h['salon']['manzil'], 'Toshkent')
+        self.assertEqual(h['filial'], {'nomi': 'Yunusobod', 'manzil': 'Yunusobod, 4-kvartal'})
+        self.assertIn('Filial:', h['yozuv'])
+        # ruscha hujjatda filial nomi o'girilmaydi (salon nomi kabi), «Filial:» esa — «Филиал:»
+        Filial.objects.filter(id=f.id).update(nomi='Kassa')
+        Zakaz.objects.filter(id=self.zakaz.id).update(hujjat_tili='ru')
+        d = self.api(self.rahbar).get(f'/api/zakazlar/{self.zakaz.id}/hujjat/?tur=shartnoma').json()
+        self.assertEqual((d['filial']['nomi'], d['yozuv']['Filial:']), ('Kassa', 'Филиал:'))
+        Zakaz.objects.filter(id=self.zakaz.id).update(filial=None)
+        self.zakaz.refresh_from_db()
+        self.assertIsNone(hujjatlar.shartnoma(self.zakaz)['filial'])
+
     def test_asosiy_malumot_va_narx(self):
         self.tolov(Tolov.Tur.AVANS, 1_000_000)
         h = hujjatlar.shartnoma(self.zakaz)

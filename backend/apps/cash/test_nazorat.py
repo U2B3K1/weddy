@@ -121,6 +121,17 @@ class QaytmaganLibosTests(TestCase):
         self.assertEqual(nazorat_eslatmalari(self.soat(19, kun=1)), 2)  # ertasi kuni — kechikmoqda
         self.assertIn('1 kun kechikmoqda', Xabar.objects.filter(xodim=self.rahbar, tur='libos_qaytmadi').first().matn)
 
+    def test_boshqa_filialdagi_sotuvchiga_eslatilmaydi(self):
+        # filiallar mustaqil (2026-12-22): sotuvchi boshqa filialga o'tgan — eski filial mijozi unga yozilmaydi, rahbarga yoziladi
+        from apps.tenants.models import Filial
+        fa = Filial.objects.create(salon=self.salon, nomi='A')
+        fb = Filial.objects.create(salon=self.salon, nomi='B')
+        type(self.z).objects.filter(id=self.z.id).update(filial=fa)
+        Xodim.objects.filter(id=self.malika.id).update(filial=fb)
+        self.assertEqual(nazorat_eslatmalari(self.soat(19)), 1)
+        self.assertFalse(Xabar.objects.filter(xodim=self.malika, tur='libos_qaytmadi').exists())
+        self.assertTrue(Xabar.objects.filter(xodim=self.rahbar, tur='libos_qaytmadi').exists())
+
     def test_salon_ozi_vaqtni_belgilaydi(self):
         from datetime import time
         from apps.tenants.models import SalonSozlamalari

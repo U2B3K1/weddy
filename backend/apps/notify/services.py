@@ -399,9 +399,16 @@ def arxiv_oluvchilar(zakaz):
     barcha sotuvchilari) va zakazni rasmiylashtirgan xodim. Maqsad — tizim ishlamay qolganda smenadagi istalgan
     sotuvchi mijozga xizmat qila olsin."""
     from django.db.models import Q
+    from apps.tenants.filial_biriktirish import bir_nechta_filial
     qs = Xodim.objects.filter(salon_id=zakaz.salon_id, faol=True, rol__in=[Xodim.Rol.RAHBAR, Xodim.Rol.SOTUVCHI])
+    kop = bir_nechta_filial(zakaz.salon_id)
     if zakaz.filial_id:
-        qs = qs.filter(Q(rol=Xodim.Rol.RAHBAR) | Q(filial_id=zakaz.filial_id) | Q(filial__isnull=True) | Q(filial__faol=False))
+        # bir nechta filialda filialga biriktirilmagan sotuvchi boshqa filial mijozini olmaydi (ilovada ham ko'rmaydi);
+        # bitta filialda u o'sha joyniki
+        qs = qs.filter(Q(rol=Xodim.Rol.RAHBAR) | Q(filial_id=zakaz.filial_id)
+                       | (Q() if kop else Q(filial__isnull=True) | Q(filial__faol=False)))
+    elif kop:  # filialsiz zakaz bir nechta filialda hech kimniki emas — faqat rahbar
+        qs = qs.filter(rol=Xodim.Rol.RAHBAR)
     kimga = {x.id: x for x in qs.order_by('id')}
     if zakaz.sotuvchi_id and zakaz.sotuvchi.faol:
         kimga[zakaz.sotuvchi_id] = zakaz.sotuvchi
@@ -545,6 +552,10 @@ def boglandim_tugma_ishla(chat_id, zakaz_id, tur):
     z = Zakaz.objects.select_related('salon').filter(id=zakaz_id).first()
     x = z and Xodim.objects.filter(salon_id=z.salon_id, telegram_id=chat_id, faol=True).first()
     if not x:
+        return 'Zakaz topilmadi.'
+    # filiallar mustaqil: boshqa filial zakazi bu xodimga ko'rinmaydi — ilovadagi «Bog'landim» (`filial_sharti`) kabi
+    from apps.tenants.filial_biriktirish import bir_nechta_filial, korinadimi, xodim_filiali
+    if not korinadimi(z.filial_id, xodim_filiali(x), bir_nechta_filial(z.salon)):
         return 'Zakaz topilmadi.'
     if not salon_yoza_oladimi(z.salon):
         return "Salon «faqat ko'rish» holatida."

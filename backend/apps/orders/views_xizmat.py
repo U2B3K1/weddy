@@ -12,8 +12,9 @@ from .views_ozgartirish import _bajar, _zakaz
 from .xizmatlar import xizmat_turi_saqlash, zakazdagi_xizmatni_ozgartirish, zakazdan_xizmatni_olish, zakazga_xizmat_qoshish
 
 
-def tur_json(t):
-    return {'id': t.id, 'nomi': t.nomi, 'narx': t.narx, 'tannarx': t.tannarx, 'faol': t.faol}
+def tur_json(t, rahbar=True):
+    # FT-3.5: tannarx (salonchiga hisoblangan haq) faqat rahbarga — libos tannarxi kabi
+    return {'id': t.id, 'nomi': t.nomi, 'narx': t.narx, **({'tannarx': t.tannarx} if rahbar else {}), 'faol': t.faol}
 
 
 class XizmatTurlariView(APIView):
@@ -26,7 +27,8 @@ class XizmatTurlariView(APIView):
         qs = XizmatTuri.objects.filter(salon=request.salon)
         if request.query_params.get('hammasi') != '1':
             qs = qs.filter(faol=True)
-        return Response([tur_json(t) for t in qs])
+        from apps.tenants.models import Xodim
+        return Response([tur_json(t, request.user.rol == Xodim.Rol.RAHBAR) for t in qs])
 
     def post(self, request):
         class S(serializers.Serializer):

@@ -16,7 +16,7 @@ SOZLAMA_MAYDONLARI = ('bufer_kun', 'vaqtinchalik_bron_soat', 'zalog_pul', 'zalog
                       'promokod_tasdiqsiz', 'promokod_chegirma_birga', 'salonchi_kodlari',
                       'mavsumiy_narx', 'sotuvchi_bonusi', 'bonus_foiz', 'primerka', 'mijoz_bahosi',
                       'qulf_daqiqa', 'sotuvchi_libos_qoshadi', 'qoplamagan_royxat',
-                      'qoplamagan_kun', 'oylik_reja', 'kunlik_hisobot', 'kunlik_hisobot_vaqti', 'promokodlar_bolimi', 'manekin', 'shartnoma_bandlari', 'filial_kassasi', 'sms_eslatma', 'kassa_rejimi', 'sms_kvitansiya', 'otkazma_tasdigi', 'terminal_sverkasi', 'kun_yopish_vaqti', 'qaytarish_tekshiruv_vaqti',
+                      'qoplamagan_kun', 'oylik_reja', 'kunlik_hisobot', 'kunlik_hisobot_vaqti', 'promokodlar_bolimi', 'manekin', 'shartnoma_bandlari', 'sms_eslatma', 'kassa_rejimi', 'sms_kvitansiya', 'otkazma_tasdigi', 'terminal_sverkasi', 'kun_yopish_vaqti', 'qaytarish_tekshiruv_vaqti',
                       'artikul_prefiks', 'artikul_avto', 'artikul_boshlanish', 'artikul_xona')
 
 
@@ -60,7 +60,6 @@ class SozlamaSerializer(serializers.Serializer):
     kunlik_hisobot_vaqti = serializers.TimeField(required=False)
     promokodlar_bolimi = serializers.BooleanField(required=False)
     manekin = serializers.BooleanField(required=False)
-    filial_kassasi = serializers.BooleanField(required=False)
     kassa_rejimi = serializers.ChoiceField(choices=['sotuvchi', 'kassir'], required=False)
     sms_eslatma = serializers.BooleanField(required=False)
     sms_kvitansiya = serializers.BooleanField(required=False)
@@ -149,6 +148,14 @@ def _xodim_filiali(salon, fid):
     return f, (None if f else Response({'detail': "Filial topilmadi yoki nofaol."}, status=400))
 
 
+FILIALSIZ_XODIM = "Salonda filiallar bor: sotuvchi va kassirni filialga biriktiring (har kim faqat o'z filialida ishlaydi)."
+
+
+def _filial_shartmi(salon, rol, filial):
+    """Filialli salonda sotuvchi/kassir filialsiz bo'lmaydi (egasi, 2026-12-21); rahbar — hamma filialda."""
+    return rol != Xodim.Rol.RAHBAR and filial is None and Filial.objects.filter(salon=salon, faol=True).exists()
+
+
 def _xodim_limiti_tolgan(salon, chiqarib=None):
     """Tarifdagi xodimlar limiti to'lganmi (tarif belgilanmagan bo'lsa cheklov yo'q)."""
     if not salon.tarif_id:
@@ -196,6 +203,8 @@ class XodimlarBoshqaruvView(APIView):
         filial, xato = _xodim_filiali(request.salon, d['filial'])
         if xato:
             return xato
+        if _filial_shartmi(request.salon, d['rol'], filial):
+            return Response({'filial': [FILIALSIZ_XODIM]}, status=400)
         _salonni_qulfla(request.salon)
         if _xodim_limiti_tolgan(request.salon):
             return Response({'detail': f"Tarif bo'yicha xodimlar limiti ({request.salon.tarif.xodim_limit}) to'lgan."},
@@ -241,6 +250,19 @@ class XodimBoshqaruvView(APIView):
             filial, xato = _xodim_filiali(request.salon, d['filial'])
             if xato:
                 return xato
+        # filialsiz qoldirish yoki rahbarni sotuvchiga aylantirish — filial tanlanishi shart (eski biriktirilmaganlarning
+        # boshqa maydonlari o'zgarishi to'xtatilmaydi)
+        yangi_rol = d.get('rol', x.rol)
+        if (filial_ozgaradi or yangi_rol != x.rol) and _filial_shartmi(
+                request.salon, yangi_rol, filial if filial_ozgaradi else x.filial):
+            return Response({'filial': [FILIALSIZ_XODIM]}, status=400)
+        if filial_ozgaradi and x.rol != Xodim.Rol.RAHBAR:
+            # eski filial kassasidagi ochiq smenada qolsa — yangi filialda ishlab, pulni eski kassaga yozardi
+            from apps.cash.services import xodim_smenasi
+            smena = xodim_smenasi(request.salon, x)
+            if smena and smena.filial_id and smena.filial_id != (filial.id if filial else None):
+                return Response({'detail': f"{x.ism} «{smena.filial.nomi}» kassasining ochiq smenasida. Avval smenadan "
+                                           "chiqsin yoki smena yopilsin, keyin filialini o'zgartiring."}, status=409)
         if 'ism' in d:
             d['ism'] = d['ism'].strip()
         ism = d.get('ism', x.ism)
@@ -250,6 +272,18 @@ class XodimBoshqaruvView(APIView):
             return Response({'detail': 'Bu ismli faol xodim bor — kirish ekranida adashtiriladi.'}, status=409)
         if _oxirgi_rahbar(request.salon, x) and (d.get('faol') is False or d.get('rol', x.rol) != Xodim.Rol.RAHBAR):
             return Response({'detail': 'Salonda kamida bitta faol rahbar qolishi kerak.'}, status=409)
+        if d.get('faol') is False and x.faol:
+            # o'chirilgan xodim kira olmaydi va smenadan chiqmaydi — qolganlar smenani yopa olmasdi («faqat oxirgi qolgan»)
+            from apps.cash.services import xodim_smenasi
+            if xodim_smenasi(request.salon, x):
+                return Response({'detail': f"{x.ism} kassaning ochiq smenasida. Avval smenadan chiqsin (pulni topshirib) "
+                                           "yoki smena yopilsin, keyin o'chiring."}, status=409)
+            from apps.cash.models import KassaTopshirish
+            # unga topshirilgan pulni faqat uning o'zi qabul qiladi — o'chirilsa pul hech kimga o'tmay qolardi
+            kutgan = KassaTopshirish.objects.filter(salon=request.salon, kimga=x, holat=KassaTopshirish.Holat.KUTILMOQDA).count()
+            if kutgan:
+                return Response({'detail': f"{x.ism} o'ziga topshirilgan pulni hali qabul qilmagan ({kutgan} ta). Avval "
+                                           "Kassa'da qabul qilsin, keyin o'chiring."}, status=409)
         if d.get('faol') is True and not x.faol and _xodim_limiti_tolgan(request.salon, chiqarib=x):
             return Response({'detail': "Tarif bo'yicha xodimlar limiti to'lgan."}, status=409)
         if d.get('rol', x.rol) != x.rol:
@@ -271,7 +305,12 @@ class XodimBoshqaruvView(APIView):
         if d.get('blokdan_chiqar'):
             x.xato_urinish, x.bloklangan_gacha = 0, None
         x.save()
-        return Response(xodim_json(x))
+        javob = xodim_json(x)
+        if 'pin' in d and x.id == request.user.id:  # o'z PIN ini almashtirgan rahbar ilovadan chiqib ketmasin
+            from .auth import make_staff_token
+            q = IshonchliQurilma.objects.filter(id=request.qurilma_id).first() if getattr(request, 'qurilma_id', None) else None
+            javob['token'] = make_staff_token(x, q)
+        return Response(javob)
 
 
 class XodimTelegramUlashView(APIView):
@@ -329,7 +368,7 @@ class SalonRekvizitView(APIView):
 
 def qurilma_json(q):
     return {'id': q.id, 'nomi': q.nomi, 'modeli': q.modeli, 'qoshilgan': q.qoshilgan, 'tasdiqlangan': q.tasdiqlangan,
-            'oxirgi_kirish': q.oxirgi_kirish, 'filial': q.filial_id}
+            'oxirgi_kirish': q.oxirgi_kirish, 'filial': q.filial_id, 'filial_logini': q.filial_logini}
 
 
 class QurilmalarView(APIView):
@@ -357,7 +396,9 @@ class QurilmaView(APIView):
             from apps.notify.services import qurilma_tasdiqla  # Telegram havolasi tokenini ham bekor qiladi
             qurilma_tasdiqla(q, request.user)
         if 'filial' in request.data:  # qurilmani filialga biriktirish (yoki null — biriktirmaslik)
-            from .views_filial import sorovdagi_filial
+            from .views_filial import FILIAL_QOTIRILGAN, sorovdagi_filial
+            if q.filial_logini:
+                return Response({'detail': FILIAL_QOTIRILGAN}, status=409)
             q.filial = sorovdagi_filial(request)
             q.save(update_fields=['filial'])
         return Response(qurilma_json(q))

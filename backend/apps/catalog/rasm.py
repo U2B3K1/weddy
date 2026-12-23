@@ -8,7 +8,7 @@ from statistics import median
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.db import transaction
-from PIL import Image, ImageChops, ImageOps, ImageStat, UnidentifiedImageError
+from PIL import Image, ImageChops, ImageOps, ImageStat
 
 from .models import Aksessuar, Libos, Rasm
 from .services import KatalogXatosi
@@ -28,22 +28,33 @@ MIN_PIKSEL = (400, 600)     # bundan kichik rasm sifatsiz hisoblanadi
 KESISH_MAKS = 0.16
 
 
+def boshqa_rasm_formatimi(fayl):
+    """Fayl boshi tanish, lekin ruxsat etilmagan rasm formatiga o'xshaydimi (GIF, BMP, TIFF, HEIC/AVIF). Dekoder ishga
+    tushirilmaydi — faqat birinchi baytlar: foydalanuvchiga «rasm emas» o'rniga «faqat JPEG, PNG, WebP» deyish uchun."""
+    fayl.seek(0)
+    bosh = fayl.read(16)
+    fayl.seek(0)
+    return bosh[:4] in (b'GIF8', b'II*\x00', b'MM\x00*') or bosh[:2] == b'BM' or bosh[4:8] == b'ftyp'
+
+
 def ochish(fayl):
     """Faylni xavfsiz ochadi: format, hajm va piksel soni tekshiriladi."""
     if fayl.size > settings.RASM_MAKS_BAYT:
         raise KatalogXatosi(f'Rasm {settings.RASM_MAKS_BAYT // 1024 // 1024} MB dan katta.')
     try:
-        img = Image.open(fayl)
+        img = Image.open(fayl, formats=tuple(RUXSAT))  # boshqa format dekoderlari umuman ishga tushmaydi
         # Pillow chegaradan 2 baravargacha kattasida faqat ogohlantiradi — o'lcham ochishdan (dekodlashdan) oldin
         # o'zimiz tekshiramiz; global Image.MAX_IMAGE_PIXELS o'zgartirilmaydi
         if img.width * img.height > settings.RASM_MAKS_PIKSEL:
             raise KatalogXatosi('Rasm piksel soni juda katta.')
         img.verify()          # buzilgan fayllarni ushlaydi
         fayl.seek(0)
-        img = Image.open(fayl)
+        img = Image.open(fayl, formats=tuple(RUXSAT))
         formati = img.format
         img.load()
-    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, SyntaxError):
+    except (OSError, Image.DecompressionBombError, SyntaxError):
+        if boshqa_rasm_formatimi(fayl):  # Image.open faqat ruxsat etilgan formatlarni taniydi
+            raise KatalogXatosi('Faqat JPEG, PNG yoki WebP rasm qabul qilinadi.')
         raise KatalogXatosi('Fayl rasm emas yoki buzilgan.')
     if formati not in RUXSAT:
         raise KatalogXatosi('Faqat JPEG, PNG yoki WebP rasm qabul qilinadi.')
@@ -251,7 +262,9 @@ def aksessuar_rasmini_ochirish(*, salon, aksessuar):
 
 
 def rasmni_ochirish(rasm):
-    fayllar = [rasm.asl, rasm.katta, rasm.kichik] + ([rasm.fonsiz] if rasm.fonsiz else [])
+    # fayllar diskdan ham olib tashlanadi (shaxsiy ma'lumot qolmasin), lekin faqat tranzaksiya saqlangach: keyingi qadam
+    # (masalan, liboslarni ko'plab o'chirishda) yiqilsa yozuv qaytadi — fayli ham joyida qolishi kerak
+    fayllar = [f.name for f in (rasm.asl, rasm.katta, rasm.kichik, rasm.fonsiz) if f]
+    storage = Rasm._meta.get_field('asl').storage
     rasm.delete()
-    for f in fayllar:  # fayllarni diskdan ham olib tashlash (shaxsiy ma'lumot qoldirmaslik uchun)
-        f.delete(save=False)
+    transaction.on_commit(lambda: [storage.delete(n) for n in fayllar])

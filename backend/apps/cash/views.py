@@ -28,9 +28,23 @@ def _xodim(request, pk, nom):
 
 
 def _filial(request):
-    """Shu qurilma kassasi: filial kassasi yoqilgan bo'lsa qurilma filiali, aks holda umumiy kassa (None)."""
-    from apps.tenants.views_filial import joriy_filial
-    return joriy_filial(request) if sozlama(request.salon).filial_kassasi else None
+    """Shu qurilma kassasi (egasi, 2026-12-22: «kassa doim alohida» — har filialning o'z kassasi va smenasi). Faol filial
+    yo'q salon — umumiy kassa (None). Filialli salonda — xodim/qurilma filiali; bitta faol filialda tanlanmagan bo'lsa ham
+    o'sha. Bir nechta filialda filial tanlanmagan (rahbar «Barcha filiallar»da) — None: faqat eski umumiy kassa (smenasi
+    ochiq qolgan bo'lsa yopiladi), yangi smena ochilmaydi (`_yozish_kassasi`)."""
+    if not hasattr(request, '_kassa_filiali'):
+        from apps.tenants.views_filial import joriy_filial
+        request._kassa_filiali = joriy_filial(request) or services.yagona_faol_filial(request.salon)
+    return request._kassa_filiali
+
+
+def _yozish_kassasi(request):
+    """Smena ochiladigan/qo'shiladigan kassa: filialli salonda filial tanlanmagan bo'lsa — 409."""
+    f = _filial(request)
+    if f is None and services.filialli_kassa(request.salon):
+        raise KassaXatosi("Qaysi filial kassasi? Yuqori panelda filialni tanlang — «Barcha filiallar»da smena ochilmaydi.",
+                          kod='filial_tanlanmagan')
+    return f
 
 
 class SmenaHolatiView(APIView):
@@ -41,6 +55,9 @@ class SmenaHolatiView(APIView):
         filial = _filial(request)
         smena = services.xodim_smenasi(request.salon, request.user) or services.ochiq_smena(request.salon, filial)
         men = request.user
+        # hamkasblar ochiq smena kassasi bo'yicha: rahbar «Barcha filiallar»da boshqa filial smenasini ko'rib turganda ham
+        # ro'yxatda faqat o'sha filial xodimlari (avval cheklov yuqori paneldagi tanlovga qarar, «Barcha»da ishlamasdi)
+        kassa_filiali = smena.filial_id if smena else (filial.id if filial else None)
         umumiy = {
             'kassa_rejimi': sozlama(request.salon).kassa_rejimi,
             'pul_oladi': services.pul_oladimi(request.salon, men),
@@ -53,8 +70,10 @@ class SmenaHolatiView(APIView):
             'ozim': {'id': men.id, 'ism': men.ism} if men.rol == Xodim.Rol.RAHBAR else None,
             # inkassatsiya: pul berish mumkin bo'lgan hamkasblar (smenada bo'lmasa — berilganda qo'shiladi)
             'hamkasblar': [{'id': x.id, 'ism': x.ism} for x in Xodim.objects.filter(salon=request.salon, faol=True)
-                           .exclude(rol=Xodim.Rol.RAHBAR).exclude(id=men.id).order_by('ism')
-                           if services.pul_oladimi(request.salon, x)],
+                           .exclude(rol=Xodim.Rol.RAHBAR).exclude(id=men.id).select_related('filial').order_by('ism')
+                           if services.pul_oladimi(request.salon, x)
+                           # filial kassasida — faqat shu filial xodimi (boshqasiga topshirish rad etiladi)
+                           and not (kassa_filiali and x.ish_filiali and x.ish_filiali != kassa_filiali)],
             # rahbarga: hisobiga kelganini tasdiqlashi kerak bo'lgan o'tkazma, Click, Payme to'lovlari
             'otkazmalar': [otkazma_json(t) for t in Tolov.objects.filter(
                 salon=request.salon, tasdiq=Tolov.Tasdiq.KUTILMOQDA).select_related('xodim', 'zakaz__mijoz').order_by('vaqt')]
@@ -63,6 +82,8 @@ class SmenaHolatiView(APIView):
         if not smena:
             oldingi = services.oxirgi_yopilgan(request.salon, filial)
             return Response({'ochiq': False, 'filial': filial.nomi if filial else None,
+                             # filialli salonda filial tanlanmagan — sahifa «filialni tanlang» deydi, ochish tugmasi yo'q
+                             'filial_kerak': filial is None and services.filialli_kassa(request.salon),
                              'seyfda': oldingi.seyfda if oldingi else None,
                              # oldingi smena o'zi yopilgan, pul sanalmagan (335) — ochish oynasi shuni aytadi
                              'oldingi_avtomatik': bool(oldingi and oldingi.avtomatik), **umumiy})
@@ -70,6 +91,8 @@ class SmenaHolatiView(APIView):
         men_ishtirokchi = any(i.xodim_id == men.id for i in faol)
         return Response({
             'ochiq': True, 'id': smena.id, 'filial': smena.filial.nomi if smena.filial_id else None,
+            # filiallari bor salonda filialsiz (eski) smena — «Umumiy kassa» (rahbar uni yopadi, server xabari shu nomni aytadi)
+            'umumiy_kassa': not smena.filial_id and services.filialli_kassa(request.salon),
             'ishtirokchilar': [i.xodim.ism for i in faol],
             'xodimlar': [{'id': i.xodim_id, 'ism': i.xodim.ism} for i in faol if i.xodim_id != men.id],  # pul topshirish uchun
             'men_ishtirokchi': men_ishtirokchi,
@@ -107,7 +130,17 @@ class SmenaOchishView(APIView):
         ser = SmenaOchishSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         try:
-            s = services.smena_ochish(salon=request.salon, xodim=request.user, filial=_filial(request), **ser.validated_data)
+            filial = _yozish_kassasi(request)
+            if filial is not None and (sabab := services.eski_umumiy_kassa(request.salon)):
+                # tranzaksiyadan tashqarida: rad etilgan ochish rahbarga xabarni ham bekor qilmasin (kuniga bir marta)
+                from django.utils import timezone
+                from apps.notify.services import rahbarlarga
+                rahbarlarga(request.salon, 'kassa_farqi',
+                            f"🏦 {request.user.ism} «{filial.nomi}» kassasida smena ocha olmadi: eski umumiy kassa bo'shatilmagan. "
+                            "Kassa → Pul olish → «Umumiy kassa» (smenasi ochiq bo'lsa — avval yoping).",
+                            kalit=f'umumiy_kassa:{timezone.localdate()}', ozidan_tashqari=request.user)
+                raise KassaXatosi(sabab, kod='umumiy_kassa')
+            s = services.smena_ochish(salon=request.salon, xodim=request.user, filial=filial, **ser.validated_data)
         except KassaXatosi as e:
             return xato(e)
         return Response({'id': s.id}, status=201)
@@ -119,7 +152,7 @@ class SmenaQoshilishView(APIView):
 
     def post(self, request):
         try:
-            s = services.smenaga_qoshilish(salon=request.salon, xodim=request.user, filial=_filial(request))
+            s = services.smenaga_qoshilish(salon=request.salon, xodim=request.user, filial=_yozish_kassasi(request))
         except KassaXatosi as e:
             return xato(e)
         return Response({'id': s.id})
@@ -259,7 +292,10 @@ class PulOlishView(APIView):
         from .models import PulOlish
         kassalar = [h for f in pul_olish.kassalar(request.salon) if (h := pul_olish.holat(request.salon, f))]
         tarix = PulOlish.objects.filter(salon=request.salon).select_related('rahbar', 'filial')[:50]
-        return Response({'kassalar': [pul_olish.holat_json(h) for h in kassalar], 'tarix': [pul_olish.olish_json(o) for o in tarix]})
+        from .services import filialli_kassa
+        filialli = filialli_kassa(request.salon)
+        return Response({'kassalar': [pul_olish.holat_json(h) for h in kassalar],
+                         'tarix': [pul_olish.olish_json(o, filialli) for o in tarix]})
 
     def post(self, request):
         from . import pul_olish
@@ -277,7 +313,8 @@ class PulOlishView(APIView):
                                  oxirgi_id=d['oxirgi_id'])
         except KassaXatosi as e:
             return xato(e)
-        return Response(pul_olish.olish_json(o), status=201)
+        from .services import filialli_kassa
+        return Response(pul_olish.olish_json(o, filialli_kassa(request.salon)), status=201)
 
 
 class PulQoshishView(APIView):
@@ -437,6 +474,9 @@ class SmenalarView(APIView):
 
         from .models import Smena, SmenaIshtirokchi
         qs = Smena.objects.filter(salon=request.salon)
+        from apps.tenants.views_filial import royxat_filiali
+        if (f := royxat_filiali(request)) is not None:  # yuqori paneldagi filtr: shu filial kassasi smenalari
+            qs = qs.filter(filial_id=f)
         if request.query_params.get('farqli') == '1':
             qs = qs.filter(Q(farq__lt=0) | Q(farq__gt=0) | Q(terminal_farq__lt=0) | Q(terminal_farq__gt=0)
                            | Q(seyf_farq__lt=0) | Q(seyf_farq__gt=0)

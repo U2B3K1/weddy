@@ -11,6 +11,7 @@ from apps.cash.models import Tolov
 from apps.cash.services import KassaXatosi, tolangan_summa, xato_tanasi
 from apps.catalog.models import Libos
 from apps.tenants.permissions import SalonYozishRuxsati
+from apps.tenants.models import Filial, Xodim
 from apps.tenants.views_filial import filial_sharti, joriy_filial
 
 from .changes import OzgartirishXatosi
@@ -44,9 +45,24 @@ class MijozQidirishView(APIView):
     def get(self, request):
         telefon = request.query_params.get('telefon', '').strip()
         # Eski yozuvlar normallashtirilmagan bo'lishi mumkin — ikkala ko'rinishda ham qidiriladi
-        mijoz = (Mijoz.objects.filter(salon=request.salon, telefon__in={telefon_normal(telefon), telefon} - {''})
-                 .order_by('id').first())
+        tel = {telefon_normal(telefon), telefon} - {''}
+        # mijoz — filialniki: zakaz yoziladigan filial yozuvi (rahbar «Barcha filiallar»da — istalgani)
+        from apps.tenants.views_filial import qattiq_filial
+        from .mijoz_filiali import mijoz_filiali_id, qora_royxatdami
+        f = joriy_filial(request)
+        mfid = mijoz_filiali_id(request.salon, f)
+        qs = Mijoz.objects.filter(salon=request.salon, telefon__in=tel)
+        if mfid is not None:
+            qs = qs.filter(filial_id=mfid)
+        elif request.user.rol != Xodim.Rol.RAHBAR and qattiq_filial(request):
+            qs = qs.none()  # filialga biriktirilmagan sotuvchi: bir nechta filialda filialsiz (eski) yozuv — faqat rahbarniki
+        elif request.user.rol != Xodim.Rol.RAHBAR or not Filial.objects.filter(salon=request.salon).exists():
+            qs = qs.filter(filial__isnull=True)
+        mijoz = qs.order_by('id').first()
+        qora = next((q for t in tel if (q := qora_royxatdami(request.salon, t))), None)  # butun salon bo'yicha
         if not mijoz:
+            if qora is not None:  # boshqa filialda qora ro'yxatga qo'shilgan — zakaz baribir ochilmaydi, oldindan aytiladi
+                return Response({'topildi': False, 'qora_royxat': True, 'qora_royxat_sabab': qora.qora_royxat_sabab})
             return Response({'topildi': False})
         tarix = (mijoz.zakazlar.filter(filial_sharti(request)).prefetch_related('pozitsiyalar__libos')
                  .exclude(holat=Zakaz.Holat.BEKOR)[:10])
@@ -55,10 +71,20 @@ class MijozQidirishView(APIView):
             'id': mijoz.id, 'fio': mijoz.fio, 'telefon': mijoz.telefon, 'toy_sanasi': mijoz.toy_sanasi,
             'olchamlar': {o: getattr(mijoz, o) for o in ('kokrak', 'bel', 'son', 'boy', 'oyoq_olchami')},
             'kiyim_olchami': mijoz.kiyim_olchami,
-            'qora_royxat': mijoz.qora_royxat, 'qora_royxat_sabab': mijoz.qora_royxat_sabab,
+            'qora_royxat': qora is not None,
+            'qora_royxat_sabab': mijoz.qora_royxat_sabab if mijoz.qora_royxat else (qora.qora_royxat_sabab if qora else ''),
             'tarix': [{'raqam': z.raqam, 'olib_ketish': z.olib_ketish,
                        'liboslar': [p.libos.nomi for p in z.pozitsiyalar.all()]} for z in tarix],
         })
+
+
+class XizmatQatorS(serializers.Serializer):
+    # DictField ichidagi qiymatlar tekshirilmasdi: «tur»: «abc» ORM da ValueError → 500 edi. turlar tekshiriladi
+    tur = serializers.IntegerField()
+    salonchi = serializers.IntegerField(required=False, allow_null=True)
+    # chegara — servisda (`_summa`): u «Xizmat narxi: 0 dan 100 000 000 gacha» deb aniq xabar beradi (409)
+    narx = serializers.IntegerField(required=False, allow_null=True)
+    izoh = serializers.CharField(required=False, allow_blank=True, default='')  # servis 200 belgiga qisqartiradi
 
 
 class ZakazYaratishSerializer(serializers.Serializer):
@@ -76,7 +102,7 @@ class ZakazYaratishSerializer(serializers.Serializer):
     hujjat_tili = serializers.ChoiceField(choices=['uz', 'ru'], required=False, default='uz')
     garov_summa = serializers.IntegerField(min_value=0, max_value=1_000_000_000, required=False, allow_null=True)  # ixtiyoriy
     # Salonchi xizmatlari (346): [{tur, salonchi?, narx?}] — zakaz bilan birga, bitta amalda
-    xizmatlar = serializers.ListField(child=serializers.DictField(), required=False, default=list, max_length=10)
+    xizmatlar = serializers.ListField(child=XizmatQatorS(), required=False, default=list, max_length=10)
 
 
 class ZakazlarView(APIView):
@@ -97,10 +123,22 @@ class ZakazlarView(APIView):
         # sotuvchi boshqa filial libosini zakazga qo'sha olmaydi (filiallar aralashmasin; rahbar — istalganini)
         if (shart := filial_sharti(request)) and Libos.objects.filter(salon=request.salon, id__in=d['liboslar']).exclude(shart).exists():
             return Response({'detail': "Bu libos boshqa filialda. Uni faqat rahbar shu filialga ko'chira oladi."}, status=409)
+        # Zakaz libos turgan filialga yoziladi: rahbar boshqa filial libosini tanlasa ham zakaz o'sha filialniki bo'ladi —
+        # aks holda zakaz bir filialda, libos boshqasida qolib, ikkala filial sotuvchisi ham uni to'liq ko'rmasdi
+        filiallar = set(Libos.objects.filter(salon=request.salon, id__in=d['liboslar'], filial__isnull=False)
+                        .values_list('filial_id', flat=True))
+        if len(filiallar) > 1:
+            return Response({'detail': "Liboslar turli filiallarda: har filial uchun alohida zakaz yozing yoki "
+                                       "libosni bitta filialga ko'chiring."}, status=409)
+        filial = Filial.objects.filter(id=filiallar.pop()).first() if filiallar else joriy_filial(request)
+        from apps.tenants.views_filial import qattiq_filial
+        if qattiq_filial(request) and filial is None:  # bir nechta filialli salonda filialsiz zakaz sotuvchiga ko'rinmasdi
+            return Response({'detail': "Libos hech qaysi filialga biriktirilmagan — zakaz qaysi filialda ekani noma'lum. "
+                                       "Avval libosni filialga biriktiring (Sozlama → Filiallar)."}, status=409)
         try:
             with transaction.atomic():  # zakaz va xizmatlar birga: xizmat xato bersa zakaz ham ochilmaydi
                 zakaz = zakaz_yaratish(salon=request.salon, xodim=request.user, telefon=d['telefon'],
-                                       salonchi=salonchi, manba=d.get('manba'), filial=joriy_filial(request),
+                                       salonchi=salonchi, manba=d.get('manba'), filial=filial,
                                        fio=d['fio'], olib_ketish=d['dan'], qaytarish=d['gacha'],
                                        libos_idlari=d['liboslar'], aksessuar_idlari=d['aksessuarlar'],
                                        toy_sanasi=d.get('toy_sanasi'), hujjat_tili=d['hujjat_tili'],
@@ -117,6 +155,8 @@ class ZakazlarView(APIView):
             return Response({'detail': str(e)}, status=409)
         except IntegrityError:
             return Response({'detail': 'Zakaz raqami to\'qnashdi, qayta urinib ko\'ring.'}, status=409)
+        if qattiq_filial(request):  # filialsiz libos zakaz bilan birga uning filialiga o'tadi (keyin hech kimdan yashirinmaydi)
+            Libos.objects.filter(salon=request.salon, id__in=d['liboslar'], filial__isnull=True).update(filial=filial)
         # Avans kiritilmasa bron qachon bo'shashi — sotuvchi mijozga aniq vaqtni aytadi (salon sozlamasiga qarab)
         muddati = Bron.objects.filter(zakaz=zakaz).aggregate(m=Min('muddati'))['m']
         return Response({**zakaz_json(zakaz), 'bron_muddati': muddati}, status=201)
@@ -219,7 +259,7 @@ class TozalandiView(APIView):
     permission_classes = [SalonYozishRuxsati]
 
     def post(self, request, pk):
-        libos = Libos.objects.filter(salon=request.salon, id=pk).first()
+        libos = Libos.objects.filter(filial_sharti(request), salon=request.salon, id=pk).first()  # o'z filiali
         if not libos:
             raise NotFound('Libos topilmadi.')
         _, err = _bajar(tozalash_tugadi, salon=request.salon, libos=libos)

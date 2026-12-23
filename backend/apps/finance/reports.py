@@ -504,5 +504,8 @@ def reja_holati(salon, bugun):
     f = foyda(salon, bugun.replace(day=1), bugun)
     kirdi = f['tushum'] + f['jarimalar']
     oy_kunlari = calendar.monthrange(bugun.year, bugun.month)[1]
-    return {'reja': reja, 'kirdi': kirdi, 'foiz': int(kirdi * 100 // reja) if kirdi > 0 else 0,
+    # foiz yaxlitlanadi (9,75 mln / 10 mln — «97%» emas «98%»: yonidagi «9,8 mln» bilan mos), lekin reja bajarilmaguncha
+    # 100% ko'rsatilmaydi (9,996 mln — «99%»)
+    foiz = 0 if kirdi <= 0 else round(kirdi * 100 / reja) if kirdi >= reja else min(99, round(kirdi * 100 / reja))
+    return {'reja': reja, 'kirdi': kirdi, 'foiz': foiz,
             'oy': bugun.month, 'qolgan_kun': oy_kunlari - bugun.day}

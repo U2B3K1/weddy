@@ -124,6 +124,19 @@ class ZakazTolovTests(KassaBase):
 
 
 class KassaAPITests(KassaBase):
+    def test_zakazsiz_avans_500_emas(self):
+        # avans/qoldiq zakazsiz — tushunarli rad (servis boshidagi tekshiruv; keyingi qatorlarda zakaz.holat ishlatiladi)
+        from rest_framework.test import APIClient
+        from apps.tenants.auth import make_staff_token
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION='Bearer ' + make_staff_token(self.malika))
+        self.assertEqual(c.post('/api/kassa/smena/ochish/', {'boshlangich_qoldiq': 0}, format='json').status_code, 201)
+        for tur in ('avans', 'qoldiq'):
+            r = c.post('/api/kassa/tolovlar/', {'tur': tur, 'summa': 1000}, format='json')
+            self.assertIn(r.status_code, (400, 409), r.content)
+            self.assertTrue(r.json().get('detail') or r.json().get('zakaz'))
+        self.assertFalse(Tolov.objects.exists())
+
     def test_api_oqimi(self):
         from rest_framework.test import APIClient
         from apps.tenants.auth import make_staff_token

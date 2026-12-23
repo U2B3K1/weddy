@@ -10,7 +10,7 @@ import { Bezak, Muhr, VaraqSana } from '../components/Varaq'
 import { BoshXulosa } from '../components/BoshJoy'
 import { bugunIso, kunQosh, oyKunli, oyKunliToliq } from '../components/kalendar/sana'
 import { ilovaTili, t, tn } from '../lugat'
-import { kalendar, aksessuarManekinSaqla, boshAksessuarlar, filiallar, boshLiboslar, kategoriyalar, mijozQidir, qulf, qulfOchir, manekinSaqla, salonchiQosh, salonchilar, saqlangan, som, guruhla, ustamaFoiz, xizmatTurlari, zakazYarat } from '../api'
+import { kalendar, aksessuarManekinSaqla, boshAksessuarlar, filiallar, boshLiboslar, kategoriyalar, mijozQidir, qulf, qulfOchir, manekinSaqla, salonchiQosh, salonchilar, saqlangan, som, guruhla, ustamaFoiz, xizmatTurlari, zakazYarat, xatoMatni } from '../api'
 import SummaInput from '../components/SummaInput'
 
 // Yangi zakaz: 1) sana, 2) libos tanlash, 3) mijoz va saqlash (4-bo'lim). O'ngda (telefonda pastda) zakaz
@@ -32,7 +32,8 @@ const telefonRaqamlari = (v) => v.replace(/\D/g, '').length
 const faqatRaqam = (v) => v.replace(/\D/g, '')
 // Raqam to'liq terildimi: mahalliy 9 xona yoki +998 bilan 12 xona — shunda mijoz o'zi qidiriladi
 // («+998 90 1234» kabi chala raqam bo'yicha «yangi mijoz» chiqib ketmasin)
-const toliqRaqam = (v) => { const r = faqatRaqam(v); return r.startsWith('998') ? r.length === 12 : r.length === 9 }
+// «8 90 123 45 67» (eski terish) va «00998 …» ham to'liq — server ularni +998 ga keltiradi (orders.models.telefon_normal)
+const toliqRaqam = (v) => { const r = faqatRaqam(v); return r.startsWith('00998') ? r.length === 14 : r.startsWith('998') ? r.length === 12 : r.length === 9 || (r.length === 10 && r[0] === '8' && !v.trim().startsWith('+')) }
 // Shundan uzoq ijara odatda kalendarda adashib bosilgan bo'ladi — sotuvchi ogohlantiriladi
 const UZOQ_IJARA_KUN = 7
 // Server vaqti UTC da keladi — mahalliy vaqtda «25.10.2026 14:30»
@@ -153,6 +154,16 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
   useEffect(() => qulflarniOchir, [])
   const [aksessuarlar, setAksessuarlar] = useState([])
   const [aksSoni, setAksSoni] = useState({})
+  // Zakaz libos turgan filialga yoziladi: aksessuarlar ham o'sha filialdan sanalsin (rahbar «Barcha filiallar»da boshqa
+  // filial libosini tanlasa, ro'yxatda «bo'sh» ko'ringan aksessuar saqlashda rad etilardi)
+  const aksFilial = tanlangan.find((l) => l.filial)?.filial || null
+  const aksFilialRef = useRef(aksFilial)
+  useEffect(() => { aksFilialRef.current = aksFilial }, [aksFilial])
+  // aksessuar tanlangan soni bo'sh donalardan oshmasin (ro'yxat yangilanganda)
+  const aksSoniniMosla = (a) => setAksSoni((eski) => {
+    const yangiSon = Object.fromEntries(Object.entries(eski).map(([id, n]) => [id, Math.min(n, a.find((x) => String(x.id) === id)?.bosh_soni || 0)]))
+    return Object.keys(eski).some((id) => yangiSon[id] !== eski[id]) ? yangiSon : eski
+  })
   const [xabar, setXabar] = useState('')
   const [zakaz, setZakaz] = useState(null)
   const [vitrina, setVitrina] = useState(false)
@@ -162,7 +173,7 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
   const [manekin, setManekin] = useState(null) // 4.5: tanlangan libos manekinda
   // FT-3.2: kategoriya, o'lcham, rang, narx bo'yicha filtr; qidiruvda band libos ham chiqadi (FT-2.2)
   const [filtr, setFiltr] = useState({ kat: '', olcham: '', rang: '', narx: '', q: '', filial: '' })
-  // Filiallar: standart — shu qurilma filiali; biriktirilmagan libos hamma filialda ko'rinadi
+  // Filiallar: standart — shu qurilma filiali; biriktirilmagan libos bitta filialli salonda hamma joyda, bir nechtasida faqat filtrsiz
   const [fil, setFil] = useState([])
   useEffect(() => {
     filiallar().then((r) => { setFil(r.filiallar); if (r.joriy) setFiltr((f) => ({ ...f, filial: String(r.joriy) })) }).catch(() => {})
@@ -221,7 +232,7 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
         await qulf(libos.id, dan, gacha)
         setTanlangan([libos])
         setFiltr((f) => ({ ...f, kat: libos.kategoriya, filial: libos.filial == null || String(libos.filial) === f.filial ? f.filial : '' }))
-      } catch (e) { setXabar(e.response?.data?.detail || t("Libosni tanlab bo'lmadi — ro'yxatdan boshqasini tanlang.")) }
+      } catch (e) { setXabar(xatoMatni(e, t("Libosni tanlab bo'lmadi — ro'yxatdan boshqasini tanlang."))) }
       return
     }
     let b = libos  // bo'shlar ro'yxatida yo'q — band yoki boshqa sotuvchi rasmiylashtiryapti: nomi va eng yaqin bo'sh sanasi uchun
@@ -249,7 +260,7 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
       await qulf(l.id, dan, gacha) // 15 daqiqaga boshqa sotuvchidan yashiriladi
       setTanlangan([...tanlangan, l])
     } catch (e) {
-      setXabar(e.response?.data?.detail || t("Libosni tanlab bo'lmadi."))
+      setXabar(xatoMatni(e, t("Libosni tanlab bo'lmadi.")))
       setLiboslar(await boshLiboslar(dan, gacha, bandlar, filtr.q))
     }
   }
@@ -274,7 +285,7 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
       qulflangan.current = [] // server qulflarni o'zi olib tashladi
       setZakaz(yaratildi)
     } catch (e) {
-      setXabar(e.response?.data?.detail || t("Zakazni saqlab bo'lmadi."))
+      setXabar(xatoMatni(e, t("Zakazni saqlab bo'lmadi.")))  // maydon xatosi va uzilgan aloqa (C-14) ham — faqat `detail` emas
       // Faqat band bo'lib qolgan liboslar tanlovdan chiqadi; qolganlari (va mijoz ma'lumotlari) saqlanadi
       try {
         const l = await boshLiboslar(dan, gacha, bandlar, filtr.q)
@@ -308,18 +319,27 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
 
   // FT-1.4: boshqa sotuvchi libosni band qilsa yoki qulflasa, ro'yxat sahifani yangilamasdan o'zgaradi.
   const royxatOchiq = liboslar !== null && !zakaz
+  // Libos tanlanib zakaz filiali o'zgarsa — aksessuarlar darhol o'sha filial bo'yicha qayta sanaladi
+  useEffect(() => {
+    if (!royxatOchiq || !dan || !gacha) return undefined
+    let bekor = false
+    boshAksessuarlar(dan, gacha, aksFilial).then((a) => { if (!bekor) { setAksessuarlar(a); aksSoniniMosla(a) } }).catch(() => {})
+    return () => { bekor = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aksFilial])
   useEffect(() => {
     if (!royxatOchiq || !dan || !gacha) return undefined
     const taymer = setInterval(async () => {
       try {
-        const [l, a] = await Promise.all([boshLiboslar(dan, gacha, bandlar, filtr.q), boshAksessuarlar(dan, gacha)])
+        const f = aksFilialRef.current
+        const [l, a] = await Promise.all([boshLiboslar(dan, gacha, bandlar, filtr.q), boshAksessuarlar(dan, gacha, f)])
         setLiboslar(l)
-        setAksessuarlar(a)
-        // Aksessuar donasi orada boshqa zakazga ketgan bo'lsa, tanlangan soni bo'sh donalardan oshmasin
-        setAksSoni((eski) => {
-          const yangiSon = Object.fromEntries(Object.entries(eski).map(([id, n]) => [id, Math.min(n, a.find((x) => String(x.id) === id)?.bosh_soni || 0)]))
-          return Object.keys(eski).some((id) => yangiSon[id] !== eski[id]) ? yangiSon : eski
-        })
+        // so'rov paytida boshqa filial libosi tanlangan bo'lsa — eski filial sanog'i yangisining ustiga yozilmasin
+        if (aksFilialRef.current === f) {
+          setAksessuarlar(a)
+          // Aksessuar donasi orada boshqa zakazga ketgan bo'lsa, tanlangan soni bo'sh donalardan oshmasin
+          aksSoniniMosla(a)
+        }
         // tanlangan libos orada band bo'lib qolgan bo'lsa (masalan, qulf muddati o'tib), tanlovdan chiqariladi
         setTanlangan((eski) => {
           const mavjud = eski.filter((t2) => l.some((x) => x.id === t2.id && !x.band && !x.qulflangan))

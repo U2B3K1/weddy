@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { som } from '../api'
 import { isoOch, oyKunli } from './kalendar/sana'
 import { t, tn } from '../lugat'
@@ -65,9 +65,13 @@ export default function TushumChizigi({ kunlar, rang = 'rgb(var(--z-b9833a))', p
   const [en, setEn] = useState(600)
   const [BALAND, setBaland] = useState(past)
   const [tanlangan, setTanlangan] = useState(null)
-  useEffect(() => {
+  // chizishdan oldin o'lchanadi: avval 600 px enda chizilib, telefonda birinchi kadrda sahifani yon tomonga kengaytirardi
+  useLayoutEffect(() => {
     const el = ref.current
     if (!el || typeof ResizeObserver === 'undefined') return undefined
+    const cs = getComputedStyle(el)
+    const ichki = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)  // contentRect bilan bir xil
+    if (ichki > 0) setEn(Math.max(280, Math.round(ichki)))
     const k = new ResizeObserver(([e]) => {
       setEn(Math.max(280, Math.round(e.contentRect.width)))
       setBaland(Math.max(past, Math.round(e.contentRect.height)))

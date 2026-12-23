@@ -7,6 +7,12 @@ RU = {
         'Тело запроса должно быть JSON-объектом.',
     'Shu payt boshqa qurilmada ham amal bajarildi. Qayta bosing.':
         'В этот момент действие выполнялось и на другом устройстве. Нажмите ещё раз.',
+    "Shu kunlar hozirgina boshqa zakazga band qilindi. Ro'yxatni yangilab tekshiring.":
+        'Эти дни только что заняты другим заказом. Обновите список и проверьте.',
+    "O'chirib bo'lmadi: hozirgina unga bog'langan yozuv qo'shildi. Ro'yxatni yangilab tekshiring.":
+        'Удалить не удалось: к записи только что добавили связанную запись. Обновите список и проверьте.',
+    "Shu yozuv hozirgina boshqa qurilmada (yoki ikkinchi bosishda) qo'shildi. Ro'yxatni yangilab tekshiring.":
+        'Эта запись только что добавлена на другом устройстве (или повторным нажатием). Обновите список и проверьте.',
     'Kiritilgan qiymat juda katta yoki juda uzun. Tekshirib, qayta kiriting.':
         'Введённое значение слишком большое или слишком длинное. Проверьте и введите заново.',
     "Bu maydon to'ldirilishi shart.":

@@ -139,9 +139,9 @@ function Panel({ bolim, onChiqish }) {
 
       {bolim === 'elonlar' && <ElonlarBolimi salonlar={salonlar} onChiqish={onChiqish} />}
 
-      {bolim === 'tariflar' && <TariflarBolimi tariflar={tariflar} bajar={bajar} />}
+      {bolim === 'tariflar' && <TariflarBolimi tariflar={tariflar} bajar={bajar} xato={xabar.turi === 'xato' ? xabar.matn : ''} />}
 
-      {bolim === 'salonlar' && <SalonlarBolimi salonlar={salonlar} tariflar={tariflar} bajar={bajar} />}
+      {bolim === 'salonlar' && <SalonlarBolimi salonlar={salonlar} tariflar={tariflar} bajar={bajar} xato={xabar.turi === 'xato' ? xabar.matn : ''} />}
     </div>
   )
 }
@@ -149,7 +149,7 @@ function Panel({ bolim, onChiqish }) {
 const HOLAT_SINF = { sinov: 'vaqtinchalik', faol: 'berildi', faqat_korish: 'qarz', bloklangan: 'qarz' }
 
 // Salonlar: ko'rsatkichlar, asboblar paneli, ustunli jadval; qator bosilsa tafsilot shu joyda ochiladi; qo'shish — oynada.
-function SalonlarBolimi({ salonlar, tariflar, bajar }) {
+function SalonlarBolimi({ salonlar, tariflar, bajar, xato = '' }) {
   const [oyna, setOyna] = useState(false)
   const [ochiq, setOchiq] = useState(null)
   const [holat, setHolat] = useState('')
@@ -168,7 +168,7 @@ function SalonlarBolimi({ salonlar, tariflar, bajar }) {
       </div>
 
       {oyna && (
-        <Oyna sarlavha="Salon qo'shish" onYop={() => setOyna(false)}>
+        <Oyna sarlavha="Salon qo'shish" onYop={() => setOyna(false)} xato={xato}>
           <SalonForma tariflar={tariflar}
             onYuborish={async (b) => {
               const ok = await bajar(() => papi.post('/salonlar/', b), "Salon qo'shildi. Login va boshlang'ich parolni rahbarga bering.")
@@ -246,6 +246,7 @@ function SalonTafsilot({ s, tariflar, bajar }) {
           <tr><td>Oxirgi kirish</td><td>{sanaSoat(s.oxirgi_kirish) || '—'}</td></tr>
         </tbody></table>
         <Chiqish s={s} bajar={bajar} />
+        <SalonFiliallari s={s} bajar={bajar} />
       </div>
       <div className="stack">
         <h4>Obuna va tarif</h4>
@@ -282,7 +283,7 @@ function SalonTafsilot({ s, tariflar, bajar }) {
 }
 
 // Tariflar: ko'rsatkichlar + jadval; tarifni tuzatish qator ostida, qo'shish — oynada.
-function TariflarBolimi({ tariflar, bajar }) {
+function TariflarBolimi({ tariflar, bajar, xato = '' }) {
   const [oyna, setOyna] = useState(false)
   const [ochiq, setOchiq] = useState(null)
   return (
@@ -294,7 +295,7 @@ function TariflarBolimi({ tariflar, bajar }) {
         <div className="stat"><span>Eng katta xodim limiti</span><b>{tariflar.length ? Math.max(...tariflar.map((t) => t.xodim_limit)) : '—'}</b></div>
       </div>
       {oyna && (
-        <Oyna sarlavha="Tarif qo'shish" onYop={() => setOyna(false)}>
+        <Oyna sarlavha="Tarif qo'shish" onYop={() => setOyna(false)} xato={xato}>
           <TarifForma onYuborish={async (b) => {
             const ok = await bajar(() => papi.post('/tariflar/', b), "Tarif qo'shildi.")
             if (ok) setOyna(false)
@@ -370,6 +371,56 @@ const TOLOV_SINF = { kutilmoqda: 'vaqtinchalik', qabul: 'berildi', rad: 'qarz', 
 
 // Obuna to'lovlari tarixi: har to'lov bitta qator (o'chirilmaydi). Kutayotgan so'rov — rahbar botda «to'ladim» degan
 // yoki chek yuborgan; qaror shu yerda ham, botdagi tugma bilan ham qabul qilinadi. Bekor qilish — faqat oxirgi to'lov.
+// Salon filiallari: har filialga o'z login-paroli (egasi, 2026-12-21). Shu login bilan kirgan planshet filialga qotiriladi,
+// u yerda faqat shu filial xodimlari (va rahbar) ishlaydi. Parol ko'rsatilmaydi — faqat yangisi beriladi.
+function SalonFiliallari({ s, bajar }) {
+  const [qatorlar, setQatorlar] = useState(null)
+  const [forma, setForma] = useState(null)      // null | {} — yangi filial | { id, ... } — login/parol berish
+  const yukla = useCallback(() => papi.get(`/salonlar/${s.id}/filiallar/`).then((r) => setQatorlar(r.data)).catch(() => setQatorlar([])), [s.id])
+  useEffect(() => { yukla() }, [yukla])
+  const set = (k) => (e) => setForma({ ...forma, [k]: e.target.value })
+  const yangi = forma && !forma.id
+  const tayyor = forma && (forma.parol || '').length >= 8 && forma.login && (!yangi || forma.nomi?.trim())
+  const saqla = async () => {
+    const tana = yangi ? { nomi: forma.nomi.trim(), manzil: forma.manzil || '', login: forma.login, parol: forma.parol }
+      : { login: forma.login, parol: forma.parol }
+    const ok = await bajar(() => (yangi ? papi.post(`/salonlar/${s.id}/filiallar/`, tana) : papi.patch(`/filiallar/${forma.id}/`, tana)),
+      yangi ? "Filial qo'shildi. Login va parolni salon rahbariga bering." : 'Filial login-paroli saqlandi.')
+    if (ok) { setForma(null); yukla() }
+  }
+  if (!qatorlar) return null
+  return (
+    <div className="stack">
+      <h4>Filiallar</h4>
+      {qatorlar.length === 0 ? <p className="malumot">Filial yo'q — salon bitta joyda ishlaydi.</p> : (
+        <table className="jadval"><tbody>
+          {qatorlar.map((f) => (
+            <tr key={f.id}>
+              <td>{f.nomi}{f.faol ? '' : ' (nofaol)'}<br /><small className="malumot">{f.manzil || '—'} · {f.qurilmalar} qurilma</small></td>
+              <td>{f.login || <span className="malumot">login yo'q</span>}</td>
+              <td className="ong"><button type="button" className="havola" onClick={() => setForma({ id: f.id, login: f.login || '' })}>
+                {f.login ? 'Yangi parol' : 'Login berish'}</button></td>
+            </tr>
+          ))}
+        </tbody></table>
+      )}
+      {!forma && <button type="button" className="ikkinchi kichik" onClick={() => setForma({})}>Filial qo'shish</button>}
+      {forma && (
+        <div className="stack">
+          {yangi && <label>Filial nomi<input value={forma.nomi || ''} maxLength={100} onChange={set('nomi')} /></label>}
+          {yangi && <label>Manzil<input value={forma.manzil || ''} maxLength={300} onChange={set('manzil')} /></label>}
+          <label>Filial logini<input value={forma.login || ''} autoComplete="off" onChange={(e) => setForma({ ...forma, login: e.target.value.toLowerCase() })} /></label>
+          <label>Parol (kamida 8 belgi)<input type="password" value={forma.parol || ''} autoComplete="new-password" onChange={set('parol')} /></label>
+          <div className="qator">
+            <button type="button" className="kichik" disabled={!tayyor} onClick={saqla}>{yangi ? "Qo'shish" : 'Saqlash'}</button>
+            <button type="button" className="ikkinchi kichik" onClick={() => setForma(null)}>Bekor</button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function ObunaTolovlari({ s, bajar }) {
   const [qatorlar, setQatorlar] = useState(null)
   const [tuzat, setTuzat] = useState(null)    // { id, summa } — summasi tuzatilayotgan to'lov

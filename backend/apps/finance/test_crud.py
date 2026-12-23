@@ -126,6 +126,20 @@ class KategoriyaTests(Base):
         self.assertEqual(self.r.delete(f'/api/kategoriyalar/{self.kat.id}/').status_code, 409)
         self.assertTrue(Kategoriya.objects.filter(id=self.kat.id).exists())
 
+    def test_promokod_cheklangan_kategoriya_ochmaydi(self):
+        """Promokod faqat shu kategoriyaga cheklangan bo'lsa, kategoriya o'chganda cheklov ham yo'qolib, kod hamma
+        liboslarga amal qilib qolardi. Faol (yoki to'xtatilgan) kod bor ekan — o'chmaydi; arxivlangach — o'chadi."""
+        from apps.orders.models import Promokod
+        bosh = Kategoriya.objects.create(salon=self.salon, nomi='Kostyum')
+        p = Promokod.objects.create(salon=self.salon, kod='KOSTYUM10', qiymat=10)
+        p.kategoriyalar.set([bosh])
+        r = self.r.delete(f'/api/kategoriyalar/{bosh.id}/')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertIn('KOSTYUM10', r.json()['detail'])
+        self.assertTrue(Kategoriya.objects.filter(id=bosh.id).exists())
+        Promokod.objects.filter(id=p.id).update(holat=Promokod.Holat.ARXIV)
+        self.assertEqual(self.r.delete(f'/api/kategoriyalar/{bosh.id}/').status_code, 204)
+
 
 class TayyorChegirmaTests(Base):
     def test_qoshish_ozgartirish_nofaol_qilish(self):

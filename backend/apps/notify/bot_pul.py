@@ -121,7 +121,8 @@ def summa_javobi(chat_id, matn, javobga):
         return [("⚠️ Kassa hisobi o'zgardi. Yangi hisob:\n" + pul_olish.matn(h), _tugmalar(h) or None)]
     if not re.fullmatch(r"\s*\d[\d\s.,']*(so'm|som|сум)?\s*", matn or '', re.I):
         return [("Son tushunilmadi. So'rovga yana javob qilib yozing. Masalan: 1500000", None)]
-    summa = int(re.sub(r'\D', '', matn))
+    # «7 900 000.00» / «7900000,50» — kasr qismi tashlanadi (raqamlarga qo'shilib summa 100 baravar bo'lardi); 3 xonali guruh kasr emas
+    summa = int(re.sub(r'\D', '', re.sub(r'[.,]\d{1,2}(?=\D*$)', '', matn)))
     if not 0 < summa <= h['jami']:
         return [(f"Kassada hisob bo'yicha {som(h['jami'])} bor. 1 so'mdan shu summagacha yozing.", None)]
     qatorlar = [f'Olinadi: {som(summa)}.']

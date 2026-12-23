@@ -262,12 +262,28 @@ class Filial(SalonModel):
     nomi = models.CharField(max_length=100)
     manzil = models.CharField(max_length=300, blank=True)
     faol = models.BooleanField(default=True)
+    # Filialning o'z logini (egasi, 2026-12-21: «har filial login paroli alohida, platforma egasi beradi»). Shu login
+    # bilan kirgan qurilma shu filialga qotiriladi. Salon loginlari bilan bitta nomlar to'plami — `login_bandmi`.
+    login = models.CharField(max_length=64, unique=True, null=True, blank=True)
+    parol = models.CharField(max_length=128, blank=True)
 
     class Meta:
         ordering = ['nomi']
 
     def __str__(self):
         return self.nomi
+
+    def set_parol(self, raw):
+        self.parol = make_password(raw)
+
+    def check_parol(self, raw):
+        return bool(self.parol) and check_password(raw, self.parol)
+
+
+def login_bandmi(login, salon_id=None, filial_id=None):
+    """Login salon yoki filial loginlari orasida bandmi (kirish ekrani bitta: ikkalasi bir maydondan qidiriladi)."""
+    return (Salon.objects.filter(login=login).exclude(id=salon_id).exists()
+            or Filial.objects.filter(login=login).exclude(id=filial_id).exists())
 
 
 class IshonchliQurilma(SalonModel):
@@ -292,6 +308,8 @@ class IshonchliQurilma(SalonModel):
     rahbar_faol_xodim = models.ForeignKey('Xodim', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     # Qurilma (planshet) qaysi filialda turadi: yangi zakaz va libos shu filialga yoziladi
     filial = models.ForeignKey(Filial, null=True, blank=True, on_delete=models.SET_NULL, related_name='qurilmalar')
+    # Filial logini bilan kirgan qurilma: filiali qotirilgan, rahbar uni boshqa filialga o'tkaza olmaydi
+    filial_logini = models.BooleanField(default=False)
 
 
 class YordamRuxsati(SalonModel):
@@ -371,7 +389,7 @@ class SalonSozlamalari(models.Model):
     manekin = models.BooleanField(default=False)                  # 4.5 raqamli manekin (ixtiyoriy; standart — o'chirilgan: oddiy rasm yetadi)
     # Shartnoma shabloni (4.16): avtomatik bandlardan keyin chiqadigan salonning o'z bandlari [{sarlavha, matn}]
     shartnoma_bandlari = models.JSONField(default=list, blank=True)
-    # Har filialda alohida kassa (smena). O'chirilgan bo'lsa salonda bitta umumiy smena (FT-12.7)
+    # ESKIRGAN (2026-12-22): kassa har filialda doim alohida, maydon o'qilmaydi — migratsiyasiz qoldirilgan (FT-12.7)
     filial_kassasi = models.BooleanField(default=False)
     # Kim pul qabul qiladi: «sotuvchi» — har sotuvchi o'z naqd hisobiga javob beradi (smena oxirida topshiradi);
     # «kassir» — sotuvchi faqat zakaz oladi, pulni kassir (yoki rahbar) qabul qiladi, xuddi restoranda stol yopilgandek

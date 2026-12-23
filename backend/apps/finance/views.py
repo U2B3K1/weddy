@@ -47,6 +47,11 @@ class XarajatlarView(APIView):
         qs = Xarajat.objects.filter(salon=request.salon).select_related('kiritgan')
         if request.user.rol != Xodim.Rol.RAHBAR:
             qs = qs.filter(kiritgan=request.user)
+        elif (f := _filial_param(request)):
+            # rahbarning yuqori paneldagi filtri: faqat shu filial xarajatlari — sahifa jami «Xarajat turlari» va Oylik
+            # foyda bilan bir xil (umumiy, filialsiz xarajat filial ko'rinishiga kirmaydi). Qo'ng'iroqchadagi tasdiq
+            # kutayotganlar «X-Filial: barcha» bilan so'raladi — butun salon
+            qs = qs.filter(filial_id=f)
         if request.query_params.get('holat'):
             qs = qs.filter(holat=request.query_params['holat'])
         oy = request.query_params.get('oy', '')
@@ -139,8 +144,7 @@ class FoydaZararView(APIView):
             date(yil, m, 1)
         except ValueError:
             raise ValidationError({'oy': 'YYYY-OY ko\'rinishida bo\'lishi kerak.'})
-        filial = request.query_params.get('filial', '')
-        filial = int(filial) if filial.isdecimal() else None  # filial natijasi (umumiy xarajatlarsiz)
+        filial = _filial_param(request)  # filial natijasi (umumiy xarajatlarsiz); rahbarning yuqori paneldagi filtri
         from .avtomatik import oxirgi_kun
         from .models import Tuzatish
         from apps.tenants.models import sozlama
@@ -156,8 +160,9 @@ class FoydaZararView(APIView):
 
 
 def _filial_param(request):
-    filial = request.query_params.get('filial', '')
-    return int(filial) if filial.isdecimal() else None
+    """`?filial=` yoki rahbarning yuqori paneldagi tanlovi (None — butun salon)."""
+    from apps.tenants.views_filial import royxat_filiali
+    return royxat_filiali(request)
 
 
 def _davr_va_filtrlar(request, nomlar):
@@ -177,6 +182,8 @@ def _davr_va_filtrlar(request, nomlar):
             if not qiymat.isdecimal():
                 raise ValidationError({nomi: "Noto'g'ri qiymat."})
             filtrlar[nomi] = int(qiymat)
+    if 'filial' in nomlar and 'filial' not in filtrlar and (f := _filial_param(request)):
+        filtrlar['filial'] = f  # ?filial= berilmagan — rahbarning yuqori paneldagi filtri
     return dan, gacha, filtrlar
 
 
@@ -221,7 +228,8 @@ class BonusView(APIView):
             date(yil, m, 1)
         except ValueError:
             raise ValidationError({'oy': 'YYYY-OY ko\'rinishida bo\'lishi kerak.'})
-        return Response(reports.sotuvchi_bonuslari(request.salon, yil, m))
+        # filial tanlangan bo'lsa — shu filial bonusi (Oylik foydaning filial ko'rinishidagi bonus bilan bir xil raqam)
+        return Response(reports.sotuvchi_bonuslari(request.salon, yil, m, _filial_param(request)))
 
 
 class KutilayotganView(APIView):
@@ -315,7 +323,9 @@ class HisobotView(APIView):
             from apps.catalog.models import Libos
             liboslar = Libos.objects.filter(salon=request.salon, id__in=natija['kalitlar']).prefetch_related('rasmlar').in_bulk()
             natija['rasmlar'] = [_birinchi_rasm(request, liboslar[k]) if k in liboslar else None for k in natija['kalitlar']]
-        return Response({**natija, 'dan': dan, 'gacha': gacha,
+        # filial filtri bu hisobotga tegmaydi — sahifa «butun salon bo'yicha» deb aytadi (raqam filial raqami deb o'qilmasin)
+        butun_salon = 'filial' not in FILTRLAR.get(nom, ()) and _filial_param(request) is not None
+        return Response({**natija, 'dan': dan, 'gacha': gacha, 'butun_salon': butun_salon,
                          'filtrlar': list(FILTRLAR.get(nom, ())), 'davrsiz': nom in DAVRSIZ})
 
 
@@ -334,7 +344,8 @@ class BankView(APIView):
 
     def get(self, request):
         yil, m = _oy(request.query_params.get('oy') or timezone.localdate().strftime('%Y-%m'))
-        return Response({'oy': f'{yil}-{m:02d}', 'usullar': bank_holati(request.salon, yil, m)})
+        return Response({'oy': f'{yil}-{m:02d}', 'usullar': bank_holati(request.salon, yil, m),
+                         'butun_salon': _filial_param(request) is not None})  # bank hisobi salonniki, filialga bo'linmaydi
 
     def post(self, request):
         if (rad := yozish_taqiqi(request, self)):  # o'zbekcha sabab bilan (C-12)
@@ -355,7 +366,8 @@ class BankView(APIView):
                               kochirma_summa=d['kochirma_summa'], komissiya=d['komissiya'])
         except XarajatXatosi as e:
             return Response({'detail': str(e)}, status=409)
-        return Response({'oy': f'{yil}-{m:02d}', 'usullar': bank_holati(request.salon, yil, m)})
+        return Response({'oy': f'{yil}-{m:02d}', 'usullar': bank_holati(request.salon, yil, m),
+                         'butun_salon': _filial_param(request) is not None})  # bank hisobi salonniki, filialga bo'linmaydi
 
 
 class ModdalarView(APIView):

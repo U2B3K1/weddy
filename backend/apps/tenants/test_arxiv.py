@@ -54,6 +54,17 @@ class ArxivBase(TestCase):
 
 
 class ChiqishTests(ArxivBase):
+    def test_chiqqan_salonni_ochish_rad_etilsa_qurilmalar_tegilmaydi(self):
+        # bitta so'rovda «blokdan chiqar» + «qurilmalarni tozala»: 409 qaytdi, lekin qurilmalar o'chib qolardi
+        from .models import IshonchliQurilma
+        s = self.chiqar()
+        q = IshonchliQurilma.objects.create(salon=s, nomi='Planshet', faol=True, tasdiqlangan=True)
+        r = self.c.patch(f'/api/platforma/salonlar/{s.id}/', {'bloklangan': False, 'qurilmalarni_tozala': True},
+                         format='json')
+        self.assertEqual(r.status_code, 409, r.content)
+        q.refresh_from_db()
+        self.assertTrue(q.faol)
+
     def test_chiqqan_salon_bloklanadi(self):
         s = self.chiqar()
         self.assertEqual((s.holat, s.chiqish_sanasi), (Salon.Holat.BLOKLANGAN, timezone.localdate()))
@@ -88,6 +99,11 @@ class ChiqishTests(ArxivBase):
         Promokod.objects.create(salon=self.salon, kod='BAHOR', qiymat=10)
         TelegramUlash.objects.create(salon=self.salon, kod='maxfiy1', tugaydi=timezone.now(),
                                      xodim=Xodim.objects.filter(salon=self.salon).first())
+        from .models import Filial, IshonchliQurilma
+        f = Filial(salon=self.salon, nomi='Chilonzor', login='chilonzor-arxiv')
+        f.set_parol('filial-paroli-123')
+        f.save()
+        IshonchliQurilma.objects.create(salon=self.salon, nomi='Planshet', tg_token='xesh-qurilma')
         a = arxiv.salon_arxivi(self.chiqar())
         j = a['jadvallar']
         self.assertEqual((len(j['orders.Zakaz']), len(j['orders.Mijoz']), len(j['catalog.Libos']), len(j['cash.Tolov']) > 0),
@@ -95,6 +111,8 @@ class ChiqishTests(ArxivBase):
         self.assertEqual(j['orders.Mijoz'][0]['fio'], 'Nodira')
         xodim = j['tenants.Xodim'][0]
         self.assertNotIn('pin', xodim)  # xesh ham arxivga chiqmaydi
+        self.assertNotIn('parol', j['tenants.Filial'][0])  # filial login paroli xeshi ham
+        self.assertNotIn('tg_token', j['tenants.IshonchliQurilma'][0])  # qurilma tasdiq havolasi belgisi
         # aksessuar va promokod kodi — salonning o'z ma'lumoti (331); bir martalik kirish kodlari esa chiqmaydi
         self.assertEqual((j['catalog.Aksessuar'][0]['kod'], j['orders.Promokod'][0]['kod']), ('FT', 'BAHOR'))
         self.assertNotIn('kod', j['notify.TelegramUlash'][0])

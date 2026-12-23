@@ -48,8 +48,10 @@ class SalonYozishRuxsati(IsStaff):
 
 
 def salon_yoza_oladimi(salon):
-    """Salon yozishga ochiqmi (FT-22.8). GET ichidagi yon yozuvlar (qoralama, avto-bekor) ham shunga qaraydi."""
-    return salon.holat in (Salon.Holat.SINOV, Salon.Holat.FAOL)
+    """Salon yozishga ochiqmi (FT-22.8). GET ichidagi yon yozuvlar (qoralama, avto-bekor) ham shunga qaraydi.
+    Holat sanalardan hisoblanadi: saqlangan `holat` faqat ilovaga so'rov kelganda yangilanadi — rahbar faqat botda
+    ishlasa, muddat o'tgandan keyin ham «faol» bo'lib qolardi."""
+    return salon.obuna_holati()[0] in (Salon.Holat.SINOV, Salon.Holat.FAOL)
 
 
 def yozish_taqiqi(request, view):

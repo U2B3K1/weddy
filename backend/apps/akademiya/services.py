@@ -251,12 +251,18 @@ def reyting(oquvchi):
     to'plangan ball bo'yicha. Faqat ism, lavozim va ball beriladi. Tartib: haftalik ball, keyin jami ball, keyin ism."""
     if oquvchi.mehmon:
         return []  # mehmonning saloni ham, hamkasblari ham yo'q
-    qatorlar = []
+    from apps.tenants.filial_biriktirish import xodim_filiali
+    qatorlar, men_filial = [], xodim_filiali(oquvchi.xodim)
     hamkasblar = (Oquvchi.objects.filter(xodim__salon_id=oquvchi.xodim.salon_id, xodim__faol=True)
-                  .select_related('xodim').prefetch_related('natijalar'))
+                  .select_related('xodim__filial').prefetch_related('natijalar'))
     for o in hamkasblar:
         # rahbarning natijasi faqat o'ziga ko'rinadi — xodimlar ro'yxatida u yo'q
         if o.xodim.rol == Xodim.Rol.RAHBAR and o.id != oquvchi.id:
+            continue
+        # filiallar mustaqil (2026-12-22): boshqa filial xodimi ko'rinmaydi. Qoida ilovadagidek (`xodim_filiali`): bitta
+        # filialli salonda biriktirilmagan xodim — hammaniki; bir nechta filialda u hech qaysi filialniki emas
+        u = xodim_filiali(o.xodim)
+        if men_filial is not None and u is not None and u != men_filial:
             continue
         xp, darslar, hafta = _ball(o, [n for n in o.natijalar.all() if n.bajarilgan and n.dars in DARS])
         qatorlar.append({'ism': o.xodim.ism, 'lavozim': o.xodim.get_rol_display(), 'darslar': darslar, 'xp': xp,

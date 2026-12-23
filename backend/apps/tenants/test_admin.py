@@ -183,6 +183,30 @@ class XodimBoshqaruvTests(AdminBase):
             self.assertEqual(c.post('/api/xodimlar-boshqaruv/', {'ism': 'X', 'pin': pin}, format='json').status_code, 400)
         self.assertEqual(c.post('/api/xodimlar-boshqaruv/', {'ism': 'malika', 'pin': '1234'}, format='json').status_code, 409)
 
+    def test_smenadagi_xodim_ochirilmaydi(self):
+        # o'chirilgan xodim kira olmaydi va smenadan chiqmaydi — qolganlar smenani yopa olmasdi («faqat oxirgi qolgan»)
+        dilnoza = Xodim.objects.create(salon=self.salon, ism='Dilnoza')
+        smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=0)
+        from apps.cash.services import smenaga_qoshilish
+        smenaga_qoshilish(salon=self.salon, xodim=dilnoza)
+        j = self.api(self.rahbar).patch(f'/api/xodimlar-boshqaruv/{dilnoza.id}/', {'faol': False}, format='json')
+        self.assertEqual(j.status_code, 409, j.content)
+        self.assertIn('ochiq smenasida', j.data['detail'])
+        dilnoza.refresh_from_db()
+        self.assertTrue(dilnoza.faol)
+
+    def test_qabul_qilinmagan_pulli_rahbar_ochirilmaydi(self):
+        # rahbarga topshirilgan pulni faqat o'sha rahbar qabul qiladi — o'chirilsa pul hech kimga o'tmay qolardi
+        from apps.cash.models import KassaTopshirish
+        from apps.cash.services import smena_yopish
+        r2 = Xodim.objects.create(salon=self.salon, ism='Rahbar2', rol=Xodim.Rol.RAHBAR)
+        smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=50_000)
+        smena_yopish(salon=self.salon, xodim=self.malika, fakt_qoldiq=50_000, rahbar=r2)
+        self.assertTrue(KassaTopshirish.objects.filter(kimga=r2, holat=KassaTopshirish.Holat.KUTILMOQDA).exists())
+        j = self.api(self.rahbar).patch(f'/api/xodimlar-boshqaruv/{r2.id}/', {'faol': False}, format='json')
+        self.assertEqual(j.status_code, 409, j.content)
+        self.assertIn('qabul qilmagan', j.data['detail'])
+
     def test_sotuvchi_xodimlarni_boshqara_olmaydi(self):
         c = self.api(self.malika)
         self.assertEqual(c.get('/api/xodimlar-boshqaruv/').status_code, 403)
@@ -197,6 +221,33 @@ class XodimBoshqaruvTests(AdminBase):
         self.assertTrue(self.malika.check_pin('9999'))
         j = Jurnal.objects.get(harakat='xodim_pin_tiklandi')
         self.assertNotIn('9999', j.eski + j.yangi)  # PIN jurnalga tushmaydi
+
+    def test_pin_tiklansa_eski_sessiya_yopiladi(self):
+        from django.core import signing
+        from .auth import STAFF_SALT
+        malika = self.api(self.malika)
+        self.assertEqual(malika.get('/api/auth/me/').status_code, 200)
+        eski_uslub = APIClient()  # 'p' belgisisiz eski token — muddati tugaguncha ishlayveradi
+        eski_uslub.credentials(HTTP_AUTHORIZATION='Bearer ' + signing.dumps({'s': self.salon.id, 'x': self.malika.id}, salt=STAFF_SALT))
+        self.assertEqual(eski_uslub.get('/api/auth/me/').status_code, 200)
+        r = self.api(self.rahbar).patch(f'/api/xodimlar-boshqaruv/{self.malika.id}/', {'pin': '9999'}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.assertNotIn('token', r.json())  # boshqa xodimning tokeni rahbarga berilmaydi
+        self.assertEqual(malika.get('/api/auth/me/').status_code, 401)  # PIN begonaga ma'lum bo'lgan bo'lsa — u chiqib ketadi
+        self.malika.refresh_from_db()
+        self.assertEqual(self.api(self.malika).get('/api/auth/me/').status_code, 200)  # yangi PIN bilan kirgan sessiya
+        # ism yoki rol o'zgarsa sessiya yopilmaydi — faqat PIN
+        self.api(self.rahbar).patch(f'/api/xodimlar-boshqaruv/{self.malika.id}/', {'telefon': '+998907'}, format='json')
+        self.assertEqual(self.api(self.malika).get('/api/auth/me/').status_code, 200)
+
+    def test_rahbar_oz_pinini_almashtirsa_yangi_token_oladi(self):
+        c = self.api(self.rahbar)
+        r = c.patch(f'/api/xodimlar-boshqaruv/{self.rahbar.id}/', {'pin': '2468'}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(c.get('/api/auth/me/').status_code, 401)
+        yangi = APIClient()
+        yangi.credentials(HTTP_AUTHORIZATION='Bearer ' + r.json()['token'])
+        self.assertEqual(yangi.get('/api/auth/me/').status_code, 200)
 
     def test_nofaol_xodim_kira_olmaydi(self):
         token = make_staff_token(self.malika)
@@ -248,7 +299,8 @@ class XodimBoshqaruvTests(AdminBase):
         self.assertEqual(c.patch(url, {'filial': chil.id}, format='json').json()['filial'], chil.id)
         j = Jurnal.objects.get(harakat='xodim_filial_ozgardi')
         self.assertEqual((j.eski, j.yangi), ('barcha filiallar', 'Chilonzor'))
-        self.assertIsNone(c.patch(url, {'filial': None}, format='json').json()['filial'])  # yana barcha filiallarda
+        # filialli salonda sotuvchi filialsiz qolmaydi (egasi, 2026-12-21)
+        self.assertEqual(c.patch(url, {'filial': None}, format='json').status_code, 400)
         self.assertEqual(self.api(self.malika).patch(url, {'filial': chil.id}, format='json').status_code, 403)
 
     def test_telegram_ulash_kodi(self):

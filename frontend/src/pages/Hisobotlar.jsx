@@ -9,8 +9,9 @@ import { BoshAmal } from '../components/BoshJoy'
 import { OYLAR, oyToliq } from '../components/kalendar/sana'
 import OyTanlash from '../components/OyTanlash'
 import Tasdiq from '../components/Tasdiq'
+import { useFilialdaSaqla, useFilialFiltri } from '../components/FilialTanlov'
 import {
-  bankHolati, bankKirit, bonusHisobot, filiallar, hisobot, hisobotTafsilot, hisobotlarRoyxati, kategoriyalar,
+  bankHolati, bankKirit, bonusHisobot, hisobot, hisobotTafsilot, hisobotlarRoyxati, kategoriyalar,
   oylikQator, pnl, pnlTafsilot, som, tuzatishKirit, xatoMatni, xodimlarBoshqaruv,
   sanaMatni, guruhla,
 } from '../api'
@@ -186,22 +187,24 @@ function TushumEslatma({ onBolim }) {
 function HisobotBolim({ onZakaz, onBolim }) {
   const [bugun] = useState(() => new Date())
   const [royxat, setRoyxat] = useState([])
-  const [kalit, setKalit] = useState('libos')  // kanvas: standart — «Qaysi libos o'zini oqladi»
-  const [dan, setDan] = useState(() => { const d = new Date(); d.setDate(1); return iso(d) })
-  const [gacha, setGacha] = useState(() => iso(new Date()))
+  // filial almashganda tanlangan hisobot va davr saqlanadi (aks holda «Pul oqimi»dan «Liboslar»ga qaytib qolardi)
+  const [kalit, setKalit] = useFilialdaSaqla('hisobot:kalit', 'libos')  // kanvas: standart — «Qaysi libos o'zini oqladi»
+  const [dan, setDan] = useFilialdaSaqla('hisobot:dan', () => { const d = new Date(); d.setDate(1); return iso(d) })
+  const [gacha, setGacha] = useFilialdaSaqla('hisobot:gacha', () => iso(new Date()))
   const [h, setH] = useState(null)
   const [xato, setXato] = useState('')
+  // filial — rahbarning yuqori paneldagi filtri (bitta, butun ilovada; server o'zi qo'llaydi)
   const [filtr, setFiltr] = useState({ kategoriya: '', sotuvchi: '', filial: '' })
-  const [fil, setFil] = useState([])
+  const ff = useFilialFiltri()
+  const fil = ff.fil
   const [kats, setKats] = useState([])
   const [xodimlar, setXodimlar] = useState([])
   const [batafsil, setBatafsil] = useState(false)
-  const [oraliq, setOraliq] = useState(false)  // davr tanlovida «Boshqa oraliq» — sana maydonlari ko'rinadi
+  const [oraliq, setOraliq] = useFilialdaSaqla('hisobot:oraliq', false)  // davr tanlovida «Boshqa oraliq» — sana maydonlari ko'rinadi
   const [oldingi, setOldingi] = useState(null)  // oldingi teng davr (ko'rsatkichlardagi taqqoslash uchun)
   useEffect(() => {
     kategoriyalar().then((k) => setKats(k.filter((x) => x.turi === 'libos'))).catch(() => {})
     xodimlarBoshqaruv().then(setXodimlar).catch(() => {})
-    filiallar(true).then((r) => setFil(r.filiallar)).catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -297,7 +300,7 @@ function HisobotBolim({ onZakaz, onBolim }) {
           </select>
         )}
         {fil.length > 0 && h?.filtrlar?.includes('filial') && (
-          <select className="kichik-tanlov" value={filtr.filial} aria-label={t('Filial')} onChange={(e) => setFiltr({ ...filtr, filial: e.target.value })}>
+          <select className="kichik-tanlov" value={ff.filial} aria-label={t('Filial')} onChange={(e) => ff.tanla(e.target.value)}>
             <option value="">{t('Barcha filiallar')}</option>
             {fil.map((f) => <option key={f.id} value={f.id}>{f.nomi}</option>)}
           </select>
@@ -344,6 +347,8 @@ function HisobotBolim({ onZakaz, onBolim }) {
                   )}
                 </div>
                 {h.izoh && !uzunIzoh && <p className="malumot hisobot-izoh">{hMatn(h.izoh)}</p>}
+                {h.butun_salon && <p className="malumot hisobot-izoh">{t("Bu hisobot filial bo'yicha ajratilmaydi — raqamlar butun salon bo'yicha.")}</p>}
+                {ff.filial && h.filtrlar?.includes('filial') && !h.butun_salon && <p className="malumot hisobot-izoh">{t("Filial natijasi: filialga biriktirilmagan (umumiy) xarajatlar, liboslar va zakazlar bu ko'rinishga kirmaydi.")}</p>}
                 {h.qatorlar.length === 0 ? <p className="malumot">{davrsiz ? t("Hozircha yozuv yo'q.") : t("Bu davrda ma'lumot yo'q.")}</p> : (
                   <Tasma className="hisobot-ora" pastki={110}>
                     <table className="hisobot">
@@ -405,9 +410,12 @@ function LibosQoplash({ h, oldingi, oldNomi, taf, och, children }) {
   return (
     <>
       <section className="dash-kpi kpi-filtrlar hisobot-kpi" aria-label={t("Hisobot ko'rsatkichlari")}>
-        <KpiFiltr nom={t('Ijaralar')} son={raqam(j[2])} ikon="libos" rang="tilla" izoh={tn(h.qatorlar.length, '{n} ta libos')}
+        {/* belgi (↑/↓) nima bilan solishtirilgani ko'rinsin — boshqa KPI'lardagidek «oldingi davr: …» */}
+        <KpiFiltr nom={t('Ijaralar')} son={raqam(j[2])} ikon="libos" rang="tilla"
+          izoh={typeof old?.[2] === 'number' ? `${oldNomi}: ${raqam(old[2])}` : tn(h.qatorlar.length, '{n} ta libos')}
           trend={<Taqqos hozir={j[2]} oldin={old?.[2]} nomi={nomi} />} />
-        <KpiFiltr nom={t('Ijara tushumi')} son={qisqaPul(j[3] || 0)} ikon="tushum" rang="yashil" izoh={t("ijara narxi bo'yicha")}
+        <KpiFiltr nom={t('Ijara tushumi')} son={qisqaPul(j[3] || 0)} ikon="tushum" rang="yashil"
+          izoh={typeof old?.[3] === 'number' ? `${oldNomi}: ${qisqaPul(old[3])}` : t("ijara narxi bo'yicha")}
           trend={<Taqqos hozir={j[3]} oldin={old?.[3]} nomi={nomi} />} />
         <KpiFiltr nom={t('Tannarx')} son={j[4] ? qisqaPul(j[4]) : '—'} ikon="hamyon" rang="kok"
           izoh={tannarxli < h.qatorlar.length ? t('{n} ta libosda kiritilgan', { n: tannarxli }) : t('sotib olingan narx')} />
@@ -550,13 +558,13 @@ const yaxlitQadam = (oraliq) => {
 function PnlBolim({ grafikka }) {
   const [joriy] = useState(() => OyTanlash.joriy())
   const [hisobot, setHisobot] = useState(null)
-  const [oy, setOy] = useState(joriy)
-  const [fil, setFil] = useState([])
-  const [pnlFilial, setPnlFilial] = useState('')
+  const [oy, setOy] = useFilialdaSaqla('pnl:oy', joriy)
+  const ff = useFilialFiltri()  // rahbarning yuqori paneldagi filtri
+  const pnlFilial = ff.filial
+  const fil = ff.fil
   const [oylik, setOylik] = useState(null)
   const [xato, setXato] = useState('')
   const grafikRef = useRef(null)
-  useEffect(() => { filiallar(true).then((r) => setFil(r.filiallar)).catch(() => {}) }, [])
   const oxirgi = useOxirgi()
   const oxirgiQator = useOxirgi()
   const hisobotYukla = useCallback(() => oxirgi(pnl(oy, pnlFilial), (r) => { setHisobot({ ...r, filial: pnlFilial }); setXato('') }), [oxirgi, oy, pnlFilial])
@@ -591,8 +599,8 @@ function PnlBolim({ grafikka }) {
         <div className="hisobot-davr">
           <OyTanlash value={oy} onChange={oyTanla} yorliq={t('Boshqa oy')} />
           {fil.length > 0 && (
-            <select value={pnlFilial} aria-label={t('Filial')} className="kichik-tanlov" onChange={(e) => setPnlFilial(e.target.value)}>
-              <option value="">{t('Butun salon')}</option>
+            <select value={pnlFilial} aria-label={t('Filial')} className="kichik-tanlov" onChange={(e) => ff.tanla(e.target.value)}>
+              <option value="">{t('Barcha filiallar')}</option>
               {fil.map((f) => <option key={f.id} value={f.id}>Filial: {f.nomi}</option>)}
             </select>
           )}
@@ -1029,6 +1037,7 @@ function Bank({ onZakaz }) {
 
   return (
     <div className="stack hisobot-sahifa bank-sahifa">
+      {d?.butun_salon && <p className="malumot hisobot-izoh">{t("Bu hisobot filial bo'yicha ajratilmaydi — raqamlar butun salon bo'yicha.")}</p>}
       <section className="dash-kpi kpi-filtrlar bank-kpi" aria-label={t("Bank ko'rsatkichlari")}>
         <KpiFiltr nom={t('Tizimda')} son={qisqa(J.tizim)} ikon="tushum" rang="tilla" izoh={t("naqdsiz to'lovlar")} />
         <KpiFiltr nom={t('Komissiya')} son={qisqa(J.kom)} ikon="foiz" rang="kok" izoh={t('bank ushlab qolgan')} />

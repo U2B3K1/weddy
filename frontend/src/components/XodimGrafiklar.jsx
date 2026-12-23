@@ -3,7 +3,7 @@ import { HOLATLAR, KartaSarlavha } from './DashMaket'
 import { useEffect, useState } from 'react'
 import { bugunIso, haftaKuni, kunQosh, oyQisqa } from './kalendar/sana'
 import { bandlikXulosa } from './kalendar/bandlik'
-import { kalendar, som } from '../api'
+import { kalendar, som, zakazSonlari } from '../api'
 import { t, tn } from '../lugat'
 
 // Xodim bosh sahifasining grafiklari (egasi, 2026-12-08: Liboslar sahifasidagi 4 karta xodim dashboardiga o'tsin,
@@ -174,16 +174,20 @@ const XODIM_QISM = [['bosh', t("Bo'sh — berish mumkin"), 'var(--holat-bosh)'],
 // tozalash/ta'mir — «Liboslar holati»da bor
 export function BandlikVidjet({ onBolim, xodim = false }) {
   const [x, setX] = useState(null)
+  // xodim eslatmasi «N ta vaqtinchalik bron» bosilsa Zakazlar → «Vaqtinchalik» ochiladi: son o'sha yorliqniki (hamma
+  // vaqtinchalik bron). Avval 7 kunlik kalendardagisi edi — keyingi haftadan keyingi bronlar sanalmay, ro'yxatda ko'proq chiqardi
+  const [vaqtSoni, setVaqtSoni] = useState(0)
   useEffect(() => {
     let bekor = false
     const yukla = () => {
       const kunlar = Array.from({ length: 7 }, (_, i) => kunQosh(bugunIso(), i))
       kalendar(kunlar[0], kunlar[6]).then((rows) => { if (!bekor) setX(bandlikXulosa(rows, kunlar)) }).catch(() => {})
+      if (xodim) zakazSonlari({}).then((s) => { if (!bekor) setVaqtSoni(s.vaqtinchalik || 0) }).catch(() => {})
     }
     yukla()
     const taymer = setInterval(yukla, 60000)
     return () => { bekor = true; clearInterval(taymer) }
-  }, [])
+  }, [xodim])
   if (!x) return null
   // yarim halqa: 180° yoy, band ulushi tilla
   const R = 54, yoy = Math.PI * R, qism = (x.foiz / 100) * yoy
@@ -228,10 +232,10 @@ export function BandlikVidjet({ onBolim, xodim = false }) {
     return (
       <section className="dm-k xd-bandlik xodim" aria-label={t("Bo'sh liboslar · 7 kun")}>
         <KartaSarlavha nom={t("Bo'sh liboslar · 7 kun")} izoh={t("Bugundan 7 kun: har kuni nechta libos bo'sh — mijozga shu kunlarga berish mumkin. Ustun ustidagi son — bo'sh liboslar")} />
-        {x.vaqt > 0 && (
+        {vaqtSoni > 0 && (
           <button type="button" className="xd-vaqt-eslatma" onClick={() => onBolim?.('zakazlar:vaqtinchalik')}>
             <span className="kpi-plitka sariq"><Belgi nom="soat" className="kpi-ikon" /></span>
-            <span><b>{tn(x.vaqt, '{n} ta vaqtinchalik bron')}</b><small>{t("avans hali olinmagan — mijozga eslating")}</small></span>
+            <span><b>{tn(vaqtSoni, '{n} ta vaqtinchalik bron')}</b><small>{t("avans hali olinmagan — mijozga eslating")}</small></span>
             <span aria-hidden="true" className="xd-strelka">›</span>
           </button>
         )}

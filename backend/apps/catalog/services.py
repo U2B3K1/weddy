@@ -571,7 +571,7 @@ def libosni_ozgartirish(*, salon, rahbar, libos, jurnal=True, **maydonlar):
 # --- Aksessuarlar (4.4) ---
 
 @transaction.atomic
-def aksessuar_qoshish(*, salon, xodim, nomi, kod, kategoriya, ijara_narxi=0, tannarx=None, soni=1):
+def aksessuar_qoshish(*, salon, xodim, nomi, kod, kategoriya, ijara_narxi=0, tannarx=None, soni=1, filial=None):
     """Aksessuar turini va uning donalarini qo'shadi. Sotuvchi tannarx kirita olmaydi; uning aksessuari
     rahbar tasdig'ini kutadi (libos kabi, FT-3.5, FT-3.6)."""
     if kategoriya.salon_id != salon.id or kategoriya.turi != kategoriya.Turi.AKSESSUAR:
@@ -590,7 +590,7 @@ def aksessuar_qoshish(*, salon, xodim, nomi, kod, kategoriya, ijara_narxi=0, tan
                 holat=Aksessuar.Holat.FAOL if rahbar else Aksessuar.Holat.TASDIQ_KUTILMOQDA)  # tannarxsiz katalogga chiqmaydi
     except IntegrityError:
         raise KatalogXatosi(f'«{kod}» kodi salonda allaqachon bor.')
-    donalar_qoshish(salon=salon, aksessuar=a, soni=soni, xodim=xodim)
+    donalar_qoshish(salon=salon, aksessuar=a, soni=soni, xodim=xodim, filial=filial)
     jurnalga_yoz(salon, xodim, 'aksessuar_qoshildi', f'aksessuar {kod}', '',
                  f'{a.nomi}, {soni} dona, narx {ijara_narxi}, holat {a.holat}')
     if not rahbar:  # libos kabi: tasdiq kutayotgan aksessuar haqida rahbar biladi (aks holda jimgina kutib qolardi)
@@ -602,8 +602,9 @@ def aksessuar_qoshish(*, salon, xodim, nomi, kod, kategoriya, ijara_narxi=0, tan
 
 
 @transaction.atomic
-def donalar_qoshish(*, salon, aksessuar, soni, narx=None, xodim=None):
-    """`soni` ta yangi dona; yorliqlar ketma-ket (FT-01, FT-02 ...), salon ichida noyob (FT-4.2).
+def donalar_qoshish(*, salon, aksessuar, soni, narx=None, xodim=None, filial=None):
+    """`soni` ta yangi dona; yorliqlar ketma-ket (FT-01, FT-02 ...), salon ichida noyob (FT-4.2). `filial` — donalar
+    qo'shilgan filial (libos kabi: qo'shgan qurilma/xodim filiali; filialsiz — bitta filialli salonda hammaniki, aks holda rahbar taqsimlaydi).
 
     Donalar bitta partiya sifatida yoziladi: bir donasi `narx` (berilmasa — aksessuar tannarxi). Qaysi yetkazib
     beruvchidan olingani partiyaga keyin biriktiriladi (`yetkazib.aksessuar_xaridi_yoz`).
@@ -612,7 +613,7 @@ def donalar_qoshish(*, salon, aksessuar, soni, narx=None, xodim=None):
         raise KatalogXatosi("Dona soni 1 dan 200 gacha bo'lishi kerak.")
     aksessuar = Aksessuar.objects.select_for_update().get(id=aksessuar.id, salon=salon)
     mavjud = aksessuar.donalar.count()
-    yangi = [AksessuarDona(salon=salon, aksessuar=aksessuar, yorliq=f'{aksessuar.kod}-{mavjud + i:02d}')
+    yangi = [AksessuarDona(salon=salon, aksessuar=aksessuar, yorliq=f'{aksessuar.kod}-{mavjud + i:02d}', filial=filial)
              for i in range(1, soni + 1)]
     AksessuarDona.objects.bulk_create(yangi)
     return AksessuarPartiya.objects.create(salon=salon, aksessuar=aksessuar, soni=soni,

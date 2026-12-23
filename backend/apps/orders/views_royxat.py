@@ -16,7 +16,8 @@ from apps.finance import reports
 from apps.finance.models import Xarajat
 from apps.tenants.models import IshonchliQurilma, Xodim
 from apps.tenants.permissions import IsRahbar, IsStaff, salon_yoza_oladimi, yozish_taqiqi
-from apps.tenants.views_filial import filial_sharti
+from apps.tenants.views_filial import filial_sharti, royxat_filiali, royxat_sharti
+from apps.tenants.filial_biriktirish import biriktirilmagan_xodimlar, filialsiz_soni
 
 from . import hujjatlar
 from .changes import almashgan_bron, muddati_otganlarni_bekor_qil
@@ -169,10 +170,7 @@ def q_filtri(q):
 
 def _qidiruv(request, qs):
     """Ro'yxat va tab sonlari uchun umumiy filtr: ?filial= va ?q= (raqam yoki telefon/F.I.O.). (qs, aniq_raqam)"""
-    qs = qs.filter(filial_sharti(request))  # sotuvchi — faqat o'z filiali (rahbarga hammasi)
-    filial = request.query_params.get('filial', '')
-    if filial.isdecimal():
-        qs = qs.filter(filial_id=int(filial))
+    qs = qs.filter(royxat_sharti(request))  # sotuvchi — o'z filiali; rahbar — yuqori paneldagi filtr (yoki ?filial=)
     q = request.query_params.get('q', '').strip()
     aniq = None
     if q:
@@ -207,7 +205,21 @@ BUGUN_FILTRLARI = {
     # olib ketish kuni o'tgan, mijoz kelmagan bron: libos band turibdi, pul (avans) olingan bo'lishi mumkin — rahbar
     # mijoz bilan gaplashib, zakazni beradi yoki bekor qiladi (Dashboard «Diqqat talab»; Zakazlar ro'yxatidagi qizil belgi)
     'olib_ketilmagan': lambda qs: qs.filter(olib_ketish__lt=timezone.localdate(), holat__in=OLIB_KETILMAGAN),
+    # Dashboard «Zakazlar bosqichi» kartalari (views_panel `bosqich`) bilan bir xil ta'rif: karta bosilsa ro'yxatdagi son
+    # kartadagidek chiqadi (avval «Bron» faqat bron holatini, «Mijozda» kechikkanlarni ham ochardi)
+    'bron_qilingan': lambda qs: qs.filter(holat__in=OLIB_KETILMAGAN),
+    'muddatida': lambda qs: qs.filter(holat=Zakaz.Holat.BERILDI, qaytarish__gte=timezone.localdate()),  # mijozda, kechikmagan
 }
+QAYTDI = 'qaytdi_'  # «qaytdi_2026-11-23» — shu kundan bugungacha haqiqatda qaytarilganlar (Dashboard «Qaytdi» kartasi)
+
+
+def _qaytdi(qs, holat):
+    from datetime import date
+    try:
+        dan = date.fromisoformat(holat[len(QAYTDI):])
+    except ValueError:
+        raise ValidationError({'holat': "Sana noto'g'ri."})
+    return qs.filter(qaytarish_akti__sana__range=(dan, timezone.localdate()))
 # ?tartib= — ro'yxatning faqat boshi so'ralganda (Dashboard: 3 ta kechikkan) eng muhimi birinchi kelsin (330)
 TARTIBLAR = {'qaytarish': ['qaytarish', 'raqam'], 'olib_ketish': ['olib_ketish', 'raqam'],
              'bron_muddati': [F('bron_muddati_s').asc(nulls_last=True), 'raqam']}
@@ -246,7 +258,7 @@ class ZakazlarRoyxatiView(APIView):
 
     holat: zakaz holati, `faol` (vaqtinchalik, chegirma, bron, berildi), BUGUN_FILTRLARI kaliti yoki `tolov_kutmoqda`
     (Kassa: avans/qoldiq olinadiganlar, `olib_ketish` bo'yicha, kesimsiz).
-    `muddatida` — mijozdagi, hali kechikmagan. ?tartib= — TARTIBLAR kaliti (standart: yangi raqam birinchi).
+    `muddatida`, `bron_qilingan`, `qaytdi_<sana>` — Dashboard kartalari ta'rifi. ?tartib= — TARTIBLAR kaliti (standart: yangi raqam birinchi).
     ?sahifa=1&limit=50&offset=0 → {"natija": [...], "jami": N}; `sahifa` siz — massiv (eski format, 200 tagacha).
     Qidiruvda aniq zakaz raqami (A-01) har doim birinchi qator.
     """
@@ -266,8 +278,8 @@ class ZakazlarRoyxatiView(APIView):
             qs = qs.filter(holat__in=FAOL_HOLATLAR)
         elif holat in BUGUN_FILTRLARI:
             qs = BUGUN_FILTRLARI[holat](qs)
-        elif holat == 'muddatida':  # libos mijozda, qaytarish kuni hali o'tmagan
-            qs = qs.filter(holat=Zakaz.Holat.BERILDI, qaytarish__gte=timezone.localdate())
+        elif holat and holat.startswith(QAYTDI):
+            qs = _qaytdi(qs, holat)
         elif holat:
             qs = qs.filter(holat=holat)
         tartib = TARTIBLAR.get(request.query_params.get('tartib'), tartib)
@@ -341,7 +353,9 @@ class ZakazTafsilotView(APIView):
             'xizmatlar': z.xizmatlar,
             # salonchi xizmati (346): `jami_xizmatsiz` — mijozga aytiladigan «xizmatsiz» narx (libos tomoni)
             'salonchi_xizmati': z.salonchi_xizmati, 'jami_xizmatsiz': z.jami - z.salonchi_xizmati,
-            'salonchi_xizmatlari': [{'id': x.id, 'nomi': x.nomi, 'narx': x.narx, 'tannarx': x.tannarx, 'izoh': x.izoh,
+            # tannarx (salonchi haqi) faqat rahbarga — FT-3.5, libos tannarxi kabi
+            'salonchi_xizmatlari': [{'id': x.id, 'nomi': x.nomi, 'narx': x.narx, 'izoh': x.izoh,
+                                     **({'tannarx': x.tannarx} if request.user.rol == Xodim.Rol.RAHBAR else {}),
                                      'salonchi_id': x.salonchi_id, 'salonchi': x.salonchi.ism if x.salonchi_id else '',
                                      'tur_id': x.turi_id} for x in z.salonchi_xizmatlari.select_related('salonchi')],
             'mijoz_id': z.mijoz_id,
@@ -378,7 +392,7 @@ def _xodim_korsatkichlari(request, bugun):
     `mening` — shu xodim olgan zakazlar oyma-oy (6 oy): `reports.foyda` dagi «zakazlar soni» ta'rifi — birinchi to'lovi
     shu oyda olingan zakaz. Pul summalari yo'q — sotuvchiga salon tushumi ko'rsatilmaydi."""
     from apps.catalog.views import mijozdagi_liboslar
-    faol = Libos.objects.filter(filial_sharti(request), salon=request.salon, holat__in=reports.FAOL_LIBOS_HOLATLARI)
+    faol = Libos.objects.filter(royxat_sharti(request), salon=request.salon, holat__in=reports.FAOL_LIBOS_HOLATLARI)
     holatlar = dict(faol.values_list('holat').annotate(n=Count('id')))
     mijozdagi = mijozdagi_liboslar(request.salon.id, list(faol.values_list('id', flat=True)))
     narxlar = list(faol.values_list('ijara_narxi', flat=True))
@@ -390,7 +404,7 @@ def _xodim_korsatkichlari(request, bugun):
                 'yaqin_qaytish': qaytishlar[0] if qaytishlar else None}
 
     oxiri = bugun + timedelta(days=6)
-    zq = Zakaz.objects.filter(filial_sharti(request), salon=request.salon)
+    zq = Zakaz.objects.filter(royxat_sharti(request), salon=request.salon)
     olib = dict(zq.filter(olib_ketish__range=(bugun, oxiri), holat__in=OLIB_KETILMAGAN)
                 .values_list('olib_ketish').annotate(n=Count('id')))
     qaytar = dict(zq.filter(qaytarish__range=(bugun, oxiri), holat=Zakaz.Holat.BERILDI)
@@ -420,9 +434,9 @@ def _xodim_korsatkichlari(request, bugun):
 
 def _korinadigan(request, royxat):
     """Eslatmalardan xodim filialiga tegishlilari (rahbarga — hammasi)."""
-    if not filial_sharti(request):
+    if not royxat_sharti(request):
         return royxat
-    idlar = set(Zakaz.objects.filter(filial_sharti(request), id__in=[e['zakaz_id'] for e in royxat]).values_list('id', flat=True))
+    idlar = set(Zakaz.objects.filter(royxat_sharti(request), id__in=[e['zakaz_id'] for e in royxat]).values_list('id', flat=True))
     return [e for e in royxat if e['zakaz_id'] in idlar]
 
 
@@ -434,7 +448,7 @@ class BoshEkranView(APIView):
         if salon_yoza_oladimi(request.salon):  # FT-2.5: cron ishlamay qolsa ham bron osilib qolmaydi
             muddati_otganlarni_bekor_qil(request.salon)
         bugun = timezone.localdate()
-        asos = _zakazlar(request.salon).filter(filial_sharti(request))
+        asos = _zakazlar(request.salon).filter(royxat_sharti(request))
 
         def z(kalit):  # Zakazlar ro'yxatidagi qator bilan bir xil (A-28): to'langan/qoldiq (A-11), rasm, bron muddati
             return [_jadval_qatori(request, x) for x in _jadval_qs(BUGUN_FILTRLARI[kalit](asos)).order_by('raqam')]
@@ -484,6 +498,15 @@ def _oldinda(salon, bugun, kunlar=30, filial=None):
     return {'kunlar': kunlar, 'bandlik_foiz': bandlik(salon, bugun, oxiri, filial=filial)['jami'][2] or 0, 'eng_band_kunlar': eng_band}
 
 
+def _tanlangan_filial(request):
+    """Dashboard va panel filiali: `?filial=` yoki rahbarning yuqori paneldagi tanlovi (None — butun salon)."""
+    from apps.tenants.models import Filial
+    p = request.query_params.get('filial')
+    if p and (not p.isdecimal() or not Filial.objects.filter(salon=request.salon, id=int(p)).exists()):
+        raise ValidationError({'filial': 'Filial topilmadi.'})
+    return royxat_filiali(request)
+
+
 class RahbarDashbordView(APIView):
     """Rahbar dashbordi (6.5): bugun, tasdiq kutmoqda, shu oy, ogohlantirishlar."""
     permission_classes = [IsRahbar]
@@ -494,13 +517,9 @@ class RahbarDashbordView(APIView):
         davr = request.query_params.get('davr', 'oy')
         if davr not in ('bugun', 'hafta', 'oy', 'yil'):
             raise ValidationError({'davr': "bugun, hafta, oy yoki yil bo'lishi kerak."})
-        # ?filial= — «Bugun», davr va «Oldinda» bloklari shu filial bo'yicha (tasdiqlar va ogohlantirishlar butun salon bo'yicha qoladi)
-        filial = request.query_params.get('filial', '')
-        if filial:
-            from apps.tenants.models import Filial
-            if not filial.isdecimal() or not Filial.objects.filter(salon=salon, id=int(filial)).exists():
-                raise ValidationError({'filial': 'Filial topilmadi.'})
-        filial = int(filial) if filial else None
+        # ?filial= — «Bugun», davr, «Oldinda» va «Bugungi nazorat» (kamomad, kassa farqi, sanoq) shu filial bo'yicha; tasdiqlar va
+        # ogohlantirishlar butun salon bo'yicha qoladi. Qo'ng'iroqcha bu ma'lumotni «X-Filial: barcha» bilan so'raydi (butun salon)
+        filial = _tanlangan_filial(request)
         zf = {'filial_id': filial} if filial else {}
         # FT-13.3: doimiy xarajat qoralamalari dashbord ochilganda ham yaratiladi — rahbar oy davomida «Xarajatlar»
         # sahifasini ochmasa, ijara/oylik shu oy hisobotidan va «tasdiq kutmoqda» ro'yxatidan tushib qolardi
@@ -519,7 +538,7 @@ class RahbarDashbordView(APIView):
         soz = sozlama(salon)
         qoplamagan = None
         if soz.qoplamagan_royxat:
-            qatorlar = bosh_liboslar(salon, bugun, bugun)['qatorlar']
+            qatorlar = bosh_liboslar(salon, bugun, bugun, filial=filial)['qatorlar']  # filial — hisobot bilan bir xil
             qoplamagan = {'kun': soz.qoplamagan_kun, 'soni': len(qatorlar),
                           'liboslar': [{'nomi': q[0], 'bosh_kun': q[2], 'tushum': q[3], 'tannarx': q[4]} for q in qatorlar[:5]]}
         from datetime import timedelta
@@ -586,7 +605,7 @@ class RahbarDashbordView(APIView):
             'qarz': {'soni': qz['soni'], 'jami': qz['jami'] or 0, 'eng_eski_kun': (bugun - qz['eng_eski']).days if qz['eng_eski'] else None},
             'xodimlar_kassasi': xodimlar_kassasi,
             # egasining uch savoli: kamomad, diqqat, liboslar joyidami; qo'ng'iroqchadagi «Kassa farqi» ham shundan (`kassa_farqlari`)
-            'nazorat': dashbord_nazorati(salon, bugun),
+            'nazorat': dashbord_nazorati(salon, bugun, filial=filial),
             # «Kechikish jarimasi o'chirilgan» eslatmasi olib tashlandi (egasi, 2026-12-05): jarima ataylab o'chiq, kechikkan
             # qaytarishning o'zi qo'ng'iroqchada alohida band, qaytarish oynasida izoh bor
             'ogohlantirishlar': {
@@ -600,12 +619,16 @@ class RahbarDashbordView(APIView):
                 # qo'ng'iroqchada (avval faqat Sozlama sahifasidagi «E'tibor» qatorida edi — foydalanuvchi so'rovi)
                 'telegramsiz_xodimlar': Xodim.objects.filter(salon=salon, faol=True, telegram_id__isnull=True).count(),
                 'kutayotgan_qurilmalar': IshonchliQurilma.objects.filter(salon=salon, faol=True, tasdiqlangan=False).count(),
+                # bir nechta filialli salonda filialsiz libos/dona/faol zakaz sotuvchilarga ko'rinmaydi — rahbar taqsimlaydi
+                'filialsiz_yozuvlar': filialsiz_soni(salon),
+                # ular Telegram'da eslatma va zakaz arxivini olmaydi, filialsiz qurilmada hech narsa ko'rmaydi
+                'filialsiz_xodimlar': biriktirilmagan_xodimlar(salon).count(),
             },
         })
 
 
 # Hujjatda tarjima qilinmaydigan qismlar: salon va mijoz rekvizitlari, xodim ismi, garov yorlig'i
-HUJJAT_TEGILMAYDI = frozenset({'salon', 'mijoz', 'sotuvchi', 'xodim', 'yorliq'})
+HUJJAT_TEGILMAYDI = frozenset({'salon', 'filial', 'mijoz', 'sotuvchi', 'xodim', 'yorliq'})
 
 
 class HujjatView(APIView):
@@ -714,7 +737,8 @@ class QarzdorlarView(APIView):
         # Qarz = jarima qarzi + to'lanmagan ijara qoldig'i (o'tkazma «kelmadi» bo'lgan): libos berilgan yoki qaytarilgan,
         # pul esa olinmagan. Avval faqat jarima qarzi chiqardi — «kelmadi» qoldig'i hech bir ro'yxatda ko'rinmasdi.
         qarzdorlar, mijozlar = [], set()
-        for zk in (_jadval_qs(_zakazlar(request.salon).filter(holat__in=QARZ_HOLATLARI)).select_related('qaytarish_akti')
+        rf = royxat_sharti(request)  # rahbarning yuqori paneldagi filtri
+        for zk in (_jadval_qs(_zakazlar(request.salon).filter(rf, holat__in=QARZ_HOLATLARI)).select_related('qaytarish_akti')
                    .order_by('qaytarish', 'raqam')):
             akt = getattr(zk, 'qaytarish_akti', None)
             qator = _jadval_qatori(request, zk)
@@ -724,7 +748,7 @@ class QarzdorlarView(APIView):
                 qarzdorlar.append({**qator, 'qarz': qarz, 'jarima_qarzi': akt.qarz if akt else 0,
                                    'qaytarilgan': akt.sana if akt else None})
         kutilmoqda = []
-        for zk in _jadval_qs(_zakazlar(request.salon).filter(holat=Zakaz.Holat.BRON)).order_by('olib_ketish'):
+        for zk in _jadval_qs(_zakazlar(request.salon).filter(rf, holat=Zakaz.Holat.BRON)).order_by('olib_ketish'):
             qator = _jadval_qatori(request, zk)
             if qator['qoldiq'] > 0:
                 kutilmoqda.append({**qator, 'avans': qator['tolangan']})

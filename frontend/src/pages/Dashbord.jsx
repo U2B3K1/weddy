@@ -4,7 +4,8 @@ import { Belgi, Bosqichlar, Filiallar, Kpi as DmKpi, KartaSarlavha, LiboslarHola
 import TushumChizigi from '../components/TushumChizigi'
 import { BoshAsbob, BoshNomAmal } from '../components/BoshJoy'
 import { BandlikVidjet } from '../components/XodimGrafiklar'
-import { dashbord, dashbordPanel, filiallar, som, xatoMatni, zakazlarSahifa } from '../api'
+import { dashbord, dashbordPanel, som, xatoMatni, zakazlarSahifa } from '../api'
+import { useFilialdaSaqla, useFilialFiltri } from '../components/FilialTanlov'
 import { isoOch, oyKunli, oyQisqa } from '../components/kalendar/sana'
 import { t, tn } from '../lugat'
 
@@ -138,7 +139,8 @@ function DiqqatTalab({ n, yaqin = [], onZakaz, onBolim }) {
       zakazlarSahifa({ holat: 'olib_ketilmagan', tartib: 'olib_ketish', limit: 3, offset: 0 }), zakazlarSahifa({ holat: 'muddatida', tartib: 'qaytarish', limit: 20, offset: 0 })])
       .then(([k, v, o, b]) => setQ({ kech: k.natija, olinmagan: o.natija, mijozda: b.natija, vaqt: v.natija.filter((z) => z.bron_muddati)
         .sort((a, b) => String(a.bron_muddati).localeCompare(String(b.bron_muddati))).slice(0, 2) }))
-      .catch(() => setQ({ kech: [], olinmagan: [], mijozda: [], vaqt: [] }))
+      // yuklanmasa «Hammasi joyida» demaydi — kechikkan zakaz bor bo'lsa ham egasi tinchlanib qolardi
+      .catch(() => setQ({ xato: true, kech: [], olinmagan: [], mijozda: [], vaqt: [] }))
   }, [])
   const bugun = new Date(new Date(hozir).toDateString()).getTime()
   const qatorlar = q ? [
@@ -171,7 +173,8 @@ function DiqqatTalab({ n, yaqin = [], onZakaz, onBolim }) {
       <KartaBosh nom={t('Diqqat talab')} ikon="diqqat">
         <button type="button" className="havola" onClick={() => onBolim?.('zakazlar')}>{t('Barchasi')} →</button>
       </KartaBosh>
-      {q && qatorlar.length === 0 && (oldinda.length > 0
+      {q?.xato && <p className="dash-joyida" role="alert">{t("Ro'yxatni ochib bo'lmadi — sahifani yangilang.")}</p>}
+      {q && !q.xato && qatorlar.length === 0 && (oldinda.length > 0
         ? <p className="dash-joyida"><Ikona nom="qalqon" className="dash-joyida-ikon" />{t("Hammasi joyida — kechikkan va olib ketilmagan zakaz yo'q")}</p>
         : (
           <div className="dash-bosh-holat">
@@ -365,14 +368,13 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
   const planshet = useKeng('(min-width: 700px) and (max-width: 1023px)')
   const [d, setD] = useState(null)
   const [p, setP] = useState(null)
-  const [kun, setKun] = useState(30)
-  const [fil, setFil] = useState([])
-  const [filial, setFilial] = useState('')
+  const [kun, setKun] = useFilialdaSaqla('dashbord:kun', 30)  // filial almashganda tanlangan davr saqlanadi
+  const ff = useFilialFiltri()  // rahbar filtri — yuqori paneldagi bilan bitta (egasi, 2026-12-22)
+  const { fil, filial } = ff
   const [xato, setXato] = useState('')
   const [olchov, setOlchov] = useState('tushum')
   const oxirgi = useOxirgi()
 
-  useEffect(() => { filiallar(true).then((r) => setFil(r.filiallar)).catch(() => {}) }, [])
   const yukla = useCallback(async () => {
     try {
       await oxirgi(Promise.all([dashbord('oy', filial), dashbordPanel(kun, filial)]), ([a, b]) => { setD(a); setP({ ...b, tanlov: `${kun}/${filial}` }); setXato('') })
@@ -387,10 +389,10 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
   const asboblar = (
     <div className="dm-asboblar">
       {fil.length > 0 && (
-        <Tanlov ikon="bino" title={t("Qaysi filialning ko'rsatkichlari ko'rsatilsin (qurilma filialiga ta'sir qilmaydi)")}
-          matn={fil.find((f) => String(f.id) === String(filial))?.nomi || t('Butun salon')}
-          value={filial} aria-label={t("Ko'rsatkichlar filiali")} onChange={(e) => setFilial(e.target.value)}>
-          <option value="">{t('Butun salon')}</option>
+        <Tanlov ikon="bino" title={t("Qaysi filial ko'rinsin — butun ilovada shu filial")}
+          matn={fil.find((f) => String(f.id) === String(filial))?.nomi || t('Barcha filiallar')}
+          value={filial} aria-label={t('Filial')} onChange={(e) => ff.tanla(e.target.value)}>
+          <option value="">{t('Barcha filiallar')}</option>
           {fil.map((f) => <option key={f.id} value={f.id}>{f.nomi}</option>)}
         </Tanlov>
       )}
@@ -509,7 +511,7 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
             joylarida (joylashuvi CSS'da) */}
         <Surish className="dm-tahlil" nom={t('Tahlil kartalari')} tor={tor}>
           <Tuzilma t={p.tuzilma} kun={p.kun} />
-          <OylikUstunlar qator={p.oylar.slice(-6)} oz={<Ozgarish foiz={p.osish.oy.foiz} oldingi={p.osish.oy.oldin} pill />}
+          <OylikUstunlar qator={p.oylar.slice(-6)} oz={<Ozgarish foiz={p.osish.oy.foiz} oldingi={p.osish.oy.oldin} pill />} oldin={p.osish.oy.oldin}
             reja={p.reja} onRejaQoy={!p.reja && !filial ? () => onBolim?.('sozlamalar:dashbord') : undefined} />
           <LiboslarHolati l={p.liboslar}><Sanoq s={d.nazorat?.sanoq} /></LiboslarHolati>
           <TopLiboslar royxat={p.top_liboslar} onBolim={onBolim} />
@@ -532,7 +534,7 @@ export default function Dashbord({ orta = null, onBolim, onZakaz }) {
         {/* suriladigan qatorda bitta slayd — ikkalasi ustma-ust, bo'yi «Diqqat talab» bilan teng (ostida bo'sh joy qolmaydi);
             ≥1024 da o'ram yo'qdek (`display: contents`), kartalar nazorat panjarasida */}
         <div className="dm-juft">
-          <Bosqichlar b={p.bosqich} onBolim={onBolim} />
+          <Bosqichlar b={p.bosqich} dan={p.dan} onBolim={onBolim} />
           <XodimlarKassasi royxat={d.xodimlar_kassasi || []} davr={davrQisqa(d.davr.dan, d.davr.gacha)} />
         </div>
         {planshet && filialKartasi}

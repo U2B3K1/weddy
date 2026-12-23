@@ -156,8 +156,9 @@ def tekshir(promokod, zakaz, bugun=None):
     if promokod.turi == Promokod.Turi.KOP_MARTALIK:
         if promokod.limit is not None and n >= promokod.limit:
             raise PromokodXatosi('Limit tugagan')
-        # bitta mijoz necha marta ishlata olishi — telefon raqami (mijoz) bo'yicha (FT-21.4)
-        if promokod.ishlatilishlar.filter(bekor=False, mijoz_id=zakaz.mijoz_id).count() >= promokod.bir_mijozga:
+        # bitta mijoz necha marta ishlata olishi — telefon raqami bo'yicha (FT-21.4). Mijoz yozuvi filialniki (2026-12-22),
+        # kod esa salonniki: o'sha odamning boshqa filialdagi yozuvi bilan ishlatgani ham sanaladi
+        if promokod.ishlatilishlar.filter(bekor=False, mijoz__telefon=zakaz.mijoz.telefon).count() >= promokod.bir_mijozga:
             raise PromokodXatosi('Bu mijoz kodni allaqachon ishlatgan')
     sana_shartlari(promokod, zakaz)
     return _chegirma_hisobla(promokod, zakaz)
@@ -286,8 +287,9 @@ def statistika(salon):
     from apps.finance.reports import tan_olingan
     tushum = tan_olingan(Zakaz.objects.filter(salon=salon, promokod__isnull=False), 'promokod_id')
     yangi, qaytgan, sotuvchilar = {}, {}, {}
-    for ish in (PromokodIshlatilishi.objects.filter(salon=salon, bekor=False).select_related('sotuvchi', 'zakaz')):
-        oldin = Zakaz.objects.filter(salon=salon, mijoz_id=ish.mijoz_id, raqam__lt=ish.zakaz.raqam).exclude(
+    # qaytgan mijoz — salon bo'yicha, telefon bilan: boshqa filialdagi (alohida) mijoz yozuvi bilan kelgani ham (2026-12-22)
+    for ish in (PromokodIshlatilishi.objects.filter(salon=salon, bekor=False).select_related('sotuvchi', 'zakaz', 'mijoz')):
+        oldin = Zakaz.objects.filter(salon=salon, mijoz__telefon=ish.mijoz.telefon, raqam__lt=ish.zakaz.raqam).exclude(
             holat=Zakaz.Holat.BEKOR).exists()
         (qaytgan if oldin else yangi)[ish.promokod_id] = (qaytgan if oldin else yangi).get(ish.promokod_id, 0) + 1
         if ish.sotuvchi:

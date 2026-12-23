@@ -67,7 +67,8 @@ export default function Hujjat({ zakazId, tur, onYop }) {
                 <b>{y('Salon:')}</b> {h.salon.yuridik_nom}<br />
                 {h.salon.stir && <>{y('STIR:')} {h.salon.stir}<br /></>}
                 {h.salon.manzil && <>{h.salon.manzil}<br /></>}
-                {h.salon.telefon && <>{y('Tel.:')} {telefonMatni(h.salon.telefon)}</>}
+                {h.salon.telefon && <>{y('Tel.:')} {telefonMatni(h.salon.telefon)}<br /></>}
+                {h.filial && <>{y('Filial:')} {[h.filial.nomi, h.filial.manzil].filter(Boolean).join(', ')}</>}
               </td>
               <td>
                 <b>{y('Mijoz:')}</b> {h.mijoz.fio || '________________'}<br />

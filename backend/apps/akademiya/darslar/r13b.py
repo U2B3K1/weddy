@@ -38,8 +38,8 @@ def topshiriq(h):
 def tekshir(m, javob=None):
     s = sozlama(m.salon)
     return [
-        mezon(s.sms_eslatma, "Ertangi eslatma SMS i yoqildi.", "«Ertangi eslatma» hali o'chiq."),
-        mezon(s.sms_kvitansiya, "SMS kvitansiya yoqildi.", "«SMS kvitansiya» hali o'chiq."),
+        mezon(s.sms_eslatma, "Ertangi eslatma SMS i yoqildi.", "«Ertaga olib ketish va qaytarish eslatmasi» hali o'chiq."),
+        mezon(s.sms_kvitansiya, "SMS kvitansiya yoqildi.", "«To'lovdan keyin SMS kvitansiya» hali o'chiq."),
     ] + savollarni_tekshir(SAVOLLAR, javob)
 
 

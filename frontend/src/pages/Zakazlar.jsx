@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useFilialdaSaqla } from '../components/FilialTanlov'
 import useOxirgi from '../oxirgi'
 import Info from '../components/Info'
 import Hujjat from '../components/Hujjat'
@@ -89,6 +90,9 @@ const KORSATKICHLAR = [
   { k: 'tolov_kutmoqda', nom: t("To'lov kutmoqda"), ikon: 'kassa', rang: 'yashil', izoh: () => t('avans yoki qoldiq') },
 ]
 const SAHIFA = 20  // ro'yxat sahifasi (raqamli sahifalar, Ndiz)
+// Dashboard «Zakazlar bosqichi» kartalaridan kelgan filtrlar — tablarda yo'q, shuning uchun ro'yxat ustida nomi va soni yoziladi
+const KARTA_FILTRLARI = { bron_qilingan: t('Bron qilingan (vaqtinchalik bilan)'), muddatida: t("Mijozda, qaytarish kuni o'tmagan") }
+const kartaFiltri = (h) => KARTA_FILTRLARI[h] || (h?.startsWith('qaytdi_') ? t('{sana} dan beri qaytarilgan', { sana: sanaMatni(h.slice(7)) }) : null)
 // «Bugun» ustuni (o'ngda) faqat keng ekranda — torroqda jadval ustunlari sig'maydi, ko'rsatkich kartalari shu ishni qiladi
 const UCH_USTUN = '(min-width: 1440px)'
 // Mijoz bilan gaplashish kerak bo'ladigan holatlar — qatorda qo'ng'iroq tugmasi
@@ -244,7 +248,7 @@ export default function Zakazlar({ tanlangan, onTanla, onYangi, onKassa, boshQ, 
   const oxirgiSon = useOxirgi()
   const [qKech, setQKech] = useState((boshQ || '').trim())  // A-35: har harfda emas, 300 ms to'xtagach so'raladi
   // A-02: standart — «Faol»; qidiruvda — «Hammasi» (yopilgan zakaz ham raqami bilan topilsin)
-  const [holat, setHolat] = useState(boshHolat ?? (boshQ ? '' : 'faol'))
+  const [holat, setHolat] = useFilialdaSaqla('zakazlar:holat', boshHolat ?? (boshQ ? '' : 'faol'))  // filial almashganda yorliq saqlanadi
   const [royxat, setRoyxat] = useState(null)
   const [jami, setJami] = useState(0)
   const [sonlar, setSonlar] = useState({})
@@ -287,7 +291,9 @@ export default function Zakazlar({ tanlangan, onTanla, onYangi, onKassa, boshQ, 
 
   if (tanlangan) return <Karta key={tanlangan} id={tanlangan} amal={amal} onOrqaga={() => onTanla(null)} onKassa={onKassa} />
   // Telefon (maket 2026-11-10): uch tab va rasmli kartalar. Qidiruv (yuqoridagi lupa) natijasi — odatdagi ro'yxatda
-  if (telefon && !boshQ) {
+  // Dashboard kartasi (Bron, Mijozda, Qaytdi, Vaqtinchalik) aniq holat bilan ochsa — odatdagi ro'yxat shu yorliqda: telefon
+  // ro'yxatida bu holatlar yo'q va avval «Barchasi» ochilib, kartadagi son ro'yxatga mos kelmasdi
+  if (telefon && !boshQ && (!boshHolat || boshHolat === 'faol' || boshHolat === 'kechikkan')) {
     return <TelefonZakazlar boshTab={boshHolat === 'kechikkan' ? 'kechikkan' : 'faol'} onYangi={onYangi} yangiYopiq={yangiYopiq} onBandlik={onBandlik}
       onOch={(id) => { skroll.current = window.scrollY; onTanla(id); window.scrollTo(0, 0) }} />
   }
@@ -311,6 +317,10 @@ export default function Zakazlar({ tanlangan, onTanla, onYangi, onKassa, boshQ, 
       </section>
       <div className="zakaz-tor">
         <section className="blok jadval-panel">
+          {kartaFiltri(holat) && (
+            <p className="malumot zakaz-karta-filtr" role="status">{t('Filtr')}: <b>{kartaFiltri(holat)}</b>{royxat && ` — ${tn(jami, '{n} ta')}`}{' '}
+              <button type="button" className="havola" onClick={() => filtr('faol')}>{t('Filtrni olib tashlash')}</button></p>
+          )}
           {/* Asboblar paneli: tepada holat tablari (yonida soni), o'ngda qidiruv va asosiy amal — hammasi bir joyda, ixcham.
               Sahifa nomi yuqori panelda — bu yerda takrorlanmaydi (A-37) */}
           <div className="jadval-asboblar">
@@ -790,8 +800,9 @@ function AksessuarForma({ z, bajar, narxXabari }) {
   const ortiqcha = (q) => z.tolangan > z.jami - q.narx
   const qatorlar = z.aksessuar_qatorlari
   useEffect(() => {
-    boshAksessuarlar(z.olib_ketish, z.qaytarish).then(setBosh).catch(() => {})
-  }, [z.olib_ketish, z.qaytarish, qatorlar.length])
+    // dona zakaz filialidan olinadi — ro'yxat ham o'sha filial bo'yicha (rahbar boshqa filial zakazini ochganda)
+    boshAksessuarlar(z.olib_ketish, z.qaytarish, z.filial).then(setBosh).catch(() => {})
+  }, [z.olib_ketish, z.qaytarish, z.filial, qatorlar.length])
   const id = tanlov || bosh[0]?.id
   return (
     <Amal sarlavha={t('Aksessuarlar ({n})', { n: qatorlar.length })}>
@@ -880,7 +891,8 @@ function LibosAlmashtirishForma({ z, bajar, narxXabari }) {
   const qatorlar = z.libos_qatorlari || []
   const och = (e) => {
     if (!e.target.open || bosh) return
-    boshLiboslar(z.olib_ketish, z.qaytarish).then(setBosh).catch((x) => setXato(xatoMatni(x)))
+    // almashtiriladigan libos zakaz filialida bo'lishi shart (server boshqasini rad etadi) — ro'yxat ham o'sha filialdan
+    boshLiboslar(z.olib_ketish, z.qaytarish, false, '', z.filial).then(setBosh).catch((x) => setXato(xatoMatni(x)))
   }
   const mavjud = (bosh || []).filter((l) => !l.band && !l.qulflangan && !qatorlar.some((q) => q.id === l.id))
   const eskiId = eski || qatorlar[0]?.id

@@ -194,6 +194,17 @@ class AksessuarOzgarsaChegirmaTests(PromoBase):
         chegirma_sorash(salon=self.salon, xodim=self.rahbar, zakaz=b, sabab='boshqa', summa=300_000)
         self.assertEqual(self.ol(b).chegirma, 300_000)  # so'mda kelishilgan chegirma o'zgarmaydi
 
+    def test_sana_kochgach_ham_chegirmadan_oldingi_aksessuar_olinsa_kamayadi(self):
+        """Sana ko'chirilganda aksessuar donalari qayta band qilinadi — bron yozuvi yangi vaqt bilan yaratiladi. Shu vaqt
+        «chegirmadan keyin qo'shilgan» deb o'qilib, chegirma bilan birga kelgan fata olinsa 30% chegirma so'mda qotardi
+        (900 000 — 2 mln libosga 45%)."""
+        from .changes import sanani_kochirish
+        chegirma_sorash(salon=self.salon, xodim=self.rahbar, zakaz=self.z, sabab='boshqa', foiz=30)
+        sanani_kochirish(salon=self.salon, xodim=self.malika, zakaz=Zakaz.objects.get(id=self.z.id),
+                         olib_ketish=DAN + timedelta(days=1), qaytarish=GACHA + timedelta(days=1))
+        z = self.ol()
+        self.assertEqual((z.jami, z.chegirma), (1_400_000, 600_000))
+
 
 class KassaChegaralariTests(Base):
     def test_bekor_qilingan_zakazga_tolov_olinmaydi(self):

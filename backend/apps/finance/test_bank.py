@@ -180,7 +180,7 @@ class HisobotFiltrTests(Base):
         self.assertEqual(self.h('manba', sotuvchi=self.malika.id)['jami'][2], 2_000_000)
 
     def test_tegishli_bolmagan_filtr_etiborga_olinmaydi_va_notogri_qiymat(self):
-        self.assertEqual(self.h('zalog')['filtrlar'], [])
+        self.assertEqual(self.h('zalog')['filtrlar'], ['filial'])  # garovlar filial bo'yicha (2026-12-22), sotuvchi filtri yo'q
         self.assertEqual(len(self.h('libos', sotuvchi=self.dilnoza.id)['qatorlar']), 2)  # libos hisobotida sotuvchi filtri yo'q
         self.assertEqual(self.c.get('/api/hisobotlar/h/libos/?kategoriya=abc').status_code, 400)
 

@@ -15,7 +15,9 @@ import { t, tn } from '../lugat'
 // o'tmaydi) — hech biri o'zgarmaydi va xato qaysi libosda ekanini aytadi.
 const QOLDA = ['bosh', 'sotildi', 'hisobdan_chiqarildi', 'arxiv']
 
-export default function LibosKopAmal({ liboslar, kats = [], fil = [], ybs = [], holatNomi = {}, onYop, onBajar }) {
+// `xato` — server rad etgan sabab (qaysi libos to'sqinlik qildi): oyna ochiq qoladi, sabab shu yerda ko'rinadi — telefonda oyna
+// butun ekranni egallaydi va sahifadagi xabar ko'rinmasdi
+export default function LibosKopAmal({ liboslar, kats = [], fil = [], ybs = [], holatNomi = {}, onYop, onBajar, xato = '' }) {
   const amallar = [
     ['ijara_narxi', t('Ijara narxi')],
     ['ijara_foiz', t('Narxni foizga')],
@@ -198,6 +200,7 @@ export default function LibosKopAmal({ liboslar, kats = [], fil = [], ybs = [], 
           <p className="malumot">{t("Ortiqcha yoki xato qo'shilgan liboslar butunlay o'chadi, artikuli bo'shaydi. Zakaz, bron, ta'mir yoki sanoqqa tushgan, sotilgan libos o'chirilmaydi — unga «Holat → Arxiv». Tannarxi yopilgan oy hisobida bo'lsa ham o'chmaydi.")}</p>
         )}
         <Tasir r={izoh} />
+        {xato && !band && <p className="xato r2-sabab" role="alert">{xato}</p>}
         <div className="lf-past">
           <div className="lf-tugmalar">
             <button type="button" className="ikkinchi" onClick={onYop}>{t('Bekor qilish')}</button>

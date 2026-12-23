@@ -37,7 +37,9 @@ def _chegirma_matni(c):
     return f'{kim} — {nima} rad etildi{sabab}'
 
 
-def bildirishnomalar(salon, xodim, hozir=None):
+def bildirishnomalar(salon, xodim, hozir=None, filial=False):
+    """`filial` — xodim ko'radigan filial id si (ilovada `korish_filiali`: qurilma filiali ham hisobga olinadi); berilmasa —
+    xodim yozuvidan (`xodim_filiali`). Biriktirilmagan sotuvchi bir nechta filialli salonda hech qaysi filial ishini ko'rmaydi."""
     from apps.cash.models import KassaTopshirish
 
     from .views_royxat import eslatmalar
@@ -79,6 +81,12 @@ def bildirishnomalar(salon, xodim, hozir=None):
     bugun = timezone.localdate()
     zakazlar = Zakaz.objects.filter(salon=salon)
     rahbar = xodim.rol == xodim.Rol.RAHBAR
+    if filial is False:
+        from apps.tenants.filial_biriktirish import xodim_filiali
+        filial = xodim_filiali(xodim)
+    if (f := filial):  # sotuvchi faqat o'z filiali (bitta filialli salonda filialsizlari ham) zakazlarini sanaydi — bosh sahifadek
+        from apps.tenants.filial_biriktirish import oz_filial_sharti
+        zakazlar = zakazlar.filter(oz_filial_sharti(salon, f))
     # matn — to'liq f-satr (son ichida): ruschada son gap oxirida turadi (apps/tenants/tarjima.py andozasi)
     for tur, son, matn in (
         ('olib', 0 if rahbar else BUGUN_FILTRLARI['bugun_olib'](zakazlar).count(),
@@ -89,7 +97,13 @@ def bildirishnomalar(salon, xodim, hozir=None):
     ):
         if son:
             xabarlar.append({'kalit': f'{tur}-{bugun}', 'tur': tur, 'soni': son, 'matn': matn(son)})
-    qongiroq = 0 if rahbar else sum(1 for e in eslatmalar(salon, bugun) if not e['boglangan'])
+    qongiroq = 0
+    if not rahbar:
+        royxat = [e for e in eslatmalar(salon, bugun) if not e['boglangan']]
+        if f:
+            korinadi = set(zakazlar.filter(id__in=[e['zakaz_id'] for e in royxat]).values_list('id', flat=True))
+            royxat = [e for e in royxat if e['zakaz_id'] in korinadi]
+        qongiroq = len(royxat)
     if qongiroq:
         xabarlar.append({'kalit': f'qongiroq-{bugun}', 'tur': 'qongiroq', 'soni': qongiroq,
                          'matn': f"Bugun {qongiroq} ta mijozga qo'ng'iroq qilish kerak"})
@@ -112,5 +126,6 @@ class BildirishnomalarView(APIView):
     permission_classes = [IsStaff]
 
     def get(self, request):
-        xabarlar = bildirishnomalar(request.salon, request.user)
+        from apps.tenants.views_filial import korish_filiali
+        xabarlar = bildirishnomalar(request.salon, request.user, filial=korish_filiali(request))
         return Response({'xabarlar': xabarlar, 'soni': sum(x['soni'] for x in xabarlar)})

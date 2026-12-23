@@ -95,3 +95,81 @@ class OzbekchaXatoTests(TestCase):
     def test_ilova_matnlariga_tegilmaydi(self):
         r = self.c.post('/api/kategoriyalar/', {'nomi': self.kat.nomi, 'turi': self.kat.turi}, format='json')
         self.assertEqual((r.status_code, r.json()['detail']), (409, 'Bunday kategoriya bor.'))
+
+
+class BirVaqtdaNoyobTests(TestCase):
+    """Ikki qurilma bir vaqtda bir xil nomli yozuv qo'shsa: ikkinchisi bazaning noyoblik cheklovida yiqiladi —
+    500 emas, tushunarli 409 (masalan, xizmat turini ikki marta tez bosish)."""
+
+    def test_noyoblik_buzilishi_409(self):
+        from unittest import mock
+
+        from django.db import IntegrityError
+        salon, malika, _ = salon_yarat()
+        rahbar = Xodim.objects.create(salon=salon, ism='Nodira', rol=Xodim.Rol.RAHBAR)
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION='Bearer ' + make_staff_token(rahbar))
+        xato = IntegrityError('duplicate key value violates unique constraint "xizmat_turi_nomi_noyob"')
+        xato.__cause__ = type('UniqueViolation', (Exception,), {'sqlstate': '23505'})()
+        with mock.patch('apps.orders.views_xizmat.xizmat_turi_saqlash', side_effect=xato):
+            r = c.post('/api/xizmat-turlari/', {'nomi': 'Makiyaj', 'narx': 500000}, format='json')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertIn('boshqa qurilmada', r.json()['detail'])
+
+
+class BirVaqtdaOchirishTests(TestCase):
+    """Rahbar kategoriyani o'chirayotgan paytda boshqa qurilmada unga libos qo'shildi: sanash o'tdi, lekin baza (PROTECT)
+    o'chirishni to'xtatadi — 500 emas, tushunarli 409. Hech narsa o'chmaydi."""
+
+    def test_bogliq_yozuv_paydo_bolsa_409(self):
+        from unittest import mock
+
+        from apps.catalog.models import Kategoriya
+        salon, _, kat = salon_yarat()
+        libos_yarat(salon, kat)
+        rahbar = Xodim.objects.create(salon=salon, ism='Nodira', rol=Xodim.Rol.RAHBAR)
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION='Bearer ' + make_staff_token(rahbar))
+        with mock.patch('apps.catalog.views.Libos.objects.filter') as f:  # sanash paytida libos hali yo'q edi
+            f.return_value.count.return_value = 0
+            r = c.delete(f'/api/kategoriyalar/{kat.id}/')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertIn("bog'langan", r.json()['detail'])
+        self.assertTrue(Kategoriya.objects.filter(id=kat.id).exists())
+        from apps.tenants.models import Jurnal
+        self.assertFalse(Jurnal.objects.filter(harakat='kategoriya_ochirildi').exists())  # o'chmagani «o'chirildi» deb yozilmaydi
+
+    def test_nomi_bir_vaqtda_band_bolsa_jurnal_yozilmaydi(self):
+        # ikki rahbar bir payt bir xil nomga o'zgartirdi: tekshiruv o'tdi, baza noyoblikda to'xtatdi — 409, jurnal toza
+        from unittest import mock
+
+        from django.db import IntegrityError
+
+        from apps.catalog.models import Kategoriya
+        from apps.tenants.models import Jurnal
+        salon, _, kat = salon_yarat()
+        rahbar = Xodim.objects.create(salon=salon, ism='Nodira', rol=Xodim.Rol.RAHBAR)
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION='Bearer ' + make_staff_token(rahbar))
+        xato = IntegrityError('duplicate key value violates unique constraint "kategoriya_salonda_noyob"')
+        xato.__cause__ = type('UniqueViolation', (Exception,), {'sqlstate': '23505'})()
+        with mock.patch.object(Kategoriya, 'save', side_effect=xato):
+            r = c.patch(f'/api/kategoriyalar/{kat.id}/', {'nomi': 'Yevropa'}, format='json')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertFalse(Jurnal.objects.filter(harakat='kategoriya_ozgardi').exists())
+
+    def test_bron_toqnashuvi_409(self):
+        # tekshiruvdan keyin boshqa qurilma shu kunlarni band qildi: baza (ExclusionConstraint, 23P01) to'xtatadi — 500 emas
+        from unittest import mock
+
+        from django.db import IntegrityError
+        salon, _, kat = salon_yarat()
+        rahbar = Xodim.objects.create(salon=salon, ism='Nodira', rol=Xodim.Rol.RAHBAR)
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION='Bearer ' + make_staff_token(rahbar))
+        xato = IntegrityError('conflicting key value violates exclusion constraint "ikki_marta_bron_yoq"')
+        xato.__cause__ = type('ExclusionViolation', (Exception,), {'sqlstate': '23P01'})()
+        with mock.patch('apps.catalog.views.Kategoriya.save', side_effect=xato):
+            r = c.patch(f'/api/kategoriyalar/{kat.id}/', {'bufer_kun': 2}, format='json')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertIn('band qilindi', r.json()['detail'])

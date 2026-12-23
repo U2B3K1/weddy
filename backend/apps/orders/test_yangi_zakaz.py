@@ -16,12 +16,15 @@ from .test_changes import ChangeBase, kun
 
 class TelefonNormalTests(SimpleTestCase):
     def test_korinishlar(self):
-        for t in ('+998 90 123 45 67', '998901234567', '90 123-45-67', '(90) 123 45 67', ' +998(90)1234567 '):
+        # «8 90 …» — eski shahar ichi terishi, «00998…» — xalqaro prefiks: aks holda o'sha mijoz yangi yozuv bo'lib qora ro'yxatdan o'tardi
+        for t in ('+998 90 123 45 67', '998901234567', '90 123-45-67', '(90) 123 45 67', ' +998(90)1234567 ', '8 90 123 45 67',
+                  '8(90)123-45-67', '00998 90 123 45 67'):
             self.assertEqual(telefon_normal(t), '+998901234567', t)
 
     def test_xorijiy_va_qisqa_raqam_ozgarmaydi(self):
         self.assertEqual(telefon_normal('+7 916 123-45-67'), '+79161234567')
         self.assertEqual(telefon_normal('+998901'), '+998901')
+        self.assertEqual(telefon_normal('8 916 123 45 67'), '89161234567')  # 11 xonali (Rossiya) — tegilmaydi
         self.assertEqual(telefon_normal('  '), '')
 
 

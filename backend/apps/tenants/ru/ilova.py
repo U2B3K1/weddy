@@ -70,6 +70,7 @@ RU = {
     "Ijara narxi bo'yicha (jami)": 'По цене аренды (всего)',
     'Ijaradan': 'От проката',
     'Inkassatsiya': 'Инкассация',
+    "Kassaga pul qo'shildi": 'Внесение в кассу',
     'Izoh': 'Пояснение',
     "Izoh yozing: pul nima uchun qo'shilyapti.": 'Напишите комментарий: зачем добавляются деньги.',
     'Jami': 'Итого',

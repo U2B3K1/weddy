@@ -16,7 +16,7 @@ from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
-from apps.tenants.models import Filial, Xodim, jurnalga_yoz, sozlama
+from apps.tenants.models import Filial, Xodim, jurnalga_yoz
 
 from .models import KassaTopshirish, PulOlish, Smena, SmenaIshtirokchi, Tolov
 from .services import KassaXatosi, kassa_hisobot, ochiq_smena, oxirgi_yopilgan, xodim_qoldigi
@@ -51,9 +51,10 @@ def kassa_holati(salon, filial_id):
 
 
 def kassalar(salon):
-    """Pul turishi mumkin bo'lgan kassalar: filial yoki None (umumiy). Filial kassasi yoqilgan bo'lsa — filiallar, aks holda
-    umumiy. Sozlama o'zgargan bo'lsa — smenasi ochiq yoki puli qolgan eski kassa ham (pul ko'rinmay qolmasin)."""
-    filialli = sozlama(salon).filial_kassasi
+    """Pul turishi mumkin bo'lgan kassalar: filial yoki None (umumiy). Faol filial bo'lsa — filiallar (kassa doim alohida,
+    2026-12-22), aks holda umumiy. Smenasi ochiq yoki puli qolgan eski kassa ham (pul ko'rinmay qolmasin)."""
+    from .services import filialli_kassa
+    filialli = filialli_kassa(salon)
     idlar = set() if filialli else {None}
     for fid in set(Smena.objects.filter(salon=salon).values_list('filial_id', flat=True)):
         if (fid is not None) == filialli or kassa_holati(salon, fid):
@@ -198,7 +199,10 @@ def holat(salon, filial=None, qulf=False):
     kunlar = sorted({s.sana for s in yopilganlar})
     kutmoqda = (KassaTopshirish.objects.filter(salon=salon, smena__filial=filial, rahbarga=True, holat=KassaTopshirish.Holat.KUTILMOQDA)
                 .aggregate(s=Sum('summa'))['s'] or 0)
+    from .services import filialli_kassa
     return {
+        # filiallari bor salonda filialsiz kassa — «Umumiy kassa» (filiallardan oldingi): ekranda va botda shu nom bilan
+        'umumiy': filial is None and filialli_kassa(salon),
         'filial': filial, 'smena': smena, 'ochiq': ochiq, 'eski': eski, 'jami': jami, 'boshi': boshi, 'yolda': yolda, 'qismlar': qismlar,
         'dan': kunlar[0] if kunlar else None, 'gacha': kunlar[-1] if kunlar else None, 'kun': len(kunlar),
         'oxirgi': oxirgi, 'hisobot': eski_hisobot, 'bugun': bugun, 'kutmoqda': kutmoqda,
@@ -253,7 +257,8 @@ def pul_ol(*, salon, rahbar, filial, summa, eski, oxirgi_id):
         smena.seyfda = h['jami'] - summa
         smena.save(update_fields=['seyfda'])
         berganlar = [(i.xodim, 0) for i in smena.ishtirokchilar.filter(chiqqan=smena.yopilgan).select_related('xodim')]
-    jurnalga_yoz(salon, rahbar, 'pul_olindi', filial.nomi if filial else 'kassa', f"kassada {h['jami']}", f'olindi {summa}')
+    jurnalga_yoz(salon, rahbar, 'pul_olindi', filial.nomi if filial else ('Umumiy kassa' if h['umumiy'] else 'kassa'),
+                 f"kassada {h['jami']}", f'olindi {summa}')
     _xabarlar(olish, berganlar, h['jami'] - summa)
     return olish
 
@@ -270,8 +275,12 @@ def _yoz(olish, smena, kimdan, summa, yopiq=False):
 
 def _xabarlar(olish, berganlar, qoldi):
     from apps.notify.services import rahbarlarga, som, xabar_yoz
+    from .services import filialli_kassa
     joy = f' · {olish.filial.nomi}' if olish.filial_id else ''
-    bosh = f'💰 {olish.rahbar.ism} kassadan {som(olish.summa)} naqd oldi{joy}.'
+    if not olish.filial_id and filialli_kassa(olish.salon):  # filiallari bor salonda filialsiz kassa — nomi bilan
+        bosh = f'💰 {olish.rahbar.ism} kassadan {som(olish.summa)} naqd oldi · Umumiy kassa.'
+    else:
+        bosh = f'💰 {olish.rahbar.ism} kassadan {som(olish.summa)} naqd oldi{joy}.'
     qolgan = f'Kassada qoldi: {som(qoldi)}.'
     for x, q in berganlar:
         if x.rol == Xodim.Rol.RAHBAR:
@@ -286,14 +295,16 @@ def _xabarlar(olish, berganlar, qoldi):
 def holat_json(h):
     o = h['oxirgi']
     return {'filial': h['filial'].id if h['filial'] else None, 'filial_nomi': h['filial'].nomi if h['filial'] else None,
-            'ochiq': h['ochiq'], 'eski': h['eski'], 'jami': h['jami'], 'dan': h['dan'], 'gacha': h['gacha'], 'kun': h['kun'],
+            'umumiy': h['umumiy'], 'ochiq': h['ochiq'], 'eski': h['eski'], 'jami': h['jami'], 'dan': h['dan'], 'gacha': h['gacha'], 'kun': h['kun'],
             'smena_sana': h['smena'].sana, 'sanalmagan': h['sanalmagan'], 'kutmoqda': h['kutmoqda'],
             'hisobot': h['hisobot'], 'bugun': h['bugun'], 'oxirgi_id': o.id if o else 0,
             'oxirgi': {'vaqt': o.vaqt, 'rahbar': o.rahbar.ism, 'summa': o.summa} if o else None}
 
 
-def olish_json(o):
+def olish_json(o, filialli=False):
+    """`filialli` — salonda faol filial bor: filialsiz olish «Umumiy kassa» dan (ekranda nomsiz qolmasin)."""
     return {'id': o.id, 'vaqt': o.vaqt, 'rahbar': o.rahbar.ism, 'filial_nomi': o.filial.nomi if o.filial_id else None,
+            'umumiy': filialli and not o.filial_id,
             'summa': o.summa, 'kutilgan': o.kutilgan, 'dan': o.dan, 'gacha': o.gacha, 'kun': o.kun, 'bugungi': o.bugungi,
             'hisobot': o.hisobot}
 
@@ -316,7 +327,8 @@ def matn(h):
     """Telegram xabari. Har qator alohida — ruscha rahbarga qatorma-qator o'giriladi."""
     from apps.notify.services import som
     r, o, b = h['hisobot'], h['oxirgi'], h['bugun']
-    qatorlar = [f"💰 Kassadagi pul · {h['filial'].nomi}" if h['filial'] else '💰 Kassadagi pul']
+    qatorlar = [f"💰 Kassadagi pul · {h['filial'].nomi}" if h['filial'] else
+                "💰 Kassadagi pul · Umumiy kassa" if h['umumiy'] else '💰 Kassadagi pul']
     if h['kun'] == 1:
         qatorlar.append(f"{h['dan']:%d.%m.%Y} kuni uchun")
     elif h['kun']:
