@@ -9,7 +9,7 @@ from django.utils import timezone
 from apps.cash.services import tolangan_summa
 from apps.tenants.models import Xodim, jurnalga_yoz, sozlama
 
-from .models import ChegirmaSorovi, Promokod, PromokodIshlatilishi, Zakaz
+from .models import ChegirmaSorovi, Promokod, PromokodIshlatilishi, Zakaz, telefon_sharti
 
 KOD_ALIFBOSI = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'  # o'xshash belgilarsiz (0/O, 1/I)
 
@@ -158,7 +158,7 @@ def tekshir(promokod, zakaz, bugun=None):
             raise PromokodXatosi('Limit tugagan')
         # bitta mijoz necha marta ishlata olishi — telefon raqami bo'yicha (FT-21.4). Mijoz yozuvi filialniki (2026-12-22),
         # kod esa salonniki: o'sha odamning boshqa filialdagi yozuvi bilan ishlatgani ham sanaladi
-        if promokod.ishlatilishlar.filter(bekor=False, mijoz__telefon=zakaz.mijoz.telefon).count() >= promokod.bir_mijozga:
+        if promokod.ishlatilishlar.filter(telefon_sharti(zakaz.mijoz.telefon, 'mijoz__telefon'), bekor=False).count() >= promokod.bir_mijozga:
             raise PromokodXatosi('Bu mijoz kodni allaqachon ishlatgan')
     sana_shartlari(promokod, zakaz)
     return _chegirma_hisobla(promokod, zakaz)
@@ -289,7 +289,7 @@ def statistika(salon):
     yangi, qaytgan, sotuvchilar = {}, {}, {}
     # qaytgan mijoz — salon bo'yicha, telefon bilan: boshqa filialdagi (alohida) mijoz yozuvi bilan kelgani ham (2026-12-22)
     for ish in (PromokodIshlatilishi.objects.filter(salon=salon, bekor=False).select_related('sotuvchi', 'zakaz', 'mijoz')):
-        oldin = Zakaz.objects.filter(salon=salon, mijoz__telefon=ish.mijoz.telefon, raqam__lt=ish.zakaz.raqam).exclude(
+        oldin = Zakaz.objects.filter(telefon_sharti(ish.mijoz.telefon, 'mijoz__telefon'), salon=salon, raqam__lt=ish.zakaz.raqam).exclude(
             holat=Zakaz.Holat.BEKOR).exists()
         (qaytgan if oldin else yangi)[ish.promokod_id] = (qaytgan if oldin else yangi).get(ish.promokod_id, 0) + 1
         if ish.sotuvchi:

@@ -52,6 +52,27 @@ class YangiZakazTests(ChangeBase):
         self.assertEqual(Mijoz.objects.filter(salon=self.salon).count(), 1)
         self.assertTrue(Mijoz.objects.filter(id=eski.id).exists())
 
+    def test_eski_yozuv_boshqa_filialdagi_qora_royxatni_yashirmaydi(self):
+        """Shu filialda normallashtirilmagan eski yozuv bo'lsa, tekshiruv uning yozilishi bilan qilinardi — boshqa filialda
+        to'g'ri yozilgan qora ro'yxatdagi o'sha raqam topilmay, zakaz ochilib ketardi."""
+        from apps.tenants.models import Filial
+        f2 = Filial.objects.create(salon=self.salon, nomi='Yunusobod', faol=False)
+        Mijoz.objects.create(salon=self.salon, filial=f2, telefon='+998901234567', qora_royxat=True, qora_royxat_sabab='qaytarmagan')
+        Mijoz.objects.create(salon=self.salon, telefon='+998 90 123 45 67')
+        with self.assertRaises(BandlikXatosi):
+            self.yarat('+998 90 123 45 67')
+
+    def test_eski_yozuv_boshqacha_yozilgan_raqam_bilan_ham_topiladi(self):
+        """Eski yozuv «+998 90 123 45 67», sotuvchi «90 123 45 67» terdi: yangi (o'lchamsiz) takror yozuv ochilardi,
+        qidiruv esa mijozni «topilmadi» derdi."""
+        eski = Mijoz.objects.create(salon=self.salon, telefon='+998 90 123 45 67', boy=165)
+        z = self.yarat('90 123 45 67')
+        self.assertEqual(z.mijoz_id, eski.id)
+        self.assertEqual(Mijoz.objects.filter(salon=self.salon).count(), 1)
+        q = APIClient()
+        q.credentials(HTTP_AUTHORIZATION=f'Bearer {make_staff_token(self.malika)}')
+        self.assertEqual(q.get('/api/mijozlar/qidirish/', {'telefon': '90-123-45-67'}).data.get('id'), eski.id)
+
     def test_ismsiz_mijozga_ism_yoziladi_bori_ozgarmaydi(self):
         Mijoz.objects.create(salon=self.salon, telefon='+998901234567')
         z = self.yarat(fio='Dilnoza')

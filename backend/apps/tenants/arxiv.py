@@ -127,7 +127,10 @@ def salon_qatorlarini_ochir(salon, saqlanadi=()):
 def salonni_ochirish(salon, bugun=None):
     """Chiqqaniga 90 kun bo'lgan salonni barcha ma'lumoti va fayllari bilan butunlay o'chiradi. Qaytarib bo'lmaydi."""
     bugun = bugun or timezone.localdate()
-    sana = ochiriladigan_sana(salon)
+    # Qulf ostida qayta o'qiladi (328): cron ro'yxatni olgach platforma egasi chiqishni bekor qilgan bo'lsa,
+    # qo'ldagi eski nusxa bo'yicha faol salon butunlay o'chib ketardi
+    salon = Salon.objects.select_for_update().filter(id=salon.id).first()
+    sana = ochiriladigan_sana(salon) if salon else None
     if sana is None or bugun < sana:
         raise ArxivXatosi(f"Salonni o'chirish mumkin emas: chiqqanidan keyin {OCHIRISH_KUN} kun o'tishi kerak.")
     fayllar = salon_qatorlarini_ochir(salon)

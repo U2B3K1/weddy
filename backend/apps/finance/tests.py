@@ -63,8 +63,8 @@ class PnlTests(FinanceBase):
             xarajat_kiritish(salon=s, xodim=self.rahbar, modda=modda, summa=summa,
                              sana=date(2026, 10, 5))
         # tasdiqlanmagan xarajat hisobga kirmaydi
-        xarajat_kiritish(salon=s, xodim=self.malika, modda='transport', summa=500_000,
-                         sana=date(2026, 10, 6))
+        t = xarajat_kiritish(salon=s, xodim=self.malika, modda='transport', summa=500_000)
+        Xarajat.objects.filter(id=t.id).update(sana=date(2026, 10, 6))  # 6-oktabrda kassadan kiritilgan
 
         tolov(Tolov.Tur.JARIMA, 1_200_000, (2026, 10, 10))
         # bekor qilingan zakaz: 3 000 000 avans olingan, 2 200 000 qaytarilgan — ushlab qolingan 800 000 tushumda qoladi
@@ -200,6 +200,21 @@ class XarajatTests(FinanceBase):
         with self.assertRaises(XarajatXatosi):
             xarajat_qarori(salon=self.salon, rahbar=self.rahbar, xarajat=x, tasdiqlash=False)
 
+    def test_kassadan_xarajat_otgan_sana_bilan_yozilmaydi(self):
+        # Pul bugungi kassadan chiqadi: xarajat o'tgan kunga yozilsa, o'sha kun foydasi kamayib, kassa bugun kamayardi —
+        # kunlik hisob va kassa bir-biriga mos kelmasdi (tuzatishda ham kassadan xarajat sanasi o'zgarmaydi)
+        smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=0)
+        kecha = timezone.localdate() - timedelta(days=1)
+        with self.assertRaises(XarajatXatosi):
+            xarajat_kiritish(salon=self.salon, xodim=self.malika, modda='transport', summa=50_000, sana=kecha)
+        self.assertFalse(Tolov.objects.filter(tur=Tolov.Tur.XARAJAT).exists())
+        x = xarajat_kiritish(salon=self.salon, xodim=self.malika, modda='transport', summa=50_000,
+                             sana=timezone.localdate())
+        self.assertEqual(x.sana, timezone.localdate())
+        # kassadan bo'lmagan rahbar xarajati o'tgan kunga yozilaveradi
+        x = xarajat_kiritish(salon=self.salon, xodim=self.rahbar, modda='transport', summa=10_000, sana=kecha)
+        self.assertEqual((x.sana, x.tolov), (kecha, None))
+
     def test_sotuvchi_xarajati_rahbarga_telegram_xabari(self):
         """Rahbar qarori kerak bo'lgan xarajat — qo'ng'iroqchadan tashqari Telegram xabari ham (rahbar kiritgani — yo'q)."""
         from apps.notify.models import Xabar
@@ -328,8 +343,9 @@ class OyniYopishTests(FinanceBase):
         """(335) Oy xarajat tasdig'ini kutmaydi: keyin tasdiqlansa, yopilgan oy emas, bugungi oy foydasi kamayadi."""
         from .reports import foyda_zarar
         smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=0)
-        x, rad = (xarajat_kiritish(salon=self.salon, xodim=self.malika, modda='transport', summa=s, sana=date(2026, 8, 5))
-                  for s in (1000, 700))
+        x, rad = (xarajat_kiritish(salon=self.salon, xodim=self.malika, modda='transport', summa=s) for s in (1000, 700))
+        # 5-avgustda kassadan kiritilgan va tasdiq kutib qolgan (kassadan xarajat faqat bugungi sana bilan yoziladi)
+        Xarajat.objects.filter(id__in=(x.id, rad.id)).update(sana=date(2026, 8, 5))
         y = self.yop(2026, 8)
         xarajat_qarori(salon=self.salon, rahbar=self.rahbar, xarajat=x, tasdiqlash=True)
         xarajat_qarori(salon=self.salon, rahbar=self.rahbar, xarajat=rad, tasdiqlash=False)

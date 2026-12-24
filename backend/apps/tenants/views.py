@@ -46,6 +46,8 @@ class ArizaView(OchiqView):
         d = ser.validated_data
         if d.pop('sayt'):  # bot to'ldirgan: muvaffaqiyat ko'rsatiladi, lekin saqlanmaydi
             return Response({'qabul': True}, status=201)
+        from apps.orders.models import telefon_normal
+        d['telefon'] = telefon_normal(d['telefon'])  # «90 123 45 67» va «+998901234567» — bitta raqam: kunlik cheklov aylanib o'tilmasin
         kecha = timezone.now() - timedelta(days=1)
         yangi = Ariza.objects.filter(yaratilgan__gte=kecha)
         if yangi.filter(telefon=d['telefon']).count() >= ARIZA_TELEFONGA_KUNIGA or yangi.count() >= ARIZA_JAMI_KUNIGA:
@@ -62,6 +64,11 @@ class SalonLoginSerializer(serializers.Serializer):
     parol = serializers.CharField()
     qurilma_nomi = serializers.CharField(default='Planshet')
     qurilma_modeli = serializers.CharField(required=False, allow_blank=True, default='')
+
+    def validate_login(self, v):
+        # loginlar faqat kichik harfda (`^[a-z0-9_-]+$`); planshet klaviaturasi birinchi harfni o'zi katta qiladi —
+        # «Ezaz» to'g'ri parol bilan ham «noto'g'ri» chiqardi (bosh va oxirdagi bo'sh joyni CharField o'zi olib tashlaydi)
+        return v.lower()
 
 
 class SalonLoginView(OchiqView):

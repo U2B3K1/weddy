@@ -153,6 +153,21 @@ class ManekinApiTests(TestCase):
         self.assertFalse(os.path.exists(yol))
         self.assertIsNone(self.c.get(f'/api/liboslar/{self.libos.id}/manekin/').data['manekin'])
 
+    def test_boshqa_filial_libosi_rasmiga_tegilmaydi(self):
+        """Filiallar mustaqil (2026-12-22): rasm id bilan boshqa filial libosining fonsiz qatlami yaratilib, manekin
+        rasmi almashardi (javob esa «topilmadi» edi); rasmni yuklagan sotuvchi boshqa filialga o'tgach o'chira olardi."""
+        from apps.tenants.models import Filial
+        f1 = Filial.objects.create(salon=self.salon, nomi='Chilonzor')
+        f2 = Filial.objects.create(salon=self.salon, nomi='Yunusobod')
+        Libos.objects.filter(id=self.libos.id).update(filial=f2)
+        self.malika.filial = f1
+        self.malika.save()
+        self.assertEqual(self.qatlam().status_code, 404)
+        self.assertIsNone(Libos.objects.get(id=self.libos.id).manekin_rasm_id)
+        self.assertFalse(Rasm.objects.get(id=self.rasm_id).fonsiz)
+        self.assertEqual(self.c.delete(f'/api/rasmlar/{self.rasm_id}/').status_code, 404)
+        self.assertTrue(Rasm.objects.filter(id=self.rasm_id).exists())
+
     def test_boshqa_salon(self):
         _, x2, _ = salon_yarat('boshqa')
         c2 = self.api(x2)

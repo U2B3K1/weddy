@@ -9,7 +9,7 @@ from apps.catalog.models import Aksessuar, Libos
 
 from apps.tenants.models import Salon, sozlama
 
-from .models import Mijoz, Zakaz, ZakazAksessuar, ZakazPozitsiya, telefon_normal
+from .models import Mijoz, Zakaz, ZakazAksessuar, ZakazPozitsiya, telefon_normal, telefon_sharti
 from .pricing import mavsumiy_foiz, narx_hisobla
 
 
@@ -40,11 +40,11 @@ def zakaz_yaratish(*, salon, xodim, telefon, olib_ketish, qaytarish, libos_idlar
     mfid = mijoz_filiali_id(salon, filial)
     shu_filial = Mijoz.objects.filter(salon=salon, filial_id=mfid) if mfid else Mijoz.objects.filter(salon=salon, filial__isnull=True)
     # Migratsiyada to'qnashgani uchun normallashtirilmay qolgan eski yozuv ham topilsin (qora ro'yxat chetlanmasin)
-    eski = shu_filial.filter(telefon=kiritilgan).exclude(telefon=telefon).first()
+    eski = shu_filial.filter(telefon_sharti(kiritilgan)).exclude(telefon=telefon).order_by('id').first()  # har qanday yozilishi
     if eski and not shu_filial.filter(telefon=telefon).exists():
         telefon = eski.telefon
     # qora ro'yxat — rahbar qarori, butun salon bo'yicha: boshqa filialda qo'shilgan bo'lsa ham zakaz ochilmaydi
-    if (qora := qora_royxatdami(salon, telefon)) is not None:
+    if (qora := qora_royxatdami(salon, {telefon, kiritilgan})) is not None:
         raise BandlikXatosi(f"Mijoz qora ro'yxatda: {qora.qora_royxat_sabab or 'sabab ko\'rsatilmagan'}")
     # Takrorlangan aksessuar id — soni (masalan, 2 ta fata); har bir dona alohida band qilinadi (FT-4.2)
     aks_soni = Counter(aksessuar_idlari)

@@ -37,6 +37,12 @@ class KirishTests(TestCase):
         me = self.client.get('/api/auth/me/', HTTP_AUTHORIZATION='Bearer ' + r.json()['token'])
         self.assertEqual(me.json()['ism'], 'Malika')
 
+    def test_login_katta_harf_va_bosh_joy_bilan(self):
+        """Loginlar faqat kichik harfda saqlanadi (`^[a-z0-9_-]+$`), lekin planshet/telefon klaviaturasi birinchi harfni
+        o'zi katta qiladi va so'z oxiriga bo'sh joy qo'yadi: «Ezaz » — to'g'ri parol bilan ham «noto'g'ri» chiqardi."""
+        r = self.client.post('/api/auth/salon-login/', {'login': ' Ezaz ', 'parol': 'parol'}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+
     def test_notogri_salon_paroli(self):
         r = self.client.post('/api/auth/salon-login/', {'login': 'ezaz', 'parol': 'x'}, format='json')
         self.assertEqual(r.status_code, 401)

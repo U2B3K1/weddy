@@ -128,6 +128,17 @@ class OchirishTests(ArxivBase):
             arxiv.salonni_ochirish(self.boshqa)  # chiqmagan salon
         self.assertEqual(list(arxiv.muddati_otganlar()), [])
 
+    def test_shu_lahzada_chiqish_bekor_qilingan_salon_ochirilmaydi(self):
+        # Cron ro'yxatni oldi (salon 90 kundan oshgan), shu payt platforma egasi chiqishni bekor qildi: o'chirish
+        # qo'ldagi eski nusxaga emas, qulf ostida qayta o'qilgan holatga qarasin — aks holda faol salon butunlay o'chardi
+        s = self.chiqar(kun_oldin=90)
+        eski = Salon.objects.get(id=s.id)
+        arxiv.chiqishni_bekor_qilish(s)
+        with self.assertRaises(arxiv.ArxivXatosi):
+            arxiv.salonni_ochirish(eski)
+        self.assertTrue(Salon.objects.filter(id=s.id).exists())
+        self.assertTrue(Zakaz.objects.filter(salon_id=s.id).exists())
+
     def test_90_kundan_keyin_butunlay_ochiriladi(self):
         s = self.chiqar(kun_oldin=90)
         self.assertEqual(list(arxiv.muddati_otganlar()), [s])

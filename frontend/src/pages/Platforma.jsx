@@ -94,7 +94,7 @@ function Kirish({ onKirdi, onOrqaga }) {
           {xato && <p className="xato" role="alert">{xato}</p>}
           <form onSubmit={yubor}>
             <p className="kirish-sarlavha">Platformaga <em>kirish</em></p>
-            <label>Login<input value={login} onChange={(e) => setLogin(e.target.value)} autoFocus /></label>
+            <label>Login<input value={login} onChange={(e) => setLogin(e.target.value)} autoFocus autoCapitalize="none" autoCorrect="off" spellCheck={false} /></label>
             <label>Parol<input type="password" value={parol} onChange={(e) => setParol(e.target.value)} /></label>
             <button type="submit">Kirish</button>
           </form>
@@ -646,7 +646,7 @@ function SalonForma({ tariflar, onYuborish }) {
       <div className="stack">
         <label>Salon nomi<input value={f.nomi || ''} onChange={set('nomi')} /></label>
         <label>Manzil<input value={f.manzil || ''} onChange={set('manzil')} /></label>
-        <label>Salon logini (kichik lotin harflari)<input value={f.login || ''} onChange={set('login')} /></label>
+        <label>Salon logini (kichik lotin harflari)<input value={f.login || ''} onChange={set('login')} autoCapitalize="none" autoCorrect="off" spellCheck={false} /></label>
         <label>Boshlang'ich parol (kamida 8 belgi)<input type="password" value={f.parol || ''} onChange={set('parol')} /></label>
         <label>Rahbar ismi<input value={f.rahbar_ismi || ''} onChange={set('rahbar_ismi')} /></label>
         <label>Rahbar telefoni<input inputMode="tel" value={f.rahbar_telefon || ''} onChange={set('rahbar_telefon')} /></label>

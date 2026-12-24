@@ -38,6 +38,9 @@ const DARAJA_SOZI = {
 const OVOZ_BOR = new Set(['birinchi-kun', 'mijoz-keldi', 'tanlov', 'toy-kuni', 'kassa', 'salon', 'libos', 'kelishuv', 'yakun', 'nazorat'])
 const OVOZ_QOSHIMCHA = TIL === 'ru' ? '-ru' : ''
 const OVOZ = 'weddy.akademiya_ovoz'  // '0' — o'quvchi ovozni o'chirib qo'ygan
+// brauzer xotirasi yopiq bo'lsa (maxfiy oyna, cookie taqiqlangan) localStorage xato tashlaydi — panel yiqilmasin
+const xotiraOqi = (k) => { try { return localStorage.getItem(k) } catch { return null } }
+const xotiraYoz = (k, v) => { try { localStorage.setItem(k, v) } catch { /* saqlanmasa ham ishlaydi */ } }
 
 // «Jonli» sahna: rasm ustida shu sahnaning qisqa, ovozsiz, uzluksiz aylanadigan videosi. Harakatni kamaytirish yoki
 // trafikni tejash yoqilgan bo'lsa ko'rsatilmaydi; fayl bo'lmasa ham rasmning o'zi qoladi.
@@ -90,7 +93,7 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
   // Daraja oshgani: tekshiruvdan oldingi daraja bilan yangisi solishtiriladi — oshgan bo'lsa alohida ekran chiqadi
   const darajaRef = useRef(null)
   const [yangiDaraja, setYangiDaraja] = useState(null)
-  const [ovozYoq, setOvozYoq] = useState(() => localStorage.getItem(OVOZ) !== '0')
+  const [ovozYoq, setOvozYoq] = useState(() => xotiraOqi(OVOZ) !== '0')
   useEffect(() => { yukla() }, [yukla])
 
   const darslar = useMemo(() => xarita?.yonalishlar.flatMap((g) => g.darslar).filter((x) => x.tayyor) || [], [xarita])
@@ -187,7 +190,7 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
   const ustoz = boblar.some((b) => b.kalit === 'salon') ? 'nodira' : 'madina'
   const ism = xodimIsmi(saqlangan.xodim()?.ism || '')
   // Kirish filmi: yangi o'quvchiga birinchi ochilishda o'zi chiqadi; keyin — bosh sahifadagi tugma orqali
-  const [kinoKorilgan, setKinoKorilgan] = useState(() => !!localStorage.getItem(KINO))
+  const [kinoKorilgan, setKinoKorilgan] = useState(() => !!xotiraOqi(KINO))
   const [kinoQolda, setKino] = useState(false)   // tugma bilan ochilgan
   const yangiOquvchi = !!xarita && xarita.bajarilgan === 0 && !darslar.some((x) => x.joriy)
   const kino = kinoQolda || (avtoKino && !kinoKorilgan && yangiOquvchi)
@@ -203,7 +206,7 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
   }
   const varaq = boblar.find((b) => b.kalit === varaqBob && b.varaq)
   const ochiqVaraqlar = boblar.filter((b) => b.varaq).length
-  const kinoYop = useCallback(() => { localStorage.setItem(KINO, '1'); setKinoKorilgan(true); setKino(false) }, [])
+  const kinoYop = useCallback(() => { xotiraYoz(KINO, '1'); setKinoKorilgan(true); setKino(false) }, [])
   const darajaFoiz = d ? (d.keyingi ? Math.min(100, ((xarita.xp - d.boshi) / (d.keyingi - d.boshi)) * 100) : 100) : 0
   const mashqda = !!dars?.joriy && qadam < yol.length                 // yo'naltirilgan qadamlar ketyapti
   // yoritgich qadamning nishonini emas, unga olib boradigan joyni yoritgan bo'lsa — o'quvchiga sababi
@@ -389,7 +392,7 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
                     <p className="ak-bob-ovoz">
                       {ovozYoq && <audio key={bobSahifa.kalit} src={`/akademiya/bob-${bobSahifa.kalit}${OVOZ_QOSHIMCHA}.mp3`} autoPlay />}
                       <button type="button" className="ak-kino-ochish" aria-pressed={ovozYoq}
-                        onClick={() => { localStorage.setItem(OVOZ, ovozYoq ? '0' : '1'); setOvozYoq(!ovozYoq) }}>
+                        onClick={() => { xotiraYoz(OVOZ, ovozYoq ? '0' : '1'); setOvozYoq(!ovozYoq) }}>
                         {ovozYoq ? t("Ovozni o'chirish") : t('▶ Voqeani tinglash')}
                       </button>
                     </p>

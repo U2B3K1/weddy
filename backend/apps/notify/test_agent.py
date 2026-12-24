@@ -212,6 +212,26 @@ class AgentTests(AgentAsos):
         self.urlopen.return_value = openai_javobi(json.dumps({'javob': "Qoldiq 2 mln so'm.", 'manbalar': [], 'malumot': True}))
         self.assertIsNone(agent.tanla('15-zakaz'))  # tayanchsiz javob — o'ylab topilgan bo'lishi mumkin
 
+    def test_tahrir_nusxasi_ketmasa_taklif_joyida_qoladi(self):
+        """«✏️ Tahrirlash»: nusxa matni Telegramga yetmasa taklif «tahrirda» qolib ketardi — nusxa yo'q, «Yuborish» esa
+        endi «allaqachon ko'rib chiqilgan» derdi. Xato aytiladi va taklif qaytadan bosiladigan holatga qaytadi."""
+        q = self.murojaat('PIN unutdim')
+        self.urlopen.return_value = openai_javobi(jav('15 daqiqa kuting.', [self.pin.id]))
+        agent.navbatni_ishla()
+        t = AgentTaklif.objects.get(murojaat=q)
+        asl = self.api.side_effect
+        def yiqil(metod, **kw):
+            if metod == 'sendMessage':
+                raise telegram.TelegramXatosi('tarmoq')
+            return asl(metod, **kw)
+        self.api.side_effect = yiqil
+        javob = self.bos(EGA_CHAT, f'ag:t:{t.id}', {'message_id': 5, 'chat': {'id': GURUH}, 'text': 'taklif'})
+        self.assertIn('qayta bosing', javob)
+        t.refresh_from_db()
+        self.assertEqual(t.holat, AgentTaklif.Holat.TAKLIF)
+        self.api.side_effect = asl
+        self.assertEqual(self.bos(EGA_CHAT, f'ag:y:{t.id}'), '✅ Yuborildi')
+
     def test_tahrir_bazaga_ozi_qoshiladi(self):
         q = self.murojaat('PIN unutdim')
         self.urlopen.return_value = openai_javobi(jav('Rahbarga <yozing>.', [self.pin.id]))

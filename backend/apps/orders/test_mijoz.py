@@ -58,6 +58,13 @@ class MijozTests(TestCase):
         yozilgan = f'{tel[:4]} {tel[4:6]} {tel[6:9]}-{tel[9:11]}-{tel[11:]}'
         self.assertEqual([m['fio'] for m in c.get('/api/mijozlar/', {'q': yozilgan}).json()], ['Dilnoza Karimova'])
 
+    def test_eski_yozilgan_raqam_qidiruvda_topiladi(self):
+        """Normallashtirilmay qolgan eski yozuv («+998 90 444 55 66») raqam qismi bilan qidirilganda topilmasdi."""
+        Mijoz.objects.create(salon=self.salon, telefon='+998 90 444 55 66', fio='Eski yozuv')
+        c = self.api(self.malika)
+        self.assertEqual([m['fio'] for m in c.get('/api/mijozlar/', {'q': '4445566'}).json()], ['Eski yozuv'])
+        self.assertEqual([m['fio'] for m in c.get('/api/mijozlar/', {'q': '+998904445566'}).json()], ['Eski yozuv'])
+
     def test_sotuvchi_varaqlamaydi(self):
         # sotuvchi butun bazani «Yana» bilan ko'rib chiqmasin (7.4): offset unga e'tiborsiz, rahbarga ishlaydi
         for i in range(3):
@@ -115,6 +122,16 @@ class MijozTests(TestCase):
         self.assertEqual([m['fio'] for m in c.get('/api/mijozlar/?qora_royxat=1').json()], ['Dilnoza Karimova'])
         r = c.post(url, {'qora_royxat': False}, format='json')
         self.assertEqual((r.json()['qora_royxat'], r.json()['qora_royxat_sabab']), (False, ''))
+
+    def test_qora_royxatdan_chiqarish_eski_yozilgan_yozuvga_ham(self):
+        """Boshqa filialdagi o'sha odamning normallashtirilmay qolgan yozuvi qora ro'yxatda qolib, zakaz ochilmay qolardi."""
+        eski = Mijoz.objects.create(salon=self.salon, telefon='+998 90 111 22 33', qora_royxat=True, qora_royxat_sabab='x')
+        url = f'/api/mijozlar/{self.m.id}/qora-royxat/'
+        c = self.api(self.rahbar)
+        self.assertEqual(c.post(url, {'qora_royxat': True, 'sabab': 'y'}, format='json').status_code, 200)
+        self.assertEqual(c.post(url, {'qora_royxat': False}, format='json').status_code, 200)
+        eski.refresh_from_db()
+        self.assertFalse(eski.qora_royxat)
 
     def test_boshqa_salon_mijozi(self):
         _, xodim_b, _ = salon_yarat('b')

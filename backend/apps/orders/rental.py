@@ -74,7 +74,8 @@ def libos_berish(*, salon, xodim, zakaz, zaloglar, usul=Tolov.Usul.NAQD, erta=Tr
         elif turi == Zalog.Turi.HUJJAT:
             if not z.get('hujjat_turi') or not z.get('hujjat_raqami'):
                 raise BerishXatosi('Hujjat turi va raqami kerak (FT-7.6).')
-        elif not z.get('ogirlik_gr') or not z.get('tavsif'):
+        # og'irlik musbat bo'lsin: -5 g li garov qaytarishda manfiy tortish bilan «mos» chiqardi
+        elif not z.get('ogirlik_gr') or Decimal(str(z['ogirlik_gr'])) <= 0 or not z.get('tavsif'):
             raise BerishXatosi("Tillo buyum tavsifi va og'irligi (gramm) kerak.")
 
         obj = Zalog.objects.create(

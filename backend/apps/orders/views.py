@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.db import IntegrityError, transaction
 from django.db.models import Min
 from rest_framework import serializers
@@ -15,7 +17,7 @@ from apps.tenants.models import Filial, Xodim
 from apps.tenants.views_filial import filial_sharti, joriy_filial
 
 from .changes import OzgartirishXatosi
-from .models import Mijoz, Zakaz, telefon_normal
+from .models import Mijoz, Zakaz, telefon_normal, telefon_sharti
 from .rental import BerishXatosi, ErtaBerishXatosi, libos_berish, libos_qaytarish, qarzni_tolash, tozalash_tugadi
 from .services import zakaz_yaratish
 
@@ -51,14 +53,15 @@ class MijozQidirishView(APIView):
         from .mijoz_filiali import mijoz_filiali_id, qora_royxatdami
         f = joriy_filial(request)
         mfid = mijoz_filiali_id(request.salon, f)
-        qs = Mijoz.objects.filter(salon=request.salon, telefon__in=tel)
+        qs = Mijoz.objects.filter(telefon_sharti(telefon), salon=request.salon)  # eski yozuvning har qanday yozilishi ham
         if mfid is not None:
             qs = qs.filter(filial_id=mfid)
         elif request.user.rol != Xodim.Rol.RAHBAR and qattiq_filial(request):
             qs = qs.none()  # filialga biriktirilmagan sotuvchi: bir nechta filialda filialsiz (eski) yozuv — faqat rahbarniki
         elif request.user.rol != Xodim.Rol.RAHBAR or not Filial.objects.filter(salon=request.salon).exists():
             qs = qs.filter(filial__isnull=True)
-        mijoz = qs.order_by('id').first()
+        # zakaz yaratish kabi: normallashtirilgan yozuv bo'lsa — o'sha, aks holda eski yozuv
+        mijoz = qs.filter(telefon=telefon_normal(telefon)).first() or qs.order_by('id').first()
         qora = next((q for t in tel if (q := qora_royxatdami(request.salon, t))), None)  # butun salon bo'yicha
         if not mijoz:
             if qora is not None:  # boshqa filialda qora ro'yxatga qo'shilgan — zakaz baribir ochilmaydi, oldindan aytiladi
@@ -186,7 +189,7 @@ class ZalogSerializer(serializers.Serializer):
     tavsif = serializers.CharField(required=False, allow_blank=True, default='')
     hujjat_turi = serializers.CharField(required=False, allow_blank=True, default='')
     hujjat_raqami = serializers.CharField(required=False, allow_blank=True, default='')
-    ogirlik_gr = serializers.DecimalField(max_digits=7, decimal_places=2, required=False)
+    ogirlik_gr = serializers.DecimalField(max_digits=7, decimal_places=2, required=False, min_value=Decimal('0.01'))
 
 
 class BerishSerializer(serializers.Serializer):
@@ -216,7 +219,7 @@ class QaytarishSerializer(serializers.Serializer):
     tekshiruv = serializers.ChoiceField(choices=['butun', 'dog', 'yirtiq', 'aksessuar_yoq'], default='butun')
     jarima = serializers.IntegerField(min_value=0, default=0)
     jarima_tolandi = serializers.IntegerField(min_value=0, default=0)
-    tortilgan_gr = serializers.DecimalField(max_digits=7, decimal_places=2, required=False)
+    tortilgan_gr = serializers.DecimalField(max_digits=7, decimal_places=2, required=False, min_value=Decimal('0'))
     baho = serializers.IntegerField(required=False)
     izoh = serializers.CharField(required=False, allow_blank=True, default='', max_length=300)
     usul = serializers.ChoiceField(choices=USULLAR, default=Tolov.Usul.NAQD)  # C-20: hozir to'langan jarima usuli

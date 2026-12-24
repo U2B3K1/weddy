@@ -50,8 +50,11 @@ function QurilmaKutish({ setXato, onTasdiqlandi, onBekor }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const ketmoqda = useRef(false)  // javob kelguncha qayta bosish ikkinchi PIN urinishini sanatmasin
   const pinBilan = async (e) => {
     e.preventDefault()
+    if (ketmoqda.current) return
+    ketmoqda.current = true
     setXato('')
     try {
       await qurilmaPinTasdiq(rahbar.id, pin)
@@ -65,6 +68,8 @@ function QurilmaKutish({ setXato, onTasdiqlandi, onBekor }) {
       if (s === 404) { setRahbar(null); return setXato(err.response.data?.detail || t('Rahbar topilmadi.')) }
       if (s === 400) return setXato(t("PIN noto'g'ri."))
       setXato(err.response.data?.detail || t("Ruxsat berib bo'lmadi. Birozdan keyin urinib ko'ring."))
+    } finally {
+      ketmoqda.current = false
     }
   }
 
@@ -136,8 +141,13 @@ function SalonKirish({ setXato, onTayyor }) {
   const [login, setLogin] = useState('')
   const [parol, setParol] = useState('')
 
+  // javob kelguncha qayta bosilsa ikkinchi so'rov ketmasin: ikkita qurilma yozilardi (ikkinchisi rahbar ruxsatini
+  // kutib qolardi) yoki xato parol ikki marta sanalardi
+  const ketmoqda = useRef(false)
   const yuborish = async (e) => {
     e.preventDefault()
+    if (ketmoqda.current) return
+    ketmoqda.current = true
     setXato('')
     try {
       const r = await salonLogin(login, parol)
@@ -146,13 +156,16 @@ function SalonKirish({ setXato, onTayyor }) {
       if (tarmoqXatosi(err)) return setXato(INTERNET_YOQ())
       // 403: parol ko'p marta xato kiritilgan — to'g'ri parol ham vaqtincha o'tmaydi
       setXato(err.response.status === 403 ? err.response.data?.detail || t("Keyinroq urinib ko'ring.") : t("Login yoki parol noto'g'ri."))
+    } finally {
+      ketmoqda.current = false
     }
   }
 
   return (
     <form onSubmit={yuborish}>
       <p className="kirish-sarlavha">{belgili(t('Salonga *kirish*'), 'em')}</p>
-      <label>{t('Salon logini')}<input value={login} onChange={(e) => setLogin(e.target.value)} autoFocus /></label>
+      <label>{t('Salon logini')}<input value={login} onChange={(e) => setLogin(e.target.value)} autoFocus
+          autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" /></label>
       <label>{t('Parol')}<input type="password" value={parol} onChange={(e) => setParol(e.target.value)} /></label>
       <button type="submit">{t('Davom etish')}</button>
     </form>
@@ -197,8 +210,12 @@ function XodimTanlash({ setXato, onKirdi, onQurilmaOchirildi }) {
     if (!AKADEMIYA && ilovaTili() !== TIL) { window.location.reload(); return }
     onKirdi(r.xodim)
   }
+  // so'rov ketayotganda «Kirish» yana bosilsa — ikkinchi so'rov yuborilmaydi (xato PIN 5 tadan ikki urinishni yeb qo'yardi)
+  const ketmoqda = useRef(false)
   const yuborish = async (e, pinQiymat = pin) => {
     e?.preventDefault()
+    if (ketmoqda.current) return
+    ketmoqda.current = true
     setXato('')
     try {
       const r = await pinLogin(tanlangan.id, pinQiymat, kodKerak ? tgKod : undefined)
@@ -212,6 +229,8 @@ function XodimTanlash({ setXato, onKirdi, onQurilmaOchirildi }) {
       setXato(err.response?.status === 403
         ? t("PIN ko'p marta xato kiritildi. 15 daqiqadan keyin urinib ko'ring.")
         : t("PIN noto'g'ri."))
+    } finally {
+      ketmoqda.current = false
     }
   }
 

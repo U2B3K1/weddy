@@ -154,6 +154,13 @@ class BandlikTests(AksBase):
         # xato bo'lgach hech narsa band qilinmadi (tranzaksiya)
         self.assertEqual(AksessuarBron.objects.count(), 2)
 
+    def test_shu_lahzada_arxivlangan_aksessuar_bron_qilinmaydi(self):
+        """Libosdagi kabi (328): zakaz ochilayotganda (eski obyektda «faol») rahbar aksessuarni arxivga o'tkazgan bo'lsa —
+        holat bazadan qulf bilan qayta o'qiladi, arxivdagi aksessuarga kelgusi bron yozilmaydi."""
+        Aksessuar.objects.filter(id=self.fata.id).update(holat=Aksessuar.Holat.ARXIV)
+        with self.assertRaises(BandlikXatosi):
+            aksessuar_bron_qilish(salon=self.salon, aksessuar=self.fata, soni=1, olib_ketish=DAN, qaytarish=GACHA)
+
     def test_bufer_kun_va_boshqa_sana(self):
         aksessuar_bron_qilish(salon=self.salon, aksessuar=self.fata, soni=3, olib_ketish=DAN, qaytarish=GACHA)
         self.assertEqual(bosh_aksessuarlar(self.salon, date(2026, 11, 13), date(2026, 11, 13)), [])  # bufer kun

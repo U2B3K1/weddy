@@ -119,6 +119,20 @@ class QollashTests(PromoBase):
         self.assertNotEqual(z1.mijoz_id, z2.mijoz_id)  # ikki filialda — ikki yozuv
         self.xato('Bu mijoz kodni allaqachon ishlatgan', zakaz=z2)
 
+    def test_bir_mijozga_eski_yozilgan_raqam_bilan_chetlanmaydi(self):
+        """Ikkinchi filialdagi yozuvi normallashtirilmay qolgan («+998 905») bo'lsa ham o'sha odam — kodni qayta ishlata olmaydi."""
+        from apps.orders.models import Mijoz
+        from apps.tenants.models import Filial
+        f1 = Filial.objects.create(salon=self.salon, nomi='Chilonzor')
+        f2 = Filial.objects.create(salon=self.salon, nomi='Yunusobod')
+        self.kod()
+        z1 = self.yangi_zakaz('+998907', libos_yarat(self.salon, self.kat, 'H1', ijara_narxi=1_000_000, filial=f1), filial=f1)
+        self.qolla(zakaz=z1)
+        z2 = self.yangi_zakaz('+998907', libos_yarat(self.salon, self.kat, 'H2', ijara_narxi=1_000_000, filial=f2), filial=f2)
+        Mijoz.objects.filter(id=z2.mijoz_id).update(telefon='+998 907')
+        z2.mijoz.refresh_from_db()
+        self.xato('Bu mijoz kodni allaqachon ishlatgan', zakaz=z2)
+
     def test_statistikada_boshqa_filialda_kelgan_mijoz_qaytgan(self):
         """Kod hisobotidagi «yangi / qaytgan mijoz» — salon bo'yicha, telefon bilan: oldin boshqa filialda ijaraga olgan
         odam (u yerda alohida mijoz yozuvi) kod bilan kelsa — qaytgan mijoz."""

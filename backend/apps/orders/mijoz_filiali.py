@@ -122,5 +122,13 @@ def _moslash_bir_marta(salon_id, Filial, Mijoz, Zakaz, PromokodIshlatilishi):
 
 def qora_royxatdami(salon, telefon):
     """Butun salon bo'yicha: telefon biror filial yozuvida qora ro'yxatda bo'lsa — o'sha yozuv, aks holda None."""
-    from .models import Mijoz
-    return Mijoz.objects.filter(salon=salon, telefon=telefon, qora_royxat=True).order_by('id').first()
+    from functools import reduce
+    from operator import or_
+
+    from .models import Mijoz, telefon_sharti
+    # har qanday yozilishi (kiritilgan, normallashtirilgan, eski yozuvniki): normallashtirilmay qolgan eski yozuv boshqa
+    # filialdagi to'g'ri yozilgan qora ro'yxatni yashirmasin (yoki aksincha)
+    telefonlar = [t for t in ([telefon] if isinstance(telefon, str) else telefon) if t]
+    if not telefonlar:
+        return None
+    return Mijoz.objects.filter(reduce(or_, map(telefon_sharti, telefonlar)), salon=salon, qora_royxat=True).order_by('id').first()

@@ -1,6 +1,7 @@
 import re
 
 from django.db import models
+from django.db.models import Q
 
 from apps.catalog.models import Libos
 from apps.tenants.models import SalonModel
@@ -23,6 +24,25 @@ def telefon_normal(telefon):
     if len(raqam) == 12 and raqam.startswith('998'):
         return '+' + raqam
     return ('+' if t.startswith('+') else '') + raqam
+
+
+def telefon_sharti(telefon, yol='telefon'):
+    """Q: shu raqamning DB dagi har qanday yozilishi — o'zi, normallashtirilgani va migratsiyada to'qnashib
+    normallashtirilmay qolgan eski ko'rinishlari («+998 90 123 45 67», «90 123-45-67», «8 90 …»): qora ro'yxat va
+    «bitta mijozga» cheklovi bir odamni ikki xil yozilish bilan ikki odam deb hisoblamasin."""
+    normal = telefon_normal(telefon or '')
+    q = Q(**{f'{yol}__in': list({telefon, normal} - {'', None})})
+    raqam = normal[1:]
+    if normal.startswith('+998') and len(raqam) == 12:
+        q |= Q(**{f'{yol}__regex': r'^\D*(0\D*0\D*)?(9\D*9\D*8\D*|8\D*)?' + r'\D*'.join(raqam[3:]) + r'\D*$'})
+    return q
+
+
+def raqam_qidiruvi(raqamlar, yol='telefon'):
+    """Q: raqamlar ketma-ketligi telefon ichida, orasidagi belgilarni e'tiborsiz qoldirib — normallashtirilmay qolgan eski
+    yozuv («+998 90 444 55 66») ham «4445566» bilan topilsin. `raqamlar` — faqat raqamlar (regexga xavfsiz)."""
+    assert raqamlar.isdecimal()
+    return Q(**{f'{yol}__regex': r'\D*'.join(raqamlar)})
 
 
 class Mijoz(SalonModel):

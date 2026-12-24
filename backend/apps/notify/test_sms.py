@@ -117,6 +117,33 @@ class YuborishTests(SmsBase):
         self.assertEqual(SmsXabar.objects.get().holat, 'kutilmoqda')
 
     @override_settings(**ESKIZ)
+    def test_javob_kelmasa_qayta_yuborilmaydi(self):
+        """Eskiz so'rovni olib, javobi kechiksa (o'qishda timeout) yoki buzuq kelsa — SMS ketgan bo'lishi mumkin: fon oqimi
+        uni navbatda qoldirardi va soatlik cron qayta yuborib, mijozga ikkita SMS (va salonga ikki haq) ketardi.
+        Ulanib bo'lmasa (URLError) — aniq ketmagan, navbatda qoladi."""
+        x = SmsXabar.objects.get()
+        yuborish = []
+
+        def soxta(xato):
+            def f(yol, maydonlar, token=None):
+                if yol == '/auth/login':
+                    return {'data': {'token': 'T1'}}
+                yuborish.append(1)
+                raise sms.SmsXatosi(xato)
+            return f
+        for xato in ('TimeoutError', 'ValueError', 'HTTP 502'):
+            SmsXabar.objects.filter(id=x.id).update(holat='kutilmoqda', xato_matni='')
+            with mock.patch.object(sms, '_sorov', side_effect=soxta(xato)):
+                sms._bittasini_yubor(x.id)  # fon oqimi
+            x.refresh_from_db()
+            self.assertEqual(x.holat, 'xato', xato)
+        SmsXabar.objects.filter(id=x.id).update(holat='kutilmoqda', xato_matni='')
+        with mock.patch.object(sms, '_sorov', side_effect=soxta('URLError')):
+            self.assertIsNone(sms._bittasini_yubor(x.id))
+        x.refresh_from_db()
+        self.assertEqual(x.holat, 'kutilmoqda')
+
+    @override_settings(**ESKIZ)
     def test_yuborish(self):
         chaqiruvlar = []
 
@@ -157,6 +184,71 @@ class YuborishTests(SmsBase):
             self.assertEqual(sms.kutayotganlarni_yubor(), 0)
         x = SmsXabar.objects.get()
         self.assertEqual((x.holat, x.xato_matni), ('xato', "Telefon raqami noto'g'ri."))
+
+    @override_settings(**ESKIZ)
+    def test_navbatda_kutganda_sana_kochsa_yoki_erta_qaytsa_eslatma_ketmaydi(self):
+        # Shlyuz uzilib eslatma navbatda qolganda zakaz ko'chirildi: «ertaga olib ketasiz» degan SMS endi noto'g'ri
+        x = SmsXabar.objects.get()
+        Zakaz.objects.filter(id=x.zakaz_id).update(olib_ketish=self.ertaga + timedelta(days=5),
+                                                    qaytarish=self.ertaga + timedelta(days=7))
+        with mock.patch.object(sms, '_sorov', return_value={'data': {'token': 'T'}, 'status': 'waiting'}) as s:
+            self.assertEqual(sms.kutayotganlarni_yubor(), 0)
+        s.assert_not_called()
+        self.assertEqual(SmsXabar.objects.get(id=x.id).holat, 'xato')
+        # egizagi: «ertaga qaytarasiz» eslatmasi kutib turganda libos bugun erta qaytdi
+        b = self.zakaz('B', '+998902223344', self.bugun, self.ertaga, avans=1_000_000)
+        libos_berish(salon=self.salon, xodim=self.malika, zakaz=b, zaloglar=[{'turi': 'pul', 'summa': 100_000}])
+        sms.eslatmalarni_yoz()
+        q = SmsXabar.objects.get(tur='qaytarish_ertaga')
+        Zakaz.objects.filter(id=b.id).update(holat=Zakaz.Holat.YOPILDI)
+        with mock.patch.object(sms, '_sorov', return_value={'data': {'token': 'T'}, 'status': 'waiting'}) as s:
+            self.assertEqual(sms.kutayotganlarni_yubor(), 0)
+        s.assert_not_called()
+        self.assertEqual(SmsXabar.objects.get(id=q.id).holat, 'xato')
+
+    @override_settings(**ESKIZ)
+    def test_navbatda_kutganda_qoldiq_tolansa_sms_yangi_qoldiqni_aytadi(self):
+        # (252) egizagi: SMS da yozilgan paytdagi qoldiq (600 000) turardi, mijoz shu orada to'lagan bo'lsa ham
+        x = SmsXabar.objects.get()
+        self.assertIn("600 000", x.matn)
+        tolov_qabul(salon=self.salon, xodim=self.malika, tur=Tolov.Tur.QOLDIQ, summa=600_000, zakaz=x.zakaz)
+        ketdi = []
+
+        def soxta(yol, maydonlar, token=None):
+            if yol != '/auth/login':
+                ketdi.append(maydonlar['message'])
+            return {'data': {'token': 'T'}, 'status': 'waiting'}
+        with mock.patch.object(sms, '_sorov', side_effect=soxta):
+            self.assertEqual(sms.kutayotganlarni_yubor(), 1)
+        self.assertEqual(len(ketdi), 1)
+        self.assertIn("Qoldiq to'lov: 0 so'm", ketdi[0])
+        self.assertNotIn('600 000', SmsXabar.objects.get(id=x.id).matn)
+
+    def test_navbatdagi_kvitansiya_tolov_tuzatilsa_yangi_summani_aytadi(self):
+        # (256) dagi kuzatuv: shlyuz uzilganda kvitansiya navbatda qoladi; shu orada rahbar summani tuzatsa
+        # (100 000 o'rniga 1 000 000 yozilgan edi), mijozga eski — noto'g'ri — summa borardi
+        from apps.cash.services import tolov_tuzatish
+        soz = sozlama(self.salon)
+        soz.sms_kvitansiya = True
+        soz.save()
+        z = self.zakaz('K', '+998905550011', self.ertaga + timedelta(days=3), self.ertaga + timedelta(days=4), avans=0)
+        t = tolov_qabul(salon=self.salon, xodim=self.malika, tur=Tolov.Tur.AVANS, summa=1_000_000, zakaz=z)
+        x = SmsXabar.objects.get(tur='tolov_kvitansiya')
+        self.assertIn('1 000 000', x.matn)
+        tolov_tuzatish(salon=self.salon, rahbar=self.rahbar, tolov=t, summa=100_000, sabab='bir nol ortiqcha')
+        SmsXabar.objects.filter(id=x.id).update(yaratilgan=timezone.now() - timedelta(minutes=5))
+        ketdi = []
+
+        def soxta(yol, maydonlar, token=None):
+            if yol != '/auth/login':
+                ketdi.append(maydonlar['message'])
+            return {'data': {'token': 'T'}, 'status': 'waiting'}
+        with override_settings(**ESKIZ), mock.patch.object(sms, '_sorov', side_effect=soxta):
+            sms.kutayotganlarni_yubor()
+        kv = [m for m in ketdi if 'qabul qilindi' in m]
+        self.assertEqual(len(kv), 1, ketdi)
+        self.assertIn("uchun 100 000 so'm", kv[0])
+        self.assertIn("To'langan: 100 000 / 1 000 000", kv[0])
 
     @override_settings(**ESKIZ)
     def test_eskirgan_eslatma_yuborilmaydi(self):

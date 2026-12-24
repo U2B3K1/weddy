@@ -41,6 +41,15 @@ class ArizaTests(TestCase):
         self.assertEqual(self.c.post('/api/auth/ariza/', self.tana, format='json').status_code, 429)
         self.assertEqual(Ariza.objects.count(), ARIZA_TELEFONGA_KUNIGA)
 
+    def test_kunlik_cheklov_raqam_yozilishiga_qaramaydi(self):
+        """«+998 90 123 45 67», «901234567», «998-90-123-45-67» — bitta raqam: cheklov yozilishni almashtirib
+        aylanib o'tilmasin, egasi ham bitta odamni bir xil raqam bilan ko'rsin."""
+        for tel in ('+998 90 123 45 67', '901234567', '998-90-123-45-67'):
+            self.assertEqual(self.c.post('/api/auth/ariza/', {**self.tana, 'telefon': tel}, format='json').status_code, 201)
+        r = self.c.post('/api/auth/ariza/', {**self.tana, 'telefon': '(90) 123 45 67'}, format='json')
+        self.assertEqual(r.status_code, 429)
+        self.assertEqual(set(Ariza.objects.values_list('telefon', flat=True)), {'+998901234567'})
+
     def test_platforma_egasi_koradi_belgilaydi_ochiradi(self):
         self.c.post('/api/auth/ariza/', {**self.tana, 'tur': 'aloqa', 'xabar': 'Narxi qancha?'}, format='json')
         royxat = self.p.get('/api/platforma/arizalar/').json()

@@ -117,12 +117,24 @@ def yubor(telefon, matn, salon=None):
     if not raqam:
         raise SmsXatosi("Telefon raqami noto'g'ri.")
     maydonlar = {'mobile_phone': raqam, 'message': matn, 'from': kimdan}
+    token = _token(email, parol)
     try:
-        return _sorov('/message/sms/send', maydonlar, _token(email, parol))
+        return _yuborish_sorovi(maydonlar, token)
     except SmsXatosi as e:
         if str(e) != '401':
             raise
-        return _sorov('/message/sms/send', maydonlar, _token(email, parol, yangi=True))
+    return _yuborish_sorovi(maydonlar, _token(email, parol, yangi=True))
+
+
+def _yuborish_sorovi(maydonlar, token):
+    """SMS yuborish so'rovi. So'rov Eskiz'ga yetib, javob kelmasa (o'qishda timeout), buzuq yoki 5xx kelsa — SMS ketgan
+    bo'lishi mumkin: `NOANIQ` (qayta yuborilmaydi, aks holda mijozga ikkita SMS va salonga ikki haq)."""
+    try:
+        return _sorov('/message/sms/send', maydonlar, token)
+    except SmsXatosi as e:
+        if str(e) in ('TimeoutError', 'ValueError') or str(e).startswith('HTTP 5'):
+            raise SmsXatosi(NOANIQ) from e
+        raise
 
 
 def _yoz(salon, zakaz, tur, matn):
@@ -139,22 +151,27 @@ def _pul(n):
     return f'{n:,}'.replace(',', ' ')
 
 
+def _kvitansiya_matni(tolov):
+    from apps.cash.services import tolangan_summa
+    z, salon = tolov.zakaz, tolov.salon
+    matn = SHABLONLAR['tolov_kvitansiya'].format(
+        salon=salon.nomi, raqam=z.raqam, summa=_pul(tolov.summa), usul=tolov.get_usul_display().lower(),
+        tolangan=_pul(tolangan_summa(z)), jami=_pul(z.jami), tel=salon.telefon or salon.rahbar_telefon)
+    if tolov.tur == 'zalog':
+        matn = matn.replace("so'm qabul qilindi", "so'm garov qabul qilindi")
+    return matn[:400]
+
+
 def kvitansiya_yoz(tolov):
     """Sozlamada yoqilgan bo'lsa, mijozga to'lov haqida SMS (navbatga yoziladi, shlyuz sozlangan bo'lsa darhol yuboriladi).
     Mijoz bergan summani o'zi tekshiradi — xodim kamroq yozsa yoki naqdni boshqa usul deb yozsa, mijoz biladi."""
-    from apps.cash.services import tolangan_summa
-
     z = tolov.zakaz
     if not z or not tolov.summa or tolov.tur not in KVITANSIYA_TURLARI or not sozlama(tolov.salon_id).sms_kvitansiya:
         return None
     if tolov.tasdiq == 'kutilmoqda':  # o'tkazma rahbar «keldi» deganda (otkazma_tasdiqlash) kvitansiya boradi
         return None
     salon = tolov.salon
-    matn = SHABLONLAR['tolov_kvitansiya'].format(
-        salon=salon.nomi, raqam=z.raqam, summa=_pul(tolov.summa), usul=tolov.get_usul_display().lower(),
-        tolangan=_pul(tolangan_summa(z)), jami=_pul(z.jami), tel=salon.telefon or salon.rahbar_telefon)
-    if tolov.tur == 'zalog':
-        matn = matn.replace("so'm qabul qilindi", "so'm garov qabul qilindi")
+    matn = _kvitansiya_matni(tolov)
     try:
         with transaction.atomic():
             x = SmsXabar.objects.create(salon=salon, zakaz=z, telefon=z.mijoz.telefon, tur='tolov_kvitansiya',
@@ -167,6 +184,7 @@ def kvitansiya_yoz(tolov):
 
 
 ALOQA_YOQ = 'URLError'  # Eskiz'ga ulanib bo'lmadi: SMS aniq ketmagan, qayta urinish xavfsiz (takror SMS bo'lmaydi)
+NOANIQ = "Eskiz javob bermadi — SMS ketgan bo'lishi mumkin, qayta yuborilmadi."
 
 
 def _bittasini_yubor(xabar_id, navbatda=True):
@@ -184,7 +202,7 @@ def _bittasini_yubor(xabar_id, navbatda=True):
             if str(e) == ALOQA_YOQ:
                 x.save(update_fields=['xato_matni'])
                 return None
-            if not navbatda:
+            if not navbatda or str(e) == NOANIQ:  # ketgan bo'lishi mumkin — fon oqimida ham navbatga qaytmaydi
                 x.holat = SmsXabar.Holat.XATO
         x.save(update_fields=['holat', 'xato_matni', 'yuborilgan'])
         return x.holat == SmsXabar.Holat.YUBORILDI
@@ -216,15 +234,50 @@ def eslatmalarni_yoz(bugun=None):
     return soni
 
 
+def _eslatma_matni(salon, z, tur, ertaga):
+    """«Ertaga …» eslatmasi matni; olib ketishda qoldiq — hozirgi holat bo'yicha."""
+    from apps.cash.services import tolangan_summa
+    qoldiq = f'{max(0, z.jami - tolangan_summa(z)):,}'.replace(',', ' ') if tur == 'olib_ketish_ertaga' else '0'
+    return shablon(salon, tur).format(qoldiq=qoldiq, salon=salon.nomi, sana=f'{ertaga:%d.%m}',
+                                      tel=salon.telefon or salon.rahbar_telefon)
+
+
 def _salon_eslatmalari(salon, ertaga, tolangan_summa):
     soni = 0
-    umumiy = {'salon': salon.nomi, 'sana': f'{ertaga:%d.%m}', 'tel': salon.telefon or salon.rahbar_telefon}
     for z in Zakaz.objects.filter(salon=salon, olib_ketish=ertaga, holat=Zakaz.Holat.BRON).select_related('mijoz'):
-        qoldiq = f'{max(0, z.jami - tolangan_summa(z)):,}'.replace(',', ' ')
-        soni += bool(_yoz(salon, z, 'olib_ketish_ertaga', shablon(salon, 'olib_ketish_ertaga').format(qoldiq=qoldiq, **umumiy)))
+        soni += bool(_yoz(salon, z, 'olib_ketish_ertaga', _eslatma_matni(salon, z, 'olib_ketish_ertaga', ertaga)))
     for z in Zakaz.objects.filter(salon=salon, qaytarish=ertaga, holat=Zakaz.Holat.BERILDI).select_related('mijoz'):
-        soni += bool(_yoz(salon, z, 'qaytarish_ertaga', shablon(salon, 'qaytarish_ertaga').format(qoldiq='0', **umumiy)))
+        soni += bool(_yoz(salon, z, 'qaytarish_ertaga', _eslatma_matni(salon, z, 'qaytarish_ertaga', ertaga)))
     return soni
+
+
+def _eslatma_dolzarb(x):
+    """«Ertaga olib ketish/qaytarish» eslatmasi yozilgan payt sharti hali ham to'g'rimi (_salon_eslatmalari bilan bir xil)."""
+    z, ertaga = x.zakaz, timezone.localdate(x.yaratilgan) + timedelta(days=1)
+    if x.tur == 'olib_ketish_ertaga':
+        return z.holat == Zakaz.Holat.BRON and z.olib_ketish == ertaga
+    if x.tur == 'qaytarish_ertaga':
+        return z.holat == Zakaz.Holat.BERILDI and z.qaytarish == ertaga
+    return True
+
+
+def _kvitansiya_holati(x):
+    """Navbatdagi kvitansiya: True — yuborsa bo'ladi (matni to'lovning hozirgi summasi/usuli bilan yangilanadi),
+    None — o'tkazma tasdig'ini kutadi, matn — yuborilmaydi (sabab). Shlyuz uzilib turganda rahbar to'lovni tuzatsa,
+    mijozga eski summa bormasin."""
+    from apps.cash.models import Tolov
+    tid = x.kalit.split(':', 1)[1] if x.kalit.startswith('tolov:') else ''
+    t = Tolov.objects.filter(id=tid, salon_id=x.salon_id).select_related('zakaz', 'salon').first() if tid.isdecimal() else None
+    if t is None or not t.zakaz_id:
+        return True  # eski yozuv (kalitsiz) — avvalgidek yuboriladi
+    if t.tasdiq == Tolov.Tasdiq.KUTILMOQDA:
+        return None
+    if t.tasdiq == Tolov.Tasdiq.KELMADI:
+        return "O'tkazma kelmadi — kvitansiya yuborilmaydi."
+    matn = _kvitansiya_matni(t)
+    if matn != x.matn:
+        SmsXabar.objects.filter(id=x.id).update(matn=matn)
+    return True
 
 
 def kutayotganlarni_yubor(chegara=1000):
@@ -237,7 +290,7 @@ def kutayotganlarni_yubor(chegara=1000):
     # hisobi bor salonlarning mijozlariga ham eslatma ketmay qolardi
     navbat = SmsXabar.objects.filter(holat=SmsXabar.Holat.KUTILMOQDA)
     tayyor = [s for s in navbat.order_by().values_list('salon_id', flat=True).distinct() if sozlangan(s)]
-    for x in (navbat.filter(salon_id__in=tayyor).select_related('zakaz')
+    for x in (navbat.filter(salon_id__in=tayyor).select_related('zakaz', 'zakaz__salon')
               .exclude(tur='tolov_kvitansiya', yaratilgan__gt=yangi).order_by('id')[:chegara]):
         # «Ertaga …» eslatmasi faqat yozilgan kuni to'g'ri: ertasiga ketsa, mijoz kunini adashtiradi (330)
         eslatma = x.tur != 'tolov_kvitansiya'
@@ -245,7 +298,19 @@ def kutayotganlarni_yubor(chegara=1000):
             sabab = "Muddati o'tdi."
         elif eslatma and x.zakaz_id and x.zakaz.holat == Zakaz.Holat.BEKOR:  # kutib turganda zakaz bekor qilingan
             sabab = 'Zakaz bekor qilingan.'
+        elif eslatma and x.zakaz_id and not _eslatma_dolzarb(x):
+            # Shlyuz uzilib navbatda kutganda zakaz boshqa sanaga ko'chdi yoki libos erta qaytdi: «ertaga …» endi noto'g'ri
+            sabab = "Zakaz o'zgargan — eslatma dolzarb emas."
+        elif not eslatma and (kv := _kvitansiya_holati(x)) is not True:
+            if kv is None:  # o'tkazma qayta tasdiqni kutyapti — «keldi» bo'lgach keyingi aylanishda ketadi
+                continue
+            sabab = kv
         else:
+            if eslatma and x.zakaz_id and x.tur == 'olib_ketish_ertaga':
+                # navbatda kutganda mijoz qoldiqni to'lagan bo'lishi mumkin — SMS dagi qoldiq hozirgisi bo'lsin ((252) egizagi)
+                matn = _eslatma_matni(x.zakaz.salon, x.zakaz, x.tur, timezone.localdate(x.yaratilgan) + timedelta(days=1))
+                if matn != x.matn:
+                    navbat.filter(id=x.id).update(matn=matn[:400])
             natija = _bittasini_yubor(x.id, navbatda=False)
             if natija is None:  # shlyuzga ulanib bo'lmayapti: qolganlarini ham kutib o'tirmaydi, keyingi soatda
                 break

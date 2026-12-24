@@ -21,7 +21,7 @@ from apps.tenants.filial_biriktirish import biriktirilmagan_xodimlar, filialsiz_
 
 from . import hujjatlar
 from .changes import almashgan_bron, muddati_otganlarni_bekor_qil
-from .models import ChegirmaSorovi, Zakaz, ZakazTarixi, Zalog
+from .models import ChegirmaSorovi, Zakaz, ZakazTarixi, Zalog, raqam_qidiruvi
 
 
 def _qisqa(z):
@@ -164,7 +164,7 @@ def q_filtri(q):
     aniq = int(raqamlar) if len(raqamlar) <= ZAKAZ_RAQAMI_MAX and not q.startswith('+') else None
     f = Q(raqam=aniq) if aniq is not None else Q(pk__in=[])
     if len(raqamlar) >= TELEFON_MIN:
-        f |= Q(mijoz__telefon__contains=raqamlar)
+        f |= raqam_qidiruvi(raqamlar, 'mijoz__telefon')  # eski yozilgan raqam ham
     return f, aniq
 
 

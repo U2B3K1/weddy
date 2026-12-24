@@ -333,7 +333,11 @@ def aksessuar_bron_qilish(*, salon, aksessuar, soni, olib_ketish, qaytarish, ava
     ushlagan donadan keyingisi sinab ko'riladi. `qayta=True` — mavjud zakazni ko'chirish: ta'mirdagi dona ham
     olinadi va zakazning `avvalgi` donalari birinchi sinaladi (mijoz o'sha donani ko'rgan bo'lishi mumkin).
     """
-    if aksessuar.salon_id != salon.id or aksessuar.holat != Aksessuar.Holat.FAOL:
+    # Aksessuar qulflanib, holati qayta o'qiladi — libosdagi kabi (328): shu payt rahbar arxivga o'tkazayotgan aksessuarga
+    # eski obyektdagi «faol» bo'yicha kelgusi bron yozilib qolmasin (arxivlash ham shu qatorni qulflab bronlarni tekshiradi)
+    holat = (Aksessuar.objects.select_for_update(no_key=True).filter(id=aksessuar.id, salon=salon)
+             .values_list('holat', flat=True).first())
+    if holat != Aksessuar.Holat.FAOL:
         raise BandlikXatosi('Aksessuar mavjud emas.')
     if soni < 1:
         raise BandlikXatosi("Aksessuar soni kamida 1 bo'lishi kerak.")

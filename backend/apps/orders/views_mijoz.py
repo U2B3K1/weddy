@@ -17,7 +17,7 @@ from rest_framework.views import APIView
 from apps.tenants.models import Xodim, jurnalga_yoz
 from apps.tenants.permissions import IsRahbar, IsStaff, SalonYozishRuxsati, yozish_taqiqi
 
-from .models import Mijoz, Zakaz, telefon_normal
+from .models import Mijoz, Zakaz, raqam_qidiruvi, telefon_normal, telefon_sharti
 
 OLCHAMLAR = ('kokrak', 'bel', 'son', 'boy', 'oyoq_olchami')
 QIDIRUV_MIN = 4
@@ -86,7 +86,7 @@ class MijozlarView(APIView):
             # «+998 90 123-45-67» (Telegramdan nusxa) — bazada «+998901234567»: zakazlar qidiruvi kabi faqat raqamlar bo'yicha ham
             raqamlar = re.sub(r'[\s+\-()]', '', q)
             if raqamlar.isdecimal() and len(raqamlar) >= QIDIRUV_MIN:
-                f |= Q(telefon__contains=raqamlar) | Q(qoshimcha_telefon__contains=raqamlar)
+                f |= raqam_qidiruvi(raqamlar) | raqam_qidiruvi(raqamlar, 'qoshimcha_telefon')
             qs = qs.filter(f)
         if request.query_params.get('qora_royxat') == '1':
             qs = qs.filter(qora_royxat=True)
@@ -221,6 +221,6 @@ class QoraRoyxatView(APIView):
                      f'{yoq}: {sabab}' if yoq else yoq)
         m.qora_royxat, m.qora_royxat_sabab = yoq, (sabab if yoq else '')
         # qora ro'yxat — butun salon bo'yicha: shu odamning boshqa filiallardagi yozuvlari ham (2026-12-22)
-        Mijoz.objects.filter(salon=request.salon, telefon=m.telefon).update(qora_royxat=m.qora_royxat,
+        Mijoz.objects.filter(telefon_sharti(m.telefon), salon=request.salon).update(qora_royxat=m.qora_royxat,
                                                                             qora_royxat_sabab=m.qora_royxat_sabab)
         return Response(mijoz_json(m, tolik=True))

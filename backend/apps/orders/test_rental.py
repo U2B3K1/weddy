@@ -64,6 +64,13 @@ class BerishTests(RentalBase):
         with self.assertRaises(BerishXatosi):
             self.ber([{'turi': 'tillo', 'tavsif': 'uzuk'}])
 
+    def test_tillo_ogirligi_manfiy_yoki_nol_bolsa_rad(self):
+        """Og'irlik faqat «bormi» deb tekshirilardi: -5 g li tillo garov yozilib, qaytarishda ham manfiy tortish bilan «mos» chiqardi."""
+        self.tolash()
+        for gr in (-5, '-0.5', 0):
+            with self.assertRaises(BerishXatosi):
+                self.ber([{'turi': 'tillo', 'tavsif': 'uzuk', 'ogirlik_gr': gr}])
+
     def test_pul_zalog_kassaga_kirim_tushum_emas(self):
         self.tolash()
         z = self.ber([PUL])

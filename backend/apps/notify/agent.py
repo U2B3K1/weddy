@@ -1158,7 +1158,9 @@ def tugma(c, token=None):
                                       "foydalanuvchiga boradi va bilim bazasiga o'zi qo'shiladi.",
                                  parse_mode='HTML', **({'message_thread_id': mavzu} if mavzu else {}), **kw)
                 except telegram.TelegramXatosi:
-                    pass
+                    # nusxa yetmadi: taklif «tahrirda» qolib ketmasin (nusxa yo'q, «Yuborish» esa endi ishlamasdi)
+                    AgentTaklif.objects.filter(id=tid, holat=AgentTaklif.Holat.TAHRIR).update(holat=AgentTaklif.Holat.TAKLIF)
+                    return "❌ Matn chiqmadi — qayta bosing"
                 javob = "✏️ Tahrirlanmoqda"
         elif q[1] == 'n':
             ozgardi = AgentTaklif.objects.filter(id=tid, holat=AgentTaklif.Holat.TAKLIF).update(holat=AgentTaklif.Holat.RAD)

@@ -850,7 +850,8 @@ class RasmFonsizView(APIView):
     permission_classes = [SalonYozishRuxsati]
 
     def post(self, request, pk):
-        rasm = Rasm.objects.filter(salon=request.salon, id=pk).first()
+        # libos filiali ham: boshqa filial libosining rasmiga tegilmasin (avval amal bajarilib, keyin «topilmadi» chiqardi)
+        rasm = Rasm.objects.filter(salon=request.salon, id=pk, libos__in=Libos.objects.filter(filial_sharti(request))).first()
         if not rasm:
             raise NotFound('Rasm topilmadi.')
         r, err = _bajar(qatlam_yaratish, salon=request.salon, rasm=rasm)
@@ -882,7 +883,8 @@ class RasmOchirishView(APIView):
     permission_classes = [SalonYozishRuxsati]
 
     def delete(self, request, pk):
-        rasm = Rasm.objects.filter(salon=request.salon, id=pk).first()
+        # libos filiali ham: boshqa filial libosining rasmiga tegilmasin (avval amal bajarilib, keyin «topilmadi» chiqardi)
+        rasm = Rasm.objects.filter(salon=request.salon, id=pk, libos__in=Libos.objects.filter(filial_sharti(request))).first()
         if not rasm:
             raise NotFound('Rasm topilmadi.')
         if not _rahbar(request) and rasm.yuklagan_id != request.user.id:

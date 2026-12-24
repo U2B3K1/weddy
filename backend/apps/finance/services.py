@@ -36,6 +36,8 @@ def xarajat_kiritish(*, salon, xodim, modda, summa, sana=None, usul='naqd', izoh
         kassadan = True if not rahbar else False
     tolov = None
     if kassadan:
+        if xsana != timezone.localdate():  # pul bugungi kassadan chiqadi — o'tgan kun foydasi kamayib, kassa bugun kamaymasin
+            raise XarajatXatosi("Kassadan to'langan xarajat bugungi sana bilan yoziladi.")
         tolov = tolov_qabul(salon=salon, xodim=xodim, tur=Tolov.Tur.XARAJAT, summa=summa,
                             usul=usul, izoh=f'{modda}: {izoh}'.strip(': ')[:300])
         filial = tolov.smena.filial or filial  # kassadan to'langan bo'lsa — shu kassa filiali
