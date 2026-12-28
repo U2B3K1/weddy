@@ -73,6 +73,8 @@ def promokod_yaratish(*, salon, rahbar, kod='', turi=Promokod.Turi.KOP_MARTALIK,
         raise PromokodXatosi('Kategoriya topilmadi.')
     if hafta_kunlari is not None and (not hafta_kunlari or any(k not in range(7) for k in hafta_kunlari)):
         raise PromokodXatosi("Hafta kunlari 0 (dushanba) dan 6 (yakshanba) gacha bo'lishi kerak.")
+    if hafta_kunlari is not None:  # narx qoidasidagi kabi: takrorsiz va tartibda (aks holda «Ju, Du, Ju» va cheksiz ro'yxat)
+        hafta_kunlari = sorted(set(hafta_kunlari))
     boshlanish = boshlanish or (timezone.localdate() if muddat_oy else None)
     if muddat_oy:  # tayyor variantlar: 1, 3, 6 oy — boshlanish kunidan (FT-21.2)
         tugash = _oy_qosh(boshlanish, muddat_oy)
@@ -266,11 +268,16 @@ def promokodni_ozgartirish(*, salon, rahbar, promokod, holat=None, tugash=None, 
             raise PromokodXatosi("Holat noto'g'ri.")
         jurnalga_yoz(salon, rahbar, 'promokod_holati', p.kod, p.holat, holat)
         p.holat = holat
+    # (620) holat kabi muddat va limit ham jurnalga — kodni kim, qachon uzaytirgani ko'rinsin
     if tugash is not None:
         if p.boshlanish and tugash < p.boshlanish:
             raise PromokodXatosi("Tugash sanasi boshlanishdan oldin bo'lishi mumkin emas.")
+        if tugash != p.tugash:
+            jurnalga_yoz(salon, rahbar, 'promokod_muddati', p.kod, f'{p.tugash:%d.%m.%Y}' if p.tugash else '', f'{tugash:%d.%m.%Y}')
         p.tugash = tugash
     if limit is not None:
+        if limit != p.limit:  # «N ta» — jurnal katta sonni so'm deb ko'rsatmasin
+            jurnalga_yoz(salon, rahbar, 'promokod_limiti', p.kod, f'{p.limit} ta' if p.limit is not None else '', f'{limit} ta')
         p.limit = limit
     p.save()
     return p

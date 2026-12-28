@@ -51,6 +51,18 @@ class BandlikTests(TestCase):
         res = bosh_liboslar(self.salon, date(2026, 11, 11), date(2026, 11, 11), bandlarni_korsat=True)
         self.assertEqual([(l.id, band) for l, band in res], [(self.a.id, True)])
 
+    def test_qidiruv_tanlangan_libosni_chiqarmaydi_tanlov_qidiruvsiz_tekshiriladi(self):
+        # (408) Yangi zakaz ekrani tanlovni shu natija bo'yicha tekshiradi: qidiruvda tanlangan libos yo'q bo'ladi,
+        # shuning uchun ekran tanlovni qidiruvsiz ro'yxat bo'yicha tekshiradi — u yerda o'z qulfi bilan bo'sh chiqadi
+        from .services import qulflash
+        b = libos_yarat(self.salon, self.kat, 'B205')
+        dan, gacha = date(2026, 12, 1), date(2026, 12, 2)
+        qulflash(salon=self.salon, libos=self.a, olib_ketish=dan, qaytarish=gacha, xodim=self.xodim)
+        qidiruv = [l.id for l, _ in bosh_liboslar(self.salon, dan, gacha, xodim=self.xodim, q='B205')]
+        self.assertEqual(qidiruv, [b.id])
+        toliq = {l.id: (band, l.qulflangan) for l, band in bosh_liboslar(self.salon, dan, gacha, xodim=self.xodim)}
+        self.assertEqual(toliq[self.a.id], (False, False))
+
     def test_tozalashdagi_va_tamirdagi_libos_chiqmaydi(self):
         libos_yarat(self.salon, self.kat, 'T', holat=Libos.Holat.TOZALASHDA)
         libos_yarat(self.salon, self.kat, 'R', holat=Libos.Holat.TAMIRDA)

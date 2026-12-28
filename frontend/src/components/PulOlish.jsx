@@ -100,7 +100,9 @@ export default function PulOlish({ onOlindi }) {
   const [band, setBand] = useState(false)
   const [ochiq, setOchiq] = useState(null)
   const oxirgi = useOxirgi()
-  const yukla = useCallback(() => oxirgi(pulOlishHolati(), setD).catch((e) => setXabar({ turi: 'xato', matn: xatoMatni(e) })), [oxirgi])
+  // (752) «Olindi» xabari yangilash xatosi bilan almashmasin: pul olingan, rahbar esa «xato» ko'rib qayta urinardi
+  const yukla = useCallback(() => oxirgi(pulOlishHolati(), setD).catch((e) => setXabar((x) => (x.turi === 'ok' ? x
+    : { turi: 'xato', matn: xatoMatni(e) }))), [oxirgi])
   useEffect(() => { yukla() }, [yukla])
   const ol = async (h, summa) => {
     if (band) return

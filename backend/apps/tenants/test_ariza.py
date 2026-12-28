@@ -28,6 +28,11 @@ class ArizaTests(TestCase):
     def test_notogri_telefon_va_bosh_ism_rad_etiladi(self):
         self.assertEqual(self.c.post('/api/auth/ariza/', {**self.tana, 'telefon': 'abc'}, format='json').status_code, 400)
         self.assertEqual(self.c.post('/api/auth/ariza/', {**self.tana, 'ism': ''}, format='json').status_code, 400)
+        # (735) qavs va chiziqchadan iborat «raqam» qolipdan o'tib, bo'sh telefon bilan saqlanardi — egasi bog'lana olmasdi
+        for tel in ('(((((((((', '--- --- ---', '(12) 3-4'):
+            r = self.c.post('/api/auth/ariza/', {**self.tana, 'telefon': tel}, format='json')
+            self.assertEqual(r.status_code, 400, tel)
+            self.assertIn('telefon', r.json())
         self.assertEqual(Ariza.objects.count(), 0)
 
     def test_tuzoq_maydon_toldirilsa_saqlanmaydi(self):

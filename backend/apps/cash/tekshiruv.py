@@ -1,5 +1,6 @@
 """Kunlik garov tekshiruvi (FT-12.5) va smenalar tarixi. Yopilgan smena o'zgartirilmaydi (2026-12-10, egasi qarori)."""
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.orders.models import Zalog
@@ -10,12 +11,24 @@ from .services import KassaXatosi, _faol_ishtirokchi
 SAQLANADI = (Zalog.Holat.SAQLANMOQDA, Zalog.Holat.USHLAB_QOLINDI)
 
 
+def _filial_kassasi(qs, smena):
+    """Filial kassasida — shu filial zakazlarining garovlari. (708) Bitta faol filialli salonda filialsiz zakaz ham salonniki
+    (`filial_sharti` bilan bir xil): kassa yagona filialga bog'lanadi, zakaz esa filialsiz yozilishi mumkin — aks holda
+    sotuvchi o'zi bergan garovni kassada ko'rmasdi. Ikki va undan ko'p filialda filialsiz garov filial kassasiga kirmaydi."""
+    if not smena.filial_id:
+        return qs
+    from apps.tenants.filial_biriktirish import bir_nechta_filial
+    if bir_nechta_filial(smena.salon):
+        return qs.filter(zakaz__filial_id=smena.filial_id)
+    return qs.filter(Q(zakaz__filial_id=smena.filial_id) | Q(zakaz__filial__isnull=True))
+
+
 def _zaloglar(smena):
-    """Salonda saqlanayotgan hujjat va tillo garovlar. Filial kassasida — shu filial zakazlarining garovlari."""
+    """Salonda saqlanayotgan hujjat va tillo garovlar (filial kassasida — `_filial_kassasi`)."""
     qs = (Zalog.objects.filter(salon=smena.salon, holat__in=SAQLANADI).exclude(turi=Zalog.Turi.PUL)
           .select_related('zakaz__mijoz', 'zakaz__qaytarish_akti').prefetch_related('zakaz__pozitsiyalar__libos')
           .order_by('yorliq', 'id'))
-    return qs.filter(zakaz__filial_id=smena.filial_id) if smena.filial_id else qs
+    return _filial_kassasi(qs, smena)
 
 
 def zalog_royxati(smena):
@@ -23,29 +36,36 @@ def zalog_royxati(smena):
     belgilar = dict(ZalogTekshiruvi.objects.filter(smena=smena).values_list('zalog_id', 'joyida'))
     natija = []
     for z in _zaloglar(smena):
+        qarz, nomlar = shart_qismlari(z.zakaz)
         tavsif = f'{z.hujjat_turi} № {z.hujjat_raqami}' if z.turi == Zalog.Turi.HUJJAT else f'{z.tavsif}, {z.ogirlik_gr} g'
         natija.append({'id': z.id, 'yorliq': z.yorliq, 'turi': z.turi, 'turi_nomi': z.get_turi_display(), 'tavsif': tavsif,
                        'zakaz_id': z.zakaz_id, 'zakaz_raqami': z.zakaz.raqam, 'mijoz': z.zakaz.mijoz.fio or z.zakaz.mijoz.telefon,
-                       'olingan': z.olingan, 'shart': qaytarish_sharti(z.zakaz), 'joyida': belgilar.get(z.id)})
+                       'olingan': z.olingan, 'shart': qaytarish_sharti(z.zakaz), 'shart_qarz': qarz, 'shart_liboslar': nomlar, 'joyida': belgilar.get(z.id)})
     return natija
+
+
+def shart_qismlari(zakaz):
+    """(qarz, libos nomlari): qarz > 0 — qarz to'langanda qaytadi; aks holda — liboslar qaytarilganda. Ilova shartni shu
+    qismlardan o'z tilida yig'adi (676): tayyor matn muvaffaqiyatli javobda o'girilmaydi, ichida esa libos nomi (salon ma'lumoti)."""
+    from apps.orders.models import Zakaz
+    akt = getattr(zakaz, 'qaytarish_akti', None) if zakaz.holat == Zakaz.Holat.QAYTARILDI else None
+    if akt is not None and akt.qarz:
+        return akt.qarz, []
+    return 0, [p.libos.nomi for p in zakaz.pozitsiyalar.all()]
 
 
 def qaytarish_sharti(zakaz):
     """Kanvas «Qaytarish sharti»: libos qaytgach yoki qarz to'langach garov mijozga qaytariladi."""
-    from apps.orders.models import Zakaz
-    akt = getattr(zakaz, 'qaytarish_akti', None) if zakaz.holat == Zakaz.Holat.QAYTARILDI else None
-    if akt is not None and akt.qarz:
-        return f"qarz {akt.qarz:,} to'langanda".replace(',', ' ')
-    nomlar = [p.libos.nomi for p in zakaz.pozitsiyalar.all()]
+    qarz, nomlar = shart_qismlari(zakaz)
+    if qarz:
+        return f"qarz {qarz:,} to'langanda".replace(',', ' ')
     return f"{', '.join(nomlar) or 'libos'} qaytarilganda"
 
 
 def pul_zaloglar(smena):
     """Kanvas «Pul garovlar» ko'rsatkichi: salonda (seyfda) saqlanayotgan pul garovlar soni va jami."""
     from django.db.models import Count, Sum
-    qs = Zalog.objects.filter(salon=smena.salon, holat__in=SAQLANADI, turi=Zalog.Turi.PUL)
-    if smena.filial_id:
-        qs = qs.filter(zakaz__filial_id=smena.filial_id)
+    qs = _filial_kassasi(Zalog.objects.filter(salon=smena.salon, holat__in=SAQLANADI, turi=Zalog.Turi.PUL), smena)
     r = qs.aggregate(soni=Count('id'), jami=Sum('summa'))
     return {'soni': r['soni'], 'jami': r['jami'] or 0}
 
@@ -62,6 +82,9 @@ def zalogni_belgilash(*, salon, xodim, smena, zalog, joyida, izoh=''):
         raise KassaXatosi("Garovlarni ochiq smenadagi sotuvchi tekshiradi.")
     if zalog.salon_id != salon.id or zalog.holat not in SAQLANADI or zalog.turi == Zalog.Turi.PUL:
         raise KassaXatosi('Bu garov salonda saqlanmayapti.')
+    # (749) ro'yxat bilan bir xil chegara: boshqa filial kassasi garovi shu smenaga belgilanmaydi (rahbar hamma filialni ko'radi)
+    if not _filial_kassasi(Zalog.objects.filter(id=zalog.id), smena).exists():
+        raise KassaXatosi('Bu garov boshqa filial kassasida saqlanadi.')
     if not joyida and not izoh.strip():
         raise KassaXatosi("Garov joyida bo'lmasa izoh majburiy.")
     t, _ = ZalogTekshiruvi.objects.update_or_create(

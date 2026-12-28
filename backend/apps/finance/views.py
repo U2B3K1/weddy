@@ -408,9 +408,8 @@ class ModdaView(APIView):
         m = XarajatModdasi.objects.filter(salon=request.salon, id=pk).first()
         if not m:
             raise NotFound('Modda topilmadi.')
-        if isinstance(request.data.get('faol'), bool):
-            m.faol = request.data['faol']
-            m.save(update_fields=['faol'])
+        # Avval hammasi tekshiriladi, keyin birga saqlanadi: nom rad etilsa «faol» ham o'zgarmay qolsin
+        maydonlar = []
         if isinstance(request.data.get('nomi'), str):  # nom o'zgarsa eski xarajatlar ham yangi nom bilan ko'rinadi
             nomi = request.data['nomi'].strip()[:100]
             if not nomi:
@@ -419,7 +418,12 @@ class ModdaView(APIView):
                     nomi.lower() in [n.lower() for _k, n in Xarajat.Modda.choices]:
                 return Response({'detail': 'Bunday modda bor.'}, status=409)
             m.nomi = nomi
-            m.save(update_fields=['nomi'])
+            maydonlar.append('nomi')
+        if isinstance(request.data.get('faol'), bool):
+            m.faol = request.data['faol']
+            maydonlar.append('faol')
+        if maydonlar:
+            m.save(update_fields=maydonlar)
         return Response({'kod': f'm{m.id}', 'id': m.id, 'nomi': m.nomi, 'togridan': m.togridan, 'standart': False, 'faol': m.faol})
 
 

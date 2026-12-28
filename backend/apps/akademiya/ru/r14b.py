@@ -21,8 +21,8 @@ RU = {
         'Нет — журнал только для чтения, его никто не может изменить',
     "To'g'ri: shuning uchun unga ishonsa bo'ladi. Ekranda oxirgi 200 ta yozuv ko'rinadi.":
         'Верно: поэтому ему можно доверять. На экране видны последние 200 записей.',
-    'Bir kuni «Telegram xabarlari» blokida shunday yozuv chiqdi: «Madina — Telegram ulamagan, 12 ta xabar yetib bormagan». Nima qilasiz?':
-        'Однажды в блоке «Сообщения Telegram» появилась запись: «Madina — Telegram не подключён, 12 сообщений не доставлено». Что сделаете?',
+    'Bir kuni «Telegram xabarlari» blokida shunday yozuv chiqdi: «Xodim Telegram ulamagan — 12 ta xabar · Madina». Nima qilasiz?':
+        'Однажды в блоке «Сообщения Telegram» появилась запись: «Сотрудник не подключил Telegram — 12 сообщений · Madina». Что сделаете?',
     "Botni qayta ishga tushirishni so'rayman":
         'Попрошу перезапустить бота',
     'Bot ishlayapti — xabar Madinaga yetmagan, chunki uning Telegrami ulanmagan.':
@@ -51,8 +51,8 @@ RU = {
         'В каждой строке: когда, кто и что изменилось (старое → новое). Посмотрите и ответьте на вопросы.',
     "Jurnal faqat o'qish uchun: undagi yozuvni hech kim — xodim ham, rahbar ham — o'chira yoki o'zgartira olmaydi.":
         'Журнал только для чтения: запись в нём никто — ни сотрудник, ни руководитель — не может удалить или изменить.',
-    "«Telegram xabarlari» blokida «… Telegram ulamagan» yozuvi chiqsa — o'sha xodim Telegramni ulashi kerak (yoki Sozlama → Xodimlar dan kod berasiz). Ulanmaguncha unga xabarlar bormaydi.":
-        'Если в блоке «Сообщения Telegram» появилась запись «… Telegram не подключён» — этому сотруднику нужно подключить Telegram (или вы даёте код в Настройки → Сотрудники). Пока не подключит, сообщения ему не приходят.',
+    "«Telegram xabarlari» blokida «Xodim Telegram ulamagan» yozuvi chiqsa — o'sha xodim Telegramni ulashi kerak (yoki Sozlama → Xodimlar dan kod berasiz). Ulanmaguncha unga xabarlar bormaydi.":
+        'Если в блоке «Сообщения Telegram» появилась запись «Сотрудник не подключил Telegram» — этому сотруднику нужно подключить Telegram (или вы даёте код в Настройки → Сотрудники). Пока не подключит, сообщения ему не приходят.',
     'Sozlama → Jurnal':
         'Настройки → Журнал',
     "Narx o'zgarib qolibdi, libos holati boshqa bo'libdi — kim qildi? Taxmin qilish va xodimlarni so'roqqa tutish shart emas: tizim har bir muhim o'zgarishni kim va qachon qilganini yozib boradi.":

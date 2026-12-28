@@ -40,7 +40,7 @@ Tamoyillar:
 **Bot orqali egaga** (2026-11-11 da qo'shilgan): yangi so'rov («Bog'landim» tugmasi bilan), server xatolari,
 kunlik zaxira nusxa fayli, obuna eslatmalari xulosasi, menyu «Salonlar» va «Holat».
 
-**Avtomatik ishlaydi:** sinov → faol → muddat o'tgach 7 kun ogohlantirish → «faqat ko'rish»; salon rahbariga
+**Avtomatik ishlaydi:** sinov → faol (tugashidan 3 kun oldin eslatma) → tugagan kunning ertasidan «faqat ko'rish» (egasi, 2026-12-24: qo'shimcha davr yo'q); salon rahbariga
 obuna eslatmalari (3 va 1 kun oldin, tugash kuni, ertasi, oxirgi kun); chiqqan salon 90 kundan keyin o'chiriladi.
 
 ---
@@ -141,7 +141,7 @@ Har bir ish: backend + frontend + test. Migratsiya kerak bo'lsa belgilangan.
 2. **Tarifdan farq qiladigan narx bo'ladimi?** Masalan, tanish salonga chegirma. Bo'lsa — to'lov summasi tarifdan
    mustaqil kiritiladi (E-01 shunga tayyor), «kutilayotgan tushum» esa taxminiy bo'ladi.
 3. **Sinov muddati hamma uchun 14 kunmi?** Hozir kodda qat'iy; salon ochishda o'zgartirish mumkin bo'lsinmi?
-4. **Muddat o'tgach nima bo'lsin?** Hozir: 7 kun ogohlantirish → «faqat ko'rish» (avtomatik), bloklash esa qo'lda.
+4. **Muddat o'tgach nima bo'lsin?** Egasi qarori (2026-12-24): qo'shimcha davr yo'q — ertasidan «faqat ko'rish» (avtomatik), ogohlantirish 3 kun oldin; yangi muddat to'lov kunidan; bloklash esa qo'lda.
    Shu tartib qoladimi?
 5. **E'lon (E-13) kimlarga boradi?** Faqat rahbarlargami yoki barcha xodimlargami?
 

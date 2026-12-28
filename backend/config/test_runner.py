@@ -2,7 +2,8 @@
 
 Ko'p testlar qattiq sanalarni ishlatadi (masalan, zakaz `2026-11-20` da olib ketiladi). Haqiqiy kun o'sha sanadan
 o'tsa, «o'tgan sanaga zakaz ochib bo'lmaydi» kabi qoidalar testlarni yiqitardi — kod emas, kalendar buzardi.
-Shuning uchun testlarda soat ortga suriladi: bugungi sana doim `TEST_BUGUN`, kun ichidagi vaqt esa odatdagidek oqadi.
+Shuning uchun testlarda soat suriladi: sinov `TEST_BUGUN` kunining 12:00 idan boshlanadi va vaqt odatdagidek oqadi
+(yarim tungacha 12 soat — qaysi paytda ishga tushirilsa ham sinov ertangi kunga o'tib ketmaydi).
 Ilova vaqtni faqat `django.utils.timezone.now()` / `localdate()` orqali oladi (bazadagi `Now()` ishlatilmaydi),
 shuning uchun `timezone.now` ni almashtirish yetarli.
 
@@ -23,8 +24,11 @@ def _sinov_sozlamalari():
     """Virtual bugun, chegarasiz so'rovlar va jim loglar. Bekor qiluvchi funksiyani qaytaradi."""
     bugun = datetime.date.fromisoformat(os.environ['TEST_BUGUN']) if os.environ.get('TEST_BUGUN') else STANDART_BUGUN
     asl_now = timezone.now
-    siljish = datetime.timedelta(days=(timezone.localdate() - bugun).days)
-    timezone.now = lambda: asl_now() - siljish
+    # (707) Virtual soat `bugun` kunining 12:00 idan boshlanib, haqiqiy vaqt bilan oqadi. Avval kun ichidagi soat haqiqiy edi:
+    # 23:52 da boshlangan to'liq sinov yarim tundan o'tib, «bugun» ertangi kunga o'tib ketardi (qattiq sanali testlar yiqilardi)
+    boshlandi = asl_now()
+    virtual_boshi = timezone.make_aware(datetime.datetime.combine(bugun, datetime.time(12, 0)))
+    timezone.now = lambda: virtual_boshi + (asl_now() - boshlandi)
     # Umumiy so'rov chegarasi (DRF throttle) testlarda o'chiq: hisob testlar orasida saqlanib, ketma-ket
     # testlarni tasodifan 429 bilan yiqitardi. Faqat `chegara` keshi o'chiriladi (standart kesh — SMS tokeni
     # va boshqalar — odatdagidek ishlaydi). Chegaraning o'zi alohida testda yoqib tekshiriladi.

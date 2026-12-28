@@ -51,3 +51,9 @@ class VirtualBugunTests(TestCase):
     def test_testlarda_bugun_sobit(self):
         kutilgan = os.environ.get('TEST_BUGUN') or STANDART_BUGUN.isoformat()
         self.assertEqual(timezone.localdate().isoformat(), kutilgan)
+
+    def test_virtual_soat_yarim_tundan_uzoq(self):
+        # (707) Avval kun ichidagi vaqt haqiqiy soat bilan oqardi: 23:52 da boshlangan to'liq sinov (~35 daqiqa) yarim tundan
+        # o'tib, «bugun» 10-31 ga o'tib ketdi va qattiq sanali testlar ketma-ket yiqildi. Endi virtual soat 12:00 dan boshlanadi —
+        # sinov uchun kamida 11 soat bor
+        self.assertGreaterEqual(timezone.localtime().hour, 12)

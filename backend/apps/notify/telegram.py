@@ -122,11 +122,36 @@ def sozlangan(salon=None):
     return bool(token_ol(salon))
 
 
+# (728) Telegram chegarasidan uzun matnni 400 bilan rad etadi — xabar umuman yetmasdi (tahrirda eski matnga javob qo'shilib
+# oshib ketishi ham mumkin). Tarjimadan keyin kesiladi: ruschasi o'zbekchasidan uzunroq bo'ladi
+MAKS = {'text': 4096, 'caption': 1024}
+
+
+def _qisqart(metod, params):
+    maydon = _til.MATNLI.get(metod)
+    # tugma javobi (qalqib chiquvchi oyna) — 200 belgi: chaqiruvchi 190 ga kesadi, lekin ruschasi undan keyin uzayadi
+    matn, maks = params.get(maydon), 200 if metod == 'answerCallbackQuery' else MAKS.get(maydon)
+    # (754) Telegram uzunlikni UTF-16 birligida sanaydi (emoji — 2): Python `len` bilan emojili uzun hisobot «qisqa»
+    # ko'rinib kesilmasdi va 400 bilan umuman yetmasdi. Kesish ham UTF-16 da — emoji yarmidan bo'linmaydi (`ignore`)
+    if isinstance(matn, str) and maks:
+        return {**params, maydon: kes(matn, maks)}
+    return params
+
+
+def kes(matn, maks):
+    """Telegram chegarasiga (UTF-16 birligida) sig'dirilgan matn; sig'sa — o'zgarmaydi, aks holda oxiri «…»."""
+    if len(matn.encode('utf-16-le')) // 2 <= maks:
+        return matn
+    chegara = maks - max(8, maks // 40)
+    return matn.encode('utf-16-le')[:chegara * 2].decode('utf-16-le', errors='ignore').rstrip() + '…'
+
+
 def api(metod, _token=None, **params):
     """Bot API metodini chaqiradi va `result` ni qaytaradi. `_token` berilmasa platforma boti ishlatiladi.
     Bot suhbatdagi odamga javob berayotgan bo'lsa (`til.suhbatda`), matn va tugma yozuvlari uning tilida ketadi."""
     if (suhbat := _til.suhbat_tili(metod, params)) is not None:
         params = _til.parametrlar(metod, params, suhbat)
+    params = _qisqart(metod, params)
     token = _token or token_ol()
     if not token:
         raise TelegramXatosi('Telegram bot sozlanmagan.')
@@ -234,7 +259,7 @@ def fayl_yubor(chat_id, nom, mazmun, izoh='', token=None, metod='sendDocument', 
     chegara = '----libosa' + uuid.uuid4().hex
     xavfsiz_nom = ''.join(c for c in nom if c.isalnum() or c in '-_.') or 'fayl'
     qismlar = []
-    for kalit, qiymat in (('chat_id', str(chat_id)), ('caption', izoh[:1024]),
+    for kalit, qiymat in (('chat_id', str(chat_id)), ('caption', kes(izoh, MAKS['caption'])),
                           ('reply_markup', json.dumps({'inline_keyboard': tugmalar}) if tugmalar else '')):
         if qiymat:
             qismlar.append(f'--{chegara}\r\nContent-Disposition: form-data; name="{kalit}"\r\n\r\n{qiymat}\r\n'.encode())

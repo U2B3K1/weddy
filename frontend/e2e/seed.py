@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from apps.catalog.models import Aksessuar, AksessuarDona, Kategoriya, Libos
 from apps.orders.models import Mijoz, Zakaz, ZakazPozitsiya
-from apps.tenants.models import Salon, Xodim
+from apps.tenants.models import PlatformaAdmini, Salon, Xodim
 
 # Xavfsizlik: dev bazaga (foydalanuvchi ma'lumotlari) hech qachon yozilmasin
 if settings.DATABASES['default']['NAME'] != 'weddy_e2e':
@@ -42,4 +42,9 @@ z = Zakaz.objects.create(salon=salon, raqam=1, holat=Zakaz.Holat.BEKOR, olib_ket
                          bekor_vaqti=timezone.now(), sotuvchi=Xodim.objects.get(salon=salon, ism='Sotuvchi'),
                          mijoz=Mijoz.objects.create(salon=salon, fio='Storno Mijoz', telefon='+998900000001'))
 ZakazPozitsiya.objects.create(salon=salon, zakaz=z, libos=Libos.objects.get(salon=salon, artikul='E2E-2'), narx=500_000)
-print('E2E_SALON=' + json.dumps({'login': login, 'parol': 'e2e-parol'}))
+# (708) Filialni haqiqiy salonda platforma egasi qo'shadi (2026-12-21) — testlar uchun alohida sinov egasi
+ega = PlatformaAdmini.objects.create(login=f'{login}-ega', ism='E2E ega')
+ega.set_parol('e2e-ega-parol')
+ega.save()
+print('E2E_SALON=' + json.dumps({'login': login, 'parol': 'e2e-parol', 'id': salon.id,
+                                 'ega_login': ega.login, 'ega_parol': 'e2e-ega-parol'}))

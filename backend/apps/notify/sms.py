@@ -74,9 +74,9 @@ def shablon(salon, tur):
 
 def telefon_raqami(telefon):
     """'+998 90 123-45-67' → '998901234567'. O'zbekiston raqami bo'lmasa None."""
-    r = re.sub(r'\D', '', telefon or '')
-    if len(r) == 9:
-        r = '998' + r
+    # (627) mijoz raqami bilan bir xil qoida: eski «8 90 …» va «00998 …» yozuvlariga ham SMS ketsin
+    from apps.orders.models import telefon_normal
+    r = re.sub(r'\D', '', telefon_normal(telefon or ''))
     return r if len(r) == 12 and r.startswith('998') else None
 
 

@@ -18,6 +18,7 @@ urlpatterns = [
     path('liboslar/<int:pk>/', views.LibosTafsilotView.as_view()),
     path('liboslar/<int:pk>/tasdiq/', views.LibosTasdiqView.as_view()),
     path('liboslar/<int:pk>/pasport/', views.LibosPasportView.as_view()),
+    path('liboslar/<int:pk>/tarix/', views.LibosTarixView.as_view()),
     path('liboslar/<int:pk>/rad/', views.LibosRadView.as_view()),
     path('liboslar/<int:pk>/rasmlar/', views.RasmlarView.as_view()),
     path('liboslar/<int:pk>/tamir/', views.TamirlarView.as_view()),

@@ -1,4 +1,5 @@
 """Akademiya: bir martalik kirish, o'quv saloni, darsni boshlash va tekshirish."""
+import logging
 import secrets
 import uuid
 from datetime import timedelta
@@ -155,9 +156,21 @@ def eskirganlarni_ochir(hozir=None):
     eskilar = list(Salon.objects.filter(oquv=True).exclude(id__in=egali.values('oquv_salon_id')))
     for o in egali.filter(mehmon=False, oxirgi_kirish__lt=hozir - timedelta(days=ESKIRISH_KUN)).select_related('oquv_salon'):
         eskilar.append(o.oquv_salon)
-    for salon in eskilar:
-        oquv_salonni_ochir(salon)
-    return len(eskilar) + muddati_otgan_mehmonlarni_ochir(hozir)
+    return _ochir_hammasini(eskilar) + muddati_otgan_mehmonlarni_ochir(hozir)
+
+
+def _ochir_hammasini(salonlar):
+    """(738) Har salon alohida: biri o'chmasa (xato logga), qolganlari o'chadi; o'chmagani egasiz qoladi va keyingi
+    tozalashda qayta uriniladi. Aks holda bitta salon butun tozalashni to'xtatar, mehmon salonlari chegaraga yetib,
+    yangi mehmonga «band» chiqaverardi. O'chirilganlar soni."""
+    soni = 0
+    for salon in salonlar:
+        try:
+            oquv_salonni_ochir(salon)  # o'zi tranzaksiya (ichki savepoint) — xatoda faqat shu salon qaytariladi
+            soni += 1
+        except Exception:  # noqa: BLE001
+            logging.getLogger(__name__).exception("O'quv salonini o'chirishda xato: %s", salon.id)
+    return soni
 
 
 def muddati_otgan_mehmonlarni_ochir(hozir=None):
@@ -165,10 +178,9 @@ def muddati_otgan_mehmonlarni_ochir(hozir=None):
     hozir = hozir or timezone.now()
     mehmonlar = Oquvchi.objects.filter(mehmon=True, yaratilgan__lt=hozir - MEHMON_MUDDATI)
     salonlar = [o.oquv_salon for o in mehmonlar.filter(oquv_salon__isnull=False).select_related('oquv_salon')]
-    for salon in salonlar:
-        oquv_salonni_ochir(salon)
+    soni = _ochir_hammasini(salonlar)
     mehmonlar.delete()
-    return len(salonlar)
+    return soni
 
 
 # ---------- darslar ----------

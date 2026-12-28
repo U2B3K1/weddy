@@ -353,6 +353,46 @@ class ChangeAPITests(ChangeBase):
         self.assertEqual([t['harakat'] for t in tarix],
                          ['sana_kochirildi', 'libos_almashtirildi', 'bekor_qilindi'])
 
+    def test_uzun_sabab_maydon_xatosi(self):
+        """(734) Bekor qilish, sana ko'chirish va libos almashtirish sababi tarixga (300 belgi) yoziladi, lekin chegarasi yo'q
+        edi: uzun sabab maydon xatosi emas, umumiy «Kiritilgan qiymat juda katta» bilan rad etilardi. Endi — «Sabab» maydoni xatosi."""
+        c = self.api(self.malika)
+        z = self.zakaz(kun(20))
+        base = f'/api/zakazlar/{z.id}/'
+        for yol, tana in (('bekor/', {}), ('sana-kochirish/', {'dan': str(kun(25)), 'gacha': str(kun(27))}),
+                          ('libos-almashtirish/', {'eski': self.a.id, 'yangi': self.b.id})):
+            r = c.post(base + yol, {**tana, 'sabab': 'x' * 301}, format='json')
+            self.assertEqual(r.status_code, 400, yol)
+            self.assertIn('sabab', r.json(), yol)
+        r = c.post(base + 'bekor/', {'sabab': 'x' * 300}, format='json')  # chegarada — o'tadi
+        self.assertEqual(r.status_code, 200)
+        # chegirma so'rovi: ruxsat etilgan 300 belgilik izoh oldiga tanlov nomi qo'shiladi — so'rov rad etilmasin
+        for xodim, libos in ((self.malika, self.b), (self.rahbar, self.c)):
+            z = self.zakaz(kun(20), libos=libos, telefon=f'+99890{xodim.id}')
+            r = self.api(xodim).post(f'/api/zakazlar/{z.id}/chegirma/', {'summa': 1000, 'sabab': 'doimiy_mijoz', 'izoh': 'y' * 300},
+                                     format='json')
+            self.assertIn(r.status_code, (200, 201), r.content)
+
+    def test_uzun_matn_egizaklari(self):
+        """(734) egizaklar: bazadagi chegaradan uzun matn maydon xatosi bilan rad etilsin («juda uzun» umumiy xatosi emas)."""
+        from apps.catalog.views import LibosYaratSerializer, LiboslarOmmaviySerializer
+        from .views import ZakazYaratishSerializer, ZalogSerializer
+        for ser, tana, maydon in (
+                (ZalogSerializer, {'turi': 'hujjat', 'hujjat_turi': 'x' * 51, 'hujjat_raqami': '1'}, 'hujjat_turi'),
+                (ZalogSerializer, {'turi': 'hujjat', 'hujjat_turi': 'p', 'hujjat_raqami': '1' * 51}, 'hujjat_raqami'),
+                (ZalogSerializer, {'turi': 'tillo', 'tavsif': 'x' * 301, 'ogirlik_gr': '1'}, 'tavsif'),
+                (ZakazYaratishSerializer, {'telefon': '+998901', 'fio': 'x' * 201, 'dan': str(kun(5)), 'gacha': str(kun(6)),
+                                           'liboslar': [self.a.id]}, 'fio'),
+                (LibosYaratSerializer, {'nomi': 'L', 'kategoriya': self.kat.id, 'olcham': 'x' * 21}, 'olcham'),
+                (LibosYaratSerializer, {'nomi': 'L', 'kategoriya': self.kat.id, 'rang': 'x' * 51}, 'rang'),
+                (LiboslarOmmaviySerializer, {'dan': 1, 'gacha': 2, 'kategoriya': self.kat.id,
+                                             'qatorlar': {'1': {'olcham': 'x' * 21}}}, 'qatorlar'),
+                (LiboslarOmmaviySerializer, {'dan': 1, 'gacha': 2, 'kategoriya': self.kat.id,
+                                             'qatorlar': {'1': {'rang': 'x' * 51}}}, 'qatorlar')):
+            s = ser(data=tana)
+            self.assertFalse(s.is_valid(), (ser.__name__, maydon))
+            self.assertIn(maydon, s.errors, (ser.__name__, s.errors))
+
     def test_sotuvchi_qoidadan_tashqari_foiz_bera_olmaydi(self):
         z = self.zakaz(kun(3), avans=1_000_000)
         r = self.api(self.malika).post(f'/api/zakazlar/{z.id}/bekor/',

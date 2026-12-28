@@ -429,6 +429,58 @@ class Kirish:
         return [f'ikki xato urinishdan {k.urinish} tasi sanaldi'] if k and k.urinish != 2 else []
 
 
+class Filiallar:
+    """Rahbar libosni boshqa filialga ko'chirayotgan paytda sotuvchi o'sha libosga zakaz yozadi (755): qaysi biri oldin saqlansa
+    ham zakaz bir filialda, libos boshqasida qolmasin — aks holda zakaz filiali sotuvchisi zakazdagi libosni ko'rmay qoladi."""
+    def __init__(self, n, holat):
+        from apps.tenants.models import Filial, IshonchliQurilma
+        self.salon, self.x, kat = salon_yarat(f'filial{n}')
+        self.rahbar = Xodim.objects.create(salon=self.salon, ism='Rahbar', rol=Xodim.Rol.RAHBAR)
+        self.f1 = Filial.objects.create(salon=self.salon, nomi='Chilonzor')
+        self.f2 = Filial.objects.create(salon=self.salon, nomi='Yunusobod')
+        self.x.filial = self.f1
+        self.x.save(update_fields=['filial'])
+        q = IshonchliQurilma.objects.create(salon=self.salon, nomi='P1', filial=self.f1)
+        self.a = libos_yarat(self.salon, kat, 'A', ijara_narxi=1000, tannarx=1, filial=self.f1)
+        self.r, self.s = APIClient(), APIClient()
+        self.r.credentials(HTTP_AUTHORIZATION='Bearer ' + make_staff_token(self.rahbar))
+        self.s.credentials(HTTP_AUTHORIZATION='Bearer ' + make_staff_token(self.x, q))
+        self.kun = timezone.localdate() + timedelta(days=10)
+        self.b = libos_yarat(self.salon, kat, 'B', ijara_narxi=1000, tannarx=1, filial=self.f1)
+        akat = Kategoriya.objects.create(salon=self.salon, nomi='Fata', turi=Kategoriya.Turi.AKSESSUAR)
+        self.aks = aksessuar_qoshish(salon=self.salon, xodim=self.rahbar, nomi='Fata', kod='FT', kategoriya=akat,
+                                     ijara_narxi=10, tannarx=5, soni=1, filial=self.f1)
+        self.dona = self.aks.donalar.get()
+
+    def sorov(self, javob):
+        if javob.status_code >= 500:
+            raise RuntimeError(f'server xatosi {javob.status_code}')
+
+    def dona_zakaz(self):
+        self.sorov(self.s.post('/api/zakazlar/', {'telefon': '+998904445566', 'dan': str(self.kun), 'gacha': str(self.kun),
+                                                  'liboslar': [self.b.id], 'aksessuarlar': [self.aks.id]}, format='json'))
+
+    def dona_kochir(self): self.sorov(self.r.patch(f'/api/donalar/{self.dona.id}/', {'filial': self.f2.id}, format='json'))
+
+    def zakaz(self):
+        self.sorov(self.s.post('/api/zakazlar/', {'telefon': '+998901112233', 'dan': str(self.kun), 'gacha': str(self.kun),
+                                                  'liboslar': [self.a.id]}, format='json'))
+
+    def kochir(self): self.sorov(self.r.patch(f'/api/liboslar/{self.a.id}/', {'filial': self.f2.id}, format='json'))
+    def kop_kochir(self):
+        self.sorov(self.r.post('/api/liboslar/amal/', {'idlar': [self.a.id], 'amal': 'filial', 'qiymat': self.f2.id}, format='json'))
+
+    def xatolar(self):
+        self.a.refresh_from_db()
+        return [f'zakaz {z.filial_id}-filialda, libos {self.a.filial_id}-filialda'
+                for z in Zakaz.objects.filter(salon=self.salon, pozitsiyalar__libos=self.a) if z.filial_id != self.a.filial_id] + [
+            f'zakaz {b.zakaz.filial_id}-filialda, dona {b.dona.filial_id}-filialda'
+            for b in AksessuarBron.objects.filter(dona=self.dona).select_related('zakaz', 'dona') if b.zakaz.filial_id != b.dona.filial_id]
+
+
+FILIAL = (['zakaz', 'kochir', 'kop_kochir'], ['dona_zakaz', 'dona_kochir'])
+
+
 class ParallelTests(TransactionTestCase):
     serialized_rollback = True
 
@@ -485,6 +537,9 @@ class ParallelTests(TransactionTestCase):
 
     def test_katalog(self):
         self.tekshir((Katalog, 'katalog', a, b) for amallar in KATALOG for a, b in itertools.product(amallar, amallar))
+
+    def test_filial(self):
+        self.tekshir((Filiallar, 'filial', a, b) for amallar in FILIAL for a, b in itertools.product(amallar, amallar))
 
     def test_boshqaruv(self):
         self.tekshir((Boshqaruv, 'boshqaruv', a, b) for amallar in BOSHQARUV for a, b in itertools.product(amallar, amallar))

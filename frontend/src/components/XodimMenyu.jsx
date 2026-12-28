@@ -16,7 +16,8 @@ import { belgili, t, TIL, TILLAR, xodimTiliniAlmashtir } from '../lugat'
 // `sahifa` — telefondagi «Profil» sahifasi (296): menyuning o'zi sahifa ko'rinishida — tepada profil kartasi, `children` —
 //   «Bo'limlar» guruhi (pastki panelda yo'q bo'limlar), keyin «Ilova» guruhi (til, Akademiya, yordam), oxirida «Ilovadan chiqish».
 //   `ism` — ko'rsatiladigan ism, `qoshimcha` — kartadagi qo'shimcha (filial tanlovi)
-export default function XodimMenyu({ xodim, rol, onChiqish, onRasm, onRasmOchir, onKassa, ixcham = false, yon = false, panel = false,
+// `onIsm` (faqat rahbarga) — profil kartasida «Ismni o'zgartirish» (egasi, 2026-12-28); Promise, xato bo'lsa — matni bilan
+export default function XodimMenyu({ xodim, rol, onChiqish, onRasm, onRasmOchir, onIsm, onKassa, ixcham = false, yon = false, panel = false,
   filialBolimi = false, onFilialOzgardi, sahifa = false, ism, qoshimcha, children }) {
   const [ochiq, setOchiq] = useState(false)
   const [rasmXato, setRasmXato] = useState('')
@@ -79,6 +80,7 @@ export default function XodimMenyu({ xodim, rol, onChiqish, onRasm, onRasmOchir,
   const [akademiya, setAkademiya] = useState(false)
   const akademiyaOch = async () => {
     const tab = window.open('', '_blank')
+    if (tab) tab.opener = null  // (566) ochilgan sahifa ilova tabini boshqa manzilga yo'naltira olmasin
     setAkademiya(true); setRasmXato('')
     try {
       const { havola } = await akademiyaHavola()
@@ -92,6 +94,7 @@ export default function XodimMenyu({ xodim, rol, onChiqish, onRasm, onRasmOchir,
   const [yordam, setYordam] = useState(false)
   const yordamOch = async () => {
     const tab = window.open('', '_blank')
+    if (tab) tab.opener = null  // (566) ochilgan sahifa ilova tabini boshqa manzilga yo'naltira olmasin
     setYordam(true); setRasmXato('')
     try {
       const { havola, sabab } = await yordamHavola()
@@ -136,6 +139,7 @@ export default function XodimMenyu({ xodim, rol, onChiqish, onRasm, onRasmOchir,
               </button>
             )}
           </span>
+          {onIsm && <IsmTahrir ism={xodim.ism} onSaqla={onIsm} />}
         </div>
       </div>
       <input ref={fayl} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={rasmTanla} />
@@ -202,6 +206,7 @@ export default function XodimMenyu({ xodim, rol, onChiqish, onRasm, onRasmOchir,
                 </button>
               )}
             </span>
+            {onIsm && <IsmTahrir ism={xodim.ism} onSaqla={onIsm} />}
             {qoshimcha}
           </span>
         </section>
@@ -318,6 +323,41 @@ function ChiqishOgohlantirish({ naqd, yolgiz, onKassa, onChiqish, onYop }) {
       </div>
     </div>,
     document.querySelector('.ilova') || document.body,
+  )
+}
+
+// Profil kartasida ismni o'zgartirish (rahbar): bosilganda maydon ochiladi; Enter — saqlash, Escape — bekor (menyu yopilmaydi)
+function IsmTahrir({ ism, onSaqla }) {
+  const [ochiq, setOchiq] = useState(false)
+  const [qiymat, setQiymat] = useState(ism || '')
+  const [band, setBand] = useState(false)
+  const [xato, setXato] = useState('')
+  if (!ochiq) {
+    return (
+      <button type="button" className="havola xm-ism-tugma" onClick={() => { setQiymat(ism || ''); setXato(''); setOchiq(true) }}>
+        {t("Ismni o'zgartirish")}
+      </button>
+    )
+  }
+  const yangi = qiymat.trim()
+  const saqla = async (e) => {
+    e.preventDefault()
+    if (!yangi || yangi === ism || band) return
+    setBand(true); setXato('')
+    try { await onSaqla(yangi); setOchiq(false) } catch (err) { setXato(err.message) } finally { setBand(false) }
+  }
+  return (
+    // Escape forma ichida (maydon yoki tugmada) — faqat formani yopadi, menyu ochiq qoladi; saqlash paytida maydon `readOnly`
+    // (disabled bo'lsa fokus yo'qolib, keyingi Escape butun menyuni yopardi)
+    <form className="xm-ism" onSubmit={saqla} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); if (!band) setOchiq(false) } }}>
+      <input value={qiymat} maxLength={200} autoFocus aria-label={t('Yangi ism')} readOnly={band}
+        onChange={(e) => setQiymat(e.target.value)} />
+      <span className="xm-ism-tugmalar">
+        <button type="submit" className="kichik" disabled={band || !yangi || yangi === ism}>{band ? t('Saqlanmoqda…') : t('Saqlash')}</button>
+        <button type="button" className="ikkinchi kichik" disabled={band} onClick={() => setOchiq(false)}>{t('Bekor qilish')}</button>
+      </span>
+      {xato && <p className="xato" role="alert">{xato}</p>}
+    </form>
   )
 }
 

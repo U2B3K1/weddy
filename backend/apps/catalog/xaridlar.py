@@ -25,9 +25,11 @@ def _ruxsat(rahbar):
 def _sana_tekshir(salon, sana, yetkazib_beruvchi):
     """Xarid sanasi kelajakda bo'lmaydi; yetkazib beruvchisiz xarid puli shu sananing oyiga yoziladi (`libos_xaridi`), shuning
     uchun u oy yopilgan bo'lmasin (332). Yetkazib beruvchilisida pul to'lov sanasida — yopilgan oyga ta'sir qilmaydi."""
-    from apps.finance.services import oy_yopilgan
+    from apps.finance.services import juda_eski_sana, oy_yopilgan
     if sana > timezone.localdate():
         raise KatalogXatosi("Xarid sanasi kelajakda bo'lishi mumkin emas.")
+    if juda_eski_sana(sana):  # (736) xarid puli hech bir hisobotda ko'rinmaydigan oyga tushardi
+        raise KatalogXatosi("Xarid sanasi bir yildan eski bo'lishi mumkin emas.")
     if yetkazib_beruvchi is None and oy_yopilgan(salon, sana.year, sana.month):
         raise KatalogXatosi("Bu oy yopilgan: boshqa sana tanlang.")
 

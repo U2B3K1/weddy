@@ -47,7 +47,9 @@ class SmsBase(TestCase):
 class TelefonTests(TestCase):
     def test_raqamni_meyorlash(self):
         for kirish, kutilgan in (('+998 90 123-45-67', '998901234567'), ('901234567', '998901234567'), ('998901234567', '998901234567'),
-                                 ('+7 900 123 45 67', None), ('12345', None), ('', None)):
+                                 ('+7 900 123 45 67', None), ('12345', None), ('', None),
+                                 # (627) migratsiyada normallashmay qolgan eski yozuvlar — `telefon_normal` bilan bir xil qoida
+                                 ('8 90 123 45 67', '998901234567'), ('00998 90 123 45 67', '998901234567')):
             self.assertEqual(sms.telefon_raqami(kirish), kutilgan, kirish)
 
 

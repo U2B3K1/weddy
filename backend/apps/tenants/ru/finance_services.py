@@ -2,17 +2,15 @@
 
 RU = {
     "Bu oy yopilgan va o'zgarmaydi. Xatoni Hisobotlar → Oylik foyda → «Tuzatish» orqali yozing.":
-        'Этот месяц закрыт и не меняется. Запишите ошибку через Отчёты → Прибыль за месяц → «Корректировка».',
+        'Этот месяц закрыт и не меняется. Запишите ошибку через Отчёты → Прибыль за месяц → «Исправить».',
     "Xarajat moddasi noto'g'ri.":
         'Неверная статья расхода.',
     "Xarajat sanasi kelajakda bo'lishi mumkin emas.":
         'Дата расхода не может быть в будущем.',
+    "Xarajat sanasi bir yildan eski bo'lishi mumkin emas.":
+        'Дата расхода не может быть старше одного года.',
     'Bu oy yopilgan: xarajatni bugungi sana bilan yozing.':
         'Этот месяц закрыт: запишите расход сегодняшней датой.',
-    "🧾 {x.kiritgan.ism if x.kiritgan_id else 'Xodim'} xarajat kiritdi: {modda_nomlari(x.salon).get(x.modda, x.modda)} — {som(x.summa)}{' (kassadan)' if x.tolov_id else ''}{izoh}.":
-        "🧾 {x.kiritgan.ism if x.kiritgan_id else 'Xodim'} внес(ла) расход: {modda_nomlari(x.salon).get(x.modda, x.modda)} — {som(x.summa)}{' (kassadan)' if x.tolov_id else ''}{izoh}.",
-    ' (kassadan)':
-        ' (из кассы)',
     'Xarajatni faqat rahbar tasdiqlaydi.':
         'Расход подтверждает только руководитель.',
     'Qaror allaqachon qabul qilingan.':
@@ -55,6 +53,8 @@ RU = {
         'Комиссия не может быть отрицательной.',
     'Kelgusi oy uchun bank solishtiruvi kiritilmaydi.':
         'Банковскую сверку за будущий месяц вносить нельзя.',
+    'Bir yildan eski oy uchun bank solishtiruvi kiritilmaydi.':
+        'Банковскую сверку за месяц старше одного года вносить нельзя.',
     'xarajat #{eski.id}':
         'расход #{eski.id}',
     'komissiya 0':
@@ -79,6 +79,12 @@ RU = {
         'Месяц заново открывает только руководитель.',
     'Bu oy yopilmagan.':
         'Этот месяц не закрыт.',
-    "🧾 {x.kiritgan.ism if x.kiritgan_id else 'Xodim'} xarajat kiritdi: {modda_nomlari(x.salon).get(x.modda, x.modda)} — {som(x.summa)}{' (kassadan)' if x.tolov_id else ''}{f' · «{x.izoh}»' if x.izoh else ''}.":
-        "🧾 {x.kiritgan.ism if x.kiritgan_id else 'Xodim'} внес(ла) расход: {modda_nomlari(x.salon).get(x.modda, x.modda)} — {som(x.summa)}{' (kassadan)' if x.tolov_id else ''}{f' · «{x.izoh}»' if x.izoh else ''}.",
+    "🧾 {x.kiritgan.ism if x.kiritgan_id else 'Xodim'} xarajat kiritdi: {modda_nomlari(x.salon).get(x.modda, x.modda)} — {summa} · «{x.izoh}».":
+        "🧾 {x.kiritgan.ism if x.kiritgan_id else 'Xodim'} внес(ла) расход: {modda_nomlari(x.salon).get(x.modda, x.modda)} — {summa} · «{x.izoh}».",
+    "🧾 {x.kiritgan.ism if x.kiritgan_id else 'Xodim'} xarajat kiritdi: {modda_nomlari(x.salon).get(x.modda, x.modda)} — {summa}.":
+        "🧾 {x.kiritgan.ism if x.kiritgan_id else 'Xodim'} внес(ла) расход: {modda_nomlari(x.salon).get(x.modda, x.modda)} — {summa}.",
+    '{som(x.summa)} (kassadan)':
+        '{som(x.summa)} (из кассы)',
+    "Kassadan to'langan xarajat bugungi sana bilan yoziladi.":
+        'Расход, оплаченный из кассы, записывается сегодняшней датой.',
 }

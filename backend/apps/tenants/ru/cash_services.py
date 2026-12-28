@@ -92,7 +92,7 @@ RU = {
     "Zakaz bekor qilingan: uning to'lovi endi tuzatilmaydi.":
         'Заказ отменён: его оплату больше нельзя исправить.',
     "Bu to'lov yopilgan oyda: endi tuzatilmaydi. Xato bo'lsa, oyga «Tuzatish» kiriting.":
-        'Этот платёж относится к закрытому месяцу: исправить его уже нельзя. Если есть ошибка, запишите «Корректировку» за этот месяц.',
+        'Этот платёж относится к закрытому месяцу: исправить его уже нельзя. Если есть ошибка, запишите корректировку: Отчёты → Прибыль за месяц → «Исправить».',
     "✏️ Zakaz #{zakaz.raqam} to'lovingizni rahbar tuzatdi: {eski} → {yangi}. Sabab: {sabab.strip()}":
         '✏️ Руководитель исправил вашу оплату по заказу #{zakaz.raqam}: {eski} → {yangi}. Причина: {sabab.strip()}',
     'Xarajat · {nomlar.get(x.modda, x.modda)}':
@@ -157,7 +157,7 @@ RU = {
         'Уже принято.',
     "Summa manfiy bo'lishi mumkin emas.":
         'Сумма не может быть отрицательной.',
-    '✅ {xodim.ism} siz topshirgan {som(qabul)} ni qabul qildi ({timezone.localtime(t.qabul_vaqti):%d.%m %H:%M}).':
+    '✅ {xodim.ism} siz topshirgan {som(qabul)}ni qabul qildi ({timezone.localtime(t.qabul_vaqti):%d.%m %H:%M}).':
         '✅ {xodim.ism} принял(а) переданные вами {som(qabul)} ({timezone.localtime(t.qabul_vaqti):%d.%m %H:%M}).',
     'Topshirishda kelishmovchilik: {t.kimdan.ism} {som(t.summa)} topshirdim dedi, {xodim.ism} {som(qabul)} sanab qabul qildi (farq {som(qabul - t.summa)}).':
         'Расхождение при сдаче: {t.kimdan.ism} сообщил(а), что сдал(а) {som(t.summa)}, {xodim.ism} насчитал(а) и принял(а) {som(qabul)} (разница {som(qabul - t.summa)}).',
@@ -165,4 +165,6 @@ RU = {
         "✅ {t.get_usul_display()} {som(t.summa)}{f' (zakaz #{t.zakaz.raqam})' if t.zakaz_id else ''} поступило на счёт руководителя.",
     "❗ {t.get_usul_display()} {som(t.summa)}{f' (zakaz #{z.raqam})' if z else ''} rahbar hisobiga kelmadi. To'lov hisobdan chiqarildi — mijoz bilan bog'laning.":
         "❗ {t.get_usul_display()} {som(t.summa)}{f' (zakaz #{z.raqam})' if z else ''} не поступило на счёт руководителя. Оплата списана с учёта — свяжитесь с клиентом.",
+    'qabul qilgan: {t.xodim.ism}':
+        'принял(а): {t.xodim.ism}',
 }

@@ -304,6 +304,80 @@ class PasportTests(KatalogBase):
         self.assertEqual(self.api(xodim_b).get(f'/api/liboslar/{lid}/pasport/').status_code, 404)
 
 
+    def test_756_kiyilgan_soni_va_libos_tarixi(self):
+        """Egasi, 2026-12-28: ko'ylak necha marta kiyilgani rahbarga ko'rinsin, ko'ylak tarixi bo'lsin. «Kiyilgan» — mijozga
+        haqiqatan berilgan zakazlar (berildi, qaytarildi, yopildi); bron va bekor qilingani sanalmaydi."""
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from apps.cash.models import Tolov
+        from apps.cash.services import smena_ochish, tolov_qabul
+        from apps.catalog.models import TamirYozuvi
+        from apps.orders.models import Zakaz
+        from apps.orders.rental import libos_berish
+        from apps.orders.services import zakaz_yaratish
+        c = self.api(self.rahbar)
+        lid = self.yangi(c, 'T1', tannarx=4_000_000).json()['id']
+        bugun = timezone.localdate()
+        smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=0)
+
+        def zakaz(kun, fio):
+            return zakaz_yaratish(salon=self.salon, xodim=self.malika, telefon=f'+99890{kun:03d}', fio=fio,
+                                  olib_ketish=bugun + timedelta(days=kun), qaytarish=bugun + timedelta(days=kun + 1),
+                                  libos_idlari=[lid])
+        z1 = zakaz(0, 'Madina')
+        tolov_qabul(salon=self.salon, xodim=self.malika, tur=Tolov.Tur.AVANS, summa=z1.jami, zakaz=z1)
+        libos_berish(salon=self.salon, xodim=self.malika, zakaz=z1, zaloglar=[{'turi': 'pul', 'summa': 1}])
+        z2, z3, z4 = zakaz(10, 'Nigora'), zakaz(20, 'Bron'), zakaz(30, 'Bekor')
+        Zakaz.objects.filter(id=z2.id).update(holat=Zakaz.Holat.YOPILDI)   # kiyilib, yopilgan
+        Zakaz.objects.filter(id=z4.id).update(holat=Zakaz.Holat.BEKOR)
+        Zakaz.objects.filter(id=z3.id).update(holat=Zakaz.Holat.BRON)     # avans bilan tasdiqlangan, hali olib ketilmagan
+        z5 = zakaz(40, 'Vaqtinchalik')                                     # avanssiz ushlab turilgan — tarixga kirmaydi
+        self.assertEqual(c.get(f'/api/liboslar/{lid}/pasport/').json()['samaradorlik']['kiyilgan'], 2)
+        royxat = {x['artikul']: x for x in c.get('/api/liboslar/').json()}
+        self.assertEqual(royxat['T1']['kiyilgan'], 2)
+        self.assertNotIn('kiyilgan', {x['artikul']: x for x in self.api(self.malika).get('/api/liboslar/').json()}['T1'])
+
+        # tarix: ijaralar (yangisi birinchi), ta'mirlar, libos jurnali — artikul o'zgargandan keyin ham eski yozuvlar bilan
+        TamirYozuvi.objects.create(salon=self.salon, libos_id=lid, ish_turi='Etagi tikildi', boshlangan=bugun,
+                                   tugagan=bugun, narx=50_000)
+        self.assertEqual(c.patch(f'/api/liboslar/{lid}/', {'ijara_narxi': 2_500_000}, format='json').status_code, 200)
+        self.assertEqual(c.patch(f'/api/liboslar/{lid}/', {'artikul': 'T1X'}, format='json').status_code, 200)
+        j = c.get(f'/api/liboslar/{lid}/tarix/')
+        self.assertEqual(j.status_code, 200, j.content)
+        d = j.json()
+        self.assertEqual(d['kiyilgan'], 2)
+        # tarixda bekor qilinmagan hamma zakazlar (bron ham — to'langan, lekin olib ketilmagan bo'lishi mumkin), holati bilan;
+        # «kiyilgan» faqat berilganlari
+        self.assertEqual([(x['raqam'], x['mijoz'], x['holat']) for x in d['ijaralar']],
+                         [(z3.raqam, 'Bron', 'bron'), (z2.raqam, 'Nigora', 'yopildi'), (z1.raqam, 'Madina', 'berildi')])
+        self.assertEqual(d['ijaralar_jami'], 3)
+        self.assertEqual(d['ijaralar'][1]['narx'], 2_000_000)  # o'sha zakazdagi ijara narxi
+        self.assertEqual([x['ish_turi'] for x in d['tamirlar']], ['Etagi tikildi'])
+        harakatlar = [x['harakat'] for x in d['jurnal']]
+        self.assertIn('libos_qoshildi', harakatlar)          # eski artikul («T1») bilan yozilgan
+        self.assertIn('ijara_narxi_ozgardi', harakatlar)
+        self.assertIn('libos_artikul_ozgardi', harakatlar)
+        self.assertNotIn(z4.raqam, [x['raqam'] for x in d['ijaralar']])
+        self.assertNotIn(z5.raqam, [x['raqam'] for x in d['ijaralar']])
+        # yalang artikul faqat libos harakatlarida: artikulga teng promokod yozuvi libos tarixiga tushmaydi
+        from apps.tenants.models import jurnalga_yoz
+        jurnalga_yoz(self.salon, self.rahbar, 'promokod_holati', 'T1X', 'faol', 'toxtatilgan')
+        self.assertNotIn('promokod_holati', [x['harakat'] for x in c.get(f'/api/liboslar/{lid}/tarix/').json()['jurnal']])
+        # boshqa libos, keyin shu eski artikulni olgan — uning yozuvlari bu libos tarixiga aralashmaydi
+        boshqa = self.yangi(c, 'T1').json()['id']
+        self.assertEqual(c.get(f'/api/liboslar/{boshqa}/tarix/').json()['jurnal'][0]['harakat'], 'libos_qoshildi')
+        self.assertEqual(len([x for x in c.get(f'/api/liboslar/{lid}/tarix/').json()['jurnal']
+                              if x['harakat'] == 'libos_qoshildi']), 1)
+        # faqat rahbar; boshqa salon — topilmaydi
+        self.assertEqual(self.api(self.malika).get(f'/api/liboslar/{lid}/tarix/').status_code, 403)
+        _, xodim_b, _ = salon_yarat('b2')
+        from apps.tenants.models import Xodim
+        rahbar_b = Xodim.objects.create(salon=xodim_b.salon, ism='Rb', rol=Xodim.Rol.RAHBAR)
+        self.assertEqual(self.api(rahbar_b).get(f'/api/liboslar/{lid}/tarix/').status_code, 404)
+
+
 class RadEtishTests(KatalogBase):
     """C-25: sotuvchi qo'shgan libos unga ko'rinadi (tasdiq kutilmoqda); rahbar rad etadi — arxivga, jurnalga."""
 

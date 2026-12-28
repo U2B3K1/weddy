@@ -200,7 +200,10 @@ class MijozView(APIView):
         m = self._mijoz(request, pk)
         for nom, qiymat in ser.validated_data.items():
             setattr(m, nom, qiymat)
-        m.save()
+        # (753) faqat kiritilgan maydonlar: to'liq save() shu orada rahbar qo'ygan qora ro'yxat belgisini (yoki filialni)
+        # karta o'qilgandagi eski qiymat bilan jimgina qaytarib yozardi
+        if ser.validated_data:
+            m.save(update_fields=list(ser.validated_data))
         return Response(mijoz_json(m, tolik=True))
 
 

@@ -376,14 +376,43 @@ class AgentTests(AgentAsos):
         from pathlib import Path
         qoralama = {q['savol']: q['javob'] for q in json.loads(
             (Path(m.__file__).resolve().parents[1] / 'bilim_qoralama.json').read_text(encoding='utf-8'))}
+        keyingi = {s: eskilar for s, eskilar, _ in import_module('apps.notify.migrations.0026_maqolalar_moslandi').MAQOLALAR}
         for savol, eski_matn, yangi_matn in m.MAQOLALAR:  # yangi o'rnatishda ham shu matn; boshqa eskirgan maqolalar ham
-            self.assertEqual(qoralama[savol], yangi_matn)
+            if savol in keyingi:  # keyin yana o'zgargan maqola: 0025 yozgan matnni 0026 almashtiradi
+                self.assertIn(yangi_matn, keyingi[savol])
+            else:
+                self.assertEqual(qoralama[savol], yangi_matn)
             x = BilimMaqola.objects.create(savol=savol, javob=eski_matn, faol=True)
             m.yangila(dj_apps, None)
             x.refresh_from_db()
             self.assertEqual(x.javob, yangi_matn)
         self.assertNotIn("o'zi yopilmaydi", ' '.join(qoralama.values()))
         self.assertNotIn('oyni qayta ochadi', ' '.join(qoralama.values()))
+
+    def test_eskirgan_maqolalar_yangilanadi(self):
+        # 0026 (694–695): bazadagi eski matn (git tarixidagi har qaysi nusxa) qoralamadagi joriy matnga almashadi;
+        # ega o'zgartirgani tegilmaydi. Yopilgan smenani «Tuzatish» va obunaning «7 kun» imtiyozi endi yo'q.
+        from importlib import import_module
+        from django.apps import apps as dj_apps
+        import json
+        from pathlib import Path
+        m = import_module('apps.notify.migrations.0026_maqolalar_moslandi')
+        qoralama = {q['savol']: q['javob'] for q in json.loads(
+            (Path(m.__file__).resolve().parents[1] / 'bilim_qoralama.json').read_text(encoding='utf-8'))}
+        for savol, eskilar, yangi in m.MAQOLALAR:
+            self.assertEqual(qoralama[savol], yangi)
+            self.assertTrue(eskilar)
+            for eski in eskilar:
+                x = BilimMaqola.objects.create(savol=savol, javob=eski, faol=True)
+                ozi = BilimMaqola.objects.create(savol=savol, javob=eski + ' (egasi qo\'shgan)', faol=True)
+                m.yangila(dj_apps, None)
+                x.refresh_from_db(); ozi.refresh_from_db()
+                self.assertEqual(x.javob, yangi)
+                self.assertEqual(ozi.javob, eski + " (egasi qo'shgan)")
+        matn = ' '.join(qoralama.values())
+        self.assertNotIn('«Smenalar tarixi» → «Tuzatish»', matn)
+        self.assertNotIn('7 kun', qoralama['Obuna tugasa nima bo\'ladi?'])
+        self.assertNotIn('Texnik yordam', matn)
 
 
 @KALIT

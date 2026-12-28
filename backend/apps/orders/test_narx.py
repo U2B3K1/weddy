@@ -159,6 +159,22 @@ class MavsumiyApiTests(NarxBase):
                      {'nomi': 'X', 'foiz': '10', 'hafta_kunlari': [7]}):
             self.assertEqual(r.post('/api/mavsumiy-narxlar/', body, format='json').status_code, 400, body)
 
+    def test_tahrir_yakuniy_holatni_tekshiradi(self):
+        """(540) PATCH faqat yuborilgan maydonlarni tekshirardi: bitta sanani bo'shatib yoki hamma shartni olib tashlab,
+        qoida bir tomoni ochiq oraliqqa yoki «har kuni» ga aylanardi — yaratishda bunday qoida rad etiladi."""
+        r = self.api(self.rahbar)
+        j = r.post('/api/mavsumiy-narxlar/', {'nomi': "To'y mavsumi", 'boshlanish': f'{self.yil}-08-01',
+                                              'tugash': f'{self.yil}-10-31', 'foiz': '10'}, format='json').data
+        url = f'/api/mavsumiy-narxlar/{j["id"]}/'
+        self.assertEqual(r.patch(url, {'boshlanish': None}, format='json').status_code, 400)
+        self.assertEqual(r.patch(url, {'boshlanish': None, 'tugash': None}, format='json').status_code, 400)
+        q = MavsumiyNarx.objects.get(id=j['id'])
+        self.assertEqual((q.boshlanish, q.tugash), (date(self.yil, 8, 1), date(self.yil, 10, 31)))
+        # sanalar o'rniga hafta kunlari — ruxsat
+        self.assertEqual(r.patch(url, {'boshlanish': None, 'tugash': None, 'hafta_kunlari': [5, 6]}, format='json').status_code, 200)
+        self.assertEqual(r.patch(url, {'hafta_kunlari': None}, format='json').status_code, 400)
+        self.assertEqual(r.patch(url, {'foiz': '12'}, format='json').status_code, 200)
+
     def test_sotuvchi_boshqarmaydi_lekin_ustamani_koradi(self):
         self.qoida(10, date(self.yil, 8, 1), date(self.yil, 10, 31))
         m = self.api(self.malika)

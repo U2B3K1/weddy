@@ -99,8 +99,8 @@ function MijozlarRoyxati({ rahbar, onZakaz, onYangiZakaz }) {
         </label>
         {rahbar && sonlar && (
           <section className="blok mt-sonlar" aria-label={t("Mijozlar ko'rsatkichlari")}>
-            <div><small>{t('Jami mijozlar')}</small><b>{sonlar.jami}</b></div>
-            <div><small>{tn(sonlar.davr, 'Yangi ({n} kunda)')}</small><b>{sonlar.yangi}</b></div>
+            <div><small>{t('Jami mijozlar')}</small><b>{guruhla(sonlar.jami)}</b></div>
+            <div><small>{tn(sonlar.davr, 'Yangi ({n} kunda)')}</small><b>{guruhla(sonlar.yangi)}</b></div>
           </section>
         )}
         {rahbar && (
@@ -335,7 +335,7 @@ function Karta({ id, rahbar, onOrqaga, onZakaz, onYangiZakaz }) {
 
   const bajar = async (fn, ok) => {
     setXabar({ turi: '', matn: '' })
-    try { await fn(); setXabar({ turi: 'ok', matn: ok }); await yukla() } catch (e) { setXabar({ turi: 'xato', matn: xatoMatni(e) }) }
+    try { await fn(); setXabar({ turi: 'ok', matn: ok }); await yukla().catch(() => {}) } catch (e) { setXabar({ turi: 'xato', matn: xatoMatni(e) }) }
   }
   if (!m) return <p className="malumot">{xabar.matn || t('Yuklanmoqda…')}</p>
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
@@ -428,7 +428,7 @@ function Karta({ id, rahbar, onOrqaga, onZakaz, onYangiZakaz }) {
                 {/* sana o'tib ketgan bo'lsa — «keyingi» emas, kechikkan ish (avval 24-noyabr broni dekabrda oddiy «beriladi» edi) */}
                 {(() => {
                   const b = new Date(); const bugunS = `${b.getFullYear()}-${String(b.getMonth() + 1).padStart(2, '0')}-${String(b.getDate()).padStart(2, '0')}`
-                  if (keyingi.holat === 'berildi' && String(keyingi.qaytarish) < bugunS) return <span className="holat qarz">{t('qaytarish kuni o\'tgan')}</span>
+                  if (keyingi.holat === 'berildi' && String(keyingi.qaytarish) < bugunS) return <span className="holat qarz">{t("Qaytarish kuni o'tgan")}</span>
                   if (keyingi.holat !== 'berildi' && String(keyingi.olib_ketish) < bugunS) return <span className="holat qarz">{t("Olib ketish kuni o'tgan")}</span>
                   return null
                 })()}</span>
@@ -456,8 +456,8 @@ function Karta({ id, rahbar, onOrqaga, onZakaz, onYangiZakaz }) {
         <details className="blok amal">
           <summary>{t("Ma'lumotlarni tahrirlash")}</summary>
           <div className="stack">
-            <label>{t('F.I.O.')}<input value={f.fio || ''} onChange={set('fio')} /></label>
-            <label>{t("Qo'shimcha telefon")}<input inputMode="tel" value={f.qoshimcha_telefon || ''} onChange={set('qoshimcha_telefon')} /></label>
+            <label>{t('F.I.O.')}<input value={f.fio || ''} maxLength={200} onChange={set('fio')} /></label>
+            <label>{t("Qo'shimcha telefon")}<input inputMode="tel" maxLength={20} value={f.qoshimcha_telefon || ''} onChange={set('qoshimcha_telefon')} /></label>
             <div className="libos-narxlar">
               <label>{t("To'y sanasi")}<input type="date" value={f.toy_sanasi || ''} onChange={set('toy_sanasi')} /></label>
               <label>{t('Qayerdan keldi')}
@@ -469,7 +469,7 @@ function Karta({ id, rahbar, onOrqaga, onZakaz, onYangiZakaz }) {
               </label>
             </div>
             <label>{t("Kiyim o'lchami (libosdagidek: 44, M …)")}
-              <input value={f.kiyim_olchami || ''} onChange={set('kiyim_olchami')} />
+              <input value={f.kiyim_olchami || ''} maxLength={20} onChange={set('kiyim_olchami')} />
             </label>
             <p className="malumot">{t("O'lchamlar, sm (ixtiyoriy) — libos tanlashda filtrga o'zi qo'yiladi")}</p>
             <div className="olcham-tor">
@@ -477,7 +477,7 @@ function Karta({ id, rahbar, onOrqaga, onZakaz, onYangiZakaz }) {
                 <label key={k}>{nom}<input type="number" value={f[k] ?? ''} onChange={set(k)} /></label>
               ))}
             </div>
-            <label>{t('Izoh')}<input value={f.izoh || ''} onChange={set('izoh')} /></label>
+            <label>{t('Izoh')}<input value={f.izoh || ''} maxLength={300} onChange={set('izoh')} /></label>
             <button onClick={saqla}>{t('Saqlash')}</button>
           </div>
         </details>
@@ -492,7 +492,7 @@ function Karta({ id, rahbar, onOrqaga, onZakaz, onYangiZakaz }) {
                 </button>
               ) : (
                 <>
-                  <label>{t('Sabab')}<input placeholder={t('Masalan: libosni buzib qaytargan')} value={sabab} onChange={(e) => setSabab(e.target.value)} /></label>
+                  <label>{t('Sabab')}<input placeholder={t('Masalan: libosni buzib qaytargan')} value={sabab} maxLength={300} onChange={(e) => setSabab(e.target.value)} /></label>
                   <button className="xavfli" disabled={!sabab.trim()}
                     onClick={() => bajar(() => mijozQoraRoyxat(id, true, sabab), t("Qora ro'yxatga qo'shildi."))}>{t("Qora ro'yxatga qo'shish")}</button>
                 </>

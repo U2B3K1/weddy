@@ -16,7 +16,7 @@ export default function XizmatTurlari() {
   const bajar = async (fn) => {
     if (band) return false
     setXabar(''); setBand(true)
-    try { await fn(); await yukla(); return true } catch (e) { setXabar(xatoMatni(e)); return false } finally { setBand(false) }
+    try { await fn(); await yukla().catch(() => {}); return true } catch (e) { setXabar(xatoMatni(e)); return false } finally { setBand(false) }
   }
   const qosh = async () => {
     const ok = await bajar(() => xizmatTuriQosh({ nomi: yangi.nomi.trim(), narx: Number(yangi.narx) || 0, tannarx: Number(yangi.tannarx) || 0 }))
@@ -49,7 +49,7 @@ export default function XizmatTurlari() {
                   <span className="soz-matn"><b>{x.nomi}{!x.faol && <span className="soz-holat yopiq salonchi-holat">{t('Nofaol')}</span>}</b>
                     <small>{t('Narx {a} · tannarx {b}', { a: som(x.narx), b: som(x.tannarx) })}</small></span>
                   <button type="button" className="ikkinchi kichik" onClick={() => setTahrir({ id: x.id, nomi: x.nomi, narx: String(x.narx), tannarx: String(x.tannarx) })}>{t('Tahrirlash')}</button>
-                  <button type="button" className="havola" disabled={band} onClick={() => bajar(() => xizmatTuriOzgartir(x.id, { faol: !x.faol }))}>{x.faol ? t("O'chirish") : t('Faollashtirish')}</button>
+                  <button type="button" className="havola" disabled={band} onClick={() => bajar(() => xizmatTuriOzgartir(x.id, { faol: !x.faol }))}>{x.faol ? t("O'chirib qo'yish") : t('Faollashtirish')}</button>
                 </>
               )}
             </li>

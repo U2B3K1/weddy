@@ -505,7 +505,7 @@ function Qoshimcha({ q }) {
 function Tafsilot({ taf, kalit, onZakaz }) {
   return (
     <div className="tafsilot">
-      <b>{taf.nom} — {taf.qatorlar.length} ta zakaz</b>
+      <b>{taf.nom} — {tn(taf.qatorlar.length, '{n} ta zakaz')}</b>
       {taf.qatorlar.length === 0 ? <p className="malumot">{t("Bu davrda to'liq to'langan zakaz yo'q.")}</p> : (
         <div className="hisobot-ora">
           <table className="hisobot r2-tafsilot">
@@ -601,7 +601,7 @@ function PnlBolim({ grafikka }) {
           {fil.length > 0 && (
             <select value={pnlFilial} aria-label={t('Filial')} className="kichik-tanlov" onChange={(e) => ff.tanla(e.target.value)}>
               <option value="">{t('Barcha filiallar')}</option>
-              {fil.map((f) => <option key={f.id} value={f.id}>Filial: {f.nomi}</option>)}
+              {fil.map((f) => <option key={f.id} value={f.id}>{t('Filial')}: {f.nomi}</option>)}
             </select>
           )}
         </div>
@@ -917,8 +917,8 @@ function FoydaOylar({ oylik, oy, joriy, onOy, grafikRef }) {
             {tanI >= 0 && (
               <div className="fy-izoh-oyna" style={{ left: `${(kp[tanI][0] / 560) * 100}%`, top: `${(kp[tanI][1] / 250) * 100}%` }}>
                 <b>{OyTanlash.nomi(oy)}</b>
-                <span className="kirdi">Kirdi: {som(kirdi(toliq[tanI]))}</span>
-                <span className="foyda">Sof foyda: {som(toliq[tanI].sof_foyda)}</span>
+                <span className="kirdi">{t('Kirdi')}: {som(kirdi(toliq[tanI]))}</span>
+                <span className="foyda">{t('Sof foyda')}: {som(toliq[tanI].sof_foyda)}</span>
               </div>
             )}
           </figure>
@@ -1025,12 +1025,24 @@ function Bank({ onZakaz }) {
 
   const saqla = async () => {
     setXabar({ turi: '', matn: '' }); setBand(true)
+    let natija = d
+    const saqlangan = []
     try {
-      let natija = d
-      for (const q of ozgarganlar) natija = await bankKirit({ oy, usul: q.usul, kochirma_summa: Number(q.k), komissiya: q.kom })
+      for (const q of ozgarganlar) {
+        natija = await bankKirit({ oy, usul: q.usul, kochirma_summa: Number(q.k), komissiya: q.kom })
+        saqlangan.push(q.usul)
+      }
       setD(natija); setF({})
       setXabar({ turi: 'ok', matn: t('Saqlandi: {s}.', { s: ozgarganlar.map((q) => USUL[q.usul]).join(', ') }) })
-    } catch (e) { setXabar({ turi: 'xato', matn: xatoMatni(e) }) } finally { setBand(false) }
+    } catch (e) {
+      // o'rtadagi usulda xato: oldingilari serverda saqlangan — jadval va xabar shuni ko'rsatsin (qolganlari formada qoladi)
+      if (saqlangan.length) {
+        setD(natija)
+        setF((eski) => Object.fromEntries(Object.entries(eski).filter(([k]) => !saqlangan.includes(k.replace(/_[km]$/, '')))))
+      }
+      const oldin = saqlangan.length ? `${t('Saqlandi: {s}.', { s: saqlangan.map((u) => USUL[u]).join(', ') })} ` : ''
+      setXabar({ turi: 'xato', matn: oldin + xatoMatni(e) })
+    } finally { setBand(false) }
   }
   const farqPill = (v) => (v == null ? <span className="malumot">—</span>
     : <span className={`kassa-pill ${v === 0 ? 'yashil' : 'qizil'}`}>{v === 0 ? '0' : `${v > 0 ? '+' : '−'}${guruhla(Math.abs(v))}`}</span>)

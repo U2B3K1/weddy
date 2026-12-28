@@ -549,7 +549,8 @@ label > input, label > select { color: var(--oq); }
 .libos-narxlar { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
 
 /* ---------- Mijozga ko'rsatish (vitrina): ilova uslubida, chiqish yo'li aniq yozilgan ---------- */
-.vitrina { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; color: var(--oq);
+.vitrina { position: fixed; inset: 0; z-index: 1300;  /* ilova ustida (526): ochiq oyna va xabarlar (toast 1200) ham ko'rinmasin */
+  display: flex; flex-direction: column; color: var(--oq);
   background: radial-gradient(120% 80% at 50% 0%, #4a2d1d 0%, var(--siyoh) 70%); }   /* iliq (224): avval to'q ko'k #1d2d4a — R va B almashtirildi */
 .vitrina-yuqori { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 12px 16px; }
 .vitrina-hisob { margin-right: auto; color: var(--matn-2); font-variant-numeric: tabular-nums; }
@@ -1857,6 +1858,10 @@ label > .info .info-matn, th .info .info-matn { left: auto; right: 0; }
 .r2p-band > button.havola { align-self: flex-start; }
 .r2p-qoplash { height: 3px; margin-top: var(--o-1); border-radius: 3px; background: var(--yuza-3); overflow: hidden; max-width: 240px; }
 .r2p-qoplash i { display: block; height: 100%; width: var(--foiz); background: var(--tilla); }
+/* Libos tarixi (rahbar, 2026-12-28) — pasport ostida butun kenglikda; ochilgunga qadar bitta havola */
+.r2p-band.r2p-tarix { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--chegara); }
+.r2p-tarix-royxat li .malumot { color: var(--matn-2); }
+.r2p-tarix-tugmalar { display: flex; flex-wrap: wrap; gap: var(--o-3); }
 @media (max-width: 699px) {
   .r2p-band + .r2p-band { border-left: 0; border-top: 1px solid var(--chegara); }
   .r2p-band { padding: var(--o-3) 0; }

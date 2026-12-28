@@ -29,7 +29,7 @@ function zakazXulosa(s) {
   return `${tn(s.faol || 0, '{n} ta faol zakaz')} · ${bugun}`
 }
 import { TARIX_HARAKATLARI, ZAKAZ_HOLATLARI, serverNomi } from '../nomlar'
-import { bugunIso, haftaKuni, oyKunliToliq } from '../components/kalendar/sana'
+import { bugunIso, haftaKuni, kunlarSoni, oyKunliToliq } from '../components/kalendar/sana'
 
 // Zakaz yo'li: 4 qadam (A-26); joriy — hozir kutilayotgani (ostida bir qator: qoldiq, muddat). Nomlar qisqa —
 // telefonda ham hammasi sig'adi. «yopildi» — hammasi o'tilgan, «bekor» — ip chiqmaydi.
@@ -539,7 +539,7 @@ function Karta({ id, amal, onOrqaga, onKassa }) {
     ochiqZakaz && <LibosAlmashtirishForma key="libos" z={z} bajar={bajar} narxXabari={narxXabari} />,
     h !== 'bekor' && <SalonchiTanlash key="salonchi" z={z} bajar={bajar} />,
     (soz?.primerka || z.primerkalar.length > 0) && (
-      <PrimerkaForma key="primerka" z={z} bajar={bajar} ochiq={ochiqZakaz && !!soz?.primerka} />
+      <PrimerkaForma key="primerka" z={z} bajar={bajar} narxXabari={narxXabari} ochiq={ochiqZakaz && !!soz?.primerka} />
     ),
     ochiqZakaz && <KochirishForma key={`kochirish-${z.olib_ketish}-${z.qaytarish}`} z={z}
       onYuborish={(b) => bajar(() => sanaKochirish(z.id, b), narxXabari(t("Sana ko'chirildi.")))} />,
@@ -801,7 +801,10 @@ function AksessuarForma({ z, bajar, narxXabari }) {
   const qatorlar = z.aksessuar_qatorlari
   useEffect(() => {
     // dona zakaz filialidan olinadi — ro'yxat ham o'sha filial bo'yicha (rahbar boshqa filial zakazini ochganda)
-    boshAksessuarlar(z.olib_ketish, z.qaytarish, z.filial).then(setBosh).catch(() => {})
+    // (746) aksessuar tez qo'shilib/olib tashlansa — eski javob (o'sha paytdagi bo'sh donalar) yangisining ustiga yozilmasin
+    let bekor = false
+    boshAksessuarlar(z.olib_ketish, z.qaytarish, z.filial).then((r) => { if (!bekor) setBosh(r) }).catch(() => {})
+    return () => { bekor = true }
   }, [z.olib_ketish, z.qaytarish, z.filial, qatorlar.length])
   const id = tanlov || bosh[0]?.id
   return (
@@ -852,7 +855,8 @@ function XizmatForma({ z, bajar, narxXabari }) {
           {tahrir?.id === q.id && (
             <div className="qator xizmat-narx-tahrir">
               <SummaInput value={tahrir.narx} aria-label={t('Xizmat narxi')} onChange={(e) => setTahrir({ ...tahrir, narx: e.target.value })} />
-              <button className="ikkinchi" onClick={() => bajar(() => zakazXizmatOzgartir(z.id, q.id, { narx: Number(tahrir.narx) || 0, ...(Number(tahrir.narx) < q.narx && z.tolangan > z.jami - (q.narx - (Number(tahrir.narx) || 0)) ? { usul } : {}) }), narxXabari(t('Xizmat narxi saqlandi.')))
+              {/* (748) bo'sh maydon 0 so'm bo'lib saqlanmasin (to'langan bo'lsa pul qaytarilardi) — 0 kerak bo'lsa, 0 yoziladi */}
+              <button className="ikkinchi" disabled={tahrir.narx === ''} onClick={() => bajar(() => zakazXizmatOzgartir(z.id, q.id, { narx: Number(tahrir.narx) || 0, ...(Number(tahrir.narx) < q.narx && z.tolangan > z.jami - (q.narx - (Number(tahrir.narx) || 0)) ? { usul } : {}) }), narxXabari(t('Xizmat narxi saqlandi.')))
                 .then((ok) => ok && setTahrir(null))}>{t('Saqlash')}</button>
             </div>
           )}
@@ -931,7 +935,7 @@ function LibosAlmashtirishForma({ z, bajar, narxXabari }) {
         {chegirma > 0 && <p className="ogohlantirish">{t("Chegirma (−{s}) olib tashlanadi — kerak bo'lsa almashtirgandan keyin qayta kiritasiz.", { s: som(chegirma) })}</p>}
         {z.holat === 'chegirma_kutilmoqda' && <p className="ogohlantirish">{t("Kutilayotgan chegirma so'rovi bekor bo'ladi — kerak bo'lsa qayta so'raysiz.")}</p>}
         {qaytadi > 0 && <UsulTanlov usul={usul} onUsul={setUsul} yorliq={t('Farq qanday qaytariladi')} />}
-        <label>{t('Sabab')}<input value={sabab} onChange={(e) => setSabab(e.target.value)} /></label>
+        <label>{t('Sabab')}<input value={sabab} maxLength={300} onChange={(e) => setSabab(e.target.value)} /></label>
         <button className="ikkinchi" disabled={!eskiId || !yangi}
           onClick={() => bajar(() => libosAlmashtirish(z.id, { eski: Number(eskiId), yangi: Number(yangi), sabab, ...(qaytadi > 0 ? { usul } : {}) }), narxXabari(t('Libos almashtirildi.')))
             .then((ok) => { if (ok) { setYangi(''); setEski(''); setSabab(''); setBosh(null) } })}>{t('Almashtirish')}</button>
@@ -1192,11 +1196,11 @@ function BerishForma({ onYuborish, soz, libosZalogi, olibKetish, pulsiz, kutilay
       </label>
       {turi === 'pul' && <label>{t('Garov summasi')} *<SummaInput value={pulSumma} onChange={set('summa')} /></label>}
       {turi === 'hujjat' && (<>
-        <label>{t('Hujjat turi')} *<input placeholder={t('pasport')} value={f.hujjat_turi || ''} onChange={set('hujjat_turi')} /></label>
-        <label>{t('Raqami')} *<input value={f.hujjat_raqami || ''} onChange={set('hujjat_raqami')} /></label>
+        <label>{t('Hujjat turi')} *<input placeholder={t('pasport')} maxLength={50} value={f.hujjat_turi || ''} onChange={set('hujjat_turi')} /></label>
+        <label>{t('Raqami')} *<input maxLength={50} value={f.hujjat_raqami || ''} onChange={set('hujjat_raqami')} /></label>
       </>)}
       {turi === 'tillo' && (<>
-        <label>{t('Tavsif')} *<input placeholder={t('uzuk')} value={f.tavsif || ''} onChange={set('tavsif')} /></label>
+        <label>{t('Tavsif')} *<input placeholder={t('uzuk')} maxLength={300} value={f.tavsif || ''} onChange={set('tavsif')} /></label>
         <label>{t("Og'irligi, g")} *<input type="number" step="0.01" value={f.ogirlik_gr || ''} onChange={set('ogirlik_gr')} /></label>
         <label>{t('Taxminiy qiymat')}<SummaInput onChange={set('summa')} /></label>
       </>)}
@@ -1341,8 +1345,8 @@ function BekorForma({ onYuborish, soz, z, rahbar }) {
         </label>
       )}
       {pulBor && h?.qaytariladi > 0 && <UsulTanlov usul={usul} onUsul={setUsul} yorliq={t('Pul qanday qaytariladi')} />}
-      <label>{t('Sabab')}<input value={sabab} onChange={(e) => setSabab(e.target.value)} /></label>
-      <button className="xavfli" disabled={!sabab.trim() || !tayyor || Boolean(hXato)} onClick={() => setSurov(true)}>{t('Bekor qilish')}</button>
+      <label>{t('Sabab')}<input value={sabab} maxLength={300} onChange={(e) => setSabab(e.target.value)} /></label>
+      <button className="xavfli" disabled={!sabab.trim() || !tayyor || Boolean(hXato)} onClick={() => setSurov(true)}>{t('Zakazni bekor qilish')}</button>
       {surov && (
         <Tasdiq sarlavha={t('Zakazni bekor qilasizmi?')} tugma={t('Ha, bekor qilish')}
           matn={t("Zakaz #{r} bekor qilinadi (sabab: {s}). {h} Bu amalni qaytarib bo'lmaydi.", { r: z.raqam, s: sabab.trim(), h: hisob })}
@@ -1394,9 +1398,13 @@ function OlchamForma({ z, bajar }) {
 }
 
 // FT-2.8: primerka sanasi va vaqti; moslash kerak bo'lsa narxi zakazga qo'shiladi.
-function PrimerkaForma({ z, bajar, ochiq }) {
+function PrimerkaForma({ z, bajar, narxXabari, ochiq }) {
   const [vaqt, setVaqt] = useState('')
   const [f, setF] = useState({})
+  const [usul, setUsul] = useState('naqd')
+  // (713) moslash narxi kamayib to'langan summadan oshsa — farq mijozga qaytariladi (xizmat olib tashlashdagidek)
+  const ortiqcha = (p, yangi = 0) => z.tolangan > z.jami - ((p.moslash_narxi || 0) - yangi)
+  const yangiNarx = (p) => Number(qiymat(p, 'moslash_narxi')) || 0
   const qiymat = (p, k) => f[`${p.id}_${k}`] ?? p[k] ?? ''
   const set = (p, k) => (e) => setF({ ...f, [`${p.id}_${k}`]: e.target.value })
   const primerkaSoni = z.primerkalar.filter((p) => p.holat !== 'bekor').length
@@ -1417,10 +1425,12 @@ function PrimerkaForma({ z, bajar, ochiq }) {
               </label>
               <div className="qator">
                 <button className="ikkinchi kichik" onClick={() => bajar(() => primerkaOzgartir(p.id, {
-                  natija: String(qiymat(p, 'natija')), moslash_narxi: Number(qiymat(p, 'moslash_narxi')) || 0, holat: 'otkazildi',
-                }), t('Primerka natijasi saqlandi.')).then((ok) => ok && setF({}))}>{t("O'tkazildi — saqlash")}</button>
-                <button className="ikkinchi kichik" onClick={() => bajar(() => primerkaOzgartir(p.id, { holat: 'bekor' }), t('Primerka bekor qilindi.'))}>{t('Bekor qilish')}</button>
+                  natija: String(qiymat(p, 'natija')), moslash_narxi: yangiNarx(p), holat: 'otkazildi',
+                  ...(yangiNarx(p) < (p.moslash_narxi || 0) && ortiqcha(p, yangiNarx(p)) ? { usul } : {}),
+                }), narxXabari(t('Primerka natijasi saqlandi.'))).then((ok) => ok && setF({}))}>{t("O'tkazildi — saqlash")}</button>
+                <button className="ikkinchi kichik" onClick={() => bajar(() => primerkaOzgartir(p.id, { holat: 'bekor', ...(p.moslash_narxi > 0 && ortiqcha(p) ? { usul } : {}) }), narxXabari(t('Primerka bekor qilindi.')))}>{t('Primerkani bekor qilish')}</button>
               </div>
+              {p.moslash_narxi > 0 && ortiqcha(p) && <UsulTanlov usul={usul} onUsul={setUsul} yorliq={t("Ortiqcha to'lov qanday qaytariladi")} />}
             </>
           )}
         </div>
@@ -1448,17 +1458,20 @@ function KochirishForma({ z, onYuborish }) {
   const [sabab, setSabab] = useState('')
   const [surov, setSurov] = useState(false)
   const ozgardi = dan && gacha && (dan !== z.olib_ketish || gacha !== z.qaytarish)
+  const ijaraKun = kunlarSoni(dan, gacha) + 1  // kartadagi «Muddat» kabi ikki chetini qo'shib (511)
+  const uzun = ozgardi && ijaraKun > 30  // egasi (2026-12-24): 30 kundan uzun ijara — tasdiq oynasida aytiladi
   return (
     <Amal sarlavha={t("Sanani ko'chirish")}>
       <CalendarPage dan={dan} gacha={gacha} onTanla={(d, g) => { setDan(d); setGacha(g) }} />
-      <label>{t("Sabab (rahbarga xabarda ko'rinadi)")}<input value={sabab} onChange={(e) => setSabab(e.target.value)} /></label>
+      <label>{t("Sabab (rahbarga xabarda ko'rinadi)")}<input value={sabab} maxLength={300} onChange={(e) => setSabab(e.target.value)} /></label>
       <button disabled={!ozgardi} onClick={() => setSurov(true)}>{t("Ko'chirish")}</button>
       {surov && (
         <Tasdiq sarlavha={t("Sanani ko'chirasizmi?")} tugma={t("Ha, ko'chirish")}
           matn={`${sanaMatni(z.olib_ketish)} – ${sanaMatni(z.qaytarish)} → ${sanaMatni(dan)} – ${sanaMatni(gacha)}. `
-            + t("Mavsumiy ustama va promokod chegirmasi yangi sanaga qarab qayta hisoblanadi; narx to'langan summadan pastga tushmaydi.")}
+            + t("Mavsumiy ustama va promokod chegirmasi yangi sanaga qarab qayta hisoblanadi; narx to'langan summadan pastga tushmaydi.")
+            + (uzun ? ` ${tn(ijaraKun, "Ijara {n} kun — 30 kundan uzun, sanalar to'g'riligini tekshiring.")}` : '')}
           onYop={() => setSurov(false)}
-          onTasdiq={() => { setSurov(false); onYuborish({ dan, gacha, sabab: sabab.trim() }) }} />
+          onTasdiq={() => { setSurov(false); onYuborish({ dan, gacha, sabab: sabab.trim(), ...(uzun ? { uzun_ijara_tasdiq: true } : {}) }) }} />
       )}
     </Amal>
   )

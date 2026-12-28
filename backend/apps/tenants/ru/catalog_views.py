@@ -23,8 +23,9 @@ RU = {
         'категория {k.nomi}',
     "Kategoriyada {soni} ta mahsulot bor (arxivdagilar ham hisobda) — o'chirib bo'lmaydi.":
         'В категории {soni} товаров (с учётом архивных) — удалить нельзя.',
-    'Kategoriya promokodda ishlatilgan: {kodlar} — avval promokodni arxivlang.':
-        'Категория используется в промокоде: {kodlar} — сначала отправьте промокод в архив.',
+    "Kategoriya promokod chegarasida: {kodlar} — o'chirilsa, kod (arxivdan qayta yoqilganda ham) hamma liboslarga amal qilardi. Kategoriyani o'chirmay qoldiring yoki uni bo'sh qoldirib boshqa nom bering.":
+        'Категория ограничивает промокод: {kodlar} — если её удалить, код (в том числе после включения из архива) '
+        'будет действовать на все платья. Оставьте категорию или переименуйте её, оставив пустой.',
     "Siz hech qaysi filialga biriktirilmagansiz — sanoqni rahbar boshlaydi.":
         'Вы не привязаны ни к одному филиалу — инвентаризацию начинает руководитель.',
     "Ochiq sanoq yo'q.":
@@ -55,4 +56,8 @@ RU = {
         'В этот статус перевести нельзя.',
     "Xaridda libos yo'q.":
         'В закупке нет платьев.',
+    "{a}: o'lcham 20 belgidan oshmasin.":
+        '{a}: размер — не более 20 символов.',
+    "{a}: rang 50 belgidan oshmasin.":
+        '{a}: цвет — не более 50 символов.',
 }

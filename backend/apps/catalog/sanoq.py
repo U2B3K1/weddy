@@ -37,10 +37,24 @@ def _kalit(q):
     return ('l', q.libos_id) if q.libos_id else ('d', q.dona_id)
 
 
-def _sanoqdan_chiqdi(q, filial_id):
-    """Sanoq boshlangandan keyin sotilgan, arxivlangan, yo'qolgan deb yozilgan yoki boshqa filialga o'tgan narsa."""
+def _filial_sharti(salon, filial_id):
+    """Filial sanog'iga kiradigan narsa: shu filialniki. (710) Bitta faol filialli salonda filialsiz narsa ham — u shu joyniki
+    (`filial_sharti` bilan bir xil: katalogda ko'rinadi, demak sanaladi); ikki va undan ko'p filialda filialsiz — hech kimniki."""
+    from django.db.models import Q
+
+    from apps.tenants.filial_biriktirish import bir_nechta_filial
+    if bir_nechta_filial(salon):
+        return Q(filial_id=filial_id)
+    return Q(filial_id=filial_id) | Q(filial__isnull=True)
+
+
+def _sanoqdan_chiqdi(q, filial_id, filialsiz_ham=False):
+    """Sanoq boshlangandan keyin sotilgan, arxivlangan, yo'qolgan deb yozilgan yoki boshqa filialga o'tgan narsa.
+    `filialsiz_ham` — bitta filialli salon: filialsiz narsa filialdan ketgan emas (`_filial_sharti`)."""
     n = q.libos or q.dona
-    return n.holat not in (FAOL if q.libos_id else FAOL_DONA) or bool(filial_id and n.filial_id != filial_id)
+    if n.holat not in (FAOL if q.libos_id else FAOL_DONA):
+        return True
+    return bool(filial_id and n.filial_id != filial_id and not (filialsiz_ham and n.filial_id is None))
 
 
 def ochiq_sanoq(salon, filial_id=False):
@@ -73,7 +87,8 @@ def sanoq_boshlash(*, salon, xodim, filial=None):
     dq = AksessuarDona.objects.filter(salon=salon, holat__in=FAOL_DONA, aksessuar__holat__in=[
         Aksessuar.Holat.FAOL, Aksessuar.Holat.TASDIQ_KUTILMOQDA])
     if filial:
-        lq, dq = lq.filter(filial=filial), dq.filter(filial=filial)
+        shart = _filial_sharti(salon, filial.id)
+        lq, dq = lq.filter(shart), dq.filter(shart)
     liboslar, donalar = list(lq.order_by('artikul')), list(dq.order_by('yorliq'))
     if not liboslar and not donalar:
         raise KatalogXatosi("Sanaladigan libos yoki aksessuar yo'q.")
@@ -121,7 +136,9 @@ def sanoq_yakunlash(*, salon, xodim, sanoq, izoh=''):
     J = SanoqQatori.Joy
     qatorlar = list(sanoq.qatorlar.select_related('libos', 'dona__aksessuar'))
     # Belgilanmagan, lekin sanoq orasida sotilgan / filialdan ketgan narsa «yo'q» emas — ro'yxatdan chiqadi (329)
-    ketgan = {q.id for q in qatorlar if not q.topildi and _sanoqdan_chiqdi(q, sanoq.filial_id)}
+    from apps.tenants.filial_biriktirish import bir_nechta_filial
+    filialsiz_ham = not bir_nechta_filial(salon)
+    ketgan = {q.id for q in qatorlar if not q.topildi and _sanoqdan_chiqdi(q, sanoq.filial_id, filialsiz_ham)}
     if ketgan:
         sanoq.qatorlar.filter(id__in=ketgan).delete()
         qatorlar = [q for q in qatorlar if q.id not in ketgan]

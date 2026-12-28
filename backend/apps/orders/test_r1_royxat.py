@@ -248,6 +248,21 @@ class KartaTests(Asos):
 
 
 class TarixMatniTests(SimpleTestCase):
+    def test_boglandi_ruscha(self):
+        """(664) «Bog'landim» yozuvi ruscha xodimga ruscha: eslatma turi va «(Telegram)» bilan ham; xodim izohi o'zgarmaydi."""
+        from apps.tenants import tarjima
+        ru = lambda e, y: tarjima.qil({'matn': tarix_matni('boglandi', e, y)[1]}, 'ru')['matn']
+        self.assertEqual(ru('', "Mijoz bilan bog'lanildi"), 'Связались с клиентом')
+        self.assertEqual(ru('', "Mijoz bilan bog'lanildi (Telegram)"), 'Связались с клиентом (Telegram)')
+        self.assertEqual(ru('olib_ketish_ertaga', "Mijoz bilan bog'lanildi"),
+                         'Напоминание «выдача завтра»: Связались с клиентом')
+        self.assertEqual(ru('kechikdi', "Mijoz bilan bog'lanildi (Telegram)"),
+                         'Напоминание «просроченный возврат»: Связались с клиентом (Telegram)')
+        self.assertEqual(ru('qaytarish_bugun', 'Soat 10 (ertalab) — keladi'),
+                         'Напоминание «возврат сегодня»: Soat 10 (ertalab) — keladi')
+        # (723) izoh lug'at so'zi bilan boshlansa ham o'zgarmaydi (avval «клиент kechroq keladi»)
+        self.assertEqual(ru('olib_ketish_ertaga', 'mijoz kechroq keladi'), 'Напоминание «выдача завтра»: mijoz kechroq keladi')
+
     def test_turlari(self):
         self.assertEqual(tarix_matni('sana_kochirildi', '2026-11-24 – 2026-11-25', '2026-11-26 – 2026-11-27'),
                          ("Sana ko'chirildi", '24.11.2026 – 25.11.2026 → 26.11.2026 – 27.11.2026'))
@@ -257,9 +272,14 @@ class TarixMatniTests(SimpleTestCase):
                          "Fata × 2; jami 2 500 000 so'm → 2 700 000 so'm")
         self.assertEqual(tarix_matni('aksessuar_olib_tashlandi', 'Fata (F01) (jami 2700000)', 'jami 2500000')[1],
                          "Fata (F01); jami 2 700 000 so'm → 2 500 000 so'm")
+        # (720) narx kamayib farq qaytarilgan almashtirish — avval umumiy ko'rinish: «R3-QIMMAT (jami 2 000 000 so'm) → …»
+        self.assertEqual(tarix_matni('libos_almashtirildi', 'A (jami 2000000)', 'B (jami 1000000), mijozga qaytarildi 1000000')[1],
+                         "A → B; jami 2 000 000 so'm → 1 000 000 so'm; mijozga qaytarildi 1 000 000 so'm")
+        self.assertEqual(tarix_matni('aksessuar_olib_tashlandi', 'Toj (jami 2000000)', 'jami 1800000, mijozga qaytarildi 200000')[1],
+                         "Toj; jami 2 000 000 so'm → 1 800 000 so'm; mijozga qaytarildi 200 000 so'm")
         self.assertEqual(tarix_matni('moslash_narxi', '0', '200000')[1], "0 so'm → 200 000 so'm")
         self.assertEqual(tarix_matni('boglandi', 'olib_ketish_ertaga', 'Soat 10 da keladi')[1],
-                         'Soat 10 da keladi (ertaga olib ketish eslatmasi)')
+                         'ertaga olib ketish eslatmasi: Soat 10 da keladi')
         self.assertEqual(tarix_matni('avtomatik_bekor', 'vaqtinchalik', 'bekor')[0], "O'zi bekor bo'ldi")
         self.assertEqual(tarix_matni('bekor_qilindi', 'vaqtinchalik',
                                      "to'langan 0 (qoida qo'llangan 0): qaytarildi 0 (100%), ushlab qolindi 0")[1],
@@ -291,7 +311,99 @@ class TarixMatniTests(SimpleTestCase):
         self.assertEqual(tarix_matni('salonchi', 'Gulnora', '')[1], 'Gulnora olib tashlandi')
         self.assertEqual(tarix_matni('salonchi', '', 'Gulnora'), ('Salonchi', 'Gulnora'))
         self.assertEqual(tarix_matni('otkazma_kelmadi', "Avans O'tkazma 1500000", 'qoldiq 1500000')[1],
-                         "Avans O'tkazma 1 500 000 so'm hisobdan chiqdi; qoldiq 1 500 000 so'm")
+                         "Avans (O'tkazma) 1 500 000 so'm hisobdan chiqdi; qoldiq 1 500 000 so'm")
+
+    def test_ruscha_aralashmaydi(self):
+        """(730) Tarix qatori (ilovada va rahbarning Telegram xabarida) ruscha xodimga o'zbekcha bo'laksiz: faqat qiymatdan
+        iborat qolip («{qism}; {narx}») tanilmasdi, moslash qolipi aksessuar qatorini yutib yuborardi («Toj; jami … so'm →
+        … сум»), xizmat, garov, chegirma, o'tkazma yozuvlari yarim o'zbekcha edi."""
+        import re
+        from apps.notify import til
+        qoldiq = re.compile(r"so'm|\bjami\b|mijozga|qaytarildi|o'zgarmadi|garov|hujjat|\bpul\b|tillo|qoldiq|hisobdan|so'ral|"
+                            r"so'rov|tasdiqlandi|rad etildi|chegirma|olib ketish|erta berildi|almashtirildi|kiritiladi|olindi|"
+                            r"jarima|ushlandi|\bqarz|kechikish|to'landi|\bqoldi\b|tashlandi|\bedi\b|ushlab|to'lov", re.I)
+        ru = lambda h, e, y: til.matn(tarix_matni(h, e, y)[1], 'ru')
+        holatlar = [
+            ('libos_almashtirildi', 'A-1 (jami 2000000)', 'A-2 (jami 2500000)'),
+            ('libos_almashtirildi', 'A-1 (jami 2000000)', 'A-2 (jami 2000000)'),
+            ('libos_almashtirildi', 'A-1 (jami 2000000)', 'A-2 (jami 1000000), mijozga qaytarildi 1000000'),
+            ('aksessuar_qoshildi', 'jami 1800000', 'Toj (jami 2000000)'),
+            ('aksessuar_olib_tashlandi', 'Toj (jami 2000000)', 'jami 1800000, mijozga qaytarildi 200000'),
+            ('moslash_narxi', '200000', '100000'),
+            ('moslash_narxi', '200000', '100000, mijozga qaytarildi 100000'),
+            ('xizmat_qoshildi', 'jami 2000000', 'Makiyaj: 500000 (jami 2500000)'),
+            ('xizmat_ozgardi', 'Makiyaj: 500000 (jami 3000000)', '300000 (jami 2800000)'),
+            ('xizmat_ozgardi', 'Makiyaj: 500000 (jami 3000000)', '300000 (jami 2800000), mijozga qaytarildi 200000'),
+            ('xizmat_olib_tashlandi', 'Makiyaj: 500000 (jami 3000000)', 'jami 2500000, mijozga qaytarildi 500000'),
+            ('tolov_tuzatildi', "Terminal 400 000 so'm", "Naqd 400 000 so'm"),
+            ('otkazma_kelmadi', "Qoldiq to'lov O'tkazma 100000", 'qoldiq 100000'),
+            ('berildi', 'olib ketish 27.11.2026 edi — erta berildi', 'garov: pul 500000; hujjat pasport AA7770099; tillo uzuk 5.00 g'),
+            ('chegirma_olib_tashlandi', "so'rov 10%; chegirma −100000; promokod BAHOR −50000",
+             "libos almashtirildi — kerak bo'lsa qayta kiritiladi"),
+            ('chegirma_olib_tashlandi', 'tayyor chegirma «R3»: −50000', 'jami 1000000'),
+            ('chegirma_olib_tashlandi', "so'ralgan 100000", "so'rov qaytarib olindi"),
+            ('chegirma_qarori', "so'ralgan 100000 (Malika)", 'tasdiqlandi: −100000, jami 1900000'),
+            ('chegirma_qarori', "so'ralgan 10%", 'rad etildi'),
+            ('qaytarildi', '', 'butun; jarima 300000, garovdan ushlandi 300000, qarz 0; kechikish 2 kun'),
+            ('qarz_tolandi', 'qarz 300000', "to'landi 100000, qoldi 200000"),
+            ('promokod', 'BAHOR', 'olib tashlandi, jami 2500000'),
+            ('promokod', '', 'BAHOR: −50000, jami 2450000'),
+            ('promokod', '', "BAHOR: −50000, rahbar tasdig'iga yuborildi"),
+            ('bekor_qilindi', 'tasdiqlangan', "to'langan 500000 (qoida qo'llangan 500000): qaytarildi 250000 (50%), ushlab qolindi 250000"),
+        ]
+        chala = [(h, r) for h, e, y in holatlar if qoldiq.search(r := ru(h, e, y))]
+        self.assertEqual(chala, [])
+        self.assertEqual(ru(*holatlar[4]), 'Toj; итого 2 000 000 сум → 1 800 000 сум; возвращено клиенту 200 000 сум')
+        self.assertEqual(ru(*holatlar[5]), '200 000 сум → 100 000 сум')
+
+
+class TarixApiRuschaTests(Asos):
+    def test_tarix_ruscha_xodimga_aralashmaydi(self):
+        """(730) Ilovadagi tarix ham bot tarjimachisi bilan (qator bo'laklab) o'giriladi: server tarjimachisi
+        «A-1 → A-2; jami 2 000 000 so'm → …» ni o'zbekcha qoldirardi; libos/aksessuar nomi o'zgarmaydi."""
+        from .models import ZakazTarixi
+        z = self.oddiy(1)
+        ZakazTarixi.objects.create(salon=self.salon, zakaz=z, xodim=self.rahbar, harakat='aksessuar_olib_tashlandi',
+                                   eski='Toj (jami 2000000)', yangi='jami 1800000, mijozga qaytarildi 200000')
+        self.rahbar.til = 'ru'
+        self.rahbar.save(update_fields=['til'])
+        r = self.api(self.rahbar).get(f'/api/zakazlar/{z.id}/tarix/')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()[0]['matn'], 'Toj; итого 2 000 000 сум → 1 800 000 сум; возвращено клиенту 200 000 сум')
+        # bo'laklardan yig'iladigan qatorlar (to'liq qolipi yo'q) ham
+        for harakat, eski, yangi, kutilgan in (
+                ('moslash_narxi', '200000', '100000', '200 000 сум → 100 000 сум'),
+                ('tolov_tuzatildi', "Terminal 400 000 so'm", "Naqd 400 000 so'm", 'Терминал 400 000 сум → Наличные 400 000 сум'),
+                ('berildi', '', 'garov: pul 500000; hujjat pasport AA7770099', 'залог: деньги 500 000 сум; документ pasport AA7770099')):
+            ZakazTarixi.objects.all().delete()
+            ZakazTarixi.objects.create(salon=self.salon, zakaz=z, xodim=self.rahbar, harakat=harakat, eski=eski, yangi=yangi)
+            self.assertEqual(self.api(self.rahbar).get(f'/api/zakazlar/{z.id}/tarix/').json()[0]['matn'], kutilgan)
+        ZakazTarixi.objects.all().delete()
+        ZakazTarixi.objects.create(salon=self.salon, zakaz=z, xodim=self.rahbar, harakat='aksessuar_olib_tashlandi',
+                                   eski='Toj (jami 2000000)', yangi='jami 1800000, mijozga qaytarildi 200000')
+        # o'zbekcha xodimga — o'zgarishsiz
+        r = self.api(self.malika).get(f'/api/zakazlar/{z.id}/tarix/')
+        self.assertEqual(r.json()[0]['matn'], "Toj; jami 2 000 000 so'm → 1 800 000 so'm; mijozga qaytarildi 200 000 so'm")
+
+    def test_tizim_sababi_ruscha(self):
+        """(733) Tarix sababi ilovada umuman o'girilmasdi: ruscha rahbar «Причина: qabul qilgan: Malika», «Doimiy mijoz:
+        tanish», «Avans kiritilmadi: …» ko'rardi. Endi tizim matni o'giriladi, xodim yozgani (izoh, ism) o'zgarmaydi."""
+        from .changes import BRON_TUGADI_SABAB
+        from .models import ZakazTarixi
+        z = self.oddiy(1)
+        self.rahbar.til = 'ru'
+        self.rahbar.save(update_fields=['til'])
+        for harakat, sabab, kutilgan in (
+                ('otkazma_kelmadi', 'qabul qilgan: Malika', 'принял(а): Malika'),
+                ('chegirma_soraldi', 'Boshqa: tanish', 'Другое: tanish'),
+                ('chegirma_soraldi', 'Boshqa', 'Другое'),
+                ('avtomatik_bekor', BRON_TUGADI_SABAB, 'Аванс не внесён: срок временной брони истёк'),
+                ('dona_almashtirildi', "yo'qolgan (zakaz #12 qaytarishida)", 'потерян (при возврате заказа #12)'),
+                ('bekor_qilindi', "mijoz so'radi", "mijoz so'radi")):  # xodim matni — o'zgarmaydi
+            ZakazTarixi.objects.all().delete()
+            ZakazTarixi.objects.create(salon=self.salon, zakaz=z, xodim=self.rahbar, harakat=harakat, sabab=sabab)
+            self.assertEqual(self.api(self.rahbar).get(f'/api/zakazlar/{z.id}/tarix/').json()[0]['sabab'], kutilgan)
+            self.assertEqual(self.api(self.malika).get(f'/api/zakazlar/{z.id}/tarix/').json()[0]['sabab'], sabab)
 
 
 class MijozlarTests(Asos):

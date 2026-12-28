@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Info from '../components/Info'
-import Vitrina from '../components/Vitrina'
+import { vitrinaOch } from '../components/vitrinaHolat'
 import NavIkona from '../components/NavIkona'
 import StandartRasm from '../components/StandartRasm'
 import { SalonchiForma } from './Salonchilar'
@@ -10,8 +10,9 @@ import { Bezak, Muhr, VaraqSana } from '../components/Varaq'
 import { BoshXulosa } from '../components/BoshJoy'
 import { bugunIso, kunQosh, oyKunli, oyKunliToliq } from '../components/kalendar/sana'
 import { ilovaTili, t, tn } from '../lugat'
-import { kalendar, aksessuarManekinSaqla, boshAksessuarlar, filiallar, boshLiboslar, kategoriyalar, mijozQidir, qulf, qulfOchir, manekinSaqla, salonchiQosh, salonchilar, saqlangan, som, guruhla, ustamaFoiz, xizmatTurlari, zakazYarat, xatoMatni } from '../api'
+import { kalendar, aksessuarManekinSaqla, boshAksessuarlar, filiallar, boshLiboslar, kategoriyalar, mijozQidir, qulf, qulfOchir, manekinSaqla, salonchiQosh, salonchilar, saqlangan, som, guruhla, ustamaFoiz, xizmatTurlari, zakazYarat, xatoMatni, sanaMatni } from '../api'
 import SummaInput from '../components/SummaInput'
+import Tasdiq from '../components/Tasdiq'
 
 // Yangi zakaz: 1) sana, 2) libos tanlash, 3) mijoz va saqlash (4-bo'lim). O'ngda (telefonda pastda) zakaz
 // varaqasi tanlangan sari to'ladi; saqlangach unga muhr bosiladi.
@@ -28,6 +29,7 @@ const qoralamaOl = () => {
   return { ...q, qadam: Math.min(q.qadam || 1, 2) }
 }
 // Telefondagi raqamlar soni: 9 (90 123 45 67) yoki 12 (998 90 123 45 67) — to'liq raqam
+const UZUN_IJARA_KUN = 30  // backend orders/views.py bilan bir xil: bundan uzun ijara — tasdiq (egasi, 2026-12-24)
 const telefonRaqamlari = (v) => v.replace(/\D/g, '').length
 const faqatRaqam = (v) => v.replace(/\D/g, '')
 // Raqam to'liq terildimi: mahalliy 9 xona yoki +998 bilan 12 xona — shunda mijoz o'zi qidiriladi
@@ -123,6 +125,7 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
   const [mijoz, setMijoz] = useState(null)
   const [fio, setFio] = useState(q0.fio || '')
   const [saqlanmoqda, setSaqlanmoqda] = useState(false)
+  const [uzunSurov, setUzunSurov] = useState(false)  // 30 kundan uzun ijara — tasdiq oynasi
   const [manba, setManba] = useState('boshqa')
   const [salonchiRoyxat, setSalonchiRoyxat] = useState([])
   const [salonchi, setSalonchi] = useState(q0.salonchi || '')
@@ -166,7 +169,6 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
   })
   const [xabar, setXabar] = useState('')
   const [zakaz, setZakaz] = useState(null)
-  const [vitrina, setVitrina] = useState(false)
   // Saqlangach fokus sarlavhaga: ekran o'quvchi va klaviatura «Zakaz #N saqlandi» dan boshlaydi
   const sarlavha = useRef(null)
   useEffect(() => { if (zakaz) sarlavha.current?.focus() }, [zakaz])
@@ -254,28 +256,33 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
     setXabar('')
     if (tanlangan.some((x) => x.id === l.id)) {
       qulfOchir(l.id)
-      return setTanlangan(tanlangan.filter((x) => x.id !== l.id))
+      return setTanlangan((eski) => eski.filter((x) => x.id !== l.id))
     }
     try {
       await qulf(l.id, dan, gacha) // 15 daqiqaga boshqa sotuvchidan yashiriladi
-      setTanlangan([...tanlangan, l])
+      // (745) javob kelgandagi tanlov ustiga: ikki libos tez ketma-ket bosilsa birinchisi tushib qolmasin, bittasi
+      // ikki marta bosilsa — ikki marta qo'shilmasin
+      setTanlangan((eski) => (eski.some((x) => x.id === l.id) ? eski : [...eski, l]))
     } catch (e) {
       setXabar(xatoMatni(e, t("Libosni tanlab bo'lmadi.")))
       setLiboslar(await boshLiboslar(dan, gacha, bandlar, filtr.q))
     }
   }
 
-  const saqlash = async () => {
+  // `uzunTasdiq` — faqat tasdiq oynasidan `true` (tugma bosilganda birinchi argument — hodisa obyekti)
+  const saqlash = async (uzunTasdiq) => {
     setXabar('')
     if (!telefon) return setXabar(t('Mijoz telefonini kiriting.'))
     if (telefonRaqamlari(telefon) < 9) return setXabar(t("Telefon raqami to'liq emas: masalan, +998 90 123 45 67."))
     if (!joriyMijoz || ismKerak) return undefined  // tugma o'chiq bo'ladi; sababi tugma ostida yozilgan
     if (saqlanmoqda) return undefined // ikki marta bosilsa ikkinchi so'rov yuborilmaydi
+    if (kunlar(dan, gacha) > UZUN_IJARA_KUN && uzunTasdiq !== true) return setUzunSurov(true)  // «Muddat» kabi ikki chetini qo'shib (511)
     setSaqlanmoqda(true)
     try {
       const yaratildi = await zakazYarat({ telefon, fio: joriyMijoz.yangi ? fio.trim() : '', manba: joriyMijoz.yangi && !salonchi ? manba : undefined,
         salonchi: salonchi ? Number(salonchi) : undefined, dan, gacha, liboslar: tanlangan.map((l) => l.id),
         aksessuarlar: Object.entries(aksSoni).flatMap(([id, n]) => Array(n).fill(Number(id))), hujjat_tili: hujjatTili,
+        ...(uzunTasdiq === true ? { uzun_ijara_tasdiq: true } : {}),
         ...(Number(garov) > 0 ? { garov_summa: Number(garov) } : {}),
         ...(xizmatSumma > 0 || Object.keys(xizmatTanlov).length ? { xizmatlar: Object.entries(xizmatTanlov).map(([id, v]) => {
           const x = xizmatRoyxat.find((q) => q.id === Number(id))
@@ -290,7 +297,10 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
       try {
         const l = await boshLiboslar(dan, gacha, bandlar, filtr.q)
         setLiboslar(l)
-        setTanlangan((eski) => eski.filter((y) => l.some((x) => x.id === y.id && !x.band && !x.qulflangan)))
+        // qidiruv yozilgan bo'lsa ro'yxatda faqat mos liboslar: tanlov qidiruvsiz ro'yxat bo'yicha tekshiriladi
+        // (aks holda qidiruvga mos kelmagan tanlangan libos «band» deb chiqib ketardi)
+        const toliq = filtr.q ? await boshLiboslar(dan, gacha, bandlar) : l
+        setTanlangan((eski) => eski.filter((y) => toliq.some((x) => x.id === y.id && !x.band && !x.qulflangan)))
       } catch { /* tarmoq: tanlov o'zgarmaydi */ }
     } finally {
       setSaqlanmoqda(false)
@@ -329,10 +339,15 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
   }, [aksFilial])
   useEffect(() => {
     if (!royxatOchiq || !dan || !gacha) return undefined
+    let bekor = false
     const taymer = setInterval(async () => {
       try {
         const f = aksFilialRef.current
-        const [l, a] = await Promise.all([boshLiboslar(dan, gacha, bandlar, filtr.q), boshAksessuarlar(dan, gacha, f)])
+        // qidiruvda ro'yxat faqat mos liboslar — tanlov qidiruvsiz ro'yxat bo'yicha tekshiriladi
+        const [l, a, toliqQ] = await Promise.all([boshLiboslar(dan, gacha, bandlar, filtr.q), boshAksessuarlar(dan, gacha, f),
+          filtr.q ? boshLiboslar(dan, gacha, bandlar) : null])
+        const toliq = toliqQ || l
+        if (bekor) return // orada qidiruv yoki sana almashgan — eski javob yangi ro'yxat ustiga yozilmaydi
         setLiboslar(l)
         // so'rov paytida boshqa filial libosi tanlangan bo'lsa — eski filial sanog'i yangisining ustiga yozilmasin
         if (aksFilialRef.current === f) {
@@ -342,20 +357,22 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
         }
         // tanlangan libos orada band bo'lib qolgan bo'lsa (masalan, qulf muddati o'tib), tanlovdan chiqariladi
         setTanlangan((eski) => {
-          const mavjud = eski.filter((t2) => l.some((x) => x.id === t2.id && !x.band && !x.qulflangan))
+          const mavjud = eski.filter((t2) => toliq.some((x) => x.id === t2.id && !x.band && !x.qulflangan))
           if (mavjud.length !== eski.length) setXabar(t("Tanlangan libos band bo'lib qoldi va ro'yxatdan chiqarildi."))
           return mavjud.length === eski.length ? eski : mavjud
         })
       } catch { /* tarmoq uzilsa keyingi urinishda yangilanadi */ }
     }, 4000)
-    return () => clearInterval(taymer)
+    return () => { bekor = true; clearInterval(taymer) }
   }, [royxatOchiq, dan, gacha, bandlar, filtr.q])
 
   // Qidiruv matni yoki «Bandlar ham» o'zgarsa ro'yxat (300 ms kechikish bilan) qayta olinadi — tanlangan liboslar saqlanadi
   useEffect(() => {
     if (!royxatOchiq || !dan || !gacha) return undefined
-    const taymer = setTimeout(() => boshLiboslar(dan, gacha, bandlar, filtr.q).then(setLiboslar).catch(() => {}), 300)
-    return () => clearTimeout(taymer)
+    let bekor = false // «A» javobi «AB» javobidan keyin kelsa — eski natija ko'rsatilmaydi
+    const taymer = setTimeout(() => boshLiboslar(dan, gacha, bandlar, filtr.q)
+      .then((l) => { if (!bekor) setLiboslar(l) }).catch(() => {}), 300)
+    return () => { bekor = true; clearTimeout(taymer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtr.q, bandlar])
 
@@ -383,9 +400,6 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
     && (!filtr.filial || l.filial == null || l.filial === Number(filtr.filial)))
 
   const korsatiladigan = tanlangan.length > 0 ? tanlangan : (liboslar || []).filter((l) => !l.band && !l.qulflangan)
-  if (vitrina && korsatiladigan.length > 0) {
-    return <Vitrina liboslar={korsatiladigan} onChiqish={() => setVitrina(false)} />
-  }
 
   const mijozNomi = (joriyMijoz?.yangi ? fio : joriyMijoz?.fio || '').trim()
   const royxat = <VaraqRoyxat liboslar={tanlangan} aksessuarlar={aksessuarlar} aksSoni={aksSoni} ustama={ustama} ustamaSumma={ustamaSumma} />
@@ -476,7 +490,7 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
                 </div>
                 {korsatiladigan.length > 0 && (
                   <span className="filtr-amal">
-                    <button type="button" className="ikkinchi kichik" onClick={() => setVitrina(true)}
+                    <button type="button" className="ikkinchi kichik" onClick={() => vitrinaOch(saqlangan.xodim()?.id, korsatiladigan)}
                       title={tanlangan.length > 0 ? t('Tanlangan liboslar') : t("Shu sanalardagi bo'sh liboslar")}>
                       {t("Mijozga ko'rsatish")}
                     </button>
@@ -633,7 +647,7 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
               )}
               {joriyMijoz?.yangi && (
                 <label><span>{t('Yangi mijoz — F.I.O.')} <span className="majburiy" aria-hidden="true">*</span></span>
-                  <input value={fio} required aria-invalid={ismKerak || undefined} autoComplete="off" onChange={(e) => setFio(e.target.value)} />
+                  <input value={fio} maxLength={200} required aria-invalid={ismKerak || undefined} autoComplete="off" onChange={(e) => setFio(e.target.value)} />
                 </label>
               )}
               {joriyMijoz?.yangi && !salonchi && (
@@ -709,8 +723,8 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
               ]}
               onSaqlandi={(q) => {
                 const yangi = (eski, kalit) => { const v = q.find((x) => x.kalit === kalit); return v ? { ...eski, x: v.x, y: v.y, kattalik: v.kattalik } : eski }
-                setLiboslar(liboslar.map((x) => (x.id === manekin.id ? { ...x, manekin: yangi(x.manekin, 'libos') } : x)))
-                setAksessuarlar(aksessuarlar.map((a) => (a.manekin ? { ...a, manekin: yangi(a.manekin, `a${a.id}`) } : a)))
+                setLiboslar((eski) => eski && eski.map((x) => (x.id === manekin.id ? { ...x, manekin: yangi(x.manekin, 'libos') } : x)))
+                setAksessuarlar((eski) => eski.map((a) => (a.manekin ? { ...a, manekin: yangi(a.manekin, `a${a.id}`) } : a)))
                 setManekin({ ...manekin, manekin: yangi(manekin.manekin, 'libos') })
               }} />
           )}
@@ -793,6 +807,11 @@ function YangiZakazForma({ onTayyor, onTolov, boshlangich }) {
               <NavIkona nom="chap" className="tugma-ikon" />{qadam === 2 ? t('Sanaga qaytish') : t('Liboslarga qaytish')}
             </button>
           </div>
+          {uzunSurov && (
+            <Tasdiq sarlavha={t('Ijara 30 kundan uzun')} tugma={t('Ha, saqlash')} xavfli={false} fokus="tasdiq"
+              matn={`${sanaMatni(dan)} – ${sanaMatni(gacha)}: ${tn(kunlar(dan, gacha), 'ijara {n} kun')}. ${t("Sanalar to'g'ri terilganini tekshiring.")}`}
+              onYop={() => setUzunSurov(false)} onTasdiq={() => { setUzunSurov(false); saqlash(true) }} />
+          )}
           {/* o'chiq «Davom etish» sababi: libos hali qo'shilmagan (tugma jim turib qolmasin) */}
           {qadam === 2 && <p className="yz-izoh"><NavIkona nom="yordam" className="tugma-ikon" />{tanlangan.length === 0
             ? t("Davom etish uchun avval libos qo'shing: ro'yxatdagi libos ostidagi «Qo'shish» ni bosing.")

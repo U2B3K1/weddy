@@ -163,6 +163,10 @@ class QollashTests(PromoBase):
         self.kod('JUMA', hafta_kunlari=[4])
         self.qolla('JUMA')
 
+    def test_hafta_kunlari_takrorsiz_saqlanadi(self):
+        # narx qoidasidagi kabi: [4, 0, 4, 4] — «Ju, Du, Ju, Ju» bo'lib ko'rinmasin, bazaga cheksiz ro'yxat yozilmasin
+        self.assertEqual(self.kod('IKKI', hafta_kunlari=[4, 0, 4, 4]).hafta_kunlari, [0, 4])
+
     def test_bitta_zakazga_bitta_kod(self):
         self.kod()
         self.kod('IKKI')
@@ -183,6 +187,22 @@ class QollashTests(PromoBase):
         self.xato('Kod topilmadi')
         promo.promokodni_ozgartirish(salon=self.salon, rahbar=self.rahbar, promokod=p, holat='faol')
         self.qolla()
+
+    def test_muddat_va_limit_jurnalga_yoziladi(self):
+        # (620): holatdan tashqari muddat va limit o'zgarishi ham jurnalda — kim qachon kodni uzaytirganini ko'rish uchun
+        from apps.tenants.models import Jurnal
+        p = self.kod()
+        yangi = timezone.localdate() + timedelta(days=40)
+        promo.promokodni_ozgartirish(salon=self.salon, rahbar=self.rahbar, promokod=p, tugash=yangi, limit=1500)
+        harakatlar = dict(Jurnal.objects.filter(salon=self.salon, obyekt=p.kod).values_list('harakat', 'yangi'))
+        self.assertEqual(harakatlar.get('promokod_muddati'), f'{yangi:%d.%m.%Y}')
+        self.assertEqual(harakatlar.get('promokod_limiti'), '1500 ta')
+
+    def test_jurnalga_bosh_qiymat_none_bolib_yozilmaydi(self):
+        # (624): `str(None)` — rahbar jurnalda «None → 5» ko'rardi
+        from apps.tenants.models import jurnalga_yoz
+        j = jurnalga_yoz(self.salon, self.rahbar, 'sinov', 'obyekt', None, 5)
+        self.assertEqual((j.eski, j.yangi), ('', '5'))
 
     def test_bepul_aksessuar(self):
         akat = Kategoriya.objects.create(salon=self.salon, nomi='Fata', turi='aksessuar')

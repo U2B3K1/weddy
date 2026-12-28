@@ -88,6 +88,41 @@ class ZakazTests(TestCase):
         LibosQulfi.objects.update(tugaydi=timezone.now() - timedelta(seconds=1))
         self.zakaz(xodim=self.dilnoza, liboslar=[self.a.id])
 
+    def test_libos_va_aksessuar_royxati_cheklangan(self):
+        # Cheksiz ro'yxat (100 000 id) serverni og'ir yuklardi va Telegram xabari 4096 belgidan oshardi; zakaz hech narsa yozmasin
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION='Bearer ' + make_staff_token(self.malika))
+        asos = {'telefon': '+998901112299', 'dan': '2026-11-10', 'gacha': '2026-11-12'}
+        r = c.post('/api/zakazlar/', {**asos, 'liboslar': list(range(1, 52))}, format='json')
+        self.assertEqual((r.status_code, 'liboslar' in r.json()), (400, True))
+        r = c.post('/api/zakazlar/', {**asos, 'liboslar': [self.a.id], 'aksessuarlar': [1] * 101}, format='json')
+        self.assertEqual((r.status_code, 'aksessuarlar' in r.json()), (400, True))
+        self.assertFalse(Mijoz.objects.filter(telefon='+998901112299').exists())
+
+    def test_30_kundan_uzun_ijara_tasdiq_soraydi(self):
+        # egasi (2026-12-24): ijara 30 kundan uzun bo'lsa — sana xato terilgan bo'lishi mumkin, sotuvchidan tasdiq so'raladi.
+        # Kun soni ilovadagi «Muddat» kabi ikki chetini qo'shib sanaladi: 01.02–03.03 = 31 kun (511)
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION='Bearer ' + make_staff_token(self.malika))
+        asos = {'telefon': '+998901112288', 'dan': '2027-02-01', 'liboslar': [self.a.id]}
+        r = c.post('/api/zakazlar/', {**asos, 'gacha': '2027-03-03'}, format='json')  # 31 kun
+        self.assertEqual((r.status_code, r.json().get('uzun_ijara')), (409, 31), r.content)
+        self.assertFalse(Mijoz.objects.filter(telefon='+998901112288').exists())
+        r = c.post('/api/zakazlar/', {**asos, 'gacha': '2027-03-03', 'uzun_ijara_tasdiq': True}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+        z = Zakaz.objects.get(id=r.json()['id'])
+        r = c.post(f'/api/zakazlar/{z.id}/sana-kochirish/', {'dan': '2027-02-01', 'gacha': '2027-03-04'}, format='json')
+        self.assertEqual((r.status_code, r.json().get('uzun_ijara')), (409, 32), r.content)
+        r = c.post(f'/api/zakazlar/{z.id}/sana-kochirish/', {'dan': '2027-02-01', 'gacha': '2027-03-04',
+                                                             'uzun_ijara_tasdiq': True}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        r = c.post('/api/zakazlar/', {**asos, 'telefon': '+998901112277', 'dan': '2027-04-01', 'gacha': '2027-05-01'},
+                   format='json')  # ekranda «31 kun» — tasdiq so'raladi (avval farq bo'yicha 30 deb o'tib ketardi)
+        self.assertEqual((r.status_code, r.json().get('uzun_ijara')), (409, 31), r.content)
+        r = c.post('/api/zakazlar/', {**asos, 'telefon': '+998901112277', 'dan': '2027-04-01', 'gacha': '2027-04-30'},
+                   format='json')  # aynan 30 kun — tasdiqsiz
+        self.assertEqual(r.status_code, 201, r.content)
+
     def test_qora_royxatdagi_mijoz(self):
         Mijoz.objects.create(salon=self.salon, telefon='+998900000000', qora_royxat=True,
                              qora_royxat_sabab='libosni buzgan')

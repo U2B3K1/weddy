@@ -1423,3 +1423,49 @@ class KetmaKetTests(DarsBase):
         rahbarga = rc.get('/api/akademiya/darslar/').data['reyting']
         self.assertEqual({q['ism'] for q in rahbarga}, {self.malika.ism, 'Rahbar'})
         self.assertTrue(next(q for q in rahbarga if q['ism'] == 'Rahbar')['men'])
+
+
+class TozalashChidamliTests(TestCase):
+    """(738) (737) egizagi — o'quv salonlarini o'chirish (tungi cron va mehmon kirishi): bitta salon o'chmasa, qolganlari
+    ham qolardi va buyruq yiqilardi. Mehmon salonlari chegaraga yetgach yangi mehmonga «band» chiqaverardi."""
+
+    def test_bitta_salon_xatosi_qolganlarini_toxtatmaydi(self):
+        from unittest import mock
+        a = Salon.objects.create(nomi='O1', login='oquv-1', oquv=True)
+        b = Salon.objects.create(nomi='O2', login='oquv-2', oquv=True)
+        haqiqiy = services.salon_qatorlarini_ochir
+
+        def birinchisi_yiqiladi(salon, *args, **kwargs):
+            if salon.id == a.id:
+                raise RuntimeError('o\'chmadi')
+            return haqiqiy(salon, *args, **kwargs)
+        with mock.patch.object(services, 'salon_qatorlarini_ochir', side_effect=birinchisi_yiqiladi), \
+                self.assertLogs('apps.akademiya.services', level='ERROR'):
+            soni = services.eskirganlarni_ochir()
+        self.assertEqual(soni, 1)
+        self.assertTrue(Salon.objects.filter(id=a.id).exists())  # keyingi tunda qayta uriniladi
+        self.assertFalse(Salon.objects.filter(id=b.id).exists())
+
+    def test_mehmon_salonlari_ham(self):
+        from unittest import mock
+        eski = timezone.now() - services.MEHMON_MUDDATI - timedelta(minutes=1)
+        oquvchilar = []
+        for i in (1, 2):
+            o = Oquvchi.objects.create(mehmon=True, oquv_salon=Salon.objects.create(nomi=f'M{i}', login=f'mehmon-{i}', oquv=True))
+            oquvchilar.append(o)
+        Oquvchi.objects.update(yaratilgan=eski)
+        yiqiladi = oquvchilar[0].oquv_salon_id
+        haqiqiy = services.salon_qatorlarini_ochir
+
+        def birinchisi_yiqiladi(salon, *args, **kwargs):
+            if salon.id == yiqiladi:
+                raise RuntimeError('o\'chmadi')
+            return haqiqiy(salon, *args, **kwargs)
+        with mock.patch.object(services, 'salon_qatorlarini_ochir', side_effect=birinchisi_yiqiladi), \
+                self.assertLogs('apps.akademiya.services', level='ERROR'):
+            self.assertEqual(services.muddati_otgan_mehmonlarni_ochir(), 1)
+        self.assertFalse(Salon.objects.filter(id=oquvchilar[1].oquv_salon_id).exists())
+        # o'chmagan salon egasiz qoladi — keyingi tozalash uni egasiz sifatida o'chiradi
+        self.assertFalse(Oquvchi.objects.filter(mehmon=True).exists())
+        self.assertEqual(services.eskirganlarni_ochir(), 1)
+        self.assertFalse(Salon.objects.filter(id=yiqiladi).exists())

@@ -21,8 +21,8 @@ RU = {
         'Сдано {som(t.summa)}, а нужно {som(TOPSHIRISH)} руководителю.',
     "Menyuda «Kassa» ni oching va «Xarajat» bo'limiga o'ting.":
         'Откройте в меню «Касса» и перейдите в раздел «Расход».',
-    '«Tozalash» moddasini tanlang, izoh yozing, klaviaturadan {som(XARAJAT)[:-5]} terib, «xarajatni yozish» ni bosing.':
-        'Выберите статью «Чистка», напишите комментарий, наберите на клавиатуре {som(XARAJAT)[:-5]} и нажмите «Записать расход».',
+    '«Tozalash» moddasini tanlang, izoh yozing, klaviaturadan {som(XARAJAT)[:-5]} terib, «Xarajatni saqlash» ni bosing.':
+        'Выберите статью «Чистка», напишите комментарий, наберите на клавиатуре {som(XARAJAT)[:-5]} и нажмите «Сохранить расход».',
     "«Inkassatsiya» bo'limiga o'ting: qabul qiluvchi — rahbar.":
         'Перейдите в раздел «Инкассация»: получатель — руководитель.',
     "Klaviaturadan {som(TOPSHIRISH)[:-5]} terib, «topshirish so'rovini yuborish» ni bosing.":
@@ -33,8 +33,8 @@ RU = {
         'Напишите комментарий — именно его прочитает руководитель. Например: Zarbof отдали в химчистку.',
     'Summani tering: {x}.':
         'Наберите сумму: {x}.',
-    "Pastda ko'rinib turibdi: kassada {som(KASSADA)} edi, yozilgach {som(KASSADA - XARAJAT)} qoladi. «xarajatni yozish» tugmasini bosing.":
-        'Внизу видно: в кассе было {som(KASSADA)}, после записи останется {som(KASSADA - XARAJAT)}. Нажмите кнопку «Записать расход».',
+    'Kassada {som(KASSADA)} edi, yozilgach {som(KASSADA - XARAJAT)} qoladi. «Xarajatni saqlash» tugmasini bosing.':
+        'В кассе было {som(KASSADA)}, после записи останется {som(KASSADA - XARAJAT)}. Нажмите кнопку «Сохранить расход».',
     "Qabul qiluvchi — rahbar {h['rahbar']}, u tanlangan. Topshiriladigan summani tering: {t}.":
         "Получатель — руководитель {h['rahbar']}, он уже выбран. Наберите сумму к сдаче: {t}.",
     "Sizda {som(KASSADA - XARAJAT)} bor, topshirilgach {som(QOLADI)} qoladi. «topshirish so'rovini yuborish» ni bosing.":

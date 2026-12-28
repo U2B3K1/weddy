@@ -172,3 +172,16 @@ class TamirAPITests(TamirBase):
         Salon.objects.filter(id=self.salon.id).update(holat='faqat_korish')
         r = self.api(self.rahbar).post(f'/api/liboslar/{self.libos.id}/tamir/', {'ish_turi': 'x'}, format='json')
         self.assertEqual(r.status_code, 403)
+
+
+class TamirFilialTests(TamirBase):
+    """(711) Ta'mir xarajati libos turgan filialniki: rahbar kassadan emas to'lasa ham «umumiy» (filialsiz) bo'lib qolib, filial
+    foydasidan tushib qolardi (libos xaridi esa libos filialiga yoziladi)."""
+
+    def test_rahbar_kassasiz_tolasa_xarajat_libos_filialiga(self):
+        from apps.tenants.models import Filial
+        f1, _ = (Filial.objects.create(salon=self.salon, nomi=n) for n in ('Chilonzor', 'Yunusobod'))
+        Libos.objects.filter(id=self.libos.id).update(filial=f1)
+        self.libos.refresh_from_db()
+        self.tugat(self.ber(), narx=150_000, kassadan=False)
+        self.assertEqual(Xarajat.objects.get().filial_id, f1.id)

@@ -39,7 +39,7 @@ export default function Salonchilar({ rahbar }) {
 
   const bajar = async (fn, ok) => {
     setXabar({ turi: '', matn: '' })
-    try { await fn(); setXabar({ turi: 'ok', matn: ok }); await yukla(); setTYangi((n) => n + 1); return true } catch (e) {
+    try { await fn(); setXabar({ turi: 'ok', matn: ok }); await yukla().catch(() => {}); setTYangi((n) => n + 1); return true } catch (e) {
       setXabar({ turi: 'xato', matn: xatoMatni(e) }); return false
     }
   }
@@ -205,7 +205,9 @@ function SalonchiTafsilot({ id, onTahrir, onFaol, onYop }) {
 
 function SalonchiMaydonlar({ boshlangich, tugma, onSaqla }) {
   const [f, setF] = useState(boshlangich)
+  const [band, setBand] = useState(false)  // (609) so'rov ketayotganda ikkinchi bosish ikkinchi salonchi yaratmasin
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
+  const saqla = async () => { setBand(true); try { await onSaqla({ ...f, ism: f.ism.trim() }) } finally { setBand(false) } }
   return (
     <div className="stack">
       <label>{t('Ism *')}<input value={f.ism} maxLength={200} onChange={set('ism')} /></label>
@@ -218,7 +220,7 @@ function SalonchiMaydonlar({ boshlangich, tugma, onSaqla }) {
         <label>{t('Manzil')}<input value={f.manzil} onChange={set('manzil')} /></label>
       </div>
       <label>{t('Izoh')}<input value={f.izoh} maxLength={300} onChange={set('izoh')} /></label>
-      <button disabled={!f.ism.trim()} onClick={() => onSaqla({ ...f, ism: f.ism.trim() })}>{tugma}</button>
+      <button disabled={!f.ism.trim() || band} onClick={saqla}>{band ? t('Saqlanmoqda…') : tugma}</button>
       {!f.ism.trim() && <p className="malumot">{t("To'ldiring: {nima}", { nima: t('Ism') })}</p>}
     </div>
   )

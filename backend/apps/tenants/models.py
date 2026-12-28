@@ -118,6 +118,8 @@ class Salon(models.Model):
     tarif = models.ForeignKey(Tarif, null=True, blank=True, on_delete=models.SET_NULL, related_name='salonlar')
     sinov_tugaydi = models.DateField(null=True, blank=True)
     obuna_tugaydi = models.DateField(null=True, blank=True)
+    # obuna muddatining asl kuni (egasi, 2026-12-24): 31.01 → 28.02 → 31.03 — qisqa oyda kesilgan sana keyingi oyga «siljimasin»
+    obuna_kuni = models.PositiveSmallIntegerField(null=True, blank=True)
     rahbar_telefon = models.CharField(max_length=20, blank=True)
     oxirgi_kirish = models.DateTimeField(null=True, blank=True)
     boshlash_yopilgan = models.BooleanField(default=False)  # boshlash ro'yxati yashirilgan (FT-22.7)
@@ -147,8 +149,6 @@ class Salon(models.Model):
     brend_rang = models.CharField(max_length=7, blank=True)
     brend_shrift = models.CharField(max_length=24, blank=True)
 
-    OGOHLANTIRISH_KUN = 7  # muddat o'tgach shuncha kun ogohlantirish, keyin «faqat ko'rish»
-
     def set_parol(self, raw):
         self.parol = make_password(raw)
 
@@ -161,11 +161,12 @@ class Salon(models.Model):
         return max(sanalar) if sanalar else None
 
     def obuna_holati(self, bugun=None):
-        """Sanalarga ko'ra holat (FT-22.8): sinov -> faol -> 7 kun ogohlantirish -> faqat ko'rish.
+        """Sanalarga ko'ra holat (FT-22.8): sinov -> faol -> faqat ko'rish.
 
-        Bloklangan salonga tegilmaydi. Qaytadi: (holat, ogohlantirishgacha/ko'rishgacha qolgan kun yoki None).
+        Egasi (2026-12-24): muddat tugagach qo'shimcha (ogohlantirish) davr yo'q — tugash kuni oxirgi ish kuni,
+        ertasidan «faqat ko'rish». Ogohlantirish muddatdan oldin beriladi (3 kun; bot_menyu.OBUNA_ESLATMA_KUNLARI).
+        Bloklangan salonga tegilmaydi. Qaytadi: (holat, None) — ikkinchi qiymat eski chaqiruvlar uchun.
         """
-        from datetime import timedelta
         if self.holat == self.Holat.BLOKLANGAN:
             return self.holat, None
         muddat = self.obuna_muddati()
@@ -175,10 +176,7 @@ class Salon(models.Model):
         if bugun <= muddat:
             sinovda = self.obuna_tugaydi is None  # hali birorta to'lov qilinmagan
             return (self.Holat.SINOV if sinovda else self.Holat.FAOL), None
-        chegara = muddat + timedelta(days=self.OGOHLANTIRISH_KUN)
-        if bugun <= chegara:
-            return self.Holat.FAOL, (chegara - bugun).days  # ogohlantirish davri: hali ishlaydi
-        return self.Holat.FAQAT_KORISH, 0
+        return self.Holat.FAQAT_KORISH, None
 
     def obunani_yangila(self):
         """Holatni sanalarga moslaydi; o'zgargan bo'lsa saqlaydi. (holat, qolgan_kun) qaytaradi."""
@@ -340,6 +338,8 @@ class Jurnal(SalonModel):
 
 
 def jurnalga_yoz(salon, xodim, harakat, obyekt, eski='', yangi=''):
+    # (624) bo'sh qiymat «None» so'zi bo'lib yozilmasin — jurnal uni «—» ko'rsatadi
+    eski, yangi = ('' if v is None else v for v in (eski, yangi))
     return Jurnal.objects.create(salon=salon, xodim=xodim, harakat=harakat, obyekt=str(obyekt)[:100],
                                  eski=str(eski)[:300], yangi=str(yangi)[:300])  # uzun qiymat (masalan, shartnoma bandlari) kesiladi
 
@@ -501,6 +501,7 @@ class ObunaTolovi(models.Model):
     summa = models.PositiveBigIntegerField(default=0)
     # Qabul qilingandagi `Salon.obuna_tugaydi`: oldingi (bekor qilinsa shunga qaytadi) va yangi qiymat
     eski_obuna = models.DateField(null=True, blank=True)
+    eski_kun = models.PositiveSmallIntegerField(null=True, blank=True)  # bekor qilinsa salonning asl kuni qaytadi
     yangi_obuna = models.DateField(null=True, blank=True)
     qaror_vaqt = models.DateTimeField(null=True, blank=True)
     qaror_kim = models.CharField(max_length=64, blank=True)

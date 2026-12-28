@@ -11,12 +11,18 @@ RU = {
         'отменён автоматически',
     'Sabab: ':
         'Причина: ',
+    'Zakaz #{zakaz.raqam} {RAHBARGA_XABAR[harakat]} ({xodim.ism}).':
+        'Заказ #{zakaz.raqam}: {RAHBARGA_XABAR[harakat]} ({xodim.ism}).',
+    'Zakaz #{zakaz.raqam} {RAHBARGA_XABAR[harakat]}.':
+        'Заказ #{zakaz.raqam}: {RAHBARGA_XABAR[harakat]}.',
+    'Sabab: {sabab}':
+        'Причина: {sabab}',
     "«Berildi» holatidan keyin zakazni o'zgartirib yoki bekor qilib bo'lmaydi (faqat muddatidan oldin qaytarish mumkin).":
         'После статуса «Выдан» заказ нельзя изменить или отменить (можно только досрочный возврат).',
     "To'langan summa ({tolangan:,}) zakaz jamidan ({zakaz.jami:,}) oshib ketadi.":
         'Оплаченная сумма ({tolangan:,}) превышает итог заказа ({zakaz.jami:,}).',
     "Bu zakazda rahbar tasdig'ini kutayotgan o'tkazma bor: {amal} — avval rahbar «Keldi» yoki «Kelmadi» deb belgilasin.":
-        'В этом заказе есть перевод, ожидающий подтверждения руководителя: {amal} — сначала руководитель должен отметить «Пришёл» или «Не пришёл».',
+        'В этом заказе есть перевод, ожидающий подтверждения руководителя: {amal} — сначала руководитель должен отметить «Поступило» или «Не поступило».',
     "farqni qaytarib bo'lmaydi":
         'разницу вернуть нельзя',
     'Zakaz #{zakaz.raqam}: narx kamaydi — farq qaytarildi':

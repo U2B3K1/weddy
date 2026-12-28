@@ -1,6 +1,7 @@
 import { faqatOzgargan } from '../ozgargan'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import useOxirgi from '../oxirgi'
+import useBand from '../components/useBand'
 import Info from '../components/Info'
 import NavIkona from '../components/NavIkona'
 import Oyna from '../components/Oyna'
@@ -18,7 +19,7 @@ import Tasir, { useXaridOylari } from '../components/Tasir'
 import { birlashtir, filialTasiri, holatTasiri, kategoriyaTasiri, narxTasiri, tannarxTasiri, yetkazibTasiri } from '../tasir'
 import XaridTolovi, { TOLOV_BOSH, tolovQiymati } from '../components/XaridTolovi'
 import {
-  filiallar, kategoriyalar, kategoriyaOchir, kategoriyaOzgartir, kategoriyaYarat, keyingiArtikul, libosOzgartir, libosPasport, libosRad, libosTasdiq, libosYarat, liboslar, liboslarOmmaviy, liboslarOmmaviyBor, libosToplamlari, rasmYukla, som, xatoMatni, yetkazibBeruvchilar, guruhla,
+  filiallar, kategoriyalar, kategoriyaOchir, kategoriyaOzgartir, kategoriyaYarat, keyingiArtikul, libosOzgartir, libosPasport, libosRad, libosTarix, libosTasdiq, libosYarat, liboslar, liboslarOmmaviy, liboslarOmmaviyBor, libosToplamlari, rasmYukla, som, xatoMatni, yetkazibBeruvchilar, guruhla,
 } from '../api'
 import { bugunIso, kunlarSoni, oyKunliToliq } from '../components/kalendar/sana'
 import { belgili, t, tn } from '../lugat'
@@ -27,6 +28,7 @@ import StandartRasm from '../components/StandartRasm'
 import { Belgi } from '../components/ZakazQatorlari'
 import { BoshAmal, BoshXulosa } from '../components/BoshJoy'
 import { filialniTanla, useFilialdaSaqla } from '../components/FilialTanlov'
+import { harakatNomi, qiymat } from '../components/Jurnal'
 
 // Ro'yxatda odatda faqat ishlaydigan liboslar; sotilgan/arxiv — holat filtri bilan
 const NOFAOL = ['sotildi', 'hisobdan_chiqarildi', 'arxiv']
@@ -72,7 +74,7 @@ const yaqinBron = (sana) => Boolean(sana) && kunlarSoni(bugunIso(), sana) <= 1
 const olchamTartib = (a, b) => (Number.isNaN(+a) - Number.isNaN(+b)) || (+a - +b) || a.localeCompare(b)
 // «i» matnlari: qo'shish va tahrirlash formalarida bir xil
 // Garov libosda yozilmaydi (egasi, 2026-12-15): summa zakaz ochilganda kelishiladi (YangiZakaz), pul berishda olinadi
-const TANNARX_INFO = t("Libosni sotib olishga ketgan pul. Faqat rahbarga ko'rinadi. «Libos samaradorligi» hisobotidagi qoplash (tushum ÷ tannarx) va yetkazib beruvchiga qarz shundan hisoblanadi.")
+const TANNARX_INFO = t("Libosni sotib olishga ketgan pul. Faqat rahbarga ko'rinadi. «Qaysi libos o'zini oqladi» hisobotidagi qoplash (tushum ÷ tannarx) va yetkazib beruvchiga qarz shundan hisoblanadi.")
 // Juda kichik narx (masalan, 5 so'm) odatda nol tushib qolgani — saqlashni to'xtatmaydi, faqat ko'zga tashlanadi
 // (jonli sinov, 2026-11-30: «5» yozilib, libos 5 so'mlik bo'lib qoldi)
 function KichikNarx({ f }) {
@@ -167,10 +169,11 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
   const [kutayotganOchiq, setKutayotganOchiq] = useState(false) // sotuvchida «Rahbar tasdig'ini kutmoqda» ro'yxati ochiqmi
   // Belgilash rejimi (rahbar): kartalarni belgilab, ularga bitta amal — narx, kategoriya, holat, filial, yetkazib beruvchi
   const [belgiRejim, setBelgiRejim] = useState(false)
-  const [belgi, setBelgi] = useState(() => new Set())
+  const [belgi, setBelgi] = useState(() => new Map()) // id → libos
   const [amalOyna, setAmalOyna] = useState(false)
-  const belgiAlmashtir = (id) => setBelgi((b) => { const n = new Set(b); if (n.has(id)) n.delete(id); else n.add(id); return n })
-  const belgidanChiq = () => { setBelgiRejim(false); setBelgi(new Set()) }
+  // belgilangan libos qidiruv natijasidan chiqib ketsa ham amalga kiradi («5 ta belgilandi» — amal ham 5 tasiga)
+  const belgiAlmashtir = (l) => setBelgi((b) => { const n = new Map(b); if (n.has(l.id)) n.delete(l.id); else n.set(l.id, l); return n })
+  const belgidanChiq = () => { setBelgiRejim(false); setBelgi(new Map()) }
   useEffect(() => { if (yangiOch && oyna !== 'yangi') onYangiYopildi?.(false) }, [yangiOch, oyna, onYangiYopildi])
   const [joriyFil, setJoriyFil] = useState(null)  // shu qurilma filiali — ko'plab qo'shishda odatiy tanlov
   const [qotirilgan, setQotirilgan] = useState(false)  // filial logini bilan kirgan qurilma — filtr tanlovi yo'q
@@ -191,7 +194,7 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
     try {
       await fn()
       setXabar({ turi: 'ok', matn: typeof ok === 'function' ? ok() : ok })
-      await yukla()
+      await yukla().catch(() => {})  // (747) amal bajarildi: qayta yuklash xatosi uni «xato» qilmasin — forma to'lgan qolib, qayta bosilsa ikki marta yozilardi
       return true
     } catch (e) {
       setXabar({ turi: 'xato', matn: xatoMatni(e) })
@@ -462,13 +465,13 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
       {belgiRejim && (
         <div className="libos-belgi-panel" role="toolbar" aria-label={t('Belgilangan liboslar')}>
           <b>{tn(belgi.size, '{n} ta belgilandi')}</b>
-          <button type="button" className="havola" onClick={() => setBelgi(new Set(korinadi.map((l) => l.id)))}>{tn(korinadi.length, "Ko'rinayotganlarning hammasi ({n})")}</button>
-          {belgi.size > 0 && <button type="button" className="havola" onClick={() => setBelgi(new Set())}>{t('Belgini olib tashlash')}</button>}
+          <button type="button" className="havola" onClick={() => setBelgi(new Map(korinadi.map((l) => [l.id, l])))}>{tn(korinadi.length, "Ko'rinayotganlarning hammasi ({n})")}</button>
+          {belgi.size > 0 && <button type="button" className="havola" onClick={() => setBelgi(new Map())}>{t('Belgini olib tashlash')}</button>}
           <button type="button" className="pos-tugma kichik" disabled={!belgi.size} onClick={() => { setXabar({ turi: '', matn: '' }); setAmalOyna(true) }}>{t('Amal tanlash')}</button>
         </div>
       )}
       {amalOyna && (
-        <LibosKopAmal liboslar={katalogda.filter((l) => belgi.has(l.id))} kats={libosKats} fil={fil} ybs={ybs} holatNomi={HOLAT}
+        <LibosKopAmal liboslar={[...belgi.values()].map((b) => katalogda.find((l) => l.id === b.id) || b)} kats={libosKats} fil={fil} ybs={ybs} holatNomi={HOLAT}
           onYop={() => setAmalOyna(false)} xato={xabar.turi === 'xato' ? xabar.matn : ''}
           onBajar={async (fn, ok) => { const r = await bajar(fn, ok); if (r) belgidanChiq(); return r }} />
       )}
@@ -477,7 +480,7 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
           <Fragment key={l.id}>
             <button type="button" className={`libos-karta ${tanlangan === l.id ? 'tanlandi' : ''}${belgiRejim && belgi.has(l.id) ? ' belgilangan' : ''}`}
               aria-expanded={belgiRejim ? undefined : tanlangan === l.id} aria-pressed={belgiRejim ? belgi.has(l.id) : undefined}
-              onClick={() => { if (belgiRejim) { belgiAlmashtir(l.id); return } setTanlangan(tanlangan === l.id ? null : l.id); setXabar({ turi: '', matn: '' }) }}>
+              onClick={() => { if (belgiRejim) { belgiAlmashtir(l); return } setTanlangan(tanlangan === l.id ? null : l.id); setXabar({ turi: '', matn: '' }) }}>
               {belgiRejim && <span className="libos-belgi" aria-hidden="true">{belgi.has(l.id) && <svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>}</span>}
               <span className="libos-foto">
                 {l.rasm ? <img src={l.rasm} alt="" loading="lazy" /> : <StandartRasm />}
@@ -491,6 +494,8 @@ function Liboslar({ rahbar, onZakaz, yangiOch, onYangiYopildi, boshHolat }) {
                   <span className="libos-qator"><span>{t("O'lcham")}</span><b>{l.olcham || '—'}</b></span>
                   <span className="libos-qator"><span>{t('Ijara narxi')}</span><b>{guruhla(l.ijara_narxi)}</b></span>
                   <span className="libos-qator"><span>{t('Bu oy')}</span><b>{l.bu_oy ? tn(l.bu_oy, '{n} marta') : '—'}</b></span>
+                  {/* necha marta kiyilgani (butun vaqt) — faqat rahbarga (egasi, 2026-12-28) */}
+                  {rahbar && l.kiyilgan !== undefined && <span className="libos-qator"><span>{t('Kiyilgan')}</span><b>{l.kiyilgan ? tn(l.kiyilgan, '{n} marta') : '—'}</b></span>}
                   <span className="libos-qator"><span>{t('Keyingi bron')}</span><b>{l.keyingi_bron ? kunMatni(l.keyingi_bron) : '—'}</b></span>
                 </span>
                 {/* «Bo'sh» — odatiy holat, har kartochkada yozilmaydi; faqat ijaraga chiqmaydigan holat ko'rsatiladi.
@@ -535,7 +540,8 @@ function Tafsilot({ l, rahbar, onSaqla, onRasm, onYashirildi, onZakaz, fil = [],
   const [nOldin, setNOldin] = useState(nAsl)
   if (nOldin !== nAsl) { setNOldin(nAsl); setF({ ...narxlar, ...faqatOzgargan(f, JSON.parse(nOldin)) }) }
   const narxTana = faqatOzgargan({
-    ijara_narxi: Number(f.ijara_narxi), ...(f.tannarx !== '' ? { tannarx: Number(f.tannarx) } : {}),
+    // (748) bo'sh maydon — o'zgarmagan: tozalab «Saqlash» bosilsa narx jimgina 0 so'm bo'lib qolardi (qo'shishda 0 man etilgan)
+    ...(f.ijara_narxi !== '' ? { ijara_narxi: Number(f.ijara_narxi) } : {}), ...(f.tannarx !== '' ? { tannarx: Number(f.tannarx) } : {}),
   }, l)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   // Joyi va holati — bitta «Saqlash» bilan (avval har select darhol saqlanardi, B-06)
@@ -576,8 +582,9 @@ function Tafsilot({ l, rahbar, onSaqla, onRasm, onYashirildi, onZakaz, fil = [],
   return (
     <div className="stack">
       <p className="malumot">
-        O'lcham: {l.olcham || '—'} · Rang: {l.rang || '—'} · Qo'shgan: {l.qoshgan || '—'}
-        {fil.length > 0 && !rahbar && ` · Filial: ${fil.find((x) => x.id === l.filial)?.nomi || 'biriktirilmagan'}`}
+        {/* (547) tarjimasiz edi */}
+        {t("O'lcham")}: {l.olcham || '—'} · {t('Rang')}: {l.rang || '—'} · {t("Qo'shgan")}: {l.qoshgan || '—'}
+        {fil.length > 0 && !rahbar && ` · ${t('Filial')}: ${fil.find((x) => x.id === l.filial)?.nomi || t('Biriktirilmagan')}`}
       </p>
       <Pasport l={l} rahbar={rahbar} onZakaz={onZakaz} />
       <RasmBlok libosId={l.id} rahbar={rahbar} onOzgardi={onRasm} />
@@ -676,7 +683,7 @@ function MalumotTahrir({ l, kats, onSaqla }) {
         <Tasir r={ozgargan.includes('kategoriya') ? kategoriyaTasiri() : null} />
         <button className="ikkinchi" disabled={!ozgargan.length || yetishmaydi.length > 0}
           onClick={() => onSaqla(Object.fromEntries(ozgargan.map((k) => [k, k === 'kategoriya' ? Number(f[k]) : f[k].trim()])))}>
-          Saqlash
+          {t('Saqlash')}
         </button>
         {yetishmaydi.length > 0 && <p className="malumot r2-sabab">{t("To'ldiring: {nima}", { nima: yetishmaydi.join(', ') })}</p>}
         <p className="malumot">{t("O'zgarishlar jurnalga yoziladi (kim, qachon, eski va yangi qiymat).")}</p>
@@ -687,7 +694,8 @@ function MalumotTahrir({ l, kats, onSaqla }) {
 
 function TasdiqForma({ libos, onYuborish, onRad, rahbar, onRasm, xato = '' }) {
   const [narx, setNarx] = useState(libos.ijara_narxi || '')
-  const [tannarx, setTannarx] = useState('')
+  // (741) xaridga kirgan libosning tannarxi (xarid ulushi) oldindan qo'yiladi — to'plam jadvalidagi kabi (ToplamTasdiq)
+  const [tannarx, setTannarx] = useState(libos.tannarx != null ? String(libos.tannarx) : '')
   const [radOyna, setRadOyna] = useState(false)
   const [sabab, setSabab] = useState('')
   return (
@@ -721,6 +729,7 @@ function TasdiqForma({ libos, onYuborish, onRad, rahbar, onRasm, xato = '' }) {
 }
 
 function LibosForma({ kats, rahbar, ybs = [], onYuborish, onBekor, olchamlar = [], xato = '' }) {
+  const [band, ishla] = useBand()  // (614) avto artikulda ikki bosish ikki libos (va ikki xarid) yaratmasin
   const [f, setF] = useState({ kategoriya: '' })
   // Rasmlar libos saqlangach yuklanadi; oldindan ko'rish uchun brauzer ichidagi vaqtinchalik manzil
   const [rasmlar, setRasmlar] = useState([])
@@ -795,10 +804,10 @@ function LibosForma({ kats, rahbar, ybs = [], onYuborish, onBekor, olchamlar = [
               ))}
             </div>
           </div>
-          <label>{t('Rang')}<input placeholder={t('masalan: oq (ivory)')} value={f.rang || ''} onChange={set('rang')} /></label>
+          <label>{t('Rang')}<input placeholder={t('masalan: oq (ivory)')} maxLength={50} value={f.rang || ''} onChange={set('rang')} /></label>
         </div>
         <div className="lf-maydon">
-          <label>{t("O'lcham")}<input placeholder={t('masalan: 44')} value={f.olcham || ''} onChange={set('olcham')} /></label>
+          <label>{t("O'lcham")}<input placeholder={t('masalan: 44')} maxLength={20} value={f.olcham || ''} onChange={set('olcham')} /></label>
           {olchamlar.length > 0 && (
             <div className="hisobot-chiplar lf-olchamlar" role="group" aria-label={t("Tez tanlash: o'lcham")}>
               {olchamlar.map((o) => (
@@ -866,8 +875,8 @@ function LibosForma({ kats, rahbar, ybs = [], onYuborish, onBekor, olchamlar = [
         {!tayyor && <p className="malumot r2-sabab">{t("To'ldiring: {nima}", { nima: yetishmaydi.join(', ') })}</p>}
         <div className="lf-tugmalar">
           {onBekor && <button type="button" className="ikkinchi" onClick={onBekor}>{t('Bekor qilish')}</button>}
-          <button type="button" className="pos-tugma" disabled={!tayyor} onClick={yubor}>
-            <NavIkona nom="bajarildi" className="tugma-ikon" />{t("Qo'shish")}{rasmlar.length > 0 && ` · ${tn(rasmlar.length, '{n} ta rasm bilan')}`}
+          <button type="button" className="pos-tugma" disabled={!tayyor || band} onClick={() => ishla(yubor)}>
+            <NavIkona nom="bajarildi" className="tugma-ikon" />{band ? t('Saqlanmoqda…') : t("Qo'shish")}{!band && rasmlar.length > 0 && ` · ${tn(rasmlar.length, '{n} ta rasm bilan')}`}
           </button>
         </div>
       </div>
@@ -1184,6 +1193,7 @@ function Pasport({ l, rahbar, onZakaz }) {
       {rahbar && s && (
         <div className="r2p-band">
           <h4>{t("O'zini oqlashi")}</h4>
+          <p>{s.kiyilgan > 0 ? tn(s.kiyilgan, '{n} marta kiyilgan') : t('Hali kiyilmagan')}<small>{t('mijozga berilgan zakazlar')}</small></p>
           <p>{s.berilgan > 0 ? tn(s.berilgan, "{n} ta ijara (to'langan zakaz)") : t('Hali ijaraga berilmagan')}
             {s.oxirgi_berilgan && <small>{t('oxirgi marta {sana}', { sana: sanaMatniQisqa(s.oxirgi_berilgan) })}</small>}</p>
           <p>{belgili(t("Ijara narxi bo'yicha jami: *{s}*", { s: som(s.ijara_jami) }), 'b')}
@@ -1195,6 +1205,97 @@ function Pasport({ l, rahbar, onZakaz }) {
           )}
         </div>
       )}
+      {rahbar && <LibosTarixi id={l.id} belgi={belgi} onZakaz={onZakaz} />}
     </section>
+  )
+}
+
+const TARIX_KORINADI = 8
+const ZAKAZ_HOLATI = () => ({ bron: t('bron'), berildi: t('mijozda'), qaytarildi: t('qaytarildi'), yopildi: t('yopildi') })
+// Jurnal vaqti (UTC) — mahalliy «YYYY-MM-DDTHH:MM»: kun sanalari bilan bir qatorda saralanadi
+const mahalliy = (v) => { const d = new Date(v), n = (x) => String(x).padStart(2, '0'); return `${d.getFullYear()}-${n(d.getMonth() + 1)}-${n(d.getDate())}T${n(d.getHours())}:${n(d.getMinutes())}` }
+
+// Libos tarixi (egasi, 2026-12-28) — rahbarga: kimlar kiygan, ta'mirlar va libos o'zgarishlari, yangisi birinchi.
+// Bosilgandagina yuklanadi; libos berilsa yoki qaytsa (`belgi`) qayta o'qiladi
+function LibosTarixi({ id, belgi, onZakaz }) {
+  const [ochiq, setOchiq] = useState(false)
+  const [d, setD] = useState(null)
+  const [xato, setXato] = useState('')
+  const [hammasi, setHammasi] = useState(false)
+  useEffect(() => {
+    if (!ochiq) return undefined
+    let bekor = false
+    libosTarix(id).then((r) => { if (!bekor) { setD(r); setXato('') } }).catch((e) => { if (!bekor) setXato(xatoMatni(e)) })
+    return () => { bekor = true }
+  }, [ochiq, id, belgi])
+  const holat = ZAKAZ_HOLATI()
+  const voqealar = !d ? [] : [
+    ...d.ijaralar.map((z) => ({ k: `z${z.zakaz_id}`, sana: String(z.olib_ketish), tur: 'ijara', z })),
+    ...d.tamirlar.map((x, i) => ({ k: `t${i}`, sana: String(x.boshlangan), tur: 'tamir', x })),
+    ...d.jurnal.map((j, i) => ({ k: `j${i}`, sana: mahalliy(j.vaqt), tur: 'jurnal', j })),
+    // ko'plab qo'shilgan libosning jurnali umumiy («5 ta libos») — qo'shilgan kuni baribir ko'rinsin
+    ...(d.jurnal.some((j) => j.harakat === 'libos_qoshildi') ? [] : [{ k: 'q', sana: String(d.qoshilgan), tur: 'qoshildi' }]),
+  ].sort((a, b) => (a.sana < b.sana ? 1 : a.sana > b.sana ? -1 : 0))
+  const korinadi = hammasi ? voqealar : voqealar.slice(0, TARIX_KORINADI)
+  const qator = (v) => {
+    if (v.tur === 'ijara') {
+      const z = v.z
+      return (
+        <>
+          <b>{sanaMatniQisqa(z.olib_ketish).slice(0, 5)}–{sanaMatniQisqa(z.qaytarish)}</b>{' '}
+          {onZakaz ? <button type="button" className="havola" onClick={() => onZakaz(z.zakaz_id)}>#{z.raqam}</button> : <span>#{z.raqam}</span>}{' '}
+          <span>{z.mijoz}</span>{' '}
+          <span className="malumot">{[som(z.narx), z.holat === 'bron' && String(z.olib_ketish) < bugunIso() ? t('olib ketilmagan') : (holat[z.holat] || z.holat_nomi)].join(' · ')}</span>
+        </>
+      )
+    }
+    if (v.tur === 'tamir') {
+      const x = v.x
+      return (
+        <>
+          <b>{sanaMatniQisqa(x.boshlangan)}</b> {t("Ta'mir: {ish}", { ish: x.ish_turi })}{' '}
+          <span className="malumot">{[x.kim, x.narx ? som(x.narx) : null, x.tugagan ? null : t("hali ta'mirda")].filter(Boolean).join(' · ')}</span>
+        </>
+      )
+    }
+    if (v.tur === 'qoshildi') return <><b>{sanaMatniQisqa(v.sana)}</b> {t("Katalogga qo'shildi")}{d.qoshgan && <span className="malumot"> · {d.qoshgan}</span>}</>
+    const j = v.j
+    const ozgarish = j.eski ? `${qiymat(j.eski, j.harakat)} → ${qiymat(j.yangi, j.harakat)}` : (j.yangi ? qiymat(j.yangi, j.harakat) : '')
+    return (
+      <>
+        <b>{sanaMatniQisqa(v.sana)}</b> {harakatNomi(j.harakat)}{ozgarish && `: ${ozgarish}`}
+        {j.xodim && <span className="malumot"> · {j.xodim}</span>}
+      </>
+    )
+  }
+  return (
+    <div className="r2p-band r2p-tarix">
+      <h4>{t('Libos tarixi')}{d && <span className="tab-son">{tn(d.kiyilgan, '{n} marta kiyilgan')}</span>}</h4>
+      {!ochiq ? (
+        <button type="button" className="havola" aria-expanded={false} onClick={() => setOchiq(true)}>{t('Tarixni ko\'rish')}</button>
+      ) : xato ? (
+        <>
+          <p className="xato" role="alert">{xato}</p>
+          <button type="button" className="havola" onClick={() => { setOchiq(false); setXato('') }}>{t('Tarixni yopish')}</button>
+        </>
+      ) : !d ? <p className="malumot" aria-busy="true">{t('Yuklanmoqda…')}</p> : (
+        <>
+          <ul className="r2p-bronlar r2p-tarix-royxat">
+            {korinadi.map((v) => <li key={v.k}>{qator(v)}</li>)}
+          </ul>
+          {d.ijaralar_jami > d.ijaralar.length && (
+            <p className="malumot">{t('Oxirgi {n} ta ijara ko\'rsatildi (jami {j} ta).', { n: d.ijaralar.length, j: d.ijaralar_jami })}</p>
+          )}
+          <span className="r2p-tarix-tugmalar">
+            {voqealar.length > TARIX_KORINADI && (
+              <button type="button" className="havola" onClick={() => setHammasi(!hammasi)}>
+                {hammasi ? t('Kamroq') : tn(voqealar.length - TARIX_KORINADI, 'Yana {n} ta')}
+              </button>
+            )}
+            <button type="button" className="havola" aria-expanded onClick={() => { setOchiq(false); setHammasi(false) }}>{t('Tarixni yopish')}</button>
+          </span>
+        </>
+      )}
+    </div>
   )
 }

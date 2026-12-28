@@ -7,7 +7,7 @@ RU = {
         '✏️ Другая сумма',
     '⏰ Eslatma: {t.kimdan.ism} sizga {som(t.summa)} topshirgan — hali tasdiqlamadingiz. Sanab, tasdiqlang.':
         '⏰ Напоминание: {t.kimdan.ism} передал(а) вам {som(t.summa)} — вы ещё не подтвердили. Пересчитайте и подтвердите.',
-    '{t.kimdan.ism} {som(t.summa)} ni {t.kimga.ism}ga topshirgan, lekin {t.kimga.ism} 15 daqiqadan beri tasdiqlamayapti.':
+    '{t.kimdan.ism} {som(t.summa)}ni {t.kimga.ism}ga topshirgan, lekin {t.kimga.ism} 15 daqiqadan beri tasdiqlamayapti.':
         '{t.kimdan.ism} передал(а) {som(t.summa)} сотруднику {t.kimga.ism}, но {t.kimga.ism} не подтверждает уже 15 минут.',
     ' (zakaz #{t.zakaz.raqam})':
         ' (заказ #{t.zakaz.raqam})',
@@ -17,6 +17,8 @@ RU = {
         'просрочка {kun} дн.',
     'bugun qaytarilishi kerak edi':
         'должно было вернуться сегодня',
+    'kecha qaytarilishi kerak edi':
+        'должно было вернуться вчера',
     "⏰ Zakaz #{z.raqam} · {z.mijoz.fio or 'mijoz'} ({z.mijoz.telefon}): {liboslar} — {holat}, lekin «Qaytarildi» deb qabul qilinmagan.\nLibos qaytgan bo'lsa — tizimda qabul qiling; qaytmagan bo'lsa — mijoz bilan bog'laning.":
         "⏰ Заказ #{z.raqam} · {z.mijoz.fio or 'mijoz'} ({z.mijoz.telefon}): {liboslar} — {holat}, но возврат не отмечен в системе.\nЕсли платье вернули — примите его в системе; если нет — свяжитесь с клиентом.",
     "⏰ Zakaz #{z.raqam} · {z.mijoz.fio or 'mijoz'} ({z.mijoz.telefon}): {liboslar} {holat}, lekin «Qaytarildi» deb qabul qilinmagan.\nLibos qaytgan bo'lsa — tizimda qabul qiling; qaytmagan bo'lsa — mijoz bilan bog'laning.":

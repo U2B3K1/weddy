@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { TIL, t, tn } from '../lugat'
-import { xodimIsmi } from '../nomlar'
+import { serverNomi, xodimIsmi } from '../nomlar'
 import { akademiyaDarslar, akademiyaQayta, darsBoshla, darsTekshir, darsYordam, saqlangan, xatoMatni } from '../api'
 import Kino from './Kino.jsx'
 import TilTugma from './TilTugma.jsx'
@@ -451,7 +451,7 @@ export default function DarsPaneli({ rejim, onRejim, onIlovaYangila, oynaOl, onM
                     {xarita.reyting.map((q, n) => (
                       <li key={`${q.ism}-${n}`} className={q.men ? 'men' : undefined}>
                         <span className="ak-reyting-orin">{n + 1}</span>
-                        <span className="ak-qator-matn"><b>{q.ism}{q.men ? ` ${t('(siz)')}` : ''}</b><small>{q.lavozim} · {tn(q.darslar, '{n} dars')}</small></span>
+                        <span className="ak-qator-matn"><b>{q.ism}{q.men ? ` ${t('(siz)')}` : ''}</b><small>{serverNomi(q.lavozim)} · {tn(q.darslar, '{n} dars')}</small></span>
                         <span className="ak-reyting-ball"><b>+{q.hafta}</b><small>{t('jami {xp} XP', { xp: q.xp })}</small></span>
                       </li>
                     ))}

@@ -13,7 +13,7 @@ from .changes import (OzgartirishXatosi, bekor_hisobi, libosni_almashtirish, san
                       zakazga_aksessuar_qoshish, zakazni_bekor_qilish)
 from .models import Zakaz
 from .tarix_matni import tarix_matni
-from .views import USULLAR, zakaz_json
+from .views import USULLAR, uzun_ijara_rad, zakaz_json
 
 
 def _zakaz(request, pk):
@@ -33,7 +33,8 @@ def _bajar(fn, **kw):
 class KochirishSerializer(serializers.Serializer):
     dan = serializers.DateField()
     gacha = serializers.DateField()
-    sabab = serializers.CharField(required=False, allow_blank=True, default='')
+    sabab = serializers.CharField(required=False, allow_blank=True, default='', max_length=300)  # (734) tarix sababi — 300
+    uzun_ijara_tasdiq = serializers.BooleanField(required=False, default=False)  # 30 kundan uzun ijara (2026-12-24)
 
 
 class SanaKochirishView(APIView):
@@ -43,6 +44,8 @@ class SanaKochirishView(APIView):
         ser = KochirishSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         d = ser.validated_data
+        if (rad := uzun_ijara_rad(d['dan'], d['gacha'], d['uzun_ijara_tasdiq'])):
+            return rad
         zakaz, err = _bajar(sanani_kochirish, salon=request.salon, xodim=request.user,
                             zakaz=_zakaz(request, pk), olib_ketish=d['dan'], qaytarish=d['gacha'],
                             sabab=d['sabab'])
@@ -52,7 +55,7 @@ class SanaKochirishView(APIView):
 class AlmashtirishSerializer(serializers.Serializer):
     eski = serializers.IntegerField()
     yangi = serializers.IntegerField()
-    sabab = serializers.CharField(required=False, allow_blank=True, default='')
+    sabab = serializers.CharField(required=False, allow_blank=True, default='', max_length=300)  # (734) tarix sababi — 300
     usul = serializers.ChoiceField(choices=USULLAR, required=False)  # C-07: arzonroq libos — farq qanday qaytariladi
 
 
@@ -86,7 +89,7 @@ class LibosAlmashtirishView(APIView):
 
 
 class BekorSerializer(serializers.Serializer):
-    sabab = serializers.CharField(allow_blank=False)
+    sabab = serializers.CharField(allow_blank=False, max_length=300)
     qaytariladigan_foiz = serializers.IntegerField(required=False, min_value=0, max_value=100)
     usul = serializers.ChoiceField(choices=USULLAR, required=False)  # C-20: qaytarim naqd, terminal yoki o'tkazma bilan
 
@@ -123,13 +126,30 @@ class ZakazTarixiView(APIView):
     permission_classes = [IsStaff]
 
     def get(self, request, pk):
+        from apps.notify import til as bot_tili
+        from apps.tenants.tarjima import _erkin as erkin, javob_tili
         zakaz = _zakaz(request, pk)
-        return Response([
-            {'harakat': t.harakat, 'eski': t.eski, 'yangi': t.yangi, 'sabab': t.sabab,
-             'xodim': t.xodim.ism if t.xodim else None, 'vaqt': t.vaqt,
-             # A-18: ekran uchun odam tilidagi nom va matn (xom eski/yangi — orqaga moslik uchun qoladi)
-             **dict(zip(('nomi', 'matn'), tarix_matni(t.harakat, t.eski, t.yangi)))}
-            for t in zakaz.tarix.select_related('xodim')])
+        tili = javob_tili(request)
+
+        def sabab(t):
+            # (733) tizim yozgan sabab («qabul qilgan: Malika», «Avans kiritilmadi: …») o'giriladi, xodim yozgani — yo'q
+            # (erkin joy qoidasi, Telegram xabaridagi «Sabab: …» qatori bilan bir xil). Chegirma so'rovida — «Tanlov nomi: izoh»
+            if t.harakat == 'chegirma_soraldi':
+                nom, ajr, izoh = t.sabab.partition(': ')
+                return erkin(nom) + ajr + izoh
+            return erkin(t.sabab)
+
+        def qator(t):
+            nomi, matn = tarix_matni(t.harakat, t.eski, t.yangi)
+            # (730) matn — bo'laklardan («A; B», «eski → yangi»): rahbarning Telegram xabaridagi kabi bot tarjimachisi
+            # bilan o'giriladi; umumiy server tarjimasi bo'laklamaydi va «200 000 so'm → …» o'zbekcha qolardi
+            return {'harakat': t.harakat, 'eski': t.eski, 'yangi': t.yangi, 'sabab': sabab(t) if tili != 'uz' else t.sabab,
+                    'xodim': t.xodim.ism if t.xodim else None, 'vaqt': t.vaqt,
+                    # A-18: ekran uchun odam tilidagi nom va matn (xom eski/yangi — orqaga moslik uchun qoladi)
+                    'nomi': nomi, 'matn': bot_tili.matn(matn, tili) if tili != 'uz' else matn}
+        javob = Response([qator(t) for t in zakaz.tarix.select_related('xodim')])
+        javob.til_tayyor = tili != 'uz'  # nomi — frontend o'giradi (serverNomi)
+        return javob
 
 
 class ZakazAksessuarView(APIView):

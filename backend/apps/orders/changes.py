@@ -13,7 +13,7 @@ from apps.tenants.models import Xodim, sozlama
 from .models import ChegirmaSorovi, Primerka, TushumFarqi, Zakaz, ZakazAksessuar, ZakazPozitsiya, ZakazTarixi
 from .pricing import mavsumiy_foiz, narx_hisobla
 
-# FT-17.4: standart qoida — (to'ygacha qolgan kun, avansdan qaytariladigan %), kattasidan kichigiga
+# FT-17.4: standart qoida — (olib ketishgacha qolgan kun, avansdan qaytariladigan %), kattasidan kichigiga
 STANDART_QOIDA = ((30, 100), (7, 50), (0, 0))
 
 OZGARTIRILADI = (Zakaz.Holat.VAQTINCHALIK, Zakaz.Holat.CHEGIRMA_KUTILMOQDA, Zakaz.Holat.BRON)
@@ -35,13 +35,23 @@ RAHBARGA_XABAR = {'sana_kochirildi': "sanasi ko'chirildi", 'libos_almashtirildi'
 
 
 def _log(zakaz, xodim, harakat, eski='', yangi='', sabab=''):
+    # (734) maydonlar 300 belgi: tizim qo'shgan qism (chegirma so'rovida «Doimiy mijoz: » + 300 belgilik izoh, ko'p garovli berish)
+    # yozuvni «juda uzun» xatosi bilan butun amalni rad ettirmasin — tarix kesiladi, Telegram xabari to'liq ketadi
     ZakazTarixi.objects.create(salon=zakaz.salon, zakaz=zakaz, xodim=xodim, harakat=harakat,
-                               eski=str(eski), yangi=str(yangi), sabab=sabab)
+                               eski=str(eski)[:300], yangi=str(yangi)[:300], sabab=str(sabab)[:300])
     if harakat in RAHBARGA_XABAR:  # FT-17.5: har bir o'zgartirish va bekor qilish haqida rahbarga xabar
         from apps.notify.services import zakaz_ozgarishi_xabari
-        zakaz_ozgarishi_xabari(zakaz, f"Zakaz #{zakaz.raqam} {RAHBARGA_XABAR[harakat]}"
-                                      f"{' (' + xodim.ism + ')' if xodim else ''}.\n{eski} → {yangi}"
-                                      f"{chr(10) + 'Sabab: ' + sabab if sabab else ''}")
+        from .tarix_matni import tarix_matni
+        # (719) ilovadagi zakaz tarixidagi matn: «2 000 000 so'm», «24.11.2026» — avval xom «{eski} → {yangi}» ketardi
+        # («R3-QIMMAT (jami 2000000) → … qaytarildi 1000000»)
+        # har qator — alohida to'liq f-satr: ruscha rahbarga qatorma-qator o'giriladi (avval sarlavha o'zbekcha qolardi)
+        sarlavha = (f"Zakaz #{zakaz.raqam} {RAHBARGA_XABAR[harakat]} ({xodim.ism})." if xodim
+                    else f"Zakaz #{zakaz.raqam} {RAHBARGA_XABAR[harakat]}.")
+        try:
+            ozgarish = tarix_matni(harakat, eski, yangi)[1]
+        except Exception:  # noqa: BLE001 — xabar matni zakaz amalini (tranzaksiya ichida) hech qachon buzmasin
+            ozgarish = f'{eski} → {yangi}'
+        zakaz_ozgarishi_xabari(zakaz, '\n'.join([sarlavha, ozgarish] + ([f'Sabab: {sabab}'] if sabab else [])))
 
 
 def _ochiq_zakaz(salon, zakaz):

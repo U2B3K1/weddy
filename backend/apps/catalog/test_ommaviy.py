@@ -364,6 +364,15 @@ class LiboslargaAmalTests(KatalogBase):
         return self.api(xodim or self.rahbar).post(self.URL, {'idlar': idlar or self.ids, 'amal': amal, 'qiymat': qiymat, **kw},
                                                    format='json')
 
+    def test_idlar_soni_cheklangan(self):
+        """(543) ommaviy amallarda bir safardagi idlar OMMAVIY_MAKS dan oshmaydi (ommaviy qo'shishdagidek)."""
+        from apps.catalog.services import OMMAVIY_MAKS
+        kop = list(range(10**6, 10**6 + OMMAVIY_MAKS + 1))
+        r = self.api(self.rahbar)
+        self.assertEqual(self.amal('ijara_narxi', 1_100_000, idlar=kop).status_code, 400)
+        for url in ('/api/liboslar/rad-kop/', '/api/liboslar/ochir-kop/', '/api/xaridlar/'):
+            self.assertEqual(r.post(url, {'idlar': kop}, format='json').status_code, 400, url)
+
     def test_narx_va_foiz(self):
         Libos.objects.filter(id=self.ids[0]).update(ijara_narxi=1_234_000)
         self.assertEqual(self.amal('ijara_foiz', 10).json(), {'belgilangan': 3, 'ozgardi': 3, 'tolandi': 0})

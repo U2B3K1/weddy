@@ -4855,6 +4855,19 @@ html[lang='ru'] .ilova .xr-moddalar button { font-size: 12.5px; letter-spacing: 
 :where(.ilova) .ustki-menyu .xm-rasm-amallar button.xm-ochir { width: 28px; justify-content: center; color: var(--matn-3); }
 :where(.ilova) .ustki-menyu .xm-rasm-amallar button.xm-ochir:hover:not(:disabled) { color: #F08089; text-decoration: none; }
 .ilova .xm-rasm-amallar .xm-ochir svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* rahbar ismini o'zgartirish (2026-12-28): havola rasm amallari kabi; ochilganda — maydon va ikki kichik tugma */
+.ilova .xm-kim button.xm-ism-tugma, .ilova .profil-matn button.xm-ism-tugma { align-self: flex-start; justify-content: flex-start;
+  min-height: 28px; padding: 0; margin: 0; border: 0; border-radius: 6px; background: none; box-shadow: none;
+  font: 600 13px/1 var(--sans); color: var(--tilla); text-decoration: underline; }
+.ilova .profil-matn button.xm-ism-tugma { min-height: 32px; font-size: 14px; }
+.ilova .xm-kim button.xm-ism-tugma:hover:not(:disabled), .ilova .profil-matn button.xm-ism-tugma:hover:not(:disabled) { background: none; text-decoration: underline; }
+.ilova .xm-ism { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; min-width: 0; }
+.ilova .xm-ism input { width: 100%; min-width: 0; min-height: 36px; font-size: 14px; }
+.ilova .xm-ism-tugmalar { display: flex; gap: 6px; flex-wrap: wrap; }
+.ilova .ustki-menyu .xm-ism-tugmalar button { min-height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 600; }
+.ilova .ustki-menyu .xm-ism-tugmalar button[type="submit"] { background: var(--faol-fon, var(--tilla)); color: var(--faol-rang, #1A120C); }
+.ilova .ustki-menyu .xm-ism-tugmalar button[type="submit"]:disabled { opacity: .5; }
+.ilova .xm-ism .xato { margin: 0; font-size: 13px; }
 /* til: yorliq chapda, o'ngda teng ikki bo'lakli almashtirgich */
 .ilova .ustki-menyu:has(> .xm-profil) .menyu-til { gap: 12px; padding: 8px; }
 .ilova .ustki-menyu:has(> .xm-profil) .menyu-til > span:first-child { flex: 1; font-size: 14px; font-weight: 500; color: var(--matn-2); }

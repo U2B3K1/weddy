@@ -113,7 +113,7 @@ test("narx kamaysa farq qaytariladi, bekor qilishda backend hisobi (C-07, C-17, 
     await expect(forma.locator('.bekor-hisob')).toContainText(`Mijozga ${som(h.qaytariladi)} qaytariladi, ${som(h.ushlab_qolinadi)} ushlab qolinadi.`)
     await expect(forma.getByRole('radio', { name: 'Naqd' })).toHaveAttribute('aria-checked', 'true')  // asl to'lov usuli
     await forma.locator('label', { hasText: /^Sabab/ }).locator('input').fill('Mijoz voz kechdi')
-    await forma.getByRole('button', { name: 'Bekor qilish' }).click()
+    await forma.getByRole('button', { name: 'Zakazni bekor qilish' }).click()
     const oyna = page.getByRole('alertdialog', { name: 'Zakazni bekor qilasizmi?' })
     await expect(oyna).toContainText(`Mijozga ${som(h.qaytariladi)} qaytariladi`)
     await oyna.getByRole('button', { name: 'Ha, bekor qilish' }).click()

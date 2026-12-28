@@ -124,7 +124,7 @@ function Panel({ bolim, onChiqish }) {
 
   const bajar = useCallback(async (fn, ok) => {
     setXabar({ turi: '', matn: '' })
-    try { await fn(); setXabar({ turi: 'ok', matn: ok }); await yukla(); return true } catch (e) {
+    try { await fn(); setXabar({ turi: 'ok', matn: ok }); await yukla().catch(() => {}); return true } catch (e) {
       setXabar({ turi: 'xato', matn: xatoMatni(e) }); return false
     }
   }, [yukla])
@@ -154,7 +154,7 @@ function SalonlarBolimi({ salonlar, tariflar, bajar, xato = '' }) {
   const [ochiq, setOchiq] = useState(null)
   const [holat, setHolat] = useState('')
   const [q, setQ] = useState('')
-  const kutayotgan = salonlar.filter((s) => s.faqat_korishgacha_kun != null || s.holat === 'faqat_korish').length
+  const kutayotgan = salonlar.filter((s) => s.holat === 'faqat_korish').length
   const soz = q.trim().toLowerCase()
   const korinadi = salonlar.filter((s) => (!holat || s.holat === holat)
     && (!soz || `${s.nomi} ${s.login} ${s.rahbar_telefon || ''}`.toLowerCase().includes(soz)))
@@ -212,7 +212,6 @@ function SalonlarBolimi({ salonlar, tariflar, bajar, xato = '' }) {
                       </td>
                       <td>
                         <span className={`holat ${HOLAT_SINF[s.holat] || ''}`}>{HOLAT[s.holat]}</span>
-                        {s.faqat_korishgacha_kun != null && <small className="qizil"> {s.faqat_korishgacha_kun} kun</small>}
                         {s.tolov_kutmoqda && <small className="qizil"> · to'lov tasdig'ini kutmoqda</small>}
                       </td>
                       <td className="tor-yashir">{s.tarif || '—'}</td>
@@ -253,7 +252,8 @@ function SalonTafsilot({ s, tariflar, bajar }) {
         <div className="qator">
           {[1, 3, 12].map((oy) => (
             <button key={oy} className="ikkinchi kichik"
-              onClick={() => bajar(() => papi.post(`/salonlar/${s.id}/tolov/`, { oylar: oy }), `To'lov belgilandi: ${oy} oy.`)}>
+              // (739) ko'ringan muddat ham yuboriladi: ikkinchi bosish (yoki eski sahifa) server qulfida rad etiladi
+              onClick={() => bajar(() => papi.post(`/salonlar/${s.id}/tolov/`, { oylar: oy, joriy: s.obuna_tugaydi || null }), `To'lov belgilandi: ${oy} oy.`)}>
               To'lov: {oy} oy
             </button>
           ))}

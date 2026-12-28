@@ -299,10 +299,10 @@ def _ishlar(x):
 
 def _primerkalar(x):
     """Bugungi primerkalar (vaqti bilan); filialga biriktirilgan xodimga — faqat o'z filiali."""
-    from apps.orders.models import Primerka, Zakaz
+    from apps.orders.models import PRIMERKA_HOLATLARI, Primerka
     qs = Primerka.objects.filter(salon=x.salon, vaqt__date=timezone.localdate(),
                                  holat=Primerka.Holat.REJALASHTIRILGAN,  # ilovadagi «Bugun» bilan bir xil shart
-                                 zakaz__holat__in=[Zakaz.Holat.BRON, Zakaz.Holat.VAQTINCHALIK]).select_related('zakaz__mijoz').order_by('vaqt')
+                                 zakaz__holat__in=PRIMERKA_HOLATLARI).select_related('zakaz__mijoz').order_by('vaqt')
     if oz_filiali(x):
         from apps.tenants.filial_biriktirish import oz_filial_sharti
         qs = qs.filter(oz_filial_sharti(x.salon, oz_filiali(x), 'zakaz__filial'))
@@ -955,7 +955,10 @@ def _tolov_kirit(salon_id, oylar, kod):
         return [(f"Bu tasdiq eskirgan — {s.nomi} obunasi o'zgargan ({obuna_holati_matni(s)}). "
                  "Kerak bo'lsa salon kartasidan qaytadan kiriting.", [[{'text': '🏪 Salon kartasi', 'callback_data': f'e:s:{s.id}'}]])]
     try:
-        t = obuna.tolov_qabul(s.id, oylar, 'bot', manba=ObunaTolovi.Manba.BOT)
+        # kod qulf ostida ham tekshiriladi (740): yuqoridagi tekshiruv va qulf orasida panelda kiritilsa — ikki marta uzaymasin
+        from datetime import date
+        t = obuna.tolov_qabul(s.id, oylar, 'bot', manba=ObunaTolovi.Manba.BOT,
+                              kutilgan_obuna=date.fromordinal(kod) if kod else None)
     except obuna.ObunaXatosi as e:
         return [(str(e), None)]
     return [(f"✅ {s.nomi}: {t.oylar} oy" + (f', {som(t.summa)}' if t.summa else '') + f" kiritildi. "
@@ -1065,9 +1068,9 @@ def obuna_qatorlari(bugun, dan, gacha):
     return qatorlar
 
 
-# Salon rahbarlariga eslatma kunlari: muddatgacha qolgan kun (manfiy — o'tganidan keyin).
-# 3, 1, 0 — oldindan; -1 — tugadi; -OGOHLANTIRISH_KUN — «faqat ko'rish»dan oldingi oxirgi kun.
-OBUNA_ESLATMA_KUNLARI = (3, 1, 0, -1, -Salon.OGOHLANTIRISH_KUN)
+# Salon rahbarlariga eslatma kunlari: muddatgacha qolgan kun (manfiy — o'tganidan keyin). Egasi (2026-12-24): tugashdan
+# 3 kun oldin boshlab har kuni; muddat tugagach qo'shimcha davr yo'q — ertasiga «faqat ko'rish»ga o'tgani aytiladi.
+OBUNA_ESLATMA_KUNLARI = (3, 2, 1, 0, -1)
 
 
 def obuna_xabar_matni(salon, muddat, qolgan):
@@ -1075,24 +1078,22 @@ def obuna_xabar_matni(salon, muddat, qolgan):
     # `qanday` — andoza ichida joy: ruscha rahbarga xabar butunligicha o'giriladi (notify/til.py)
     qanday = "\nQanday to'lash — pastdagi «💳 To'lov» tugmasida."
     if qolgan > 0:
-        return (f"⏳ {salon.nomi}: {tur.lower()} muddati {muddat:%d.%m.%Y} da tugaydi — {qolgan} kun qoldi.\n"
-                f"Salon uzilishsiz ishlashi uchun obunani uzaytiring.{qanday}")
+        return (f"⏳ {salon.nomi}: {tur.lower()} muddati {muddat:%d.%m.%Y} da tugaydi — {qolgan} kun qoldi. Muddat tugagach "
+                f"salon «faqat ko'rish» rejimiga o'tadi: yangi zakaz ochilmaydi.\nSalon uzilishsiz ishlashi uchun obunani "
+                f"uzaytiring.{qanday}")
     if qolgan == 0:
-        return (f"⏳ {salon.nomi}: {tur.lower()} muddati bugun tugaydi.\n"
-                f"Salon uzilishsiz ishlashi uchun obunani uzaytiring.{qanday}")
-    kun = Salon.OGOHLANTIRISH_KUN + qolgan  # «faqat ko'rish»gacha qolgan to'liq ish kunlari (bugundan tashqari)
-    if kun <= 0:
-        return (f"⚠️ {salon.nomi}: {tur.lower()} muddati {muddat:%d.%m.%Y} da tugagan. Ertadan salon «faqat ko'rish» rejimiga "
-                f"o'tadi: yangi zakaz ochilmaydi, boshlangan zakazlarni yakunlash mumkin. Obunani bugun uzaytiring.{qanday}")
-    return (f"⚠️ {salon.nomi}: {tur.lower()} muddati {muddat:%d.%m.%Y} da tugadi. Salon yana {kun} kun odatdagidek ishlaydi, "
-            f"keyin «faqat ko'rish» rejimiga o'tadi. Obunani uzaytiring.{qanday}")
+        return (f"⏳ {salon.nomi}: {tur.lower()} muddati bugun tugaydi. Ertadan salon «faqat ko'rish» rejimiga o'tadi: "
+                f"yangi zakaz ochilmaydi.\nObunani bugun uzaytiring.{qanday}")
+    return (f"⚠️ {salon.nomi}: {tur.lower()} muddati {muddat:%d.%m.%Y} da tugadi — salon «faqat ko'rish» rejimiga o'tdi: "
+            f"yangi zakaz ochilmaydi, boshlangan zakazlarni yakunlash mumkin. To'lov qilingan kundan yangi muddat "
+            f"boshlanadi.{qanday}")
 
 
 def obuna_ogohlantirishi(bugun=None, hozir=None):
     """Obuna/sinov muddati haqida avtomatik eslatma (soatlik cron, soat 9 dan keyin; har eslatma bir marta).
 
-    Asosiy xabar **salon rahbarlariga** boradi (muddatdan 3 va 1 kun oldin, tugash kuni, tugaganining ertasi va
-    «faqat ko'rish»dan oldingi oxirgi kun) — platforma egasi hech kimga qo'lda yozmaydi. Egaga kuniga bitta xulosa:
+    Asosiy xabar **salon rahbarlariga** boradi (`OBUNA_ESLATMA_KUNLARI`: muddatdan 3, 2, 1 kun oldin, tugash kuni va
+    «faqat ko'rish»ga o'tgan kuni) — platforma egasi hech kimga qo'lda yozmaydi. Egaga kuniga bitta xulosa:
     kimga eslatma ketdi va kimga yetib bormadi (rahbari Telegram ulamagan salon — faqat shular bilan o'zi bog'lanadi).
     Rahbarlarga yozilgan xabarlar sonini qaytaradi.
     """
@@ -1215,6 +1216,10 @@ def _sonlar(matn, nechta):
         qismlar = qismlar[0].split()
     # «1 500 000.00» — kasr qismi tashlanadi: raqamlarga qo'shilib tannarx 100 baravar yozilardi (tasdiqsiz). Vergul bu yerda
     # ajratgich, shuning uchun faqat nuqtali kasr; «1.500.000» (3 xonali guruh) kasr emas
+    # (629) faqat raqam, bo'shliq, nuqta, apostrof va «so'm»: «2 mln», «300 ming» dagi harf tashlanib 2 so'm / 300 so'm tannarx
+    # tasdiqsiz yozilardi — endi «Son tushunilmadi», misol bilan
+    if not all(re.fullmatch(r"\s*\d[\d\s.']*(so'm|som|сум|сўм)?\s*", q, re.I) for q in qismlar):
+        return None
     sonlar = [int(r) for r in (re.sub(r'\D', '', re.sub(r'\.\d{1,2}(?=\D*$)', '', q)) for q in qismlar) if r]
     if len(sonlar) != nechta or len(qismlar) != nechta or any(s <= 0 for s in sonlar):
         return None

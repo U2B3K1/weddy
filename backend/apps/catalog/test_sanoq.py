@@ -221,6 +221,53 @@ class AksessuarSanoqTests(TestCase):
         self.assertEqual((r.status_code, r.data['artikul'], r.data['topildi']), (200, 'FT-02', True))
 
 
+class YagonaFilialSanoqTests(TestCase):
+    """(710) Bitta faol filialli salonda filialsiz libos shu joyniki (`filial_sharti`): katalogda ko'rinadi, demak filial
+    sanog'ida ham sanaladi — avval ro'yxatga kirmas, skaner «bu sanoq ro'yxatida yo'q» derdi. Ikki va undan ko'p filialda filialsiz
+    libos hech kimniki emas — filial sanog'iga kirmaydi."""
+
+    def setUp(self):
+        SanoqTests.setUp(self)
+        self.f = Filial.objects.create(salon=self.salon, nomi='Chilonzor')
+        Libos.objects.filter(id=self.a.id).update(filial=self.f)  # A-2 filialsiz qoladi
+
+    def test_yagona_filial_sanogida_filialsiz_libos_ham(self):
+        s = sanoq_boshlash(salon=self.salon, xodim=self.malika, filial=self.f)
+        self.assertEqual(sorted(s.qatorlar.values_list('libos__artikul', flat=True)), ['A-1', 'A-2', 'A-3'])
+        for a in ('A-1', 'A-2'):
+            belgilash(salon=self.salon, xodim=self.malika, sanoq=s, artikul=a)
+        s = sanoq_yakunlash(salon=self.salon, xodim=self.malika, sanoq=s)
+        self.assertEqual((s.kutilgan, s.topilgan, s.yoq), (2, 2, 0))
+
+    def test_bir_nechta_filialda_filialsiz_libos_kirmaydi(self):
+        Filial.objects.create(salon=self.salon, nomi='Yunusobod')
+        s = sanoq_boshlash(salon=self.salon, xodim=self.malika, filial=self.f)
+        self.assertEqual(list(s.qatorlar.values_list('libos__artikul', flat=True)), ['A-1'])
+
+    def _sotuvchi(self):
+        Xodim.objects.filter(id=self.malika.id).update(filial=self.f)
+        self.malika.refresh_from_db()
+        c = APIClient()
+        c.credentials(HTTP_AUTHORIZATION='Bearer ' + make_staff_token(self.malika))
+        return c
+
+    def test_yagona_filialda_sotuvchi_butun_salon_sanogiga_qoshiladi(self):
+        """(712) bitta filialda rahbar boshlagan butun salon sanog'i filial sotuvchisiga ham ochiq: avval u sanoqni ko'rmas,
+        o'zi boshlamoqchi bo'lsa «Butun salon sanog'i ochiq» derdi — sanashga qo'shila olmasdi."""
+        s = sanoq_boshlash(salon=self.salon, xodim=self.rahbar)
+        c = self._sotuvchi()
+        r = c.get('/api/sanoq/')
+        self.assertEqual((r.status_code, r.data['ochiq'] and r.data['ochiq']['id']), (200, s.id))
+        r = c.post('/api/sanoq/belgilash/', {'artikul': 'A-2'}, format='json')
+        self.assertEqual((r.status_code, r.data['topildi']), (200, True))
+
+    def test_bir_nechta_filialda_butun_salon_sanogi_sotuvchiga_yopiq(self):
+        Filial.objects.create(salon=self.salon, nomi='Yunusobod')
+        sanoq_boshlash(salon=self.salon, xodim=self.rahbar)
+        r = self._sotuvchi().get('/api/sanoq/')
+        self.assertIsNone(r.data['ochiq'])
+
+
 class SanoqOrasidaOzgarganTests(TestCase):
     """Sanoq bir necha soat davom etadi: shu orada narsa sotilishi, filialga o'tishi, qaytib yana berilishi mumkin (329)."""
     berish = SanoqTests.berish

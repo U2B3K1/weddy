@@ -35,6 +35,15 @@ class SmenaTests(KassaBase):
         with self.assertRaises(KassaXatosi):
             smena_ochish(salon=self.salon, xodim=self.dilnoza, boshlangich_qoldiq=0)
 
+    def test_750_ochirilgan_filial_kassasida_smena_ochilmaydi(self):
+        """(750) Filial qurilmadan so'rov boshida olinadi; rahbar shu payt filialni o'chirsa (`FilialView` kassa bo'shligini
+        tekshirib o'tgan), o'chirilgan filialda ochiq smena qolib, filial puli unda qolib ketardi. Filial qatori qulflanib,
+        faolligi tranzaksiya ichida qayta tekshiriladi."""
+        from apps.tenants.models import Filial
+        f = Filial.objects.create(salon=self.salon, nomi='Chilonzor', faol=False)
+        with self.assertRaises(KassaXatosi):
+            smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=0, filial=f)
+
     def test_qoshilmagan_xodim_tolov_qabul_qila_olmaydi(self):
         smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=0)
         with self.assertRaises(KassaXatosi):
@@ -72,6 +81,20 @@ class SmenaTests(KassaBase):
             smena_yopish(salon=self.salon, xodim=self.dilnoza, fakt_qoldiq=10_000_000)
         s = smena_yopish(salon=self.salon, xodim=self.dilnoza, fakt_qoldiq=10_000_000, izoh='sanoqda xato')
         self.assertEqual(s.farq, -50_000)
+
+    def test_hamkasb_pulini_qabul_qilishda_avval_smena_qulflanadi(self):
+        """Qulf tartibi smena → topshirish (smenani avtomatik yopish ham shu tartibda): aks holda yarim tunda pul qabul
+        qilinayotganda smena o'zi yopilsa, ikki tranzaksiya bir-birini kutib qolardi (deadlock)."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=1_000)
+        smenaga_qoshilish(salon=self.salon, xodim=self.dilnoza)
+        ish = smena_chiqish(salon=self.salon, xodim=self.malika, sanalgan_summa=1_000)
+        with CaptureQueriesContext(connection) as q:
+            topshiriqni_qabul(salon=self.salon, xodim=self.dilnoza, topshirish=ish.topshirish)
+        qulflar = [s['sql'] for s in q.captured_queries if 'FOR UPDATE' in s['sql'] or 'FOR NO KEY UPDATE' in s['sql']]
+        birinchi = qulflar[0].split(' FROM ')[1].split()[0].strip('"')
+        self.assertEqual(birinchi, 'cash_smena')
 
     def test_s12_sotuvchi_almashuvi(self):
         smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=1_000_000)

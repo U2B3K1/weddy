@@ -380,9 +380,12 @@ def platforma_arizasi(a):
 def chegirma_matni_va_tugmalari(sorov):
     z = sorov.zakaz
     miqdor = f'{float(sorov.foiz):g}%' if sorov.foiz is not None else som(sorov.summa)
-    matn = (f"Chegirma so'rovi\nZakaz #{z.raqam}, jami {som(z.jami)}\n"
-            f"{sorov.sotuvchi.ism if sorov.sotuvchi else 'Sotuvchi'} {miqdor} chegirma so'radi.\n"
-            f"Sabab: {sorov.get_sabab_display()}{'. ' + sorov.izoh if sorov.izoh else ''}")
+    # (729) har qator — alohida to'liq f-satr: sabab nomi va xodim izohi bitta qolipda yonma-yon bo'lsa ruschada nomi
+    # o'girilmay qolardi
+    nomi = sorov.get_sabab_display()
+    matn = '\n'.join([f"Chegirma so'rovi\nZakaz #{z.raqam}, jami {som(z.jami)}",
+                      f"{sorov.sotuvchi.ism if sorov.sotuvchi else 'Sotuvchi'} {miqdor} chegirma so'radi.",
+                      f'Sabab: {nomi}. {sorov.izoh}' if sorov.izoh else f'Sabab: {nomi}'])
     tugmalar = [[{'text': 'Tasdiqlash', 'callback_data': f'ch:{sorov.id}:t'},
                  {'text': 'Rad etish', 'callback_data': f'ch:{sorov.id}:r'}]]
     return matn, tugmalar
@@ -910,8 +913,11 @@ def kirish_kodi_kerak(xodim):
 def kirish_kodi_yubor(xodim, qurilma=None):
     """Telegramga kirish so'rovi: «Ruxsat berish» tugmasi (asosiy yo'l — terish shart emas) va zaxira sifatida kod."""
     kod = f'{secrets.randbelow(10 ** 6):06d}'
+    # Amaldagi kodning xato urinishlari yangi kodga o'tadi: aks holda PIN ni bilgan odam kodni qayta-qayta so'rab, har
+    # safar yana 5 marta taxmin qila olardi. Muddat tugagach hisob noldan; «Ruxsat berish» tugmasi kodsiz ishlaydi
+    eski = KirishKodi.objects.filter(xodim=xodim, tugaydi__gte=timezone.now()).values_list('urinish', flat=True).first()
     k, _ = KirishKodi.objects.update_or_create(xodim=xodim, defaults={
-        'kod': make_password(kod), 'tugaydi': timezone.now() + KIRISH_KODI_MUDDATI, 'urinish': 0,
+        'kod': make_password(kod), 'tugaydi': timezone.now() + KIRISH_KODI_MUDDATI, 'urinish': eski or 0,
         'qurilma': qurilma, 'tasdiqlandi': None})
     joy = f" «{qurilma.nomi}» qurilmasidan" if qurilma else ''
     matn = (f"🔐 Libosa:{joy} {xodim.ism} nomidan kirish so'raldi.\n"

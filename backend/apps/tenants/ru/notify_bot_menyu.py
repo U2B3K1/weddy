@@ -201,14 +201,12 @@ RU = {
         '✅ Чек отправлен владельцу платформы. После проверки оплаты подписка будет продлена.',
     "\nQanday to'lash — pastdagi «💳 To'lov» tugmasida.":
         '\nКак оплатить — кнопка «💳 Оплата» ниже.',
-    '⏳ {salon.nomi}: {tur.lower()} muddati {muddat:%d.%m.%Y} da tugaydi — {qolgan} kun qoldi.\nSalon uzilishsiz ishlashi uchun obunani uzaytiring.{qanday}':
-        '⏳ {salon.nomi}: срок {tur.lower()} истекает {muddat:%d.%m.%Y} — осталось {qolgan} дн.\nПродлите подписку, чтобы салон работал без перерывов.{qanday}',
-    '⏳ {salon.nomi}: {tur.lower()} muddati bugun tugaydi.\nSalon uzilishsiz ishlashi uchun obunani uzaytiring.{qanday}':
-        '⏳ {salon.nomi}: срок {tur.lower()} истекает сегодня.\nПродлите подписку, чтобы салон работал без перерывов.{qanday}',
-    "⚠️ {salon.nomi}: {tur.lower()} muddati {muddat:%d.%m.%Y} da tugagan. Ertadan salon «faqat ko'rish» rejimiga o'tadi: yangi zakaz ochilmaydi, boshlangan zakazlarni yakunlash mumkin. Obunani bugun uzaytiring.{qanday}":
-        '⚠️ {salon.nomi}: срок {tur.lower()} истёк {muddat:%d.%m.%Y}. С завтрашнего дня салон перейдёт в режим «только просмотр»: новые заказы открыть нельзя, начатые можно завершить. Продлите подписку сегодня.{qanday}',
-    "⚠️ {salon.nomi}: {tur.lower()} muddati {muddat:%d.%m.%Y} da tugadi. Salon yana {kun} kun odatdagidek ishlaydi, keyin «faqat ko'rish» rejimiga o'tadi. Obunani uzaytiring.{qanday}":
-        '⚠️ {salon.nomi}: срок {tur.lower()} истёк {muddat:%d.%m.%Y}. Салон ещё {kun} дн. работает как обычно, затем перейдёт в режим «только просмотр». Продлите подписку.{qanday}',
+    "⏳ {salon.nomi}: {tur.lower()} muddati {muddat:%d.%m.%Y} da tugaydi — {qolgan} kun qoldi. Muddat tugagach salon «faqat ko'rish» rejimiga o'tadi: yangi zakaz ochilmaydi.\nSalon uzilishsiz ishlashi uchun obunani uzaytiring.{qanday}":
+        '⏳ {salon.nomi}: срок {tur.lower()} истекает {muddat:%d.%m.%Y} — осталось {qolgan} дн. После окончания срока салон перейдёт в режим «только просмотр»: новые заказы открыть нельзя.\nПродлите подписку, чтобы салон работал без перерывов.{qanday}',
+    "⏳ {salon.nomi}: {tur.lower()} muddati bugun tugaydi. Ertadan salon «faqat ko'rish» rejimiga o'tadi: yangi zakaz ochilmaydi.\nObunani bugun uzaytiring.{qanday}":
+        '⏳ {salon.nomi}: срок {tur.lower()} истекает сегодня. С завтрашнего дня салон перейдёт в режим «только просмотр»: новые заказы открыть нельзя.\nПродлите подписку сегодня.{qanday}',
+    "⚠️ {salon.nomi}: {tur.lower()} muddati {muddat:%d.%m.%Y} da tugadi — salon «faqat ko'rish» rejimiga o'tdi: yangi zakaz ochilmaydi, boshlangan zakazlarni yakunlash mumkin. To'lov qilingan kundan yangi muddat boshlanadi.{qanday}":
+        '⚠️ {salon.nomi}: срок {tur.lower()} истёк {muddat:%d.%m.%Y} — салон перешёл в режим «только просмотр»: новые заказы открыть нельзя, начатые можно завершить. Новый срок начнётся со дня оплаты.{qanday}',
     'sinov':
         'пробного периода',
     'obuna':

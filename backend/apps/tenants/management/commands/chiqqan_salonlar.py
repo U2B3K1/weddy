@@ -1,4 +1,5 @@
 import json
+import logging
 
 from django.core.management.base import BaseCommand, CommandError
 from django.core.serializers.json import DjangoJSONEncoder
@@ -36,4 +37,9 @@ class Command(BaseCommand):
             self.stdout.write(f'Jami: {chiqqanlar.count()}; muddati o\'tgan: {arxiv.muddati_otganlar().count()}')
             return
         for s in arxiv.muddati_otganlar():
-            self.stdout.write(f'O\'chirildi: {arxiv.salonni_ochirish(s)}')
+            # (738) Har salon alohida (o'zi tranzaksiya): biri o'chmasa xato logga yoziladi va qolganlari o'chadi. Aks holda
+            # buyruq yiqilar va tartib har tunda bir xil bo'lgani uchun undan keyingi salonlar hech qachon o'chmasdi
+            try:
+                self.stdout.write(f'O\'chirildi: {arxiv.salonni_ochirish(s)}')
+            except Exception:  # noqa: BLE001
+                logging.getLogger(__name__).exception("Salonni o'chirib bo'lmadi: %s", s.login)

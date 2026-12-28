@@ -5,6 +5,8 @@ RU = {
         'Закупку вносит только руководитель.',
     "Xarid sanasi kelajakda bo'lishi mumkin emas.":
         'Дата закупки не может быть в будущем.',
+    "Xarid sanasi bir yildan eski bo'lishi mumkin emas.":
+        'Дата закупки не может быть старше одного года.',
     'Bu oy yopilgan: boshqa sana tanlang.':
         'Этот месяц закрыт: выберите другую дату.',
     'Xarid nomini yozing (masalan, «Nodira salonining liboslari»).':

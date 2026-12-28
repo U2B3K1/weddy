@@ -36,6 +36,18 @@ class SalonchiTests(TestCase):
                          'https://www.instagram.com/b_usta/')
         self.assertEqual(self.qosh(c, ism='C', instagram='').json()['instagram'], '')
 
+    def test_qoshishda_salon_qulflanadi(self):  # (609) ikki tez bosish ikkala takror tekshiruvidan o'tmasin
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        c = self.api(self.malika)
+        with CaptureQueriesContext(connection) as q:
+            self.assertEqual(self.qosh(c, telefon='90 123 45 67').status_code, 201)
+        sql = [x['sql'] for x in q.captured_queries]
+        qulf = next(i for i, x in enumerate(sql) if 'FOR NO KEY UPDATE' in x and 'tenants_salon' in x)
+        yozuv = next(i for i, x in enumerate(sql) if x.startswith('INSERT') and 'orders_salonchi' in x)
+        self.assertLess(qulf, yozuv)
+        self.assertEqual(self.qosh(c, ism='Boshqa', telefon='+998901234567').status_code, 409)  # takror — raqam bir xil
+
     def test_begona_havola_rad_etiladi(self):
         c = self.api(self.malika)
         for yomon in ('https://evil.example/phish', 'javascript:alert(1)', 'instagram.com/a/b', 'a b'):

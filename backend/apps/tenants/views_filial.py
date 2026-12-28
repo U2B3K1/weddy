@@ -244,7 +244,8 @@ class FilialView(APIView):
     @transaction.atomic
     def patch(self, request, pk):
         Salon.objects.select_for_update(no_key=True).filter(id=request.salon.id).first()  # limit navbat bilan (337)
-        f = Filial.objects.filter(salon=request.salon, id=pk).first()
+        # (750) qator qulfi: kassa bo'shligini tekshirish va o'chirish orasida shu filialda smena ochilmasin (`smena_ochish`)
+        f = Filial.objects.select_for_update().filter(salon=request.salon, id=pk).first()
         if not f:
             raise NotFound('Filial topilmadi.')
         ser = FilialSerializer(data=request.data, partial=True)

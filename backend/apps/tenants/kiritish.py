@@ -145,6 +145,14 @@ _TARJIMA = [
     (r'^Unsupported media type .*$', "So'rov turi qo'llab-quvvatlanmaydi."),
     (r'^No file was submitted\.$', "Fayl tanlanmagan."),
     (r'^The submitted (data was not a file|file is empty)\..*$', "Fayl bo'sh yoki noto'g'ri."),
+    # (725) LANGUAGE_CODE='uz': ba'zi xabarlarni Django katalogi bu yerga yetmasdan o'zi o'giradi («Ushbu maydon …», «bo‘sh»
+    # yumaloq tutuq bilan) — ularning ruschasi yo'q edi, ruscha xodimga o'zbekcha chiqardi. Ilovaning o'z matniga keltiriladi.
+    (r"^Ushbu maydon to'ldirilishi shart\.$", "Bu maydon to'ldirilishi shart."),
+    (r"^Bu maydon bo[‘']sh(liq belgisidan iborat)? bo[‘']lishi mumkin emas\.$", "Bu maydon bo'sh bo'lmasligi kerak."),
+    (r'^Hech qanday fayl yuborilmadi\.$', "Fayl tanlanmagan."),
+    (r"^Yuborilgan etilgan fayl bo[‘']sh\.$", "Fayl bo'sh yoki noto'g'ri."),
+    (r"^(To'g'ri rasmni yuklang\.|Upload a valid image\.).*$", "Rasm ochilmadi — fayl rasm emas yoki buzilgan."),
+    (r"^To'g'ri elektron pochta manzilini kiriting\.$", "Email manzili noto'g'ri."),
 ]
 _TARJIMA = [(re.compile(n), m) for n, m in _TARJIMA]
 

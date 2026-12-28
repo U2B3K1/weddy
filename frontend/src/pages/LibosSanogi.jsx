@@ -44,7 +44,9 @@ export default function LibosSanogi() {
   // sotuvchi va kassir faqat o'z filialini sanaydi (filialni server o'zi qo'yadi); filial tanlovi — rahbarda
   const rahbarMi = saqlangan.xodim()?.rol === 'rahbar'
 
-  const yukla = useCallback((id) => sanoq(id).then(setD).catch((e) => setXabar({ turi: 'xato', matn: xatoMatni(e) })), [])
+  // (752) «Sanoq bekor qilindi» xabari yangilash xatosi bilan almashmasin (`PulOlish` egizagi)
+  const yukla = useCallback((id) => sanoq(id).then(setD).catch((e) => setXabar((x) => (x.turi === 'ok' ? x
+    : { turi: 'xato', matn: xatoMatni(e) }))), [])
   useEffect(() => { yukla(); filiallar().then((r) => setFil(r.filiallar)).catch(() => {}) }, [yukla])
 
   const boshla = async () => {
@@ -64,7 +66,7 @@ export default function LibosSanogi() {
         </select>
       </label>
     )
-    return <>{tanlov}<OchiqSanoq key={d.ochiq.id} s={d.ochiq} tarix={d.tarix} onYangila={(s) => setD({ ...d, ochiq: s })}
+    return <>{tanlov}<OchiqSanoq key={d.ochiq.id} s={d.ochiq} tarix={d.tarix} onYangila={(f) => setD((x) => ({ ...x, ochiq: f(x.ochiq) }))}
       onYakun={(s) => { setNatija(s); yukla() }}
       onBekor={() => { setXabar({ turi: 'ok', matn: t('Sanoq bekor qilindi — hech kimga xabar yuborilmadi.') }); yukla() }} /></>
   }
@@ -134,7 +136,9 @@ function OchiqSanoq({ s, tarix, onYangila, onYakun, onBekor }) {
   const [aktiv, setAktiv] = useState(-1)  // klaviatura (↑/↓) bilan tanlangan taklif; -1 — Enter terilganini yuboradi (skaner)
   const kiritish = useRef(null)
 
-  const qatorniYangila = (r) => onYangila({ ...s, qatorlar: s.qatorlar.map((q) => (qatorKaliti(q) === qatorKaliti(r) ? { ...q, topildi: r.topildi, xodim: r.xodim, vaqt: r.vaqt } : q)) })
+  // (744) eng so'nggi holat ustiga: skaner bilan ketma-ket tez sanalganda ikkinchi javob birinchi belgini o'chirmasin;
+  // javob kelguncha sanoq yopilgan yoki boshqa filial sanog'iga o'tilgan bo'lsa — unga tegmaydi
+  const qatorniYangila = (r) => onYangila((joriy) => (joriy?.id !== s.id ? joriy : { ...joriy, qatorlar: joriy.qatorlar.map((q) => (qatorKaliti(q) === qatorKaliti(r) ? { ...q, topildi: r.topildi, xodim: r.xodim, vaqt: r.vaqt } : q)) }))
   const belgila = async (body) => {
     setXabar({ turi: '', matn: '' })
     try {
@@ -306,7 +310,7 @@ function OchiqSanoq({ s, tarix, onYangila, onYakun, onBekor }) {
           <small>{qolgan > 0 ? t("Yakunlansa, topilmaganlar «yo'q» deb rahbarga Telegramda boradi; keyin qayta belgilab bo'lmaydi.") : t('Yakunlang — natija rahbarga Telegramda boradi.')}</small>
         </div>
         <input value={izoh} onChange={(e) => setIzoh(e.target.value)} placeholder={t('Izoh: masalan, A-2 kimyoviy tozalashda')} aria-label={t('Izoh (ixtiyoriy)')} maxLength={300} />
-        <button type="button" className="ikkinchi" onClick={() => setSurov('bekor')} disabled={band}>{t('Bekor qilish')}</button>
+        <button type="button" className="ikkinchi" onClick={() => setSurov('bekor')} disabled={band}>{t('Sanoqni bekor qilish')}</button>
         <button type="button" className="bosh-tugma" onClick={() => setSurov('yakun')} disabled={band}><NavIkona nom="bajarildi" className="tugma-ikon" />{t('Sanoqni yakunlash')}</button>
       </section>
       {surov === 'yakun' && (

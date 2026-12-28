@@ -92,7 +92,7 @@ def yol(h):
             {'matn': f"«Sizga topshirilgan pul»: {h['sotuvchi']} · {som(TOPSHIRISH)}. Pulni sanadingiz — to'g'ri. "
                      f"«{som(TOPSHIRISH)} qabul qildim» ni bosing.", 'amal': 'bos',
              'nishon': {'css': '.tasdiq-qator', 'ichida': 'inkassatsiya'}, 'ichki': {'css': 'button:not(.ikkinchi)'},
-             'tayyor': {'css': '.pos-xabar', 'ichida': 'Qabul qilindi'}}]
+             'tayyor': {'css': '.amal-toast:not(.xato)', 'ichida': 'Qabul qilindi'}}]
 
 
 def bilim(h):

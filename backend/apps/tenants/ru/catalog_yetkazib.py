@@ -11,6 +11,8 @@ RU = {
         'Этот месяц закрыт: запишите оплату сегодняшней датой.',
     "To'lov sanasi kelajakda bo'lishi mumkin emas.":
         'Дата оплаты не может быть в будущем.',
+    "To'lov sanasi bir yildan eski bo'lishi mumkin emas.":
+        'Дата оплаты не может быть старше одного года.',
     'Nega bekor qilinayotganini yozing.':
         'Напишите, почему отменяете.',
     "Bu to'lov allaqachon bekor qilingan.":

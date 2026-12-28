@@ -392,7 +392,10 @@ class TolovView(APIView):
                                      summa=d['summa'], usul=d['usul'], zakaz=zakaz, izoh=d['izoh'], chek=chek)
         except KassaXatosi as e:
             return xato(e)
-        return Response({'id': t.id}, status=201)
+        # Kassa to'liq to'lovdan keyin «Libosni berish →» ni taklif qiladi: zakazda rahbar tasdig'ini kutayotgan o'tkazma
+        # bo'lsa libos berilmaydi (orders.rental) — tugma chiqmasin
+        kutadi = bool(zakaz) and zakaz.tolovlar.filter(tasdiq=Tolov.Tasdiq.KUTILMOQDA).exists()
+        return Response({'id': t.id, 'tasdiq_kutilmoqda': kutadi}, status=201)
 
 
 class TolovChekView(APIView):

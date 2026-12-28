@@ -50,6 +50,42 @@ class MatnTest(TestCase):
         self.assertEqual(til.matn("Qanday to'lash — pastdagi «💳 To'lov» tugmasida.", 'ru'),
                          'Как оплатить — кнопка «💳 Оплата» ниже.')
 
+    def test_yonma_yon_qiymatlar(self):
+        """(672) Andozada ikki qiymat yonma-yon («{som(t.summa)}{z}») — bitta bo'lak bo'lib keladi, « (» va « · » dan bo'linib o'giriladi."""
+        self.assertEqual(til.matn("✅ Terminal 500 000 so'm (zakaz #12) rahbar hisobiga keldi.", 'ru'),
+                         '✅ Терминал 500 000 сум (заказ #12) поступило на счёт руководителя.')
+        self.assertEqual(til.matn("💵 Malika sizga 500 000 so'm naqd topshirdi (inkassatsiya) · Chilonzor.", 'ru'),
+                         '💵 Malika передал(а) вам 500 000 сум наличными (инкассация) · Chilonzor.')
+        self.assertEqual(til.matn("🧾 O'tkazma cheki: 500 000 so'm (zakaz #12)", 'ru'),
+                         '🧾 Чек (Перевод): 500 000 сум (заказ #12)')
+        self.assertEqual(til.matn("💳 O'tkazma: 500 000 so'm · zakaz #12 (Kamola)\nAvans, qabul qildi: Malika.\n"
+                                  "Hisobingizga tushdimi? Bank SMS ini tekshirib tasdiqlang.", 'ru').split('\n')[0],
+                         '💳 Перевод: 500 000 сум · заказ #12 (Kamola)')
+        # bo'linmaydigan ism o'zgarmaydi
+        self.assertEqual(til.matn("💵 Malika (kassir) sizga 500 000 so'm naqd topshirdi.", 'ru'),
+                         '💵 Malika (kassir) передал(а) вам 500 000 сум наличными.')
+
+    def test_kop_qavsli_qator_tez_va_somli(self):
+        """(672) Ko'p qavsli ro'yxat qatori (libos «Nomi (L-001)») bo'linishlarni aylanib qotib qolmaydi va summalar avvalgidek o'giriladi."""
+        import time
+        s = 'Bugun: ' + ', '.join(f'Ism{i} (L-{i:03d})' for i in range(30))
+        boshi = time.monotonic()
+        til.matn(s, 'ru')
+        self.assertLess(time.monotonic() - boshi, 2)
+        self.assertEqual(til.matn("Bella (L-001) 500 000 so'm, Roza (L-002) 300 000 so'm, Lola (L-003)", 'ru'),
+                         'Bella (L-001) 500 000 сум, Roza (L-002) 300 000 сум, Lola (L-003)')
+
+    def test_qaytarish_sharti_libossiz(self):
+        """(665) Zakazda libos yo'q — «libos qaytarilganda» ham ruscha."""
+        from apps.tenants import tarjima
+        self.assertEqual(tarjima.qil({'x': 'libos qaytarilganda'}, 'ru')['x'], 'при возврате: платье')
+
+    def test_eski_oylar_ortigi(self):
+        """(672) «… va yana 3 ta.» — umumiy «{n} ta» andozasiga tushmaydi («3 шт..» emas)."""
+        m = til.matn("📅 Yopilmagan eski oylar: 01.2026, 02.2026 va yana 3 ta.\n05.03.2026 kuni oxirida ular o'zi yopiladi va "
+                     "raqamlari boshqa o'zgarmaydi.\nXato bo'lsa, shu kungacha tuzating.", 'ru')
+        self.assertTrue(m.startswith('📅 Незакрытые прошлые месяцы: 01.2026, 02.2026 и ещё 3.\n'), m)
+
     def test_tugmalarda_faqat_yozuv(self):
         t = [[{'text': '✅ Keldi', 'callback_data': 'ot:5:k'}, {'text': '📋 Nusxa', 'copy_text': {'text': '8600'}}]]
         ru = til.tugmalar(t, 'ru')
@@ -130,3 +166,41 @@ class XodimTiliTest(TestCase):
         matn = kunlik_matn(self.salon, date(2026, 12, 6))
         self.assertTrue(matn.startswith("Kunlik hisobot · 06.12.2026\nTushum: 0 so'm\nYangi zakazlar: 0\n"))
         self.assertTrue(til.matn(matn, 'ru').startswith('Ежедневный отчёт · 06.12.2026\nВыручка: 0 сум\n'))
+
+    def test_qolda_yozilgan_sabab_va_izoh_tarjima_qilinmaydi(self):
+        """(723) andoza qiymati ham tarjimadan o'tardi: xodim yozgan sabab «mijoz so'radi» keng andozaga
+        ('mijoz {m.telefon}') tushib «клиент so'radi», izoh «narx kelishildi» — «цена kelishildi» bo'lardi."""
+        from apps.tenants import tarjima
+        self.assertEqual(til.matn("Sabab: mijoz so'radi", 'ru'), "Причина: mijoz so'radi")
+        self.assertEqual(tarjima.satr('Izoh: narx kelishildi'), 'Комментарий: narx kelishildi')
+        # tizimning o'z izohi to'liq andozasi bilan o'giriladi (erkin joyda ham)
+        self.assertEqual(til.matn('Izoh: Malika kassadan pulni oldi', 'ru'), 'Комментарий: Malika забрал(а) деньги из кассы')
+        self.assertEqual(tarjima.satr('Izoh: libos A-1 xaridi'), 'Комментарий: закупка платья A-1')
+        self.assertEqual(tarjima.satr('mijoz +998901234567'), 'клиент +998901234567')  # tizim yozuvi — o'giriladi
+        # odam ismi lug'at so'zi bo'lsa ham o'girilmaydi («Rahbar» ismli xodim «Руководитель» bo'lmasin)
+        self.assertEqual(til.matn('Izoh: Rahbar kassadan pulni oldi', 'ru'), 'Комментарий: Rahbar забрал(а) деньги из кассы')
+        self.assertEqual(tarjima.satr('Kassir kassadan pulni oldi'), 'Kassir забрал(а) деньги из кассы')
+        self.assertEqual(tarjima.satr('xodim Sotuvchi'), 'сотрудник Sotuvchi')
+
+    def test_chegirma_sorovi_sababi_ruscha(self):
+        """(729) «Sabab: Boshqa. homiylik» — tanlov nomi va xodim izohi bitta qolipda yonma-yon edi: ruschada nomi
+        o'girilmay qolardi («Причина: Boshqa. homiylik»). Endi nomi o'giriladi, izoh o'zgarmaydi."""
+        z = mock.Mock(raqam=7, jami=1_000_000)
+        for izoh, kutilgan in (('homiylik', 'Причина: Другое. homiylik'), ('', 'Причина: Другое')):
+            sorov = mock.Mock(zakaz=z, foiz=10, summa=None, izoh=izoh, id=1, sotuvchi=mock.Mock(ism='Malika'))
+            sorov.get_sabab_display.return_value = 'Boshqa'
+            matn, _ = services.chegirma_matni_va_tugmalari(sorov)
+            self.assertEqual(til.matn(matn, 'ru').split('\n')[-1], kutilgan)
+
+    def test_kassadan_xarajat_xabari_ruscha(self):
+        """(732) Xarajat xabarida summa, «(kassadan)» va izoh joylari yonma-yon edi: (723) dan beri izoh joyi (erkin) summaning
+        «so'm (kassadan)» qismini o'ziga olib, uni o'girmay qoldirardi («— 1 so'm (kassadan).»)."""
+        from apps.finance.models import Xarajat
+        from apps.finance.services import xarajat_xabar_matni
+        for tolov, izoh, kutilgan in ((1, '', '— 1 000 сум (из кассы).'), (None, '', '— 1 000 сум.'),
+                                      (1, 'choy', '— 1 000 сум (из кассы) · «choy».'), (None, 'choy', '— 1 000 сум · «choy».')):
+            x = Xarajat(salon=self.salon, kiritgan=self.sotuvchi, modda='boshqa', summa=1000, izoh=izoh, sana=date.today())
+            x.tolov_id = tolov
+            ru = til.matn(xarajat_xabar_matni(x), 'ru')
+            self.assertTrue(ru.startswith('🧾 Malika внес(ла) расход: '), ru)
+            self.assertTrue(ru.endswith(kutilgan), ru)

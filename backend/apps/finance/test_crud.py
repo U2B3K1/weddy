@@ -53,6 +53,36 @@ class XarajatTuzatishTests(Base):
         r = self.r.post('/api/xarajatlar/', {'modda': 'reklama', 'summa': 1000, 'sana': str(bugun)}, format='json')
         self.assertEqual(r.status_code, 201, r.content)
 
+    def test_bir_yildan_eski_sana_rad_etiladi(self):
+        """(736) 2026 o'rniga 1026 terilsa: avtomatik yopish eng eski xarajatdan boshlab 12 000 oyni sanab, har birini
+        hisobot bilan yopishga kirishardi (qo'ng'iroqcha har yangilanishda ham). Puli yoziladigan sana bir yildan eski bo'lmaydi."""
+        from apps.catalog.models import YetkazibBeruvchi
+        from apps.catalog.services import KatalogXatosi
+        from apps.catalog.xaridlar import _sana_tekshir
+        from apps.catalog.yetkazib import YetkazibXatosi, tolov_qilish
+        from .services import bank_solishtirish
+        eski = timezone.localdate() - timedelta(days=367)
+        with self.assertRaisesMessage(XarajatXatosi, 'bir yildan eski'):
+            xarajat_kiritish(salon=self.salon, xodim=self.rahbar, modda='reklama', summa=1000, sana=eski)
+        for sana in ('1026-12-01', str(eski)):
+            r = self.r.post('/api/xarajatlar/', {'modda': 'reklama', 'summa': 1000, 'sana': sana}, format='json')
+            self.assertEqual(r.status_code, 409, r.content)
+            r = self.r.patch(f'/api/xarajatlar/{self.x.id}/', {'sana': sana}, format='json')
+            self.assertEqual(r.status_code, 409, r.content)
+        with self.assertRaisesMessage(XarajatXatosi, 'Bir yildan eski oy'):
+            bank_solishtirish(salon=self.salon, rahbar=self.rahbar, yil=1026, oy=12, usul='karta',
+                              kochirma_summa=0, komissiya=5000)
+        yb = YetkazibBeruvchi.objects.create(salon=self.salon, nomi='Tikuvchi')
+        with self.assertRaisesMessage(YetkazibXatosi, 'bir yildan eski'):
+            tolov_qilish(salon=self.salon, rahbar=self.rahbar, yb=yb, summa=1000, sana=eski)
+        with self.assertRaisesMessage(KatalogXatosi, 'bir yildan eski'):
+            _sana_tekshir(self.salon, eski, None)
+        self.assertFalse(Xarajat.objects.filter(salon=self.salon, sana__lt=timezone.localdate() - timedelta(days=366)).exists())
+        # bir yil ichidagi o'tgan sana (yopilmagan oy) — avvalgidek yoziladi
+        yaqin = timezone.localdate() - timedelta(days=300)
+        r = self.r.post('/api/xarajatlar/', {'modda': 'reklama', 'summa': 1000, 'sana': str(yaqin)}, format='json')
+        self.assertEqual(r.status_code, 201, r.content)
+
     def test_sotuvchi_tuzata_olmaydi(self):
         self.assertEqual(self.m.patch(f'/api/xarajatlar/{self.x.id}/', {'summa': 1}, format='json').status_code, 403)
         self.assertEqual(self.m.delete(f'/api/xarajatlar/{self.x.id}/').status_code, 403)
@@ -106,6 +136,16 @@ class ModdaNomiTests(Base):
         self.assertEqual(self.r.patch(f'/api/xarajat-moddalari/{m.id}/', {'nomi': 'suv'}, format='json').status_code, 409)
         self.assertEqual(self.r.patch(f'/api/xarajat-moddalari/{m.id}/', {'nomi': 'Reklama'}, format='json').status_code, 409)
 
+    def test_nom_rad_etilsa_faol_ham_ozgarmaydi(self):
+        # Avval «faol» saqlanib, keyin nom rad etilardi: javob 409, lekin modda nofaol bo'lib qolardi
+        m = XarajatModdasi.objects.create(salon=self.salon, nomi='Gul')
+        XarajatModdasi.objects.create(salon=self.salon, nomi='Suv')
+        for nomi, kod in (('suv', 409), ('   ', 400)):
+            r = self.r.patch(f'/api/xarajat-moddalari/{m.id}/', {'faol': False, 'nomi': nomi}, format='json')
+            self.assertEqual(r.status_code, kod)
+            m.refresh_from_db()
+            self.assertEqual((m.faol, m.nomi), (True, 'Gul'))
+
 
 class KategoriyaTests(Base):
     def test_nom_ozgartirish(self):
@@ -128,7 +168,9 @@ class KategoriyaTests(Base):
 
     def test_promokod_cheklangan_kategoriya_ochmaydi(self):
         """Promokod faqat shu kategoriyaga cheklangan bo'lsa, kategoriya o'chganda cheklov ham yo'qolib, kod hamma
-        liboslarga amal qilib qolardi. Faol (yoki to'xtatilgan) kod bor ekan — o'chmaydi; arxivlangach — o'chadi."""
+        liboslarga amal qilib qolardi. Faol (yoki to'xtatilgan) kod bor ekan — o'chmaydi. Arxivdagi kod ham «Yoqish» bilan
+        qaytadi (536): faqat shu kategoriyaga cheklangan bo'lsa — o'chmaydi; boshqa kategoriyalar ham bo'lsa — cheklov
+        torayadi, o'chadi."""
         from apps.orders.models import Promokod
         bosh = Kategoriya.objects.create(salon=self.salon, nomi='Kostyum')
         p = Promokod.objects.create(salon=self.salon, kod='KOSTYUM10', qiymat=10)
@@ -138,7 +180,14 @@ class KategoriyaTests(Base):
         self.assertIn('KOSTYUM10', r.json()['detail'])
         self.assertTrue(Kategoriya.objects.filter(id=bosh.id).exists())
         Promokod.objects.filter(id=p.id).update(holat=Promokod.Holat.ARXIV)
+        r = self.r.delete(f'/api/kategoriyalar/{bosh.id}/')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertIn('KOSTYUM10', r.json()['detail'])
+        self.assertTrue(Kategoriya.objects.filter(id=bosh.id).exists())
+        # arxivdagi kod yana bir kategoriyaga cheklangan — o'chirish cheklovni faqat toraytiradi
+        p.kategoriyalar.add(self.kat)
         self.assertEqual(self.r.delete(f'/api/kategoriyalar/{bosh.id}/').status_code, 204)
+        self.assertEqual(list(p.kategoriyalar.all()), [self.kat])
 
 
 class TayyorChegirmaTests(Base):

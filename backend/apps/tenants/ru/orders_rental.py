@@ -6,7 +6,7 @@ RU = {
     "Qoldiq to'lanmaguncha libos berilmaydi.":
         'Пока остаток не оплачен, платье не выдаётся.',
     "O'tkazma hali tasdiqlanmagan: rahbar «Keldi» deb belgilagandan keyin libos beriladi.":
-        'Перевод ещё не подтверждён: платье выдаётся после того, как руководитель отметит «Пришёл».',
+        'Перевод ещё не подтверждён: платье выдаётся после того, как руководитель отметит «Поступило».',
     'Garov olinmagan.':
         'Залог не принят.',
     'Olib ketish sanasi {zakaz.olib_ketish:%d.%m.%Y} — hali kelmagan. Libosni oldinroq berishni tasdiqlaysizmi?':

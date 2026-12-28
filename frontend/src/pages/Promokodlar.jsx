@@ -3,6 +3,7 @@ import {
   aksessuarlar, kategoriyalar, promokodOzgartir, promokodYarat, promokodlar, salonchilar, som, xatoMatni,
 } from '../api'
 import SummaInput from '../components/SummaInput'
+import useBand from '../components/useBand'
 import NavIkona from '../components/NavIkona'
 import { Yorliq } from '../components/SozlamaUI'
 import { haftaKuni, oyKunli } from '../components/kalendar/sana'
@@ -36,7 +37,7 @@ export default function Promokodlar() {
     try {
       const r = await fn()
       setXabar({ turi: 'ok', matn: typeof ok === 'function' ? ok(r) : ok })
-      await yukla()
+      await yukla().catch(() => {})  // (747) amal bajarildi: qayta yuklash xatosi uni «xato» qilmasin — forma to'lgan qolib, qayta bosilsa ikki marta yozilardi
       return true
     } catch (e) { setXabar({ turi: 'xato', matn: xatoMatni(e) }); return false }
   }
@@ -160,7 +161,8 @@ function PromokodForma({ onYuborish }) {
   const kop = Number(f.soni) > 1
   const tayyor = f.chegirma_turi === 'aksessuar' ? !!f.aksessuar : Number(f.qiymat) > 0
 
-  const yubor = () => {
+  const [band, ishla] = useBand()  // (612) 500 talik to'plam ikki bosishda 1000 ta bo'lmasin
+  const yubor = () => ishla(() => {
     const b = {
       kod: kop ? '' : f.kod, prefiks: kop ? f.kod : '', soni: Number(f.soni) || 1,
       turi: f.turi, chegirma_turi: f.chegirma_turi, qiymat: f.chegirma_turi === 'aksessuar' ? 0 : Number(f.qiymat),
@@ -173,7 +175,7 @@ function PromokodForma({ onYuborish }) {
     for (const k of ['limit', 'min_summa', 'maks_chegirma', 'salonchi']) if (f[k]) b[k] = Number(f[k])
     if (kunlar.length > 0) b.hafta_kunlari = [...kunlar].sort()
     return onYuborish(b).then((ok) => { if (ok) { setF(BOSH); setTanKat([]); setKunlar([]) } })
-  }
+  })
 
   return (
     <div className="soz-tahrir soz-promo-forma">
@@ -257,7 +259,7 @@ function PromokodForma({ onYuborish }) {
           </select>
         )}
         <label>{t('Izoh')}<input value={f.izoh || ''} maxLength={300} onChange={set('izoh')} /></label>
-        <button disabled={!tayyor} onClick={yubor}>{t('Yaratish')}</button>
+        <button disabled={!tayyor || band} onClick={yubor}>{band ? t('Saqlanmoqda…') : t('Yaratish')}</button>
       </div>
     </div>
   )

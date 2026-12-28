@@ -5,7 +5,7 @@ faqat tasdiq kutayotgan yozuvlar (qisman indeks). Qaytarilmagan liboslar — soa
 Libos sanog'i eslatilmaydi: rahbar o'zi istalgan vaqtda o'tkazadi (foydalanuvchi qarori, 2026-11-01).
 Har eslatma bir marta yoziladi (`kalit`), shuning uchun qayta-qayta ishga tushsa ham takrorlanmaydi.
 """
-from datetime import timedelta
+from datetime import time, timedelta
 
 from django.utils import timezone
 
@@ -16,6 +16,9 @@ from .models import KassaTopshirish, Tolov
 
 TOPSHIRIQ_KUTISH = timedelta(minutes=2)    # qabul qiluvchiga qayta eslatma
 TOPSHIRIQ_RAHBARGA = timedelta(minutes=15)  # shundan keyin ham tasdiqlanmasa — rahbarga
+# Qaytmagan libos tekshiruvi soatlik cron'da (har soat boshida, oxirgisi 23:00). Rahbar 23:30 kabi vaqt tanlasa shart hech
+# qachon bajarilmay, eslatma umuman ketmasdi ((366) egizagi) — shunday vaqt oxirgi ishga tushishga tushadi
+OXIRGI_ISHGA_TUSHISH = time(23, 0)
 OTKAZMA_KUTISH = timedelta(minutes=2)  # mijoz hali salonda bo'lganida bilish kerak: pul kelmasa undan so'raladi
 
 
@@ -28,7 +31,7 @@ def _yozilgan(kalitlar):
 def _topshiriqlar(hozir):
     soni = 0
     royxat = list(KassaTopshirish.objects.filter(holat=KassaTopshirish.Holat.KUTILMOQDA, yaratilgan__lte=hozir - TOPSHIRIQ_KUTISH)
-                  .exclude(salon__holat=Salon.Holat.BLOKLANGAN).select_related('kimdan', 'kimga', 'salon'))
+                  .filter(salon__oquv=False).exclude(salon__holat=Salon.Holat.BLOKLANGAN).select_related('kimdan', 'kimga', 'salon'))
     bor = _yozilgan([f'kt_eslatma:{t.id}' for t in royxat] + [f'kt_rahbar:{t.id}' for t in royxat])
     for t in royxat:
         if f'kt_eslatma:{t.id}' in bor and (t.rahbarga or f'kt_rahbar:{t.id}' in bor):
@@ -40,15 +43,17 @@ def _topshiriqlar(hozir):
         # rahbarning o'zi qabul qiluvchi bo'lsa, yuqoridagi eslatma yetadi
         if not t.rahbarga and t.yaratilgan <= hozir - TOPSHIRIQ_RAHBARGA:
             soni += len([x for x in rahbarlarga(t.salon, 'kassa_topshirish_kutilmoqda',
-                                                f"{t.kimdan.ism} {som(t.summa)} ni {t.kimga.ism}ga topshirgan, lekin "
-                                                f"{t.kimga.ism} 15 daqiqadan beri tasdiqlamayapti.", kalit=f'kt_rahbar:{t.id}') if x])
+                                                f"{t.kimdan.ism} {som(t.summa)}ni {t.kimga.ism}ga topshirgan, lekin "
+                                                f"{t.kimga.ism} 15 daqiqadan beri tasdiqlamayapti.", kalit=f'kt_rahbar:{t.id}',
+                                                # qabul qiluvchi rahbarning o'zi bo'lsa — u haqida o'ziga emas (742)
+                                                ozidan_tashqari=t.kimga) if x])
     return soni
 
 
 def _otkazmalar(hozir):
     soni = 0
     royxat = list(Tolov.objects.filter(tasdiq=Tolov.Tasdiq.KUTILMOQDA, vaqt__lte=hozir - OTKAZMA_KUTISH)
-                  .exclude(salon__holat=Salon.Holat.BLOKLANGAN).select_related('salon', 'xodim', 'zakaz'))
+                  .filter(salon__oquv=False).exclude(salon__holat=Salon.Holat.BLOKLANGAN).select_related('salon', 'xodim', 'zakaz'))
     bor = _yozilgan([f'ot_eslatma:{t.id}' for t in royxat])
     for t in royxat:
         if f'ot_eslatma:{t.id}' in bor:
@@ -71,20 +76,25 @@ def _qaytmagan_liboslar(hozir):
 
     mahalliy = timezone.localtime(hozir)
     bugun = mahalliy.date()
-    vaqtlar = {}  # salon -> tekshiruv vaqti keldimi
+    vaqtlar = {}  # salon -> (tekshiruv vaqti keldimi, tekshiriladigan kun)
     qattiqlar = {}  # salon -> bir nechta filialmi
     soni = 0
     for z in (Zakaz.objects.filter(holat=Zakaz.Holat.BERILDI, qaytarish__lte=bugun)
-              .exclude(salon__holat=Salon.Holat.BLOKLANGAN).select_related('salon', 'mijoz', 'sotuvchi')
+              .filter(salon__oquv=False).exclude(salon__holat=Salon.Holat.BLOKLANGAN).select_related('salon', 'mijoz', 'sotuvchi')
               .prefetch_related('pozitsiyalar__libos')):
         if z.salon_id not in vaqtlar:
-            vaqtlar[z.salon_id] = mahalliy.time() >= sozlama(z.salon).qaytarish_tekshiruv_vaqti
-        if not vaqtlar[z.salon_id]:
+            vaqt = min(sozlama(z.salon).qaytarish_tekshiruv_vaqti, OXIRGI_ISHGA_TUSHISH)
+            # (717) tushgacha tanlangan vaqt (01:00 — salon yopilgandan keyin) o'tgan kunni tekshiradi, kun yopish soati kabi:
+            # avval shu kuni qaytishi kerak, hali vaqti bor libos ham «qaytarilishi kerak edi» deb chiqardi
+            vaqtlar[z.salon_id] = (mahalliy.time() >= vaqt, bugun - timedelta(days=1) if vaqt < time(12, 0) else bugun)
+        keldi, tekshir = vaqtlar[z.salon_id]
+        if not keldi or z.qaytarish > tekshir:
             continue
-        kun = (bugun - z.qaytarish).days
+        kun = (tekshir - z.qaytarish).days
         liboslar = ', '.join(f'{p.libos.artikul} {p.libos.nomi}' for p in z.pozitsiyalar.all())
         # ichma-ich f-satr andozaga tushmaydi — holat alohida (ruscha xodimga navbatda o'giriladi, notify/til.py)
-        holat = f'{kun} kun kechikmoqda' if kun else 'bugun qaytarilishi kerak edi'
+        holat = (f'{kun} kun kechikmoqda' if kun else
+                 'bugun qaytarilishi kerak edi' if tekshir == bugun else 'kecha qaytarilishi kerak edi')
         # « — » — libos nomi va holat orasida aniq chegara (ikkalasi qiymat: bo'shliq bilan andoza ularni ajrata olmaydi)
         matn = (f"⏰ Zakaz #{z.raqam} · {z.mijoz.fio or 'mijoz'} ({z.mijoz.telefon}): {liboslar} — "
                 f"{holat}, lekin «Qaytarildi» deb qabul qilinmagan.\n"

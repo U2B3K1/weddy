@@ -1,4 +1,5 @@
 import TasdiqOyna from '../components/Tasdiq'
+import useBand from '../components/useBand'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFilialdaSaqla } from '../components/FilialTanlov'
 import KpiFiltr from '../components/KpiFiltr'
@@ -19,6 +20,9 @@ import {
   kategoriyalar, sanaMatni, som, guruhla, xatoMatni, yetkazibBeruvchilar,
 } from '../api'
 import SummaInput from '../components/SummaInput'
+
+// Dona soni: butun son 1..200 — backend `soni` (max_value=200) bilan bir xil (605)
+const soniTogri = (v) => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 200 }
 
 // «i» matni: partiya va yangi aksessuar formalarida bir xil
 const TOLANDI_INFO = () => t("Yetkazib beruvchiga hozir berilgan pul. Bo'sh qoldirsangiz — to'liq to'langan deb yoziladi; kamroq yozsangiz, qolgani unga qarz bo'lib turadi. Bu pul kassadan chiqmaydi.")
@@ -60,7 +64,7 @@ export default function AksessuarBolimi({ rahbar }) {
 
   const bajar = async (fn, ok) => {
     setXabar({ turi: '', matn: '' })
-    try { await fn(); setXabar({ turi: 'ok', matn: ok }); await yukla(); return true } catch (e) {
+    try { await fn(); setXabar({ turi: 'ok', matn: ok }); await yukla().catch(() => {}); return true } catch (e) {
       setXabar({ turi: 'xato', matn: xatoMatni(e) }); return false
     }
   }
@@ -202,7 +206,7 @@ function Tafsilot({ id, rahbar, bajar, ybs = [], xabar, onYop }) {
   useEffect(() => { yukla().catch((e) => setYuklashXato(xatoMatni(e))) }, [yukla])
   // Qaytarib bo'lmaydigan amallar tasdiq bilan (B-07): donani «Yo'qolgan»/«Arxiv» qilish, aksessuarni arxivlash
   const [surov, setSurov] = useState(null)  // { sarlavha, matn, tugma, fn, ok }
-  const amal = async (fn, ok) => { const r = await bajar(fn, ok); if (r) await yukla(); return r }
+  const amal = async (fn, ok) => { const r = await bajar(fn, ok); if (r) await yukla().catch(() => {}); return r }
   const fayl = useRef(null)
   const rasmFayl = useRef(null)
   const [fil, setFil] = useState([])
@@ -244,8 +248,9 @@ function Tafsilot({ id, rahbar, bajar, ybs = [], xabar, onYop }) {
         {rahbar && narxOchiq && (
           <div className="ixcham-forma r2a-narx">
             <label>{t('Ijara narxi')}<SummaInput value={narx} onChange={(e) => setNarx(e.target.value)} /></label>
-            {Number(narx) !== Number(a.ijara_narxi) && <Tasir r={narxTasiri()} />}
-            <button className="kichik" onClick={() => amal(() => aksessuarOzgartir(id, { ijara_narxi: Number(narx) }), t('Narx saqlandi.')).then((ok) => ok && setNarxOchiq(false))}>{t('Saqlash')}</button>
+            {narx !== '' && Number(narx) !== Number(a.ijara_narxi) && <Tasir r={narxTasiri()} />}
+            {/* (748) bo'sh maydon 0 so'm bo'lib saqlanmasin — 0 kerak bo'lsa, 0 yoziladi */}
+            <button className="kichik" disabled={narx === ''} onClick={() => amal(() => aksessuarOzgartir(id, { ijara_narxi: Number(narx) }), t('Narx saqlandi.')).then((ok) => ok && setNarxOchiq(false))}>{t('Saqlash')}</button>
           </div>
         )}
         {rahbar && a.tannarx != null && <div className="aks-t-q"><span>{t('Tannarx, 1 dona')} · <small>{t('faqat rahbarga')}</small></span><b className="soz-mute">{som(a.tannarx)}</b></div>}
@@ -343,6 +348,7 @@ function Tafsilot({ id, rahbar, bajar, ybs = [], xabar, onYop }) {
 
 // Yangi donalar — alohida partiya: o'z narxi va yetkazib beruvchisi bilan (eski donalar qarzi o'zgarmaydi)
 function DonaQoshish({ a, ybs, onYuborish }) {
+  const [band, ishla] = useBand()  // (613) ikki bosish ikki partiya (ikki xarid va qarz) yozmasin
   const [f, setF] = useState({ soni: '1', narx: '', yb: '', tolandi: '' })
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const jami = Number(f.narx || a.tannarx || 0) * Number(f.soni || 0)
@@ -367,14 +373,15 @@ function DonaQoshish({ a, ybs, onYuborish }) {
         {f.yb && f.tolandi !== '' && Number(f.tolandi) < jami && (
           <p className="malumot">{t('Yetkazib beruvchiga qarz:')} <b>{som(jami - Number(f.tolandi))}</b></p>
         )}
-        <button className="ikkinchi" disabled={!(Number(f.soni) >= 1)} onClick={async () => {
+        {f.soni !== '' && !soniTogri(f.soni) && <p className="malumot r2-sabab">{t('Bir safarda 1 dan 200 tagacha dona.')}</p>}
+        <button className="ikkinchi" disabled={!soniTogri(f.soni) || band} onClick={() => ishla(async () => {
           const ok = await onYuborish({
             soni: Number(f.soni), ...(f.narx !== '' ? { narx: Number(f.narx) } : {}),
             // bo'sh qoldirilsa — to'liq to'langan; kami — yetkazib beruvchiga qarz
             ...(f.yb ? { yetkazib_beruvchi: Number(f.yb), ...(f.tolandi !== '' ? { tolandi: Number(f.tolandi) } : {}) } : {}),
           })
           if (ok) setF({ soni: '1', narx: '', yb: '', tolandi: '' })
-        }}>{t("Qo'shish")}</button>
+        })}>{band ? t('Saqlanmoqda…') : t("Qo'shish")}</button>
       </div>
     </div>
   )
@@ -490,11 +497,13 @@ function Tasdiq({ a, onYuborish, onRad }) {
 }
 
 function Forma({ kats, rahbar, ybs = [], onYuborish }) {
+  const [band, ishla] = useBand()  // (613)
   const [f, setF] = useState({ soni: '1' })
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   // rahbar qo'shgani darhol katalogga chiqadi — tannarxsiz bo'lmasin (foyda va qoplash noto'g'ri hisoblanardi)
   const tannarxBor = f.tannarx !== undefined && f.tannarx !== ''
-  const yetishmaydi = [!f.nomi && t('Nomi'), !f.kod && t('Kod'), rahbar && !tannarxBor && t('Tannarx (1 dona)')].filter(Boolean)
+  const yetishmaydi = [!f.nomi && t('Nomi'), !f.kod && t('Kod'), rahbar && !tannarxBor && t('Tannarx (1 dona)'),
+    !soniTogri(f.soni || 1) && t('Dona soni (1–200)')].filter(Boolean)  // (605) input max brauzerda ishlamaydi — forma yo'q
   const yubor = async () => {
     const body = {
       nomi: f.nomi, kod: f.kod, kategoriya: Number(f.kategoriya || kats[0].id), soni: Number(f.soni || 1),
@@ -534,7 +543,7 @@ function Forma({ kats, rahbar, ybs = [], onYuborish }) {
         {rahbar && f.yetkazib_beruvchi && f.tolandi && Number(f.tolandi) < Number(f.tannarx || 0) * Number(f.soni || 1) && (
           <p className="malumot">{t('Yetkazib beruvchiga qarz:')} <b>{som(Number(f.tannarx) * Number(f.soni || 1) - Number(f.tolandi))}</b></p>
         )}
-        <button disabled={yetishmaydi.length > 0} onClick={yubor}>{t("Qo'shish")}</button>
+        <button disabled={yetishmaydi.length > 0 || band} onClick={() => ishla(yubor)}>{band ? t('Saqlanmoqda…') : t("Qo'shish")}</button>
         {yetishmaydi.length > 0 && <p className="malumot r2-sabab">{t("To'ldiring: {nima}", { nima: yetishmaydi.join(', ') })}</p>}
     </div>
   )

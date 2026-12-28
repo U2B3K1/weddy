@@ -430,6 +430,11 @@ class MavsumiyNarx(SalonModel):
         return self.nomi
 
 
+# Primerka belgilanadigan (libos hali berilmagan) zakaz holatlari — `changes.OZGARTIRILADI` bilan bir xil. Bosh ekran, bot
+# va 1 soatlik eslatma shu ro'yxatdan oladi: avval «chegirma tasdig'i kutilmoqda» dagi zakaz primerkasi hech qayerda chiqmasdi
+PRIMERKA_HOLATLARI = (Zakaz.Holat.VAQTINCHALIK, Zakaz.Holat.CHEGIRMA_KUTILMOQDA, Zakaz.Holat.BRON)
+
+
 class Primerka(SalonModel):
     """Primerka (FT-2.8): zakazga sana va vaqt; moslash kerak bo'lsa narxi zakazga qo'shiladi."""
 

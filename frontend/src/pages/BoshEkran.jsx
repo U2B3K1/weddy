@@ -9,6 +9,7 @@ import StandartRasm from '../components/StandartRasm'
 import { BoshAmal, BoshXulosa } from '../components/BoshJoy'
 import { oyKunli } from '../components/kalendar/sana'
 import { t, tn } from '../lugat'
+import { serverNomi } from '../nomlar'
 
 // FT-1.2: bosh sahifa. «Bugungi ishlar» — har tur alohida karta (qarorlar, bugun olib ketadi, qaytaradi, kechikkan,
 // qo'ng'iroq, qarzdorlar, qoldiq): faqat ish bor bo'lsa chiqadi; xuddi shu turlar qo'ng'iroqchada ham (A-08, A-09).
@@ -23,9 +24,10 @@ export default function BoshEkran({ onZakaz, onKassa, onBolim, rahbar, yuqori, t
   // Rahbarga — qarorlar va qarzdorlar; xodimlarga — kundalik ishlar (olib ketish, qaytarish, qo'ng'iroq, qoldiq)
   const yukla = useCallback(() => {
     if (rahbar) {
-      qarzdorlar().then((q) => { setQarz(q); setD((eski) => eski || {}) }).catch((e) => setXato(xatoMatni(e)))
+      // (743) muvaffaqiyatli qayta yuklashda oldingi (masalan, internet uzilgandagi) xato yozuvi o'chadi
+      qarzdorlar().then((q) => { setQarz(q); setD((eski) => eski || {}); setXato('') }).catch((e) => setXato(xatoMatni(e)))
     } else {
-      boshEkran().then(setD).catch((e) => setXato(xatoMatni(e)))
+      boshEkran().then((r) => { setD(r); setXato('') }).catch((e) => setXato(xatoMatni(e)))
       // avans olingan, libos hali berilmagan — qolgan summa libos berilganda olinadi (Kassa «To'lov qabul» bilan bir xil manba)
       zakazlarRoyxat({ holat: 'tolov_kutmoqda' })
         .then((r) => setQoldiqlar(r.filter((z) => z.holat === 'bron' && z.qoldiq > 0))).catch(() => {})
@@ -196,7 +198,7 @@ function ChegirmaQarori({ c, band, onZakaz, onQaror }) {
       <div className="tasdiq-matn">
         <b><button type="button" className="havola" onClick={() => onZakaz(c.zakaz)}>#{c.zakaz_raqami}</button> {c.mijoz} — {t('chegirma')}{' '}
           {c.foiz ? `${Number(c.foiz)}%` : ''}{miqdor != null ? `${c.foiz ? ' = ' : ''}${som(miqdor)} → ${t('yangi jami {s}', { s: som(asos - miqdor) })}` : (c.foiz ? '' : som(c.summa))}</b>
-        <small>{t('{s} dan', { s: som(asos) })} · {c.sabab_nomi}{c.sotuvchi ? ` · ${t("so'radi: {kim}", { kim: c.sotuvchi })}` : ''}{c.izoh ? ` · «${c.izoh}»` : ''}</small>
+        <small>{t('{s} dan', { s: som(asos) })} · {serverNomi(c.sabab_nomi)}{c.sotuvchi ? ` · ${t("so'radi: {kim}", { kim: c.sotuvchi })}` : ''}{c.izoh ? ` · «${c.izoh}»` : ''}</small>
         {rejim === 'rad' && (
           <label className="qaror-maydon">{t('Rad etish sababi (ixtiyoriy — sotuvchiga boradi)')}
             <input value={izoh} maxLength={300} onChange={(e) => setIzoh(e.target.value)} placeholder={t("masalan: bu libosga chegirma yo'q")} />
@@ -243,7 +245,7 @@ function Eslatma({ e, onZakaz, onBajarildi }) {
       <div className="tasdiq-tugmalar">
         {e.boglangan ? <span className="malumot">{t("Bog'lanildi")}</span> : ochiq ? (
           <>
-            <input placeholder={t('Natija (ixtiyoriy)')} aria-label={t('Natija')} value={izoh} onChange={(ev) => setIzoh(ev.target.value)} />
+            <input placeholder={t('Natija (ixtiyoriy)')} aria-label={t('Natija')} maxLength={300} value={izoh} onChange={(ev) => setIzoh(ev.target.value)} />
             <button className="kichik" onClick={() => boglandim(e.zakaz_id, e.tur, izoh).then(onBajarildi)}>{t('Saqlash')}</button>
           </>
         ) : <button className="ikkinchi kichik" onClick={() => setOchiq(true)}>{t("Bog'landim")}</button>}
@@ -277,6 +279,8 @@ function XodimBosh({ d, xato, qoldiqlar, pulOladi, onZakaz, onKassa, onBolim, on
     if (tur === 'kech') return [t("Qo'ng'iroq"), false]
     if (tur === 'qaytar') return [t('Qabul qilish'), false]
     if (z.qoldiq > 0) return pulOladi ? (z.holat === 'bron' ? [t("To'lov va berish"), false] : [t('Avans olish'), false]) : [t("To'lov kutilmoqda"), true]
+    // o'tkazma rahbar tasdig'ini kutmoqda — u «Keldi» demaguncha libos berilmaydi
+    if (z.otkazma_kutadi) return [t("O'tkazma tasdig'i kutilmoqda"), true]
     return [t('Libosni berish'), false]
   }
   return (
@@ -322,7 +326,7 @@ function XodimBosh({ d, xato, qoldiqlar, pulOladi, onZakaz, onKassa, onBolim, on
                   <tbody>
                     {ishlar.map((ish) => {
                       const { z, tur } = ish
-                      const [hr, hn] = tur === 'kech' ? ['qizil', tn(kun(z.qaytarish), '{n} kun kechikdi')] : HOLAT_RANG[z.holat] || ['yopiq', z.holat_nomi || z.holat]
+                      const [hr, hn] = tur === 'kech' ? ['qizil', tn(kun(z.qaytarish), '{n} kun kechikdi')] : HOLAT_RANG[z.holat] || ['yopiq', serverNomi(z.holat_nomi) || z.holat]
                       const [tugma, kutish] = amal(ish)
                       return (
                         <tr key={`${tur}-${z.id}`} className={tur === 'kech' ? 'kech' : ''}>

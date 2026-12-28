@@ -133,6 +133,20 @@ class MijozTests(TestCase):
         eski.refresh_from_db()
         self.assertFalse(eski.qora_royxat)
 
+    def test_753_tahrir_qora_royxatni_qaytarib_yubormaydi(self):
+        """Sotuvchi kartani o'qigach rahbar mijozni qora ro'yxatga qo'shdi: tahrir faqat o'z maydonlarini yozsin —
+        to'liq `save()` eski qiymat bilan belgini jimgina olib tashlardi."""
+        from unittest import mock
+
+        from .views_mijoz import MijozView
+        eski = Mijoz.objects.get(id=self.m.id)  # sotuvchi so'rovi o'qigan holat
+        Mijoz.objects.filter(id=self.m.id).update(qora_royxat=True, qora_royxat_sabab='Libosni yirtib qaytargan')
+        with mock.patch.object(MijozView, '_mijoz', return_value=eski):
+            r = self.api(self.malika).patch(f'/api/mijozlar/{self.m.id}/', {'izoh': 'Kelin'}, format='json')
+        self.assertEqual(r.status_code, 200)
+        self.m.refresh_from_db()
+        self.assertEqual((self.m.izoh, self.m.qora_royxat, self.m.qora_royxat_sabab), ('Kelin', True, 'Libosni yirtib qaytargan'))
+
     def test_boshqa_salon_mijozi(self):
         _, xodim_b, _ = salon_yarat('b')
         xodim_b.rol = Xodim.Rol.RAHBAR; xodim_b.save()

@@ -27,18 +27,18 @@ RU = {
         'Все данные удалятся',
     "Hech narsa o'chmaydi: zakazlar, mijozlar, liboslar joyida turadi. To'lovdan keyin salon to'liq ochiladi.":
         'Ничего не удалится: заказы, клиенты, платья остаются на месте. После оплаты салон полностью откроется.',
-    "Yana bir hafta odatdagidek ishlaydi, keyin «faqat ko'rish»: yangi zakaz ochilmaydi, boshlanganlarini yakunlash mumkin":
-        'Ещё неделю работает как обычно, потом «только просмотр»: новый заказ не открыть, начатые можно завершить',
+    "Muddat tugagan kunning ertasidan «faqat ko'rish»: yangi zakaz ochilmaydi, boshlanganlarini yakunlash mumkin":
+        'Со следующего дня после окончания срока — «только просмотр»: новый заказ не открыть, начатые можно завершить',
     "To'g'ri: «faqat ko'rish» da to'lov, berish, qaytarish va smena ishlaydi — mijozlar oldida noqulay ahvolga tushmaysiz. Yangi zakaz, katalog va sozlamalar esa to'lovgacha yopiq.":
         'Верно: в «только просмотр» работают оплата, выдача, возврат и смена — перед клиентами вы не окажетесь в неловком положении. А новый заказ, каталог и настройки закрыты до оплаты.',
     "O'sha kuniyoq ilova butunlay yopiladi":
         'В тот же день приложение закроется полностью',
-    'Darhol yopilmaydi: avval bir hafta ogohlantirish bilan ishlaydi, keyin ham boshlangan zakazlarni yakunlash mumkin.':
-        'Сразу не закроется: сначала неделю работает с предупреждением, и даже потом начатые заказы можно завершить.',
+    "Butunlay yopilmaydi: «faqat ko'rish» da boshlangan zakazlarni yakunlash mumkin. Ogohlantirish esa muddatdan 3 kun oldin keladi.":
+        'Полностью не закроется: в «только просмотр» начатые заказы можно завершить. А предупреждение приходит за 3 дня до окончания срока.',
     "Obuna muddati va necha kun qolgani — bot chatidagi «Libosa» tugmasi → «To'lov» da (eslatma xabarining o'zida ham tugma bor). Muddat yaqinlashganda ilova va bot o'zi eslatadi.":
         'Срок подписки и сколько дней осталось — в чате бота: кнопка «Libosa» → «Оплата» (кнопка есть и в самом сообщении-напоминании). Когда срок приближается, приложение и бот напоминают сами.',
-    "Muddat o'tib, to'lov qilinmasa: salon yana bir hafta odatdagidek ishlaydi, keyin «faqat ko'rish» ga o'tadi — yangi zakaz ochilmaydi, boshlanganlarini yakunlash mumkin. Hech narsa o'chmaydi.":
-        'Если срок истёк, а оплаты нет: салон ещё неделю работает как обычно, потом переходит в «только просмотр» — новый заказ не открыть, начатые можно завершить. Ничего не удаляется.',
+    "Muddat o'tib, to'lov qilinmasa: tugagan kunning ertasidan salon «faqat ko'rish» ga o'tadi — yangi zakaz ochilmaydi, boshlanganlarini yakunlash mumkin. Ogohlantirish muddatdan 3 kun oldin keladi; to'lov qilingan kundan yangi muddat boshlanadi. Hech narsa o'chmaydi.":
+        'Если срок истёк, а оплаты нет: со следующего дня салон переходит в «только просмотр» — новый заказ не открыть, начатые можно завершить. Предупреждение приходит за 3 дня до окончания; новый срок начинается со дня оплаты. Ничего не удаляется.',
     'Yordam va obuna':
         'Поддержка и подписка',
     "Ikki holat kam bo'ladi, lekin bo'lganda nima qilishni bilish kerak: tizimda tushunarsiz narsa chiqdi va yordam kerak; obuna muddati tugayapti. Ikkalasida ham salon ma'lumoti sizning nazoratingizda qoladi.":
@@ -83,8 +83,8 @@ RU = {
         'Меню → Поддержка · Telegram-бот',
     "Yordamni xavfsiz so'raysiz va obuna muddatini kuzatib, salonni uzilishsiz ishlatasiz.":
         'Вы безопасно попросите помощь и, следя за сроком подписки, будете вести салон без перерывов.',
-    "Yordam kerak bo'lsa — menyudagi «Qo'llab-quvvatlash»: muammoni yozasiz, parol va PIN hech kimga berilmaydi. Obuna — bot chatidagi «Libosa» tugmasi → «To'lov» da: muddat, to'lov ma'lumoti va chek yuborish. Muddat o'tsa ham salon birdan to'xtamaydi va hech narsa o'chmaydi. Shu bilan rahbar yo'li tugadi: salonni sozlash, nazorat qilish va natijani o'qish — hammasi qo'lingizda.":
-        'Если нужна помощь — «Поддержка» в меню: описываете проблему, пароль и PIN никому не передаются. Подписка — в чате бота: кнопка «Libosa» → «Оплата»: срок, данные для оплаты и отправка чека. Даже если срок истёк, салон не остановится внезапно и ничего не удалится. На этом путь руководителя завершён: настройка салона, контроль и чтение результатов — всё в ваших руках.',
+    "Yordam kerak bo'lsa — menyudagi «Qo'llab-quvvatlash»: muammoni yozasiz, parol va PIN hech kimga berilmaydi. Obuna — bot chatidagi «Libosa» tugmasi → «To'lov» da: muddat, to'lov ma'lumoti va chek yuborish. Muddat o'tsa salon «faqat ko'rish» ga o'tadi, lekin hech narsa o'chmaydi. Shu bilan rahbar yo'li tugadi: salonni sozlash, nazorat qilish va natijani o'qish — hammasi qo'lingizda.":
+        'Если нужна помощь — «Поддержка» в меню: описываете проблему, пароль и PIN никому не передаются. Подписка — в чате бота: кнопка «Libosa» → «Оплата»: срок, данные для оплаты и отправка чека. Если срок истёк, салон перейдёт в «только просмотр», но ничего не удалится. На этом путь руководителя завершён: настройка салона, контроль и чтение результатов — всё в ваших руках.',
     "Yordamchiga parol berilmaydi — muammoni «Qo'llab-quvvatlash» orqali yozasiz.":
         'Помощнику не дают пароль — проблему вы описываете через «Поддержка».',
 }

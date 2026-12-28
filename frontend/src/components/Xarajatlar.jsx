@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import useOxirgi from '../oxirgi'
 import {
   doimiyXarajatOzgartir, doimiyXarajatQosh, doimiyXarajatlar, filiallar, hisobot, moddaOzgartir, moddaQosh, som, xarajatModdalari,
@@ -15,10 +15,13 @@ import OyTanlash from './OyTanlash'
 import Sahifali from './Sahifalash'
 import SummaInput from './SummaInput'
 import Tasdiq from './Tasdiq'
-import { oyKunli } from './kalendar/sana'
+import { bugunIso, kunQosh, oyKunli } from './kalendar/sana'
 import { t, tn } from '../lugat'
 import { serverNomi } from '../nomlar'
 import ulushlar from '../ulushlar'
+
+// (736) server bilan bir xil: xarajat sanasi kelajakda emas va bir yildan eski emas (1026 deb terib yuborilmasin)
+const SANA_CHEGARASI = () => { const bugun = bugunIso(); return { min: kunQosh(bugun, -366), max: bugun } }
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const oyOraligi = (oy) => { const [y, m] = oy.split('-').map(Number); return [`${oy}-01`, iso(new Date(y, m, 0))] }
@@ -58,7 +61,7 @@ export default function Xarajatlar() {
 
   const bajar = async (fn, ok) => {
     setXabar({ turi: '', matn: '' })
-    try { await fn(); setXabar({ turi: 'ok', matn: ok }); await yukla(); return true } catch (e) {
+    try { await fn(); setXabar({ turi: 'ok', matn: ok }); await yukla().catch(() => {}); return true } catch (e) {
       setXabar({ turi: 'xato', matn: xatoMatni(e) }); return false
     }
   }
@@ -276,7 +279,7 @@ function XarajatTahrir({ x, moddalar, bajar }) {
       {x.kassadan ? <p className="malumot">{t("Kassadan to'langan: summa va sana o'zgartirilmaydi, bekor ham qilinmaydi.")}</p> : (
         <div className="libos-narxlar">
           <label>{t("Summa, so'm")}<SummaInput value={f.summa} onChange={set('summa')} /></label>
-          <label>{t('Sana')}<input type="date" value={f.sana} onChange={set('sana')} /></label>
+          <label>{t('Sana')}<input type="date" value={f.sana} {...SANA_CHEGARASI()} onChange={set('sana')} /></label>
         </div>
       )}
       <label>{t('Izoh')}<input value={f.izoh} maxLength={300} onChange={set('izoh')} /></label>
@@ -284,7 +287,7 @@ function XarajatTahrir({ x, moddalar, bajar }) {
         <button disabled={!x.kassadan && !(Number(f.summa) > 0)}
           onClick={() => bajar(() => xarajatTuzat(x.id, tana()), t('Xarajat tuzatildi.'))}>{t('Saqlash')}</button>
         {!x.kassadan && x.holat === 'tasdiqlandi' && (
-          <button className="xavfli" onClick={() => setBekorSurov(true)}>{t('Bekor qilish')}</button>
+          <button className="xavfli" onClick={() => setBekorSurov(true)}>{t('Xarajatni bekor qilish')}</button>
         )}
       </div>
       {bekorSurov && (
@@ -351,10 +354,15 @@ function Forma({ moddalar, onYuborish, doimiy, fil = [], tugma = t('Xarajat kiri
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const yetishmaydi = [!f.modda && t('Xarajat turi'), !(Number(f.summa) > 0) && t('Summa')].filter(Boolean)
   const kichik = Number(f.summa) > 0 && Number(f.summa) < 1000  // 5 so'm — nollar tushib qolgani (Kassa xarajatidagi kabi)
-  const yubor = () => {
+  // (612) so'rov ketayotganda ikkinchi bosish ikkinchi xarajat yozmasin — server bir xil xarajatni takror deb bilmaydi
+  const bandRef = useRef(false)
+  const [band, setBand] = useState(false)
+  const yubor = async () => {
+    if (bandRef.current) return false
+    bandRef.current = true; setBand(true)
     const b = { modda: f.modda, summa: Number(f.summa), izoh: f.izoh }
     if (doimiy) { if (f.filial) b.filial = Number(f.filial) } else b.sana = f.sana
-    return onYuborish(b).then((ok) => ok && setF({ ...f, summa: '', izoh: '' }))
+    try { const ok = await onYuborish(b); if (ok) setF({ ...f, summa: '', izoh: '' }); return ok } finally { bandRef.current = false; setBand(false) }
   }
   return (
     <div className="stack">
@@ -366,7 +374,7 @@ function Forma({ moddalar, onYuborish, doimiy, fil = [], tugma = t('Xarajat kiri
       </label>
       <div className="libos-narxlar">
         <label>{t("Summa, so'm *")}<SummaInput value={f.summa} onChange={set('summa')} /></label>
-        {!doimiy && <label>{t('Sana')}<input type="date" value={f.sana} onChange={set('sana')} /></label>}
+        {!doimiy && <label>{t('Sana')}<input type="date" value={f.sana} {...SANA_CHEGARASI()} onChange={set('sana')} /></label>}
       </div>
       {doimiy && fil.length > 0 && (
         <label>{t('Filial')}
@@ -378,7 +386,7 @@ function Forma({ moddalar, onYuborish, doimiy, fil = [], tugma = t('Xarajat kiri
       )}
       <label>{t('Izoh')}<input value={f.izoh} maxLength={300} onChange={set('izoh')} /></label>
       {kichik && <p className="xato">{t("Summa juda kichik — kamida 1 000 so'm. Nol tushib qolmadimi?")}</p>}
-      <button className={doimiy ? 'ikkinchi' : undefined} disabled={yetishmaydi.length > 0 || kichik} onClick={yubor}>{tugma}</button>
+      <button className={doimiy ? 'ikkinchi' : undefined} disabled={yetishmaydi.length > 0 || kichik || band} onClick={yubor}>{band ? t('Saqlanmoqda…') : tugma}</button>
       {yetishmaydi.length > 0 && <p className="malumot r2-sabab">{t("To'ldiring: {nima}", { nima: yetishmaydi.join(', ') })}</p>}
     </div>
   )

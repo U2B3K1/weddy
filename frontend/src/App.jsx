@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { BoshAmal } from './components/BoshJoy'
 import { BoshJoyi } from './components/boshJoyi'
-import { akademiyaHavola, bildirishnomalar, boshlash, boshlashYop, dashbordSalon, me, mediaManzil, oflaynKesh, oflaynToplam, profilRasmOchir, profilRasmYukla, saqlangan, som, tarmoqXatosi, xatoMatni } from './api'
+import { akademiyaHavola, bildirishnomalar, boshlash, boshlashYop, dashbordSalon, me, mediaManzil, oflaynKesh, oflaynToplam, profilRasmOchir, profilRasmYukla, saqlangan, som, tarmoqXatosi, xatoMatni, xodimOzgartir } from './api'
 import BoshEkran from './pages/BoshEkran'
 import Tasdiq from './components/Tasdiq'
 import Oyna from './components/Oyna'
@@ -23,6 +23,8 @@ import PlatformaFon from './pages/PlatformaFon'
 import Reklama from './pages/Reklama'
 import Sozlamalar from './pages/Sozlamalar'
 import YangiZakaz from './pages/YangiZakaz'
+import Vitrina from './components/Vitrina'
+import { vitrinaSaqlangan, vitrinaYop } from './components/vitrinaHolat'
 import Zakazlar from './pages/Zakazlar'
 import BrendBelgi, { useBrendNomi } from './components/BrendBelgi'
 import { brendQoy, dasturdami, ishchiniUla, kirishFoni } from './brend'
@@ -190,6 +192,14 @@ export default function App() {
   // Akademiya kirish sahifasidan kelgan odam (`?akademiya=1`): kirgach Dashboard ko'rsatilmaydi — bir martalik havola
   // olinib, shu tabning o'zida akademiya ochiladi. Havola olinmasa (masalan, internet yo'q) — odatdagi ilova qoladi.
   const [akademiyaga, setAkademiyaga] = useState(() => !!sessionStorage.getItem(AKADEMIYAGA))
+  // «Mijozga ko'rsatish» (FT-23.1) butun ilova ustida va tab sessiyasida saqlanadi (526): sahifa yangilansa yoki «orqaga»
+  // bosilsa ham ichki panel PIN siz ochilmaydi; ostidagi zakaz formasi o'chmaydi (faqat `inert`)
+  const [vitrina, setVitrina] = useState(vitrinaSaqlangan)
+  useEffect(() => {
+    const h = (e) => setVitrina(e.detail)
+    window.addEventListener('weddy-vitrina', h)
+    return () => window.removeEventListener('weddy-vitrina', h)
+  }, [])
   // Havola bir marta so'raladi: kirgach `xodim` ikki marta yangilanadi (kirish javobi, keyin me()) — ikkinchi so'rov
   // birinchi kodni serverda o'chirib yuborardi va akademiya «Havola eskirgan» deb chiqardi.
   const havolaSoraldi = useRef(false)
@@ -207,7 +217,7 @@ export default function App() {
       .catch((e) => {
         // Internet yo'q bo'lsa sessiya o'chirilmaydi: oflayn ko'rish rejimi uchun xodim keshdan tiklanadi.
         if (tarmoqXatosi(e) && saqlangan.xodim()) setXodim(saqlangan.xodim())
-        else saqlangan.chiqish()
+        else { saqlangan.chiqish(); vitrinaYop() }
       })
       .finally(() => setTayyor(true))
   }, [])
@@ -231,7 +241,8 @@ export default function App() {
     // kirgach manzilda «#kirish» qolmaydi (chiqishda qayta qo'yiladi); tarixga yangi qadam qo'shilmaydi
     if (window.location.hash === '#kirish') window.history.replaceState(null, '', window.location.pathname + window.location.search)
     let t1, t0  // `t` emas — tarjima funksiyasi (lugat) shu nom bilan
-    const chiq = () => { saqlangan.chiqish(); if (tilBoshqami()) return; setKirish(true); setUxlayapti(null); setXodim(null) }
+    // chiqishda «Mijozga ko'rsatish» yozuvi ham o'chadi (526): ilova kirish oynasida himoyalangan, qayta kirgan xodimdan PIN ikkinchi marta so'ralmasin
+    const chiq = () => { saqlangan.chiqish(); vitrinaYop(); if (tilBoshqami()) return; setKirish(true); setUxlayapti(null); setXodim(null) }
     const qayta = (e) => {
       // oyna tugmalari («Chiqish» / «Davom etish») o'z ishini qiladi — bosish oynani oldindan yopib yubormasin
       if (e?.target?.closest?.(`[role="alertdialog"][aria-label="${t('Davom etyapsizmi?')}"]`)) return
@@ -487,15 +498,23 @@ export default function App() {
     bajarilgan: bosh.qadamlar.filter((q) => q.bajarildi).length, jami: bosh.qadamlar.length,
     qolgan: bosh.qadamlar.filter((q) => !q.bajarildi), onQadam: setSahifa, onYashir: () => boshlashYop().then(setBosh),
   } : null
-  const chiqish = () => { saqlangan.chiqish(); if (tilBoshqami()) return; setKirish(true); setXodim(null) }
+  const chiqish = () => { saqlangan.chiqish(); vitrinaYop(); if (tilBoshqami()) return; setKirish(true); setXodim(null) }
   const rolNomi = rahbar ? t('Rahbar') : xodim.rol === 'kassir' ? t('Kassir') : t('Sotuvchi')
   // Profil rasmi: yangi manzil xodim holatiga va oflayn nusxaga yoziladi (shapka va kirish ekrani shu zahoti yangilanadi)
   const rasmniYangila = (r) => { const x = { ...xodim, rasm: r.rasm }; setXodim(x); saqlangan.xodimSaqla(x) }
   const rasmYukla = (f) => profilRasmYukla(f).then(rasmniYangila).catch((e) => { throw new Error(xatoMatni(e)) })
   const rasmOchir = () => profilRasmOchir().then(rasmniYangila).catch((e) => { throw new Error(xatoMatni(e)) })
+  // Rahbar o'z ismini profil menyusidan o'zgartiradi (egasi, 2026-12-28); Sozlama → Xodimlar'da o'zini o'zgartirsa ham —
+  // shapka, profil va oflayn nusxa shu zahoti yangi ism bilan (avval ilovaga qayta kirguncha eski ism turardi)
+  const ismniYangila = (ism) => { const x = { ...xodim, ism }; setXodim(x); saqlangan.xodimSaqla(x) }
+  const ismOzgartir = rahbar ? (ism) => xodimOzgartir(xodim.id, { ism }).then((r) => ismniYangila(r?.ism || ism))
+    .catch((e) => { throw new Error(xatoMatni(e)) }) : undefined
+
+  const vitrinaOchiq = !!(vitrina?.liboslar?.length && vitrina.egasi === xodim.id)
 
   return (
-    <div className="ilova" data-nav={navRejim || undefined} data-yon={yonBolim ? 'bolim' : undefined}>
+    <>
+    <div className="ilova" inert={vitrinaOchiq || undefined} data-nav={navRejim || undefined} data-yon={yonBolim ? 'bolim' : undefined}>
       {/* Klaviatura va ekran o'quvchi: menyuni har safar bosib o'tmasdan mazmunga o'tish (WCAG 2.4.1) */}
       <a className="mazmunga-otish" href="#asosiy-mazmun" onClick={(e) => { e.preventDefault(); document.getElementById('asosiy-mazmun')?.focus() }}>{t("Asosiy mazmunga o'tish")}</a>
       <SahifaNomi nom={sahifa === 'bosh' ? (rahbar ? t('Dashboard') : t('Bosh sahifa')) : sahifa === 'profil' ? t('Profil') : (typeof panelNomi === 'string' ? panelNomi : Object.fromEntries(bolimlar)[sahifa])} />
@@ -503,7 +522,7 @@ export default function App() {
       <Shapka ochiq={menyu} onMenyu={() => setMenyu(!menyu)} tugmaJoy={setShapkaTugmaJoy}>
         {/* Telefon shapkasi; keng ekranda xodim chap panel pastida */}
         {/* Telefon: belgi bosilsa — xodim menyusi (profil rasmi va «Chiqish»), kompyuterdagi bilan bir xil */}
-        <XodimMenyu xodim={xodim} rol={rolNomi} onChiqish={chiqish} onRasm={rasmYukla} onRasmOchir={rasmOchir} ixcham
+        <XodimMenyu xodim={xodim} rol={rolNomi} onChiqish={chiqish} onRasm={rasmYukla} onRasmOchir={rasmOchir} onIsm={ismOzgartir} ixcham
           onKassa={() => setSahifa('kassa:hisobot')}
           filialBolimi={sahifa === 'bosh' && rahbar} />
       </Shapka>
@@ -515,11 +534,6 @@ export default function App() {
           {xodim.obuna_qolgan_kun === 0 ? t('Obuna muddati bugun tugaydi.') : tn(xodim.obuna_qolgan_kun, 'Obuna muddati {n} kundan keyin tugaydi.')} {t('Salon uzilishsiz ishlashi uchun obunani uzaytiring.')}
         </p>
       )}
-      {xodim.obuna_ogohlantirish_kun != null && rahbar && (
-        <p className="ogohlantirish obuna-banner">
-          {tn(xodim.obuna_ogohlantirish_kun, "Obuna to'lovi muddati o'tgan. {n} kundan keyin salon «faqat ko'rish» rejimiga o'tadi.")}
-        </p>
-      )}
       {!onlayn && <p className="ogohlantirish obuna-banner" role="status">{t("Internet yo'q: faqat ko'rish rejimi. Kiritilganlar sahifada qoladi — aloqa tiklangach davom eting.")}</p>}
       {/* C-14: aloqa uzilsa joriy sahifa olib tashlanmaydi (forma holati yo'qolmasin) — saqlangan ma'lumot ustida chiqadi */}
       <BoshJoyi.Provider value={boshJoyi}>
@@ -528,7 +542,7 @@ export default function App() {
           telefonNomi={sahifa === 'bosh' && rahbar ? [t('Assalomu alaykum, {ism}!', { ism: xodimIsmi(xodim.ism) }), t('Salon biznesining bugungi holati')] : sahifa === 'kassa' ? KASSA_TELEFON[kassaBolim] || null : null}
           sarlavha={panelNomi} izoh={panelIzoh} xulosa={panelXulosa} xulosaRef={setXulosaJoy} xodim={xodim} rahbar={rahbar} xabarlar={xabarlar} sozlash={sozlash}
           qarorSoni={rahbar ? tk : null} onQarorOzgardi={() => dashbordSalon().then(setXabarD).catch(() => {})}
-          onBolim={xabargaOt} onChiqish={chiqish} onRasm={rasmYukla} onRasmOchir={rasmOchir} onKassa={() => setSahifa('kassa:hisobot')}
+          onBolim={xabargaOt} onChiqish={chiqish} onRasm={rasmYukla} onRasmOchir={rasmOchir} onIsm={ismOzgartir} onKassa={() => setSahifa('kassa:hisobot')}
           onQidir={(q) => { setSahifa('zakazlar'); setZakazlarBolim('royxat'); setQidiruv({ q, n: Date.now() }) }}
           dashbord={sahifa === 'bosh' && rahbar} shapkaJoy={shapkaTugmaJoy}
           onOrqaga={profilBolimlari.some(([k]) => k === sahifa) ? () => setSahifa('profil') : null}
@@ -566,7 +580,7 @@ export default function App() {
             onKassa={() => setSahifa('kassa')} boshQ={zakazFiltr ? undefined : qidiruv?.q} boshHolat={zakazFiltr?.holat} />)}
         {sahifa === 'profil' && (
           // (296) Profil — «sozlamalar» ko'rinishi: profil kartasi, bo'limlar, ilova (til, Akademiya, yordam), chiqish
-          <XodimMenyu sahifa xodim={xodim} ism={xodimIsmi(xodim.ism)} rol={rolNomi} onChiqish={chiqish} onRasm={rasmYukla} onRasmOchir={rasmOchir}
+          <XodimMenyu sahifa xodim={xodim} ism={xodimIsmi(xodim.ism)} rol={rolNomi} onChiqish={chiqish} onRasm={rasmYukla} onRasmOchir={rasmOchir} onIsm={ismOzgartir}
             onKassa={() => setSahifa('kassa:hisobot')} qoshimcha={<FilialTanlov rahbar={false} />}>
             {profilBolimlari.map(([k, nom]) => (
               <button key={k} type="button" className="profil-qator" onClick={() => setSahifa(k)}>
@@ -588,7 +602,7 @@ export default function App() {
                   onTolov={(id) => { setTolovZakaz({ id, n: Date.now() }); setKassaBolim('tolov'); window.scrollTo(0, 0) }} />} />
         )}
         {sahifa === 'hisobotlar' && rahbar && <Hisobotlar bolim={hisobotlarBolim} onZakaz={zakaz} onBolim={setSahifa} />}
-        {sahifa === 'sozlamalar' && rahbar && <Sozlamalar menId={xodim.id} bolim={sozlamaBolim} onBolim={(b) => setSahifa(`sozlamalar:${b}`)} />}
+        {sahifa === 'sozlamalar' && rahbar && <Sozlamalar menId={xodim.id} onMenIsm={ismniYangila} bolim={sozlamaBolim} onBolim={(b) => setSahifa(`sozlamalar:${b}`)} />}
         </Fragment>
       </main>
       {/* Telefon: pastki panel — eng ko'p ishlatiladigan bo'limlar, qolgani «Ko'proq» menyusida */}
@@ -679,9 +693,9 @@ export default function App() {
             Planshetda (700–1199) xodim belgisi va ismi — menyusi panel yonida ochiladi (egasi, 2026-12-03: «Adminni chap panel
             pastiga tushir»); yuqori qatordagi belgi u yerda yashirin. Qaysi biri ko'rinishini CSS hal qiladi */}
         <div className="yon-past">
-          <XodimMenyu xodim={xodim} rol={rolNomi} onChiqish={chiqish} onRasm={rasmYukla} onRasmOchir={rasmOchir} yon
+          <XodimMenyu xodim={xodim} rol={rolNomi} onChiqish={chiqish} onRasm={rasmYukla} onRasmOchir={rasmOchir} onIsm={ismOzgartir} yon
             onKassa={() => setSahifa('kassa:hisobot')} />
-          <XodimMenyu xodim={xodim} rol={rolNomi} onChiqish={chiqish} onRasm={rasmYukla} onRasmOchir={rasmOchir} panel
+          <XodimMenyu xodim={xodim} rol={rolNomi} onChiqish={chiqish} onRasm={rasmYukla} onRasmOchir={rasmOchir} onIsm={ismOzgartir} panel
             onKassa={() => setSahifa('kassa:hisobot')}
             filialBolimi={sahifa === 'bosh' && rahbar} />
         </div>
@@ -695,6 +709,8 @@ export default function App() {
       )}
       </BoshJoyi.Provider>
     </div>
+    {vitrinaOchiq && <Vitrina liboslar={vitrina.liboslar} onChiqish={vitrinaYop} />}
+    </>
   )
 }
 

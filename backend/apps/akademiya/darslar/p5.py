@@ -49,7 +49,7 @@ def tekshir(m, javob=None):
 
 def qadamlar(h):
     return ["Menyuda «Kassa» ni oching va «Xarajat» bo'limiga o'ting.",
-            f"«Tozalash» moddasini tanlang, izoh yozing, klaviaturadan {som(XARAJAT)[:-5]} terib, «xarajatni yozish» ni bosing.",
+            f"«Tozalash» moddasini tanlang, izoh yozing, klaviaturadan {som(XARAJAT)[:-5]} terib, «Xarajatni saqlash» ni bosing.",
             "«Inkassatsiya» bo'limiga o'ting: qabul qiluvchi — rahbar.",
             f"Klaviaturadan {som(TOPSHIRISH)[:-5]} terib, «topshirish so'rovini yuborish» ni bosing."]
 
@@ -60,19 +60,19 @@ def yol(h):
             {'matn': "Pul nimaga ketdi? Modda tanlang: «Tozalash».", 'amal': 'bos',
              'nishon': {'css': '.kassa-moddalar button', 'boshi': 'Tozalash'}},
             {'matn': "Izoh yozing — rahbar aynan shuni o'qiydi. Masalan: Zarbof ximchistkaga berildi.", 'amal': 'yoz',
-             'nishon': {'css': 'textarea.kassa-maydon'}, 'kutilgan': 'uzunlik:5'},
+             'nishon': {'css': 'textarea#xr-izoh'}, 'kutilgan': 'uzunlik:5'},
             {'matn': f"Summani tering: {x}.", 'amal': 'bos', 'nishon': {'css': '.klaviatura'},
-             'tayyor': {'css': '.pos-summa b', 'matn': x}},
-            {'matn': f"Pastda ko'rinib turibdi: kassada {som(KASSADA)} edi, yozilgach {som(KASSADA - XARAJAT)} qoladi. "
-                     "«xarajatni yozish» tugmasini bosing.", 'amal': 'bos',
-             'nishon': {'css': 'button.pos-tugma', 'ichida': 'xarajatni yozish'},
-             'tayyor': {'css': '.pos-xabar', 'ichida': 'Xarajat kassadan yozildi'}},
+             'tayyor': {'css': '.xr-summa b', 'matn': x}},
+            {'matn': f"Kassada {som(KASSADA)} edi, yozilgach {som(KASSADA - XARAJAT)} qoladi. "
+                     "«Xarajatni saqlash» tugmasini bosing.", 'amal': 'bos',
+             'nishon': {'css': 'button.pos-tugma', 'ichida': 'Xarajatni saqlash'},
+             'tayyor': {'css': '.amal-toast:not(.xato)', 'ichida': 'Xarajat kassadan yozildi'}},
             tab('Inkassatsiya'),
             {'matn': f"Qabul qiluvchi — rahbar {h['rahbar']}, u tanlangan. Topshiriladigan summani tering: {t}.", 'amal': 'bos',
              'nishon': {'css': '.klaviatura'}, 'tayyor': {'css': '.pos-summa b', 'matn': t}},
             {'matn': f"Sizda {som(KASSADA - XARAJAT)} bor, topshirilgach {som(QOLADI)} qoladi. «topshirish so'rovini yuborish» ni bosing.",
              'amal': 'bos', 'nishon': {'css': 'button.pos-tugma', 'ichida': "topshirish so'rovini yuborish"},
-             'tayyor': {'css': '.pos-xabar', 'ichida': 'Inkassatsiya yozildi'}}]
+             'tayyor': {'css': '.amal-toast:not(.xato)', 'ichida': 'Inkassatsiya yozildi'}}]
 
 
 DARS = Dars(

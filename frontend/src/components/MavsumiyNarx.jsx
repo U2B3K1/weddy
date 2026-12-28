@@ -28,7 +28,7 @@ function QoidaTahrir({ q, onSaqla }) {
   )
 }
 
-// Kanvas qatori: «nom · +10% · kunlar» va holat; o'ngda Tahrirlash / O'chirish / Olib tashlash
+// Kanvas qatori: «nom · +10% · kunlar» va holat; o'ngda Tahrirlash / O'chirib qo'yish / Olib tashlash
 function QoidaQator({ q, bajar, onOlibTashla }) {
   const [tahrir, setTahrir] = useState(false)
   return (
@@ -45,7 +45,7 @@ function QoidaQator({ q, bajar, onOlibTashla }) {
         <span className="soz-ong">
           <button type="button" className="havola" aria-expanded={tahrir} onClick={() => setTahrir(!tahrir)}>{t('Tahrirlash')}</button>
           <button type="button" className="havola soz-mute-havola" onClick={() => bajar(() => mavsumiyOzgartir(q.id, { faol: !q.faol }), q.faol ? t("Qoida o'chirildi.") : t('Qoida yoqildi.'))}>
-            {q.faol ? t("O'chirish") : t('Yoqish')}
+            {q.faol ? t("O'chirib qo'yish") : t('Yoqish')}
           </button>
           <button type="button" className="havola soz-mute-havola" onClick={onOlibTashla}>{t('Olib tashlash')}</button>
         </span>
@@ -68,7 +68,7 @@ export default function MavsumiyNarx() {
 
   const bajar = async (fn, ok) => {
     setXabar({ turi: '', matn: '' })
-    try { await fn(); setXabar({ turi: 'ok', matn: ok }); await yukla(); return true } catch (e) {
+    try { await fn(); setXabar({ turi: 'ok', matn: ok }); await yukla().catch(() => {}); return true } catch (e) {
       setXabar({ turi: 'xato', matn: xatoMatni(e) }); return false
     }
   }
@@ -88,7 +88,7 @@ export default function MavsumiyNarx() {
       {qoidalar.map((q) => <QoidaQator key={q.id} q={q} bajar={bajar} onOlibTashla={() => setOlibTashla(q)} />)}
       {olibTashla && (
         <Tasdiq sarlavha={t('«{nom}» qoidasi olib tashlansinmi?', { nom: olibTashla.nomi })} tugma={t('Ha, olib tashlash')}
-          matn={t("Qaytarib bo'lmaydi. Vaqtincha to'xtatish uchun «O'chirish» yetarli — qoida saqlanib qoladi.")}
+          matn={t("Qaytarib bo'lmaydi. Vaqtincha to'xtatish uchun «O'chirib qo'yish» yetarli — qoida saqlanib qoladi.")}
           onYop={() => setOlibTashla(null)}
           onTasdiq={() => { const q = olibTashla; setOlibTashla(null); bajar(() => mavsumiyOchir(q.id), t('Qoida olib tashlandi.')) }} />
       )}

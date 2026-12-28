@@ -92,12 +92,13 @@ class XizmatQatorS(serializers.Serializer):
 
 class ZakazYaratishSerializer(serializers.Serializer):
     telefon = serializers.CharField(max_length=20)
-    fio = serializers.CharField(required=False, allow_blank=True, default='')
+    fio = serializers.CharField(required=False, allow_blank=True, default='', max_length=200)  # (734) bazadagi chegara
     dan = serializers.DateField()
     gacha = serializers.DateField()
-    liboslar = serializers.ListField(child=serializers.IntegerField(), allow_empty=False)
+    # Chegara — haqiqiy zakazdan ancha keng: cheksiz ro'yxat serverni og'ir yuklardi va Telegram xabarini 4096 dan oshirardi
+    liboslar = serializers.ListField(child=serializers.IntegerField(), allow_empty=False, max_length=50)
     # takrorlangan id = shuncha dona: [5, 5, 7] — 2 ta fata va 1 ta toj
-    aksessuarlar = serializers.ListField(child=serializers.IntegerField(), required=False, default=list)
+    aksessuarlar = serializers.ListField(child=serializers.IntegerField(), required=False, default=list, max_length=100)
     salonchi = serializers.IntegerField(required=False, allow_null=True)
     manba = serializers.ChoiceField(choices=Mijoz.Manba.choices, required=False,
                                     error_messages={'invalid_choice': "«{input}» — noma'lum manba. Ro'yxatdan tanlang."})
@@ -106,6 +107,19 @@ class ZakazYaratishSerializer(serializers.Serializer):
     garov_summa = serializers.IntegerField(min_value=0, max_value=1_000_000_000, required=False, allow_null=True)  # ixtiyoriy
     # Salonchi xizmatlari (346): [{tur, salonchi?, narx?}] — zakaz bilan birga, bitta amalda
     xizmatlar = serializers.ListField(child=XizmatQatorS(), required=False, default=list, max_length=10)
+    uzun_ijara_tasdiq = serializers.BooleanField(required=False, default=False)  # 30 kundan uzun ijara (2026-12-24)
+
+
+UZUN_IJARA_KUN = 30  # egasi (2026-12-24): bundan uzun ijara — sana xato terilgan bo'lishi mumkin, sotuvchidan tasdiq
+
+
+def uzun_ijara_rad(dan, gacha, tasdiq):
+    """Ijara 30 kundan uzun va sotuvchi hali tasdiqlamagan bo'lsa — 409 (`uzun_ijara`: kun soni), aks holda None."""
+    kun = (gacha - dan).days + 1  # ilovadagi «Muddat» kabi ikki chetini qo'shib: 01.02–03.03 = 31 kun (511)
+    if kun <= UZUN_IJARA_KUN or tasdiq:
+        return None
+    return Response({'detail': f"Ijara {kun} kun — {UZUN_IJARA_KUN} kundan uzun. Sanalar to'g'riligini tekshirib, tasdiqlang.",
+                     'uzun_ijara': kun}, status=409)
 
 
 class ZakazlarView(APIView):
@@ -117,6 +131,8 @@ class ZakazlarView(APIView):
         d = ser.validated_data
         if d['gacha'] < d['dan']:
             return Response({'detail': "Qaytarish sanasi olib ketishdan oldin bo'lishi mumkin emas."}, status=400)
+        if (rad := uzun_ijara_rad(d['dan'], d['gacha'], d['uzun_ijara_tasdiq'])):
+            return rad
         salonchi = None
         if d.get('salonchi'):
             from .models import Salonchi
@@ -152,14 +168,15 @@ class ZakazlarView(APIView):
                         salon=request.salon, xodim=request.user, zakaz=zakaz, turi_id=x.get('tur'),
                         salonchi_id=x.get('salonchi') or (salonchi.id if salonchi else None), narx=x.get('narx'),
                         izoh=x.get('izoh', ''))
+                if qattiq_filial(request):  # filialsiz libos zakaz bilan birga uning filialiga o'tadi (keyin hech kimdan
+                    # yashirinmaydi) — zakaz bilan bitta tranzaksiyada: alohida yozilsa zakaz bor-u, libos filialsiz qolishi mumkin edi
+                    Libos.objects.filter(salon=request.salon, id__in=d['liboslar'], filial__isnull=True).update(filial=filial)
         except OzgartirishXatosi as e:
             return Response({'detail': str(e)}, status=409)
         except BandlikXatosi as e:
             return Response({'detail': str(e)}, status=409)
         except IntegrityError:
             return Response({'detail': 'Zakaz raqami to\'qnashdi, qayta urinib ko\'ring.'}, status=409)
-        if qattiq_filial(request):  # filialsiz libos zakaz bilan birga uning filialiga o'tadi (keyin hech kimdan yashirinmaydi)
-            Libos.objects.filter(salon=request.salon, id__in=d['liboslar'], filial__isnull=True).update(filial=filial)
         # Avans kiritilmasa bron qachon bo'shashi — sotuvchi mijozga aniq vaqtni aytadi (salon sozlamasiga qarab)
         muddati = Bron.objects.filter(zakaz=zakaz).aggregate(m=Min('muddati'))['m']
         return Response({**zakaz_json(zakaz), 'bron_muddati': muddati}, status=201)
@@ -186,9 +203,10 @@ USULLAR = (Tolov.Usul.NAQD, Tolov.Usul.KARTA, Tolov.Usul.OTKAZMA)
 class ZalogSerializer(serializers.Serializer):
     turi = serializers.ChoiceField(choices=['pul', 'hujjat', 'tillo'])
     summa = serializers.IntegerField(min_value=0, required=False, default=0)
-    tavsif = serializers.CharField(required=False, allow_blank=True, default='')
-    hujjat_turi = serializers.CharField(required=False, allow_blank=True, default='')
-    hujjat_raqami = serializers.CharField(required=False, allow_blank=True, default='')
+    # (734) bazadagi chegaralar: uzun qiymat maydon xatosi bilan rad etilsin
+    tavsif = serializers.CharField(required=False, allow_blank=True, default='', max_length=300)
+    hujjat_turi = serializers.CharField(required=False, allow_blank=True, default='', max_length=50)
+    hujjat_raqami = serializers.CharField(required=False, allow_blank=True, default='', max_length=50)
     ogirlik_gr = serializers.DecimalField(max_digits=7, decimal_places=2, required=False, min_value=Decimal('0.01'))
 
 

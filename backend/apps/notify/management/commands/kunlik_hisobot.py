@@ -1,3 +1,4 @@
+import datetime
 import logging
 
 from django.core.management.base import BaseCommand
@@ -91,7 +92,8 @@ def kunlik_matn(salon, bugun, sarlavha='Kunlik hisobot'):
     elif r['sanalmagan']:
         kassa = "Kassa farqi: smena o'zi yopilgan, pul sanalmagan"
     else:
-        kassa = 'Kassa: bugun smena ochilmagan'
+        # (717) tunda yuboriladigan hisobot o'tgan kun haqida — «bugun» demaydi
+        kassa = 'Kassa: bugun smena ochilmagan' if bugun == timezone.localdate() else 'Kassa: shu kuni smena ochilmagan'
     # har qator alohida f-satr — rahbar ruscha tanlagan bo'lsa navbatda qatorma-qator o'giriladi (notify/til.py)
     qatorlar = [f"{sarlavha} · {bugun:%d.%m.%Y}", f"Tushum: {som(tushum)}"]
     if r['qaytarilgan_pul']:
@@ -106,6 +108,11 @@ def kunlik_matn(salon, bugun, sarlavha='Kunlik hisobot'):
     return '\n'.join(qatorlar + [kassa])
 
 
+# Cron har 15 daqiqada (deploy/crontab.txt), kunning oxirgi ishga tushishi 23:45 da. Rahbar undan kechroq vaqt tanlasa
+# (masalan 23:50) shart hech qachon bajarilmay, hisobot umuman kelmasdi — shunday vaqt oxirgi ishga tushishga tushadi
+OXIRGI_ISHGA_TUSHISH = datetime.time(23, 45)
+
+
 def kunlik_hisobotlarni_yoz(bugun=None, hozir=None):
     """FT-15.5: rahbarga kunlik hisobot — tushum, yangi bronlar, berilgan va qaytarilgan liboslar, kassa farqi."""
     bugun = bugun or timezone.localdate()
@@ -114,12 +121,16 @@ def kunlik_hisobotlarni_yoz(bugun=None, hozir=None):
     for salon in Salon.objects.filter(oquv=False).exclude(holat=Salon.Holat.BLOKLANGAN):
         soz = sozlama(salon)
         # 4.16: yoq-o'ch + vaqt. Cron tez-tez ishlasa ham kuniga bir marta yoziladi (kalit bo'yicha)
-        if not soz.kunlik_hisobot or hozir < soz.kunlik_hisobot_vaqti:
+        vaqt = min(soz.kunlik_hisobot_vaqti, OXIRGI_ISHGA_TUSHISH)
+        if not soz.kunlik_hisobot or hozir < vaqt:
             continue
+        # (717) tushgacha tanlangan vaqt (00:30 — salon yopilgandan keyin, 09:00 — ertalab) o'tgan kun haqida, kun yopish
+        # soati kabi (finance/avtomatik.yopilish_vaqti): avval yangi boshlangan bo'sh kun keladi, o'tgan kuniki hech qachon
+        kun = bugun - datetime.timedelta(days=1) if vaqt < datetime.time(12, 0) else bugun
         try:
-            matn = kunlik_matn(salon, bugun)
+            matn = kunlik_matn(salon, kun)
             # «ilovada ochish» tugmasi yo'q (egasi, 2026-11-29); «💰 Pulni olish» — kassadagi yig'ilgan pul (egasi, 2026-12-14)
-            soni += sum(1 for x in rahbarlarga(salon, 'kunlik_hisobot', matn, ochish_tugmasi(salon.id), kalit=f'kunlik:{bugun}') if x)
+            soni += sum(1 for x in rahbarlarga(salon, 'kunlik_hisobot', matn, ochish_tugmasi(salon.id), kalit=f'kunlik:{kun}') if x)
         except Exception:  # noqa: BLE001 — bir salondagi xato qolgan salonlar hisobotini to'xtatmasin
             logging.getLogger(__name__).exception('Kunlik hisobotda xato: %s', salon.id)
     return soni

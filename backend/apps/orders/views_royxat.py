@@ -2,7 +2,7 @@
 import re
 from datetime import timedelta
 
-from django.db.models import Case, Count, F, IntegerField, OuterRef, Q, Subquery, Sum, Value, When
+from django.db.models import Case, Count, Exists, F, IntegerField, OuterRef, Q, Subquery, Sum, Value, When
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
@@ -73,7 +73,8 @@ def _bron_muddati_sq():
 def _jadval_qs(qs):
     """Jadval qatori uchun: to'langan summa, bron muddati va birinchi libos rasmi (prefetch) — bitta so'rovda."""
     return (qs.prefetch_related('pozitsiyalar__libos__rasmlar')
-            .annotate(tolangan_s=TOLANGAN, bron_muddati_s=_bron_muddati_sq()))
+            .annotate(tolangan_s=TOLANGAN, bron_muddati_s=_bron_muddati_sq(),
+                      otkazma_kutadi_s=Exists(Tolov.objects.filter(zakaz=OuterRef('pk'), tasdiq=Tolov.Tasdiq.KUTILMOQDA))))
 
 
 def _jadval_qatori(request, z):
@@ -84,6 +85,8 @@ def _jadval_qatori(request, z):
         tolangan = tolangan_summa(z)
     return {**_qisqa(z), 'tolangan': tolangan, 'qoldiq': max(0, z.jami - tolangan),
             'bron_muddati': getattr(z, 'bron_muddati_s', None) if z.holat in AVANSSIZ else None,
+            # rahbar tasdig'ini kutayotgan o'tkazma — libos berilmaydi (rental); bosh ekran «Libosni berish» demasin
+            'otkazma_kutadi': bool(getattr(z, 'otkazma_kutadi_s', False)),
             'rasm': _libos_rasmi(request, poz.libos) if poz else None,
             # Kassa → To'lov qabul chekida (maket): birinchi libosning artikuli va o'lchami
             'artikul': poz.libos.artikul if poz else None, 'olcham': poz.libos.olcham if poz else None}
@@ -107,10 +110,16 @@ def eslatmalar(salon, bugun):
 
     from apps.notify.services import som
     # A-29: eslatmada qancha pul olinishi ham — sotuvchi zakazni ochmasdan mijozga aytadi
-    for zk in (asos.filter(olib_ketish=ertaga, holat__in=[Zakaz.Holat.BRON, Zakaz.Holat.VAQTINCHALIK])
+    # Chegirma tasdig'ini kutayotgan zakaz ham ertaga olib ketiladi: unga to'lov olinmaydi (cash.services) — avval rahbar
+    # qarori kerak. Avval bu holat ro'yxatda yo'q edi va mijoz kelguncha hech kim eslatmasdi ((372) egizagi)
+    kutadi = Zakaz.Holat.CHEGIRMA_KUTILMOQDA
+    for zk in (asos.filter(olib_ketish=ertaga, holat__in=[Zakaz.Holat.BRON, Zakaz.Holat.VAQTINCHALIK, kutadi])
                .annotate(tolangan_s=TOLANGAN)):
         qoldiq = max(0, zk.jami - zk.tolangan_s)
-        if zk.holat == Zakaz.Holat.VAQTINCHALIK and not zk.tolangan_s and zk.jami:
+        if zk.holat == kutadi:
+            matn = ("Ertaga libosni olib ketadi, lekin chegirma hali tasdiqlanmagan — to'lov olinmaydi. Rahbardan qarorni "
+                    "so'rang yoki so'rovni qaytarib oling.")
+        elif zk.holat == Zakaz.Holat.VAQTINCHALIK and not zk.tolangan_s and zk.jami:
             matn = f"Ertaga libosni olib ketadi, avans hali olinmagan (jami {som(zk.jami)}). Mijozga eslating."
         elif qoldiq:
             matn = f"Ertaga libosni olib ketadi. Qoldiq {som(qoldiq)} — mijozga eslating."
@@ -122,9 +131,9 @@ def eslatmalar(salon, bugun):
     for zk in asos.filter(qaytarish__lt=bugun, holat=Zakaz.Holat.BERILDI):
         qosh('kechikdi', zk, f"Libos {(bugun - zk.qaytarish).days} kun kechikdi. Mijoz bilan bog'laning.")
     # FT-2.8: bugungi va ertangi primerkalar
-    from .models import Primerka
+    from .models import PRIMERKA_HOLATLARI, Primerka
     for p in (Primerka.objects.filter(salon=salon, holat=Primerka.Holat.REJALASHTIRILGAN,
-                                      zakaz__holat__in=[Zakaz.Holat.BRON, Zakaz.Holat.VAQTINCHALIK])
+                                      zakaz__holat__in=PRIMERKA_HOLATLARI)
               .select_related('zakaz__mijoz')):
         mahalliy = timezone.localtime(p.vaqt)
         if mahalliy.date() == bugun:
@@ -135,8 +144,11 @@ def eslatmalar(salon, bugun):
     tugayotgan = set(Bron.objects.filter(salon=salon, turi=Bron.Turi.VAQTINCHALIK, zakaz__isnull=False,
                                          muddati__gt=timezone.now(), muddati__lte=chegara)
                      .values_list('zakaz_id', flat=True))
-    for zk in asos.filter(id__in=tugayotgan, holat=Zakaz.Holat.VAQTINCHALIK):
-        qosh('bron_tugayapti', zk, "Avans kiritilmadi. Mijoz bilan bog'laning yoki bron bekor bo'ladi.")
+    # chegirma kutayotgan zakaz ham bron muddati tugasa o'zi bekor bo'ladi (`muddati_otganlarni_bekor_qil`)
+    for zk in asos.filter(id__in=tugayotgan, holat__in=[Zakaz.Holat.VAQTINCHALIK, kutadi]):
+        qosh('bron_tugayapti', zk, "Bron tez orada bekor bo'ladi: chegirma hali tasdiqlanmagan. Rahbardan qarorni so'rang "
+                                   "yoki so'rovni qaytarib oling." if zk.holat == kutadi else
+                                   "Avans kiritilmadi. Mijoz bilan bog'laning yoki bron bekor bo'ladi.")
 
     bajarilgan = set(ZakazTarixi.objects.filter(salon=salon, harakat='boglandi', vaqt__date=bugun,
                                                 zakaz_id__in=[e['zakaz_id'] for e in natija])
@@ -209,6 +221,9 @@ BUGUN_FILTRLARI = {
     # kartadagidek chiqadi (avval «Bron» faqat bron holatini, «Mijozda» kechikkanlarni ham ochardi)
     'bron_qilingan': lambda qs: qs.filter(holat__in=OLIB_KETILMAGAN),
     'muddatida': lambda qs: qs.filter(holat=Zakaz.Holat.BERILDI, qaytarish__gte=timezone.localdate()),  # mijozda, kechikmagan
+    # Dashboard «Diqqat talab»: bron muddati tugasa o'zi bekor bo'ladigan zakazlar (`muddati_otganlarni_bekor_qil` bilan bir
+    # xil) — avanssiz ham, chegirma tasdig'ini kutayotgan ham (avval faqat avanssizi chiqardi, (373) egizagi)
+    'bron_tugaydi': lambda qs: qs.filter(holat__in=[Zakaz.Holat.VAQTINCHALIK, Zakaz.Holat.CHEGIRMA_KUTILMOQDA]),
 }
 QAYTDI = 'qaytdi_'  # «qaytdi_2026-11-23» — shu kundan bugungacha haqiqatda qaytarilganlar (Dashboard «Qaytdi» kartasi)
 
@@ -638,6 +653,7 @@ class HujjatView(APIView):
     xato xabari esa — xodim tilida. PATCH {til} — zakazning hujjat tilini almashtirish (chop oynasidagi tanlagich).
     """
     permission_classes = [IsStaff]
+    faqat_korishda_ruxsat = True  # C-12: boshlangan zakaz yakunlanadi — hujjatni mijoz tilida chop etish ham
 
     def _zakaz(self, request, pk):
         zakaz = (Zakaz.objects.filter(filial_sharti(request), salon=request.salon, id=pk)

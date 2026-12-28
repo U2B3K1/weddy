@@ -48,7 +48,9 @@ class PlatformaLoginView(APIView):
         return 'Bearer'
 
     def post(self, request):
-        login, parol = str(request.data.get('login', '')), str(request.data.get('parol', ''))
+        # login boshi/oxiridagi bo'sh joy kesiladi (telefon klaviaturasi qo'yadi); katta-kichik harf saqlanadi —
+        # platforma admini logini buyruq bilan istalgan ko'rinishda yaratiladi (`platforma_admin`)
+        login, parol = str(request.data.get('login', '')).strip(), str(request.data.get('parol', ''))
         # parolni tanlab topishga qarshi — IP bo'yicha (cheklov.py), egasining o'zi bloklanib qolmaydi
         if cheklov.bloklanganmi(request, 'platforma', login):
             raise PermissionDenied("Parol ko'p marta xato kiritildi: kirish 15 daqiqaga to'xtatildi.")
@@ -61,12 +63,11 @@ class PlatformaLoginView(APIView):
 
 
 def salon_json(s):
-    holat, qolgan = s.obuna_holati()
+    holat, _ = s.obuna_holati()
     return {
         'id': s.id, 'nomi': s.nomi, 'login': s.login, 'manzil': s.manzil, 'rahbar_telefon': s.rahbar_telefon,
         'holat': holat, 'tarif': s.tarif.nomi if s.tarif else None, 'tarif_id': s.tarif_id,
         'sinov_tugaydi': s.sinov_tugaydi, 'obuna_tugaydi': s.obuna_tugaydi,
-        'faqat_korishgacha_kun': qolgan if holat != Salon.Holat.FAQAT_KORISH else None,
         # faqat umumiy faollik (FT-22.5)
         'zakazlar_soni': getattr(s, 'zakazlar_soni', 0), 'faol_xodimlar': getattr(s, 'faol_xodimlar', 0),
         'oxirgi_kirish': s.oxirgi_kirish, 'yaratilgan': s.yaratilgan,
@@ -173,6 +174,8 @@ class PlatformaSalonView(PlatformaView):
         if 'sinov_tugaydi' in d:
             s.sinov_tugaydi = d['sinov_tugaydi']
         if 'obuna_tugaydi' in d:
+            if d['obuna_tugaydi'] != s.obuna_tugaydi:
+                s.obuna_kuni = None  # egasi qo'ygan sana yangi asl kun: keyingi to'lov shu sana kunidan (30.04 → 30.05)
             s.obuna_tugaydi = d['obuna_tugaydi']
         if d.get('qurilmalarni_tozala'):
             # Rahbar yagona ishonchli qurilmani yo'qotsa: keyingi kirgan qurilma yana birinchi (ishonchli) bo'ladi
@@ -328,10 +331,14 @@ class PlatformaTolovView(PlatformaView):
         summa = request.data.get('summa')
         if summa is not None:
             summa = serializers.IntegerField(min_value=0, max_value=obuna.MAKS_SUMMA).run_validation(summa)
+        kutilgan = obuna.BERILMAGAN
+        if 'joriy' in request.data:  # (739) tugma bosilgan paytda ko'ringan muddat: ikkinchi bosish ikkinchi to'lov yozmasin
+            kutilgan = serializers.DateField(allow_null=True).run_validation(request.data.get('joriy'))
         if not Salon.objects.filter(id=pk).exists():
             raise NotFound('Salon topilmadi.')
         try:
-            obuna.tolov_qabul(pk, oylar, kim=request.user.login, summa=summa)  # tarixga yoziladi, muddat uzayadi
+            obuna.tolov_qabul(pk, oylar, kim=request.user.login, summa=summa,  # tarixga yoziladi, muddat uzayadi
+                              kutilgan_obuna=kutilgan)
         except obuna.ObunaXatosi as e:
             return Response({'detail': str(e)}, status=409)
         return Response(salon_json(Salon.objects.select_related('tarif').get(id=pk)))

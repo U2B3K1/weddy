@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.db import connection, transaction
 from django.utils import timezone
 
@@ -12,6 +14,16 @@ OY_YOPIQ = "Bu oy yopilgan va o'zgarmaydi. Xatoni Hisobotlar → Oylik foyda →
 
 class XarajatXatosi(Exception):
     pass
+
+
+ESKI_SANA_KUNI = 366
+
+
+def juda_eski_sana(sana):
+    """(736) Pul yoziladigan sana bir yildan eski bo'lmaydi. Yopilgan oy tekshiruvi salon ochilishidan oldingi oylarni
+    tutmaydi (ular yopilmagan): 2026 o'rniga 1026 terilgan xarajat avtomatik yopishni 12 000 oyni sanashga majbur qilardi
+    (`ochiq_oylar` eng eski xarajatdan boshlaydi), to'lov va xarid esa hech bir hisobotda ko'rinmaydigan oyga tushardi."""
+    return sana < timezone.localdate() - timedelta(days=ESKI_SANA_KUNI)
 
 
 @transaction.atomic
@@ -30,6 +42,8 @@ def xarajat_kiritish(*, salon, xodim, modda, summa, sana=None, usul='naqd', izoh
     xsana = sana or timezone.localdate()
     if xsana > timezone.localdate():
         raise XarajatXatosi("Xarajat sanasi kelajakda bo'lishi mumkin emas.")
+    if juda_eski_sana(xsana):
+        raise XarajatXatosi("Xarajat sanasi bir yildan eski bo'lishi mumkin emas.")
     if oy_yopilgan(salon, xsana.year, xsana.month):  # tuzatish va bekor qilishdagi qoida bilan bir xil
         raise XarajatXatosi("Bu oy yopilgan: xarajatni bugungi sana bilan yozing.")
     if kassadan is None or not rahbar:
@@ -55,10 +69,14 @@ def xarajat_kiritish(*, salon, xodim, modda, summa, sana=None, usul='naqd', izoh
 def xarajat_xabar_matni(x):
     from apps.notify.services import som
     from .moddalar import modda_nomlari
-    izoh = f' · «{x.izoh}»' if x.izoh else ''  # ichma-ich f-satr andozaga tushmaydi (ruscha rahbarga o'giriladi)
+    # (732) joylar yonma-yon turmasin: izoh joyi (xodim matni — o'girilmaydi) summaga yopishgan edi va ruschada summaning
+    # «so'm (kassadan)» qismini o'ziga olib, o'zbekcha qoldirardi. Summa — o'z qolipida, izoh — « · «…»» ichida
+    summa = f'{som(x.summa)} (kassadan)' if x.tolov_id else som(x.summa)
+    if x.izoh:
+        return (f"🧾 {x.kiritgan.ism if x.kiritgan_id else 'Xodim'} xarajat kiritdi: "
+                f"{modda_nomlari(x.salon).get(x.modda, x.modda)} — {summa} · «{x.izoh}».")
     return (f"🧾 {x.kiritgan.ism if x.kiritgan_id else 'Xodim'} xarajat kiritdi: "
-            f"{modda_nomlari(x.salon).get(x.modda, x.modda)} — {som(x.summa)}"
-            f"{' (kassadan)' if x.tolov_id else ''}{izoh}.")
+            f"{modda_nomlari(x.salon).get(x.modda, x.modda)} — {summa}.")
 
 
 def xarajat_tugmalari(x):
@@ -136,6 +154,8 @@ def xarajatni_tuzatish(*, salon, rahbar, xarajat, modda=None, summa=None, sana=N
         raise XarajatXatosi("Xarajat moddasi noto'g'ri.")
     if sana is not None and sana > timezone.localdate():
         raise XarajatXatosi("Xarajat sanasi kelajakda bo'lishi mumkin emas.")
+    if sana is not None and juda_eski_sana(sana):
+        raise XarajatXatosi("Xarajat sanasi bir yildan eski bo'lishi mumkin emas.")
     if sana is not None and oy_yopilgan(salon, sana.year, sana.month):
         raise XarajatXatosi("Yangi sana yopilgan oyga to'g'ri keladi.")
     eski = f'{xarajat.sana} {xarajat.modda} {xarajat.summa}'
@@ -277,6 +297,8 @@ def bank_solishtirish(*, salon, rahbar, yil, oy, usul, kochirma_summa, komissiya
     boshi, oxiri = reports.oy_chegaralari(yil, oy)
     if boshi > timezone.localdate():
         raise XarajatXatosi("Kelgusi oy uchun bank solishtiruvi kiritilmaydi.")
+    if juda_eski_sana(oxiri):  # komissiya xarajati shu oy oxiri sanasi bilan yozilardi
+        raise XarajatXatosi("Bir yildan eski oy uchun bank solishtiruvi kiritilmaydi.")
     yopiq = oy_yopilgan(salon, yil, oy)
     b, _ = BankSolishtirish.objects.select_for_update().get_or_create(
         salon=salon, yil=yil, oy=oy, usul=usul, defaults={'kochirma_summa': kochirma_summa, 'kiritgan': rahbar})

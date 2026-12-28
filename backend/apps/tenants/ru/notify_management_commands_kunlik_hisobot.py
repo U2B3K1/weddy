@@ -21,6 +21,8 @@ RU = {
         'Разница в кассе: смена закрылась сама, деньги не пересчитаны',
     'Kassa: bugun smena ochilmagan':
         'Касса: сегодня смена не открывалась',
+    'Kassa: shu kuni smena ochilmagan':
+        'Касса: в этот день смена не открывалась',
     'Tushum: {som(tushum)}':
         'Выручка: {som(tushum)}',
     "Mijozlarga qaytarilgan pul: {som(r['qaytarilgan_pul'])}":

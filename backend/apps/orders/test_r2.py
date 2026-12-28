@@ -198,3 +198,29 @@ class BildirishnomaTests(TestCase):
         t = [x for x in self.api(self.malika).get(f'/api/zakazlar/{z.id}/tarix/').json() if x['harakat'] == 'berildi'][0]
         self.assertEqual(t['matn'], 'garov: hujjat pasport AA1234567')
         self.assertNotIn("so'm", t['matn'])
+
+
+class BildirishnomaRuschaTests(TestCase):
+    """(671) Chegirma qarori va «o'tkazma kelmadi» bildirishnomasi ruscha xodimga to'liq ruscha (so'm ham «сум»)."""
+
+    def test_matnlar(self):
+        from types import SimpleNamespace as N
+
+        from apps.tenants import tarjima
+
+        from .views_bildirishnoma import _chegirma_matni, _kelmadi_matni
+        ru = lambda s: tarjima.qil({'matn': s}, 'ru')['matn']
+        z = N(raqam=12, mijoz=N(fio='Kamola', telefon='+998901234567'))
+        c = lambda holat, promo=None, summa=0, izoh='': N(zakaz=z, holat=holat, promokod_ishlatilishi_id=promo,
+                                                         tasdiqlangan_summa=summa, rahbar_izohi=izoh)
+        T, R = ChegirmaSorovi.Holat.TASDIQLANDI, ChegirmaSorovi.Holat.RAD
+        self.assertEqual(_chegirma_matni(c(T, summa=200000)), "#12 Kamola — chegirma tasdiqlandi: 200 000 so'm")
+        self.assertEqual(ru(_chegirma_matni(c(T, summa=200000))), '#12 Kamola — скидка одобрена: 200 000 сум')
+        self.assertEqual(ru(_chegirma_matni(c(T, promo=5))), '#12 Kamola — промокод одобрен')
+        self.assertEqual(ru(_chegirma_matni(c(R, izoh="Ko'p"))), "#12 Kamola — скидка отклонена: «Ko'p»")
+        self.assertEqual(ru(_chegirma_matni(c(R, promo=5))), '#12 Kamola — промокод отклонён')
+        t = N(zakaz_id=1, zakaz=z, summa=300000)
+        self.assertEqual(_kelmadi_matni(t), "#12 Kamola — 300 000 so'm o'tkazma kelmadi: pulni mijozdan qayta oling")
+        self.assertEqual(ru(_kelmadi_matni(t)), '#12 Kamola — 300 000 сум: перевод не пришёл — получите деньги с клиента заново')
+        self.assertEqual(ru(_kelmadi_matni(N(zakaz_id=None, zakaz=None, summa=300000))),
+                         '300 000 сум: перевод не пришёл — получите деньги с клиента заново')

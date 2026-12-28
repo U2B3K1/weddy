@@ -6,6 +6,7 @@ import Yorliqlar, { useKeng } from './Yorliqlar'
 import { SPanel, Yorliq } from './SozlamaUI'
 import { oyKunli } from './kalendar/sana'
 import { t, tn } from '../lugat'
+import { serverNomi } from '../nomlar'
 
 // planshet (yotiq va tik): jurnal sahifasi qisqaroq — panel bitta ekranga sig'adi (310)
 const PAST_EKRAN = () => window.matchMedia('(min-width: 700px) and (max-height: 800px), (min-width: 700px) and (max-width: 1199px)').matches
@@ -35,15 +36,40 @@ const HARAKAT = {
   yetkazib_beruvchi_tolovi_bekor: t("Yetkazib beruvchiga to'lov bekor qilindi"),
   yetkazib_beruvchi_tolovi_ochirildi: t("Yetkazib beruvchiga to'lov o'chirildi"), qurilma_pin_xato: t('Qurilmada PIN xato terildi'),
   platforma_yordam_kirishi: t('Texnik yordam kirdi'), platforma_tarif_ozgardi: t("Tarif o'zgardi (platforma)"), qurilma_filiali: t("Qurilma filiali o'zgardi"),
-  xodim_filial_ozgardi: t("Xodim filiali o'zgardi"),
+  xodim_filial_ozgardi: t("Xodim filiali o'zgardi"), promokod_holati: t("Promokod holati o'zgardi"),
+  promokod_muddati: t("Promokod muddati o'zgardi"), promokod_limiti: t("Promokod limiti o'zgardi"),
+  // (674) qolgan kodlar va dinamik kodlarning hamma qiymati: lug'atsiz kod ruscha xodimga o'zbekcha chiqardi
+  aksessuar_rad_etildi: t('Aksessuar rad etildi'), aksessuar_tasdiqlandi: t('Aksessuar tasdiqlandi'),
+  bank_solishtirildi: t('Bank hisoboti bilan solishtirildi'), filial_ozgardi: t("Filial o'zgardi"),
+  filial_paroli: t("Filial paroli o'zgardi (platforma)"), filial_qoshildi: t("Filial qo'shildi"), integratsiya_ozgardi: t("Integratsiya o'zgardi"),
+  kategoriya_ochirildi: t("Kategoriya o'chirildi"), kategoriya_ozgardi: t("Kategoriya o'zgardi"), libos_ochirildi: t("Libos o'chirildi"),
+  libos_rad_etildi: t('Libos rad etildi'), mavsumiy_narx_ochirildi: t("Mavsumiy narx o'chirildi"),
+  mavsumiy_narx_ozgardi: t("Mavsumiy narx o'zgardi"), mavsumiy_narx_qoshildi: t("Mavsumiy narx qo'shildi"), pin_blok_ochildi: t('PIN bloki ochildi'),
+  promokod_yaratildi: t('Promokod yaratildi'), qora_royxat: t("Qora ro'yxat"), qurilma_chiqarildi: t('Qurilma chiqarildi'),
+  qurilma_tasdiqlandi: t('Qurilma tasdiqlandi'), salon_paroli_ozgardi: t("Salon paroli o'zgardi"),
+  salon_rekvizit_ozgardi: t("Salon rekviziti o'zgardi"), tamir_tugadi: t("Ta'mir tugadi"), tamirga_berildi: t("Ta'mirga berildi"),
+  xarajat_bekor_qilindi: t('Xarajat bekor qilindi'), xarajat_tuzatildi: t('Xarajat tuzatildi'), xarid_nomi: t("Xarid nomi o'zgardi"),
+  xarid_qayta_bolindi: t("Xarid qayta bo'lindi"), xarid_yozildi: t('Xarid yozildi'), xodim_pin_tiklandi: t('Xodim PIN i tiklandi'),
+  xodim_qoshildi: t("Xodim qo'shildi"), yetkazib_beruvchi_qoshildi: t("Yetkazib beruvchi qo'shildi"),
+  libos_artikul_ozgardi: t("Libos artikuli o'zgardi"), libos_nomi_ozgardi: t("Libos nomi o'zgardi"),
+  libos_olcham_ozgardi: t("Libos o'lchami o'zgardi"), libos_rang_ozgardi: t("Libos rangi o'zgardi"),
+  sotilgan_narx_ozgardi: t("Sotilgan narxi o'zgardi"), aksessuar_ijara_narxi_ozgardi: t("Aksessuar ijara narxi o'zgardi"),
+  aksessuar_tannarx_ozgardi: t("Aksessuar tannarxi o'zgardi"), aksessuar_holat_ozgardi: t("Aksessuar holati o'zgardi"),
+  aksessuar_partiyasi_yetkazib_beruvchi: t("Aksessuar partiyasi: yetkazib beruvchi o'zgardi"),
+  aksessuar_partiyasi_narx: t("Aksessuar partiyasi: narx o'zgardi"), liboslar_ijara_narxi: t("Liboslar ijara narxi o'zgardi (birdan)"),
+  liboslar_ijara_foiz: t("Liboslar ijara narxi foizga o'zgardi (birdan)"), liboslar_zalog: t("Liboslar garovi o'zgardi (birdan)"),
+  liboslar_kategoriya: t("Liboslar kategoriyasi o'zgardi (birdan)"), liboslar_holat: t("Liboslar holati o'zgardi (birdan)"),
+  liboslar_filial: t("Liboslar filiali o'zgardi (birdan)"), liboslar_yetkazib_beruvchi: t('Liboslarga yetkazib beruvchi biriktirildi (birdan)'),
+  xodim_ism_ozgardi: t("Xodim ismi o'zgardi"), xodim_telefon_ozgardi: t("Xodim telefoni o'zgardi"), xodim_rol_ozgardi: t("Xodim roli o'zgardi"),
+  xodim_faol_ozgardi: t("Xodim holati o'zgardi"),
 }
 const SOZ = [[/\bqoshildi\b/g, "qo'shildi"], [/\bozgardi\b/g, "o'zgardi"], [/\bochirildi\b/g, "o'chirildi"], [/\btolov/g, "to'lov"],
   [/\bozgartirildi\b/g, "o'zgartirildi"], [/\bruyxat/g, "ro'yxat"], [/\broyxat/g, "ro'yxat"]]
-const harakatNomi = (h) => {
+export const harakatNomi = (h) => {
   if (HARAKAT[h]) return HARAKAT[h]
   let m = h.replaceAll('_', ' ')
   for (const [re, v] of SOZ) m = m.replace(re, v)
-  return m.charAt(0).toUpperCase() + m.slice(1)
+  return t(m.charAt(0).toUpperCase() + m.slice(1))  // lugat: dinamik — yangi kod; nomi HARAKAT ga qo'shilsin
 }
 // Holat kodlari odam tilida (libos, aksessuar, dona, promokod)
 const HOLAT_NOMI = {
@@ -53,13 +79,45 @@ const HOLAT_NOMI = {
 const holatNomi = (k) => HOLAT_NOMI[k] || k.replaceAll('_', ' ')
 // Qiymat odam tilida (QA-09): butun son — summa («100000» → «100 000 so'm»); faqat holat kodi — nomi;
 // matn ichida «narx 300000, holat faol» → «narx 300 000 so'm, holat: faol»
-const qiymat = (v) => {
-  if (v === null || v === undefined || v === '') return '—'
+// (621) pul bo'lmagan maydonlar: artikul «1024», STIR «301234567», telefon, kod — son bo'lsa ham «so'm» emas
+const PULSIZ = /artikul|telefon|rekvizit|filial|yetkazib_beruvchisi|_kod_|limiti|qurilma|olcham|rang/
+export const qiymat = (v, h = '') => {
+  if (v === null || v === undefined || v === '' || v === 'None') return '—'  // (624) eski yozuvlardagi «None»
   const m = String(v)
+  // (623) server Python mantiqiy qiymatini «True»/«False» deb yozadi: xodim — faol/nofaol, sozlama — yoqilgan/o'chiq
+  // qora ro'yxat yozuvi: eski «False», yangi «True: sabab» — «o'chiq → True: …» emas, odam tilida
+  if (h === 'qora_royxat') {
+    const q = /^(True|False)(?::\s*(.*))?$/s.exec(m)
+    if (q) return q[1] === 'True' ? [t("qora ro'yxatda"), q[2]].filter(Boolean).join(': ') : t("qora ro'yxatda emas")
+  }
+  if (m === 'True' || m === 'False') return /faol/.test(h) ? holatNomi(m === 'True' ? 'faol' : 'nofaol') : (m === 'True' ? t('yoqilgan') : t("o'chiq"))
+  // (715) xarajat yozuvi «[sana] modda summa» (tuzatish, bekor qilish) — sana va summa ilovadagidek; modda bir necha so'z bo'lishi mumkin
+  const x = /^xarajat_(tuzatildi|bekor_qilindi)$/.test(h) && /^(?:(\d{4})-(\d{2})-(\d{2}) )?(.+) (\d+)$/.exec(m)
+  if (x) return [x[1] && `${x[3]}.${x[2]}.${x[1]}`, x[4], som(x[5])].filter(Boolean).join(' · ')
+  // (716) tuzatish kiritish «+500000 · sabab», yetkazib beruvchiga to'lov «500000 (2026-12-01)» — boshidagi son summa
+  const b = /^(tuzatish_kiritildi|yetkazib_beruvchi(ga_tolov|_tolovi_bekor))$/.test(h) && /^([+-]?)(\d+)( .*)$/s.exec(m)
+  if (b) return `${b[1]}${som(b[2])}${b[3].replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3.$2.$1')}`
+  if (HOLAT_NOMI[m]) return holatNomi(m)  // filial «faol»/«nofaol» ham tarjima qilinsin (PULSIZ dan oldin)
+  if (PULSIZ.test(h)) return m
   if (/^-?\d{4,}$/.test(m)) return som(m)
-  if (HOLAT_NOMI[m]) return holatNomi(m)
-  return m.replace(/\b(narx|tannarx|zalog|garov|summa|bonus|komissiya|chegirma)\s+(-?\d+)\b/g, (_, soz, n) => `${soz} ${som(n)}`)
+  // (715) xarajat yozuvi «2026-12-01 ijara 500000», sana ko'chirish «2026-12-24 – 2026-12-26»: sana ilovadagidek 01.12.2026
+  return m.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3.$2.$1')
+    // libos xaridi / o'chirish yozuvi «A-1 … A-5, tannarx jami 5000000» — «jami» dan keyingi son ham pul
+    // pul olish «kassada 3000000» / «olindi 2000000», xarid «… to'landi 1000000»
+    .replace(/\b(narx|tannarx|zalog|garov|summa|bonus|komissiya|chegirma|kassada|olindi|to'landi|hisobda|foyda|fakt|farq)(\s+jami)?\s+(-?\d+)\b/g, (_, soz, j, n) => `${soz}${j || ''} ${som(n)}`)
+    .replace(/\b(\d{4,}) so'm\b/g, (_, n) => som(n))  // xarid «5 ta libos, 9000000 so'm»
     .replace(/\bholat\s+([a-z_]+)/g, (_, k) => `${t('holat')}: ${holatNomi(k)}`)
+}
+// (623) sozlama va rekvizit yozuvlarida obyekt — maydon kodi («sms_eslatma», «kunlik_hisobot_vaqti»): o'qiladigan ko'rinishga
+const obyektNomi = (j) => {
+  // (716) smena yozuvi «smena 2026-12-01», oyga tuzatish «2026-12» — sana ilovadagidek (01.12.2026, 12.2026)
+  if (!/^(sozlama_ozgardi|salon_rekvizit_ozgardi)$/.test(j.harakat) || !/^[a-z_]+$/.test(j.obyekt)) {
+    return String(j.obyekt ?? '').replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3.$2.$1').replace(/^(\d{4})-(\d{2})(?=$| )/, '$2.$1')
+  }
+  if (j.obyekt === 'stir') return 'STIR'
+  let m = j.obyekt.replaceAll('_', ' ').replace(/\bzalog\b/g, 'garov').replace(/\bsms\b/g, 'SMS')
+  for (const [re, v] of SOZ) m = m.replace(re, v)
+  return m.charAt(0).toUpperCase() + m.slice(1)
 }
 // Ilova B: rahbar kim nimani o'zgartirganini ko'radi (oxirgi 200 ta). Telegram xabarlari — bot ishlayaptimi,
 // kimga yetib bormagan (oxirgi 100 ta). Ikkalasi ham faqat o'qish uchun.
@@ -77,7 +135,9 @@ export default function Jurnal() {
   }, [])
 
   const s = q.trim().toLowerCase()
-  const korinadi = (amallar || []).filter((j) => !s || [harakatNomi(j.harakat), j.harakat, j.obyekt, j.eski, j.yangi, j.xodim]
+  // (716) ekranda ko'ringan ko'rinish bo'yicha ham («01.12.2026», «500 000 so'm»), xom qiymat bo'yicha ham topiladi
+  const korinadi = (amallar || []).filter((j) => !s || [harakatNomi(j.harakat), j.harakat, j.obyekt, obyektNomi(j), j.eski, j.yangi,
+    qiymat(j.eski, j.harakat), qiymat(j.yangi, j.harakat), j.xodim]
     .some((v) => String(v ?? '').toLowerCase().includes(s)))
   const yetmagan = (xabarlar || []).filter((x) => x.holat !== 'yuborildi')
   // Yetib bormaganlar sabab bo'yicha guruhlanadi: bir xil «Xodim Telegram ulamagan» qatori 100 marta takrorlanmasin (B-39)
@@ -108,7 +168,7 @@ export default function Jurnal() {
               <span className="soz-j-belgi" aria-hidden="true"><NavIkona nom={jurnalBelgi(j.harakat)} className="tugma-ikon" /></span>
               <span className="soz-matn">
                 <b>{j.xodim || '—'} · {harakatNomi(j.harakat).toLowerCase()}</b>
-                <small>{j.obyekt}{(j.eski || j.yangi) && `: ${qiymat(j.eski)} → ${qiymat(j.yangi)}`}</small>
+                <small>{obyektNomi(j)}{(j.eski || j.yangi) && `: ${qiymat(j.eski, j.harakat)} → ${qiymat(j.yangi, j.harakat)}`}</small>
               </span>
             </div>
           ))}</Sahifali>
@@ -121,7 +181,7 @@ export default function Jurnal() {
           <ul className="soz-sabablar">
             {sabablar.map((g) => (
               <li key={g.sabab}>
-                <b>{g.sabab}</b> — {tn(g.soni, '{n} ta xabar')} · {[...g.xodimlar].join(', ')}
+                <b>{serverNomi(g.sabab)}</b> — {tn(g.soni, '{n} ta xabar')} · {[...g.xodimlar].join(', ')}
               </li>
             ))}
             <li className="soz-mute">{t('Ulash: Salon va xodimlar → «Xodimlar» → xodim menyusi → «Telegram».')}</li>

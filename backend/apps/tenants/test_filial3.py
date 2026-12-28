@@ -417,6 +417,26 @@ class FilialChegaralariTests(TestCase):
         # mijoz — filialniki (2026-12-22): rahbar «Barcha filiallar»da ikki yozuvni ko'radi, har birida o'z zakazi
         self.assertEqual([m['zakazlar_soni'] for m in self.r.get('/api/mijozlar/', {'q': '5556677'}).data], [1, 1])
 
+    def test_boshqa_filial_mijozi_sotuvchiga_ochilmaydi(self):
+        # (696) filial — mustaqil tashkilot: Yunusobod mijozini Chilonzor sotuvchisi id, telefon va qidiruv bilan ham ko'rmaydi
+        from apps.orders.models import Mijoz
+        l = libos_yarat(self.salon, self.kat, 'Y1', ijara_narxi=1_000_000, filial=self.f2)
+        z = zakaz_yaratish(salon=self.salon, xodim=self.rahbar, telefon='+998907778899', fio='Yunusobod Mijozi',
+                           olib_ketish=date(2027, 6, 1), qaytarish=date(2027, 6, 2), libos_idlari=[l.id], filial=self.f2)
+        m = Mijoz.objects.get(id=z.mijoz_id)
+        self.assertEqual(m.filial_id, self.f2.id)
+        q1 = IshonchliQurilma.objects.create(salon=self.salon, nomi='P1', filial=self.f1)
+        c = api(self.malika, q1)
+        self.assertEqual(c.get(f'/api/mijozlar/{m.id}/').status_code, 404)
+        self.assertEqual(c.patch(f'/api/mijozlar/{m.id}/', {'fio': 'Boshqa'}, format='json').status_code, 404)
+        self.assertEqual(c.get('/api/mijozlar/', {'q': '7778899'}).data, [])
+        self.assertEqual(c.get('/api/mijozlar/qidirish/', {'telefon': '+998907778899'}).data, {'topildi': False})
+        m.refresh_from_db()
+        self.assertEqual(m.fio, 'Yunusobod Mijozi')
+        q2 = IshonchliQurilma.objects.create(salon=self.salon, nomi='P2', filial=self.f2)  # o'z filiali xodimi ko'radi
+        sevara = Xodim.objects.create(salon=self.salon, ism='Sevara', filial=self.f2)
+        self.assertEqual(api(sevara, q2).get(f'/api/mijozlar/{m.id}/').status_code, 200)
+
     def test_xodimi_bor_filial_ochirilmaydi(self):
         j = self.r.patch(f'/api/filiallar/{self.f1.id}/', {'faol': False}, format='json')
         self.assertEqual(j.status_code, 409)

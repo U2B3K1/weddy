@@ -14,6 +14,7 @@ import { t, tn } from '../lugat'
 // Server hammasini bitta tranzaksiyada bajaradi: bittasida xato bo'lsa (masalan, kelgusi broni bor libos arxivga
 // o'tmaydi) — hech biri o'zgarmaydi va xato qaysi libosda ekanini aytadi.
 const QOLDA = ['bosh', 'sotildi', 'hisobdan_chiqarildi', 'arxiv']
+const OMMAVIY_MAKS = 500  // backend catalog/services.py bilan bir xil: bir amalda ko'pi bilan shuncha libos (601)
 
 // `xato` — server rad etgan sabab (qaysi libos to'sqinlik qildi): oyna ochiq qoladi, sabab shu yerda ko'rinadi — telefonda oyna
 // butun ekranni egallaydi va sahifadagi xabar ko'rinmasdi
@@ -53,7 +54,8 @@ export default function LibosKopAmal({ liboslar, kats = [], fil = [], ybs = [], 
     ? (xf.bolish === 'narx' ? narxgaBolinadi(xSumma, liboslar.map((l) => l.ijara_narxi)) : jamiBolinadi(xSumma, n)) : []
   const narxsizBor = liboslar.some((l) => !(l.ijara_narxi > 0))
   const xTolovXato = amal === 'xarid' && xf.yb && tolov.tur === 'qisman' && Number(tolov.summa || 0) > (xSumma || 0)
-  const tayyor = !band && !tolovXato && n > 0 && (amal === 'ochirish' || (amal === 'xarid' ? xf.nomi.trim() !== '' && xSumma != null && !xTolovXato
+  const kop = n > OMMAVIY_MAKS  // «Ko'rinayotganlarning hammasi» 3000 tagacha belgilaydi — server 500 dan ko'pini rad etadi
+  const tayyor = !band && !tolovXato && n > 0 && !kop && (amal === 'ochirish' || (amal === 'xarid' ? xf.nomi.trim() !== '' && xSumma != null && !xTolovXato
     : ['filial', 'yetkazib_beruvchi'].includes(amal) || yuborilgan !== null))
   const misol = amal === 'ijara_foiz' && yuborilgan !== null && liboslar[0]
     ? t('Masalan: {a} — {eski} → {yangi}', {
@@ -62,7 +64,7 @@ export default function LibosKopAmal({ liboslar, kats = [], fil = [], ybs = [], 
     }).replace(/(\d) (?=\d{3})/g, '$1\u00a0') : ''
 
   // Qo'llashdan oldingi izoh (334): qaysi hisob o'zgaradi
-  const xmap = useXaridOylari(liboslar.map((l) => l.id), ['yetkazib_beruvchi', 'xarid'].includes(amal))
+  const xmap = useXaridOylari(liboslar.map((l) => l.id), ['yetkazib_beruvchi', 'xarid'].includes(amal) && !kop)
   const ybNomi = (id) => ybs.find((y) => String(y.id) === String(id))?.nomi || ''
   const ybliklar = liboslar.filter((l) => String(l.yetkazib_beruvchi || '') !== String(qiymat))
   const izoh = amal === 'xarid' ? (xSumma > 0 && !xTolovXato ? xaridTasiri({
@@ -200,6 +202,7 @@ export default function LibosKopAmal({ liboslar, kats = [], fil = [], ybs = [], 
           <p className="malumot">{t("Ortiqcha yoki xato qo'shilgan liboslar butunlay o'chadi, artikuli bo'shaydi. Zakaz, bron, ta'mir yoki sanoqqa tushgan, sotilgan libos o'chirilmaydi — unga «Holat → Arxiv». Tannarxi yopilgan oy hisobida bo'lsa ham o'chmaydi.")}</p>
         )}
         <Tasir r={izoh} />
+        {kop && <p className="xato r2-sabab" role="alert">{t("Bir amalda ko'pi bilan {m} ta libos (belgilangani {n} ta). Belgini kamaytiring yoki kategoriya/holat bo'yicha saralab, qismlarga bo'lib bajaring.", { m: OMMAVIY_MAKS, n })}</p>}
         {xato && !band && <p className="xato r2-sabab" role="alert">{xato}</p>}
         <div className="lf-past">
           <div className="lf-tugmalar">

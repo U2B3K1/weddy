@@ -31,6 +31,21 @@ HAFTA_RU = ['понедельник', 'вторник', 'среда', 'четв�
 _SANA = re.compile(r'(\d{1,2})-(%s)(?: \((%s)\))?' % ('|'.join(OYLAR), '|'.join(HAFTA)))
 _SOM = re.compile(r"^(-?[\d ]+) so'm$")
 _JOY = re.compile(r'\{[^{}]+\}')
+# (723) Xodim yozgan matn tushishi mumkin bo'lgan joylar (sabab, izoh): qiymati keng andozalarsiz o'giriladi. Keng andoza —
+# bitta so'z + erkin joy (jurnal uchun: 'mijoz {m.telefon}', 'narx {eski}'): xodim matni shu so'z bilan boshlansa bo'lak-bo'lak
+# buzilardi («mijoz so'radi» → «клиент so'radi»). Tizimning o'z izohi (««Kuz» xaridi (3 ta libos)», «… kassadan pulni oldi»)
+# to'liq andozasi bilan avvalgidek o'giriladi
+_ERKIN = re.compile(r'\{(?:[\w()]+\.)*(?:sabab|izoh|\w+_izohi)(?:\.strip\(\))?\}')
+# Hech o'girilmaydigan joylar: odam ismi va salonning o'z nomlari (`{_xom(…)}` — orders/tarix_matni.py: libos, aksessuar,
+# xizmat, promokod nomi): lug'at so'zi bo'lsa ham («Toj» aksessuari «Корона», «Rahbar» ismli xodim «Руководитель» bo'lmasin)
+_ISM = re.compile(r'\{(?:[\w()]+\.)*(?:ism|fio)\}')
+_XOM = re.compile(_ISM.pattern + r'|\{_xom\(.+\)\}')
+_SOZ = re.compile(r"[^\W\d_][\w'‘ʻ]*")
+
+
+@lru_cache(maxsize=None)
+def keng(kalit):
+    return len(_SOZ.findall(_JOY.sub(' ', kalit))) <= 1
 
 
 def sorov_tili(request):
@@ -101,9 +116,11 @@ def _sana(m):
     return f'{s} ({HAFTA_RU[HAFTA.index(hafta)]})' if hafta else s
 
 
-def satr_tarjima(s, ru, andozalar_ruyxati, ichki):
+def satr_tarjima(s, ru, andozalar_ruyxati, ichki, erkin=None, bolinmas=None):
     """Bitta satr: lug'atda — tarjimasi; andozaga tushsa — ruscha andoza qiymatlari bilan (qiymatlar `ichki` bilan
-    o'giriladi); aks holda o'zgarmaydi."""
+    o'giriladi); aks holda o'zgarmaydi. `erkin` — xodim matni tushishi mumkin bo'lgan joy (`_ERKIN`) qiymati uchun:
+    keng andozalarsiz tarjima (berilmasa — faqat lug'atdagi aynan matn). `bolinmas` — ajratgich (« → »): andozaning o'zida
+    bo'lmasa, uning qiymati ham shu ajratgichni yutmaydi (qator bo'laklarga bo'linib o'giriladi, notify/til.py `_qator`)."""
     if not s or not isinstance(s, str):
         return s
     if s in ru:
@@ -115,10 +132,18 @@ def satr_tarjima(s, ru, andozalar_ruyxati, ichki):
         return _SANA.sub(_sana, s)
     for naqsh, kalit, joylar in andozalar_ruyxati:
         m = naqsh.match(s)
+        if m and bolinmas and bolinmas not in kalit and any(bolinmas in g for j, g in zip(joylar, m.groups())
+                                                            if not _XOM.fullmatch(j)):
+            continue
+        # ismda «: » bo'lmaydi: qiymat bilan boshlanadigan andoza («{….ism} kassadan pulni oldi») oldidagi «Izoh: » ni ham ism
+        # deb olib, uni o'girmay qoldirmasin — «Izoh: {…}» andozasi o'zi topiladi
+        if m and any(': ' in g for j, g in zip(joylar, m.groups()) if _ISM.fullmatch(j)):
+            continue
         if m:
             qiymat = {}
             for joy, q in zip(joylar, m.groups()):
-                qiymat.setdefault(joy, ichki(q))
+                qiymat.setdefault(joy, q if _XOM.fullmatch(joy) else ((erkin or (lambda v: ru.get(v, v)))(q))
+                                  if _ERKIN.fullmatch(joy) else ichki(q))
             return _JOY.sub(lambda x: qiymat.get(x.group(0), x.group(0)), ru[kalit])
     return s
 

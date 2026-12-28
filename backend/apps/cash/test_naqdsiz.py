@@ -53,6 +53,28 @@ class OtkazmaTests(Base):
         self.assertEqual((t.tasdiq, t.tasdiqlagan), (Tolov.Tasdiq.KELDI, self.rahbar))
         self.assertIn('keldi', Xabar.objects.get(xodim=self.malika, tur='otkazma_keldi').matn)  # sotuvchi mijozni kuzatadi
 
+    def test_tolov_javobi_tasdiq_kutilayotganini_aytadi(self):
+        """Kassa «To'lov qabul» to'liq to'lovdan keyin «Libosni berish →» ni taklif qiladi — o'tkazma rahbar tasdig'ini
+        kutayotgan bo'lsa server libosni bermaydi, tugma xatoga olib borardi. Javob shuni aytadi."""
+        r = api(self.malika).post('/api/kassa/tolovlar/', {'zakaz': self.z.id, 'tur': 'avans', 'summa': 1_000_000,
+                                                           'usul': 'naqd'}, format='json')
+        self.assertEqual((r.status_code, r.json().get('tasdiq_kutilmoqda')), (201, False))
+        self.tolov(500_000, U.OTKAZMA, tur=T.QOLDIQ)  # rahbar tasdig'ini kutadi
+        r = api(self.malika).post('/api/kassa/tolovlar/', {'zakaz': self.z.id, 'tur': 'qoldiq', 'summa': 500_000,
+                                                           'usul': 'naqd'}, format='json')
+        self.assertEqual((r.status_code, r.json().get('tasdiq_kutilmoqda')), (201, True))
+
+    def test_royxat_qatori_otkazma_kutayotganini_aytadi(self):
+        """Bosh ekran (va Zakazlar ro'yxati) qoldig'i 0 bo'lgan zakazga «Libosni berish» deydi — o'tkazma tasdig'i
+        kutilayotgan bo'lsa libos berilmaydi; qator buni bilishi kerak."""
+        def qator():
+            r = api(self.malika).get('/api/zakazlar/royxat/?holat=bron_qilingan').json()
+            return next(x for x in r if x['id'] == self.z.id)
+        self.tolov(2_000_000, U.NAQD)
+        self.assertIs(qator()['otkazma_kutadi'], False)
+        Tolov.objects.filter(zakaz=self.z).update(usul=U.OTKAZMA, tasdiq=Tolov.Tasdiq.KUTILMOQDA)
+        self.assertIs(qator()['otkazma_kutadi'], True)
+
     def test_naqd_va_terminal_tasdiqsiz(self):
         self.assertEqual(self.tolov(500_000, U.NAQD).tasdiq, '')
         self.assertEqual(self.tolov(500_000, U.KARTA, tur=T.QOLDIQ).tasdiq, '')

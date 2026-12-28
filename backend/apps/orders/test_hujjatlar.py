@@ -171,6 +171,18 @@ class HujjatAPITests(HujjatBase):
         self.assertEqual(c.get(url + '?tur=dalolatnoma').status_code, 409)  # garov yo'q
         self.assertEqual(c.get(url + '?tur=boshqa').status_code, 400)
 
+    def test_faqat_korishda_hujjat_tili_almashadi(self):
+        # C-12: boshlangan zakaz yakunlanadi — mijoz so'rasa dalolatnomani ruscha chop etish ham (zakaz yozilmaydi)
+        bugun = timezone.localdate()
+        Salon.objects.filter(id=self.salon.id).update(sinov_tugaydi=bugun - timedelta(days=1), obuna_tugaydi=None)
+        r = self.api(self.malika).patch(f'/api/zakazlar/{self.zakaz.id}/hujjat/', {'til': 'ru'}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.zakaz.refresh_from_db()
+        self.assertEqual(self.zakaz.hujjat_tili, 'ru')
+        Salon.objects.filter(id=self.salon.id).update(holat=Salon.Holat.BLOKLANGAN)
+        r = self.api(self.malika).patch(f'/api/zakazlar/{self.zakaz.id}/hujjat/', {'til': 'uz'}, format='json')
+        self.assertIn(r.status_code, (401, 403))
+
     def test_boshqa_salon_zakazi_404(self):
         _, xodim_b, _ = salon_yarat('b')
         self.assertEqual(self.api(xodim_b).get(f'/api/zakazlar/{self.zakaz.id}/hujjat/').status_code, 404)

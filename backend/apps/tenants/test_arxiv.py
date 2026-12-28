@@ -159,6 +159,23 @@ class OchirishTests(ArxivBase):
         call_command('chiqqan_salonlar', ochirish=True)
         self.assertEqual(list(Salon.objects.values_list('login', flat=True)), ['boshqa'])
 
+    def test_buyruq_bitta_salon_xatosida_qolganlarini_ochiradi(self):
+        """(738) Bitta salon o'chmasa (xato logga), qolganlari o'chadi. Aks holda buyruq yiqilar, tartib har tunda bir xil
+        bo'lgani uchun o'sha salon doim birinchi turar va undan keyingi salonlar hech qachon o'chmasdi."""
+        from unittest import mock
+        self.chiqar(kun_oldin=120)
+        self.chiqar(self.boshqa, kun_oldin=100)
+        haqiqiy = arxiv.salonni_ochirish
+
+        def birinchisi_yiqiladi(salon, *args, **kwargs):
+            if salon.login == 'ezaz':
+                raise arxiv.ArxivXatosi("Salon ma'lumotlarini o'chirib bo'lmadi: sinov")
+            return haqiqiy(salon, *args, **kwargs)
+        with mock.patch.object(arxiv, 'salonni_ochirish', side_effect=birinchisi_yiqiladi), \
+                self.assertLogs('apps.tenants.management.commands.chiqqan_salonlar', level='ERROR'):
+            call_command('chiqqan_salonlar', ochirish=True, stdout=__import__('io').StringIO())
+        self.assertEqual(list(Salon.objects.values_list('login', flat=True)), ['ezaz'])
+
 
 class ChiqishApiTests(ArxivBase):
     def test_chiqish_arxiv_bekor(self):

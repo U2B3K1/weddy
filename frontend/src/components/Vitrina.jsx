@@ -6,6 +6,8 @@ import { t } from '../lugat'
 // FT-23.1: «Mijozga ko'rsatish» — planshet mijozga buriladi. Faqat katta rasmlar, libos nomi va ijara narxi;
 // menyular, boshqa mijozlar va ichki ma'lumot yashirin. Xodim rejimiga qaytish faqat o'sha xodimning PIN kodi bilan.
 // Varaqlash: tugmalar, klaviatura strelkalari yoki barmoq bilan surish; rasm bosilsa keyingi rakurs.
+// Rejim saqlanadi va butun ilova ustida ochiladi (App): mijoz sahifani yangilasa yoki «orqaga» bosib qaytsa ham
+// ichki panel PIN siz ko'rinmaydi (526) — holat `vitrinaHolat.js` da.
 export default function Vitrina({ liboslar, onChiqish }) {
   const [indeks, setIndeks] = useState(0)
   const [rakurs, setRakurs] = useState(0)

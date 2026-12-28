@@ -135,7 +135,7 @@ function DiqqatTalab({ n, yaqin = [], onZakaz, onBolim }) {
   const [q, setQ] = useState(null)
   const [hozir] = useState(() => Date.now())
   useEffect(() => {
-    Promise.all([zakazlarSahifa({ holat: 'kechikkan', tartib: 'qaytarish', limit: 3, offset: 0 }), zakazlarSahifa({ holat: 'vaqtinchalik', tartib: 'bron_muddati', limit: 20, offset: 0 }),
+    Promise.all([zakazlarSahifa({ holat: 'kechikkan', tartib: 'qaytarish', limit: 3, offset: 0 }), zakazlarSahifa({ holat: 'bron_tugaydi', tartib: 'bron_muddati', limit: 20, offset: 0 }),
       zakazlarSahifa({ holat: 'olib_ketilmagan', tartib: 'olib_ketish', limit: 3, offset: 0 }), zakazlarSahifa({ holat: 'muddatida', tartib: 'qaytarish', limit: 20, offset: 0 })])
       .then(([k, v, o, b]) => setQ({ kech: k.natija, olinmagan: o.natija, mijozda: b.natija, vaqt: v.natija.filter((z) => z.bron_muddati)
         .sort((a, b) => String(a.bron_muddati).localeCompare(String(b.bron_muddati))).slice(0, 2) }))
@@ -151,7 +151,9 @@ function DiqqatTalab({ n, yaqin = [], onZakaz, onBolim }) {
       belgi: tn(Math.max(1, Math.round((bugun - new Date(z.olib_ketish).getTime()) / 86400000)), '{n} kun') })),
     ...q.vaqt.map((z) => {
       const soat = Math.max(1, Math.ceil((new Date(z.bron_muddati).getTime() - hozir) / 3600000))
-      return { id: z.id, nom: z.mijoz, izoh: `#${z.raqam} · ${z.liboslar[0] || t('libos')} · ${t("avans yo'q")}`, tur: 'vaqt', belgi: soat < 48 ? tn(soat, '{n} soat') : tn(Math.round(soat / 24), '{n} kun') }
+      // chegirma kutayotgan bron ham o'zi bekor bo'ladi — rahbar qarori kerak (unga to'lov olinmaydi)
+      const nima = z.holat === 'chegirma_kutilmoqda' ? t('chegirma kutmoqda') : t("avans yo'q")
+      return { id: z.id, nom: z.mijoz, izoh: `#${z.raqam} · ${z.liboslar[0] || t('libos')} · ${nima}`, tur: 'vaqt', belgi: soat < 48 ? tn(soat, '{n} soat') : tn(Math.round(soat / 24), '{n} kun') }
     }),
     ...(n?.otkazmalar ? [{ kalit: 'otkazma', nom: t("O'tkazma tasdig'i"), izoh: tn(n.otkazmalar, "{n} ta to'lov «keldimi?» kutmoqda"), tur: 'kok', belgi: t('kassa'), bolim: 'kassa' }] : []),
   ].slice(0, 4) : []

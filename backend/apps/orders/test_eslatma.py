@@ -190,6 +190,26 @@ class EslatmaTests(Base):
         self.assertEqual([x['tur'] for x in e], ['bron_tugayapti'])
         self.assertIn('bron bekor', e[0]['matn'])
 
+    def test_chegirma_kutayotgan_zakaz_ham_eslatiladi(self):
+        """Chegirma tasdig'ini kutayotgan zakaz ham ertaga olib ketiladi va bron muddati tugasa o'zi bekor bo'ladi
+        (`muddati_otganlarni_bekor_qil`) — ikkala eslatma unga ham chiqadi; to'lov olinmaydi, shuning uchun matni boshqa."""
+        z = self.zakaz(kun(1))
+        chegirma_sorash(salon=self.salon, xodim=self.malika, zakaz=z, sabab='boshqa', foiz=10)
+        self.assertEqual(Zakaz.objects.get(id=z.id).holat, Zakaz.Holat.CHEGIRMA_KUTILMOQDA)
+        e = {x['tur']: x for x in self.eslatmalar()}
+        self.assertIn('chegirma hali tasdiqlanmagan', e['olib_ketish_ertaga']['matn'])
+        Bron.objects.update(muddati=timezone.now() + timedelta(minutes=90))
+        e = {x['tur']: x for x in self.eslatmalar()}
+        self.assertIn('chegirma hali tasdiqlanmagan', e['bron_tugayapti']['matn'])
+
+    def test_dashbord_bron_tugaydi_filtri_chegirma_kutayotganni_ham_oladi(self):
+        """Dashboard «Diqqat talab»: bron muddati bilan o'zi bekor bo'ladigan zakazlar — avanssiz ham, chegirma kutayotgan ham."""
+        z1 = self.zakaz(kun(5))
+        z2 = self.zakaz(kun(5), libos=self.b, telefon='+998902')
+        chegirma_sorash(salon=self.salon, xodim=self.malika, zakaz=z2, sabab='boshqa', foiz=10)
+        r = self.api(self.rahbar).get('/api/zakazlar/royxat/?holat=bron_tugaydi&tartib=bron_muddati&limit=20&offset=0&sahifa=1').json()
+        self.assertEqual(sorted(x['id'] for x in r['natija']), sorted([z1.id, z2.id]))
+
     def test_boglandim_boshqa_salon_zakaziga_yozilmaydi(self):
         z = self.zakaz(kun(1))
         _, xodim_b, _ = salon_yarat('b')

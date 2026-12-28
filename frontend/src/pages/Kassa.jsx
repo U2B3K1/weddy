@@ -52,6 +52,9 @@ const USUL_IKON = {
 // «Bugun» — faqat bugun olib ketiladiganlar; kuni o'tib ketgan bronlar alohida (avval bir oy oldingi bron ham «Bugun» ostida edi)
 const POS_GURUHLAR = [['bugun', t('Bugun')], ['otgan', t("Olib ketish kuni o'tgan")], ['oldin', t("Oldindan to'lov")], ['qarz', t('Qarzi bor')]]
 const POS_HOLAT = { vaqtinchalik: t('avanssiz'), chegirma_kutilmoqda: t('chegirma kutilmoqda'), bron: t('bron'), berildi: t('mijozda'), qaytarildi: t('qaytarilgan') }
+// (676) garov qaytarish sharti — server tuzilgan qismlarni beradi (tayyor «shart» matni o'zbekcha); eski javobda — o'sha matn
+const shartMatni = (x) => (x.shart_qarz ? t("qarz {s} to'langanda", { s: som(x.shart_qarz) })
+  : x.shart_liboslar ? t('{nomlar} qaytarilganda', { nomlar: x.shart_liboslar.join(', ') || t('libos') }) : x.shart)
 const sanaQisqa = (iso) => { const [, m, d] = String(iso).split('-').map(Number); return `${d} ${oyKunli(m - 1)}` }
 // Maket: telefon kassa ekranida qisman yashirin (+998 90 *** ** 67) — mijoz yonida turgan bo'lishi mumkin
 const telefonYashir = (tel) => { const r = String(tel || '').replace(/\D/g, ''); return r.length === 12 && r.startsWith('998') ? `+998 ${r.slice(3, 5)} *** ** ${r.slice(10)}` : (tel || '') }
@@ -99,7 +102,7 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
     try {
       const r = await fn()
       setXabar({ turi: 'ok', matn: typeof ok === 'function' ? ok(r) : ok, bolim, n: Date.now() })
-      await yukla()
+      await yukla().catch(() => {})  // (747) amal bajarildi: qayta yuklash xatosi uni «xato» qilmasin — forma to'lgan qolib, qayta bosilsa ikki marta yozilardi
       return true
     } catch (e) {
       setXabar({ turi: 'xato', matn: xatoMatni(e), kod: e.response?.data?.kod, bolim, n: Date.now() })
@@ -114,7 +117,7 @@ export default function Kassa({ rahbar, bolim, onBolim, onHolatOzgardi, yangiZak
       const r = await fn(...a)
       setOyna(null)
       setXabar({ turi: 'ok', matn: typeof ok === 'function' ? ok(r) : ok, bolim, n: Date.now() })
-      await yukla()
+      await yukla().catch(() => {})  // (747) amal bajarildi: qayta yuklash xatosi uni «xato» qilmasin — forma to'lgan qolib, qayta bosilsa ikki marta yozilardi
       return true
     } catch (e) {
       setOynaXato(xatoMatni(e))
@@ -707,15 +710,18 @@ function TolovPOS({ boshZakaz, onTolandi, onSmenaOchish, onZakaz }) {
   const qabul = async () => {
     setXato(''); setXatoKod(''); setQoshildi(false); setBand(true)
     try {
-      await tolovQabul({ zakaz: z.id, tur: avans ? 'avans' : 'qoldiq', summa: Number(kiritilgan), usul,
+      const javob = await tolovQabul({ zakaz: z.id, tur: avans ? 'avans' : 'qoldiq', summa: Number(kiritilgan), usul,
         chek: usul === 'otkazma' ? otkazmaCheki : undefined })
       // To'liq to'landi va olib ketish kuni keldi — zakaz endi bron, keyingi qadam libosni berish
       // QA-16: faqat hali berilmagan zakaz (to'lovdan keyin «Bron»: vaqtinchalik avans bilan bronga o'tadi);
       // berilgan/qaytarilgan zakazning qoldig'i («kelmadi» o'tkazma) to'langanda berish yo'q
+      // rahbar tasdig'ini kutayotgan o'tkazma bo'lsa libos berilmaydi — «Libosni berish →» xatoga olib borardi
       setTolandi({ zakaz: z, summa: Number(kiritilgan), usul,
-        berish: ['vaqtinchalik', 'bron'].includes(z.holat) && qoldiq - Number(kiritilgan) === 0 && String(z.olib_ketish) <= bugunIso() })
+        berish: ['vaqtinchalik', 'bron'].includes(z.holat) && qoldiq - Number(kiritilgan) === 0 && String(z.olib_ketish) <= bugunIso()
+          && !javob?.tasdiq_kutilmoqda })
       setTanlangan(null); setSumma(''); setAvto(true); setOtkazmaCheki(null)
-      await Promise.all([yukla(), onTolandi?.()])
+      // (747) to'lov yozildi: ro'yxatni yangilash xatosi «xato» chiqarmasin — kassir eski qoldiq ustidan qayta to'lov olardi
+      await Promise.all([yukla(), onTolandi?.()]).catch(() => {})
     } catch (e) { setXato(xatoMatni(e)); setXatoKod(e.response?.data?.kod || '') } finally { setBand(false) }
   }
 
@@ -814,7 +820,7 @@ function TolovPOS({ boshZakaz, onTolandi, onSmenaOchish, onZakaz }) {
             {z.jami === 0 ? (
               <button className="pos-tugma" disabled={band} onClick={async () => {
                 setXato(''); setBand(true)
-                try { await tolovQabul({ zakaz: z.id, tur: 'avans', summa: 0, usul: 'naqd' }); setTanlangan(null); await Promise.all([yukla(), onTolandi?.()]) } catch (e) { setXato(xatoMatni(e)) } finally { setBand(false) }
+                try { await tolovQabul({ zakaz: z.id, tur: 'avans', summa: 0, usul: 'naqd' }); setTanlangan(null); await Promise.all([yukla(), onTolandi?.()]).catch(() => {}) } catch (e) { setXato(xatoMatni(e)) } finally { setBand(false) }
               }}>{t("Bronni tasdiqlash (to'liq chegirma — to'lov yo'q)")}</button>
             ) : null}
             {z.jami === 0 && xato && <p className="xato">{xato}</p>}
@@ -1305,7 +1311,7 @@ function ZalogTekshiruvi({ onOzgardi, onZakaz }) {
                           onChange={() => (x.joyida === true ? setTanlangan(x.id) : belgila(x, true))} /></td>
                         <td><button type="button" className="zalog-tugma" onClick={() => setTanlangan(x.id)}><b>#{x.zakaz_raqami}</b><span>{x.mijoz}</span></button></td>
                         <td><span className="kassa-ikki-qator"><span>{serverNomi(x.turi_nomi) || x.turi}</span><small>{x.tavsif}</small></span></td>
-                        <td className="zalog-shart">{x.shart}</td>
+                        <td className="zalog-shart">{shartMatni(x)}</td>
                         <td><span className={`zalog-tek ${tekshiruv(x)[1]}`}>{tekshiruv(x)[0]}</span></td>
                       </tr>
                     ))}
@@ -1326,7 +1332,7 @@ function ZalogTekshiruvi({ onOzgardi, onZakaz }) {
             {z.olingan && <div className="kassa-satr"><span>{t('Olingan')}</span><span>{mahalliyVaqt(z.olingan)}</span></div>}
             <div className="kassa-satr"><span>{t('Saqlanadi')}</span><span>{z.yorliq ? `${t('Seyf')} · ${z.yorliq}` : t('Seyf (kassa)')}</span></div>
             <div className="kassa-ajratgich" role="separator" />
-            <div className="kassa-satr"><span>{t('Qaytarish sharti')}</span><span>{z.shart}</span></div>
+            <div className="kassa-satr"><span>{t('Qaytarish sharti')}</span><span>{shartMatni(z)}</span></div>
             <div className="zalog-amallar">
               <button type="button" className={z.joyida === true ? 'kichik' : 'ikkinchi kichik'} onClick={() => belgila(z, true)}>{t('Joyida')}</button>
               <input placeholder={t("Yo'q bo'lsa izoh")} aria-label={t("Yo'q bo'lsa izoh")} value={izoh} maxLength={300} onChange={(e) => setIzoh(e.target.value)} />

@@ -58,6 +58,7 @@ def tamirni_tugatish(*, salon, xodim, yozuv, narx=0, sana=None, kassadan=None, u
     if narx > 0:
         yozuv.xarajat = xarajat_kiritish(
             salon=salon, xodim=xodim, modda='tamir', summa=narx, sana=sana, usul=usul, kassadan=kassadan,
+            filial=yozuv.libos.filial,  # (711) libos turgan filialniki — kassadan to'lanmasa ham filial foydasiga kiradi
             izoh=f'{yozuv.libos.artikul}: {yozuv.ish_turi}'[:300])
     yozuv.save()
     libos = Libos.objects.select_for_update().get(id=yozuv.libos_id)

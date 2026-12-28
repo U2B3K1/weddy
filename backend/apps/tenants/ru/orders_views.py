@@ -1,6 +1,8 @@
 """orders/views.py — ruscha tarjima (apps/tenants/tarjima.py). Kalit — o'zbekcha satr."""
 
 RU = {
+    "Ijara {kun} kun — {UZUN_IJARA_KUN} kundan uzun. Sanalar to'g'riligini tekshirib, tasdiqlang.":
+        'Аренда {kun} дн. — дольше {UZUN_IJARA_KUN} дней. Проверьте даты и подтвердите.',
     "«{input}» — noma'lum manba. Ro'yxatdan tanlang.":
         '«{input}» — неизвестный источник. Выберите из списка.',
     "Bu libos boshqa filialda. Uni faqat rahbar shu filialga ko'chira oladi.":

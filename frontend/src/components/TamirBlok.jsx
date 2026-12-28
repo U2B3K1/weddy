@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { som, tamirBer, tamirTugat, tamirlar, xatoMatni } from '../api'
+import { sanaMatni, som, tamirBer, tamirTugat, tamirlar, xatoMatni } from '../api'
 import SummaInput from './SummaInput'
 import { t, tn } from '../lugat'
 
@@ -18,7 +18,7 @@ export default function TamirBlok({ libosId, rahbar, onOzgardi }) {
       await fn()
       setF({})
       setXabar({ turi: 'ok', matn: ok })
-      await yukla()
+      await yukla().catch(() => {})  // (747) ta'mir yozildi — ro'yxat yuklanmasa ham «xato» emas
       onOzgardi?.()
     } catch (e) {
       setXabar({ turi: 'xato', matn: xatoMatni(e) })
@@ -36,7 +36,8 @@ export default function TamirBlok({ libosId, rahbar, onOzgardi }) {
         {ochiq ? (
           <div className="stack">
             <p className="ogohlantirish">
-              Ta'mirda: {ochiq.ish_turi}{ochiq.kim ? ` (${ochiq.kim})` : ''} · {ochiq.boshlangan} dan, {ochiq.kunlar} kun
+              {/* (547) avval tarjimasiz edi — ruscha interfeysda ham o'zbekcha chiqardi */}
+              {t("Ta'mirda")}: {ochiq.ish_turi}{ochiq.kim ? ` (${ochiq.kim})` : ''} · {t('{sana} dan', { sana: sanaMatni(ochiq.boshlangan) })}, {tn(ochiq.kunlar, '{n} kun')}
             </p>
             <label>{t("Ta'mir narxi")}<SummaInput value={f.narx || ''} onChange={set('narx')} /></label>
             {!rahbar && <p className="malumot">{t("Narx kassadan chiqim bo'ladi va rahbar tasdig'ini kutadi (ochiq smena kerak).")}</p>}
@@ -46,8 +47,8 @@ export default function TamirBlok({ libosId, rahbar, onOzgardi }) {
           </div>
         ) : (
           <div className="stack">
-            <label>{t('Nima qilinadi')}<input placeholder={t('Masalan: etagini qisqartirish')} value={f.ish_turi || ''} onChange={set('ish_turi')} /></label>
-            <label>{t('Kim qiladi (usta)')}<input value={f.kim || ''} onChange={set('kim')} /></label>
+            <label>{t('Nima qilinadi')}<input placeholder={t('Masalan: etagini qisqartirish')} maxLength={300} value={f.ish_turi || ''} onChange={set('ish_turi')} /></label>
+            <label>{t('Kim qiladi (usta)')}<input maxLength={200} value={f.kim || ''} onChange={set('kim')} /></label>
             <button className="ikkinchi" disabled={!f.ish_turi?.trim()}
               onClick={() => bajar(() => tamirBer(libosId, { ish_turi: f.ish_turi, kim: f.kim || '' }), t("Libos ta'mirga berildi."))}>
               {t("Ta'mirga berish")}
@@ -57,7 +58,7 @@ export default function TamirBlok({ libosId, rahbar, onOzgardi }) {
 
         {royxat.filter((x) => !x.ochiq).map((x) => (
           <p key={x.id} className="qator-matn">
-            {x.boshlangan} – {x.tugagan} · {tn(x.kunlar, '{n} kun')} · {x.ish_turi}{x.kim ? ` (${x.kim})` : ''} · {som(x.narx)}
+            {sanaMatni(x.boshlangan)} – {sanaMatni(x.tugagan)} · {tn(x.kunlar, '{n} kun')} · {x.ish_turi}{x.kim ? ` (${x.kim})` : ''} · {som(x.narx)}
           </p>
         ))}
       </div>

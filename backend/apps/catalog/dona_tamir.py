@@ -46,6 +46,7 @@ def dona_tamirini_tugatish(*, salon, xodim, yozuv, narx=0, kassadan=None, usul='
     if narx > 0:
         yozuv.xarajat = xarajat_kiritish(
             salon=salon, xodim=xodim, modda='tamir', summa=narx, sana=bugun, usul=usul, kassadan=kassadan,
+            filial=yozuv.dona.filial,  # (711) dona turgan filialniki — kassadan to'lanmasa ham filial foydasiga kiradi
             izoh=f'{yozuv.dona.aksessuar.nomi} ({yozuv.dona.yorliq}): {yozuv.ish_turi}'[:300])
     yozuv.save()
     dona = AksessuarDona.objects.select_for_update().get(id=yozuv.dona_id)

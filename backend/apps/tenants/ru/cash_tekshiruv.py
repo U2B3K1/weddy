@@ -3,6 +3,8 @@
 RU = {
     "qarz {akt.qarz:,} to'langanda":
         'при оплате долга {akt.qarz:,}',
+    'libos':  # (665) zakazda libos yo'q (faqat aksessuar) — «libos qaytarilganda»
+        'платье',
     "{', '.join(nomlar) or 'libos'} qaytarilganda":
         "при возврате: {', '.join(nomlar) or 'libos'}",
     'Garovlarni ochiq smenadagi sotuvchi tekshiradi.':

@@ -38,6 +38,15 @@ class DonaTamirTests(TestCase):
         self.assertEqual((x.modda, x.summa, x.holat), ('tamir', 40_000, Xarajat.Holat.TASDIQLANDI))  # rahbarniki darhol tasdiqlangan
         self.assertIn('FT-01', x.izoh)
 
+    def test_xarajat_dona_filialiga(self):
+        """(711) rahbar kassadan emas to'lasa ham ta'mir xarajati dona turgan filialniki (filial foydasiga kiradi)."""
+        from apps.tenants.models import Filial
+        f1, _ = (Filial.objects.create(salon=self.salon, nomi=n) for n in ('Chilonzor', 'Yunusobod'))
+        AksessuarDona.objects.filter(id=self.d1.id).update(filial=f1)
+        self.d1.refresh_from_db()
+        dona_tamirini_tugatish(salon=self.salon, xodim=self.rahbar, yozuv=self.ber(), narx=40_000, kassadan=False)
+        self.assertEqual(Xarajat.objects.get().filial_id, f1.id)
+
     def test_narxsiz_tamir_xarajat_yaratmaydi(self):
         dona_tamirini_tugatish(salon=self.salon, xodim=self.rahbar, yozuv=self.ber())
         self.assertFalse(Xarajat.objects.exists())

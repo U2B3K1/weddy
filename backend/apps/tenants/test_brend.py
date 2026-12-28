@@ -202,6 +202,34 @@ class BrendTests(TestCase):
         t.refresh_from_db()
         self.assertFalse(t.brending)
 
+    def test_brending_xabari_chiqqan_va_oquv_salonga_ketmaydi(self):
+        # (630): platformadan chiqqan salon rahbariga «tarifingizga O'z brendi qo'shildi» ketardi
+        from django.utils import timezone
+
+        from apps.notify.models import Xabar
+
+        from . import obuna
+        boshqa, _, _ = salon_yarat('chiqqan')
+        oquv, _, _ = salon_yarat('oquvchi')
+        for i, s in enumerate((self.salon, boshqa, oquv)):
+            Xodim.objects.filter(salon=s, rol=Xodim.Rol.RAHBAR).update(telegram_id=900_000 + i)
+        Xodim.objects.create(salon=boshqa, ism='R2', rol=Xodim.Rol.RAHBAR, telegram_id=900_010)
+        Xodim.objects.create(salon=oquv, ism='R3', rol=Xodim.Rol.RAHBAR, telegram_id=900_020)
+        self.rahbar.telegram_id = 900_030
+        self.rahbar.save(update_fields=['telegram_id'])
+        for s in (self.salon, boshqa, oquv):
+            s.tarif = self.oddiy
+        boshqa.chiqish_sanasi = timezone.localdate()
+        oquv.oquv = True
+        for s in (self.salon, boshqa, oquv):
+            s.save()
+        self.oddiy.brending = True
+        self.oddiy.save()
+        with self.captureOnCommitCallbacks(execute=True):
+            obuna.brending_ozgardi(self.oddiy)
+        self.assertTrue(Xabar.objects.filter(xodim__salon=self.salon).exists())
+        self.assertFalse(Xabar.objects.filter(xodim__salon__in=[boshqa, oquv]).exists())
+
     def test_rang_va_shrift(self):
         """(premium, 2026-12-11) brend rangi va sarlavha shrifti: tekshiriladi, ikonkaga tegmaydi, tarif tushsa ko'rinmaydi."""
         self.tarif(self.premium)

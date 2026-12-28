@@ -96,6 +96,12 @@ def smena_ochish(*, salon, xodim, boshlangich_qoldiq, filial=None, izoh=''):
     Oldingi smena yopilganda seyfda qolgan summadan farq qilsa — farq smenada saqlanadi (C-11: hisobotlarda
     ko'rinadi, Telegram ulanmagan salonda ham yo'qolmaydi) va rahbarga xabar boradi. Izohni ochish oynasi so'raydi."""
     _pul_olishi_shart(salon, xodim)
+    if filial is not None:
+        # (750) filial qatori qulflanadi (`FilialView` o'chirishda ham): rahbar shu payt filialni o'chirsa — o'chirilgan
+        # filialda ochiq smena qolib, puli unda qolib ketmasin
+        from apps.tenants.models import Filial
+        if not Filial.objects.select_for_update().filter(id=filial.id, salon=salon, faol=True).exists():
+            raise KassaXatosi("Bu filial o'chirilgan. Sahifani yangilang.")
     boshqa = xodim_smenasi(salon, xodim)
     if boshqa and boshqa.filial_id != (filial.id if filial else None):
         raise KassaXatosi('Siz boshqa kassaning ochiq smenasidasiz: avval undan chiqing.')
@@ -800,14 +806,18 @@ def topshiriqni_qabul(*, salon, xodim, topshirish, summa=None):
     """Qabul qiluvchi pulni sanab tasdiqlaydi (`summa` berilmasa — topshiruvchi aytgan summa).
     Boshqa summa sanalsa: to'liq topshirishda topshiruvchining farqi shu summa bo'yicha qayta hisoblanadi
     va rahbarga xabar boradi."""
-    t = KassaTopshirish.objects.select_for_update(of=('self',)).select_related('kimdan', 'kimga', 'smena').get(
-        id=topshirish.id, salon=salon)
+    # Qulf tartibi smena → topshirish (smenani avtomatik yopish ham shu tartibda, u kutayotgan topshiriqlarni yakunlaydi):
+    # teskarisida yarim tunda pul qabul qilinayotganda smena o'zi yopilsa, ikkalasi bir-birini kutib qolardi
+    t = KassaTopshirish.objects.select_related('smena').get(id=topshirish.id, salon=salon)
     if t.kimga_id != xodim.id:
         raise KassaXatosi('Bu pul sizga topshirilmagan.')
     if t.holat == KassaTopshirish.Holat.QABUL:
         raise KassaXatosi('Allaqachon qabul qilingan.')
     if not t.rahbarga:
         _qulfla(t.smena)
+    t = KassaTopshirish.objects.select_for_update(of=('self',)).select_related('kimdan', 'kimga', 'smena').get(id=t.id)
+    if t.holat == KassaTopshirish.Holat.QABUL:  # qulfni kutib turganda boshqasi (yoki smena yopilishi) qabul qilgan
+        raise KassaXatosi('Allaqachon qabul qilingan.')
     qabul = t.summa if summa is None else summa
     if qabul < 0:
         raise KassaXatosi('Summa manfiy bo\'lishi mumkin emas.')
@@ -826,7 +836,7 @@ def topshiriqni_qabul(*, salon, xodim, topshirish, summa=None):
 
     from apps.notify.services import rahbarlarga, som, xabar_yoz
     xabar_yoz(t.kimdan, 'kassa_topshirish_qabul',
-              f"✅ {xodim.ism} siz topshirgan {som(qabul)} ni qabul qildi ({timezone.localtime(t.qabul_vaqti):%d.%m %H:%M}).")
+              f"✅ {xodim.ism} siz topshirgan {som(qabul)}ni qabul qildi ({timezone.localtime(t.qabul_vaqti):%d.%m %H:%M}).")
     if qabul != t.summa:
         rahbarlarga(salon, 'kassa_topshirish_farqi',
                     f"Topshirishda kelishmovchilik: {t.kimdan.ism} {som(t.summa)} topshirdim dedi, "

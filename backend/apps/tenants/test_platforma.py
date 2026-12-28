@@ -43,6 +43,12 @@ class PlatformaKirishTests(PlatformaBase):
         c.credentials(HTTP_AUTHORIZATION='Bearer ' + r.json()['token'])
         self.assertEqual(c.get('/api/platforma/salonlar/').status_code, 200)
 
+    def test_login_bosh_joy_bilan(self):
+        """Telefon klaviaturasi so'z oxiriga bo'sh joy qo'yadi: « egasi » to'g'ri parol bilan «noto'g'ri» chiqmasin
+        (salon kirishidagi kabi, `test_login_katta_harf_va_bosh_joy_bilan`)."""
+        r = APIClient().post('/api/platforma/login/', {'login': ' egasi ', 'parol': 'juda-maxfiy-parol'}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+
     def test_parol_almashsa_eski_sessiya_yopiladi(self):
         self.assertEqual(self.c.get('/api/platforma/salonlar/').status_code, 200)
         self.admin.set_parol('yangi-juda-maxfiy-parol')  # `platforma_admin` buyrug'i shunday qiladi
@@ -170,13 +176,15 @@ class BloklashVaObunaTests(PlatformaBase):
         self.assertEqual(self.patch(bloklangan=False).json()['holat'], 'faol')
         self.assertEqual(self.sc.get('/api/auth/me/').status_code, 200)
 
-    def test_s29_muddat_otgach_7_kun_ogohlantirish_keyin_faqat_korish(self):
-        Salon.objects.filter(id=self.salon.id).update(obuna_tugaydi=kun(-3))
+    def test_s29_muddat_kuni_ishlaydi_ertasi_faqat_korish(self):
+        # egasi (2026-12-24): obuna tugagach qo'shimcha davr yo'q — tugash kuni oxirgi ish kuni, ertasidan «faqat ko'rish»
+        Salon.objects.filter(id=self.salon.id).update(obuna_tugaydi=kun(0))
         me = self.sc.get('/api/auth/me/').json()
-        self.assertEqual((me['salon_holati'], me['obuna_ogohlantirish_kun']), ('faol', 4))  # hali ishlaydi
+        self.assertEqual((me['salon_holati'], me['obuna_qolgan_kun']), ('faol', 0))  # bugun oxirgi kun
+        self.assertNotIn('obuna_ogohlantirish_kun', me)
         self.assertEqual(self.sc.post('/api/kategoriyalar/', {'nomi': 'Yangi'}, format='json').status_code, 201)
 
-        Salon.objects.filter(id=self.salon.id).update(obuna_tugaydi=kun(-8))  # 7 kundan o'tdi
+        Salon.objects.filter(id=self.salon.id).update(obuna_tugaydi=kun(-1))  # kecha tugadi
         self.assertEqual(self.sc.get('/api/auth/me/').json()['salon_holati'], 'faqat_korish')
         # ma'lumotlar ko'rinadi, lekin yangi zakaz yaratilmaydi
         self.assertEqual(self.sc.get('/api/zakazlar/royxat/').status_code, 200)

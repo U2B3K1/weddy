@@ -167,7 +167,7 @@ export default function Hujjat({ zakazId, tur, onYop }) {
           <table className="hujjat-imzolar"><tbody>
             <tr>{h.imzolar.map((i) => <td key={i}>{i}: ____________________</td>)}</tr>
           </tbody></table>
-          <p className="hujjat-izoh">{y('Zakazni rasmiylashtirdi: {ism}', { ism: h.sotuvchi })}</p>
+          {h.sotuvchi && <p className="hujjat-izoh">{y('Zakazni rasmiylashtirdi: {ism}', { ism: h.sotuvchi })}</p>}
         </article>
       )}
     </div>

@@ -23,7 +23,7 @@ SAVOLLAR = [
          ('yoq', "Yo'q — jurnal faqat o'qish uchun, uni hech kim o'zgartira olmaydi", True,
           "To'g'ri: shuning uchun unga ishonsa bo'ladi. Ekranda oxirgi 200 ta yozuv ko'rinadi."),
      ]},
-    {'matn': "Bir kuni «Telegram xabarlari» blokida shunday yozuv chiqdi: «Madina — Telegram ulamagan, 12 ta xabar yetib bormagan». "
+    {'matn': "Bir kuni «Telegram xabarlari» blokida shunday yozuv chiqdi: «Xodim Telegram ulamagan — 12 ta xabar · Madina». "
              "Nima qilasiz?",
      'variantlar': [
          ('bot', "Botni qayta ishga tushirishni so'rayman", False, "Bot ishlayapti — xabar Madinaga yetmagan, chunki uning Telegrami ulanmagan."),
@@ -71,7 +71,7 @@ def yol(h):
 def bilim(h):
     return [
         "Jurnal faqat o'qish uchun: undagi yozuvni hech kim — xodim ham, rahbar ham — o'chira yoki o'zgartira olmaydi.",
-        "«Telegram xabarlari» blokida «… Telegram ulamagan» yozuvi chiqsa — o'sha xodim Telegramni ulashi kerak "
+        "«Telegram xabarlari» blokida «Xodim Telegram ulamagan» yozuvi chiqsa — o'sha xodim Telegramni ulashi kerak "
         "(yoki Sozlama → Xodimlar dan kod berasiz). Ulanmaguncha unga xabarlar bormaydi.",
     ]
 

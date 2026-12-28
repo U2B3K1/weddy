@@ -401,12 +401,14 @@ class EgaTests(Base):
         self.assertIn('rahbarga eslatma yuborildi', egaga[0])
         self.yuborilgan.clear()
         self.assertEqual(bot_menyu.obuna_ogohlantirishi(bugun, time(15, 0)), 0)  # shu kuni takrorlanmaydi
-        self.assertEqual(bot_menyu.obuna_ogohlantirishi(bugun + timedelta(days=1), time(10, 0)), 0)  # 2 kun qolganda yo'q
+        self.assertEqual(bot_menyu.obuna_ogohlantirishi(bugun + timedelta(days=5), time(10, 0)), 0)  # tugaganidan 2 kun keyin yo'q
         self.assertEqual(self.yuborilgan, [])
 
     def test_obuna_eslatma_kunlari_va_matnlari(self):
         bugun = timezone.localdate()
-        kutilgan = {3: '3 kun qoldi', 1: '1 kun qoldi', 0: 'bugun tugaydi', -1: 'yana 6 kun odatdagidek', -7: "Ertadan salon «faqat ko'rish»"}
+        # egasi (2026-12-24): 3 kun oldindan har kuni, tugagach qo'shimcha davr yo'q — ertasiga bitta «faqat ko'rish»ga o'tdi
+        kutilgan = {3: '3 kun qoldi', 2: '2 kun qoldi', 1: '1 kun qoldi', 0: "bugun tugaydi. Ertadan salon «faqat ko'rish»",
+                    -1: "«faqat ko'rish» rejimiga o'tdi"}
         for qolgan in (5, 3, 2, 1, 0, -1, -3, -7, -8):
             Salon.objects.filter(id=self.salon.id).update(obuna_tugaydi=bugun + timedelta(days=qolgan), sinov_tugaydi=None)
             self.yuborilgan.clear()
@@ -538,9 +540,13 @@ class TolovTests(Base):
         self.assertIn('xabar berildi', self.bos(RAHBAR_CHAT, f'tl:{self.rahbar.id}'))
 
     def test_obuna_eslatmasida_tolov_bolimiga_ishora(self):
-        for qolgan in (3, 0, -1, -Salon.OGOHLANTIRISH_KUN):
+        for qolgan in bot_menyu.OBUNA_ESLATMA_KUNLARI:
             matn = bot_menyu.obuna_xabar_matni(self.salon, self.bugun + timedelta(days=qolgan), qolgan)
             self.assertIn("«💳 To'lov»", matn, qolgan)
+        self.assertEqual(bot_menyu.OBUNA_ESLATMA_KUNLARI, (3, 2, 1, 0, -1))  # egasi: 3 kun oldindan, har kuni
+        matn = bot_menyu.obuna_xabar_matni(self.salon, self.bugun - timedelta(days=1), -1)
+        self.assertIn("«faqat ko'rish» rejimiga o'tdi", matn)
+        self.assertNotIn('kun odatdagidek', matn)
 
     def chek(self, chat, javobga, **mazmun):
         self.yuborilgan.clear()
@@ -737,6 +743,20 @@ class TolovTests(Base):
         self.assertEqual(ObunaTolovi.objects.count(), 1)
         self.assertIn('Salon topilmadi', self.bos(EGA_CHAT, 'e:s:999999') or self.matnlar())
         self.assertIn('Salon topilmadi', self.bos(EGA_CHAT, f'e:to:{self.salon.id}:5') or self.matnlar())
+
+    def test_ega_tolov_kiritish_muddat_qulf_ostida_tekshiriladi(self):
+        # (740) muddat kodi qulfdan oldin tekshirilardi: shu orada panelda to'lov kiritilsa (yoki tasdiq ikki joydan bir
+        # vaqtda bosilsa), bot eski kod bilan obunani yana uzaytirardi. Endi kod qulf ostida `kutilgan_obuna` bo'lib tekshiriladi
+        eski = timezone.localdate() + timedelta(days=5)
+        Salon.objects.filter(id=self.salon.id).update(obuna_tugaydi=eski)
+        kod = eski.toordinal()
+        Salon.objects.filter(id=self.salon.id).update(obuna_tugaydi=eski + timedelta(days=30))  # «shu orada» panel kiritdi
+        with mock.patch.object(bot_menyu, '_muddat_kodi', return_value=kod):  # tashqi tekshiruv eski holatni ko'rgan
+            javob = bot_menyu._tolov_kirit(self.salon.id, 1, kod)
+        self.assertIn("o'zgargan", javob[0][0])
+        self.assertEqual(ObunaTolovi.objects.count(), 0)
+        self.salon.refresh_from_db()
+        self.assertEqual(self.salon.obuna_tugaydi, eski + timedelta(days=30))
 
     def test_ega_tarifni_almashtiradi_premium(self):
         oddiy = Tarif.objects.create(nomi='Oddiy-bot', oylik_narx=300_000)
@@ -1588,6 +1608,12 @@ class LibosTasdiqTests(Base):
             self.assertIn(qism, sorov)
         self.javob_yoz(RAHBAR_CHAT, 'ming', sorov)
         self.assertIn('Son tushunilmadi', self.matnlar())
+        # (629) «2 mln» / «300 ming» — harf tashlanib 2 so'm / 300 so'm tannarx tasdiqsiz yozilardi
+        for matn in ('2 mln', '1.5 mln', '300 ming', '2млн'):
+            self.yuborilgan.clear()
+            self.javob_yoz(RAHBAR_CHAT, matn, sorov)
+            self.assertIn('Son tushunilmadi', self.matnlar(), matn)
+        self.assertFalse(Libos.objects.filter(salon=self.salon, artikul='LB1', holat=Libos.Holat.BOSH).exists())
         # bazaga sig'maydigan son (ortiqcha nol) — jim qolmaydi, tushunarli javob; hech narsa tasdiqlanmaydi
         self.javob_yoz(RAHBAR_CHAT, '15000000000', sorov)
         self.assertIn('juda katta', self.matnlar())

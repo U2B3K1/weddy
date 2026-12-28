@@ -327,6 +327,21 @@ def _tur(u):
     return 'xabar' if 'message' in u else next(iter(u.keys() - {'update_id'}), '?')
 
 
+def daqiqalik_ishlar():
+    """Bot jarayonida daqiqada bir: nazorat eslatmalari, kunni yopish, primerka eslatmasi. (737) Har qadam alohida —
+    avval bittasi xato bersa (masalan, topshiriq eslatmasi), kun yopilmas va primerka eslatmasi (u faqat shu yerda)
+    umuman ketmasdi; xato har daqiqada takrorlansa — hech qachon. Bot to'xtamaydi."""
+    from apps.cash.avtomatik import smenalarni_yop
+    from apps.cash.nazorat import tezkor_eslatmalar
+    from apps.notify import yurak
+    from apps.notify.management.commands.eslatmalarni_yuborish import _qadam, primerka_eslatmalari
+    _qadam(yurak.ur, 'bot')
+    _qadam(yurak.nazorat, 'bot')  # cron to'xtab qolgan bo'lsa — egaga
+    _qadam(tezkor_eslatmalar)
+    _qadam(smenalarni_yop)  # yopish soati kelgan salonlarda ochiq qolgan smena
+    _qadam(primerka_eslatmalari)
+
+
 class Command(BaseCommand):
     help = "Telegram botni ishga tushiradi (long polling): xodimni ulash va chegirma tugmalari."
 
@@ -363,18 +378,7 @@ class Command(BaseCommand):
                 oraliq = time.monotonic()  # eslatma va navbat ishi: shu payt tugmalar kutib turadi
                 if time.monotonic() - tekshirilgan >= 60:
                     tekshirilgan = time.monotonic()
-                    try:
-                        from apps.cash.nazorat import tezkor_eslatmalar
-                        from apps.notify.management.commands.eslatmalarni_yuborish import primerka_eslatmalari
-                        from apps.notify import yurak
-                        yurak.ur('bot')
-                        yurak.nazorat('bot')  # cron to'xtab qolgan bo'lsa — egaga
-                        tezkor_eslatmalar()
-                        from apps.cash.avtomatik import smenalarni_yop
-                        smenalarni_yop()  # yopish soati kelgan salonlarda ochiq qolgan smena
-                        primerka_eslatmalari()
-                    except Exception as e:  # noqa: BLE001 — eslatma xatosi botni to'xtatmasin
-                        self.stderr.write(f'Nazorat eslatmalarida xato: {type(e).__name__}')
+                    daqiqalik_ishlar()
                 try:
                     kutayotganlarni_yubor(muddat=NAVBAT_MUDDATI)
                 except Exception as e:  # noqa: BLE001 — navbatdagi xato tinglashni to'xtatmasin

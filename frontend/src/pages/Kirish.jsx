@@ -98,7 +98,7 @@ function QurilmaKutish({ setXato, onTasdiqlandi, onBekor }) {
           {qr && <img className="qurilma-qr" src={qr} alt={t('Telegram tasdiq havolasi QR kodi')} width="220" height="220" />}
         </>
       ) : (
-        <p className="malumot">{t("Rahbar o'z qurilmasida «Sozlama → Qurilmalar» bo'limida ruxsat berishi kerak.")}</p>
+        <p className="malumot">{t("Rahbar o'z qurilmasida «Sozlama → Qurilmalar va salon paroli» bo'limida ruxsat berishi kerak.")}</p>
       )}
       {holat?.rahbarlar?.length > 0 && (
         <>

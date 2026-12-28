@@ -75,8 +75,14 @@ class MavsumiyNarxView(APIView):
         eski = f'{q.foiz:g}% {"faol" if q.faol else "o\'chirilgan"}'
         for nom, qiymat in ser.validated_data.items():
             setattr(q, nom, qiymat)
+        # yaratishdagi shartlar saqlanadigan yakuniy holat bo'yicha (540): faqat yuborilgan maydon tekshirilsa, bitta sanani
+        # bo'shatib qoida bir tomoni ochiq oraliqqa yoki hamma shartni olib «har kuni» ga aylanardi
+        if (q.boshlanish is None) != (q.tugash is None):
+            raise ValidationError("Boshlanish va tugash sanasini birga kiriting (yoki ikkalasini bo'sh qoldiring).")
         if q.boshlanish and q.tugash and q.tugash < q.boshlanish:
             raise ValidationError("Tugash sanasi boshlanishdan oldin bo'lishi mumkin emas.")
+        if q.boshlanish is None and q.hafta_kunlari is None:
+            raise ValidationError("Sanalar oralig'i yoki hafta kunlaridan kamida bittasini kiriting.")
         q.save()
         jurnalga_yoz(request.salon, request.user, 'mavsumiy_narx_ozgardi', q.nomi, eski,
                      f'{q.foiz:g}% {"faol" if q.faol else "o\'chirilgan"}')

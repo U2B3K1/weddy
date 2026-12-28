@@ -262,6 +262,15 @@ class KirishKodiTests(Base):
         self.assertIn('token', r.json())
         self.assertFalse(KirishKodi.objects.exists())  # kod bir martalik
 
+    def test_kodni_qayta_sorash_urinishlarni_nollamaydi(self):
+        """PIN ni bilgan odam kodni qayta-qayta so'rab har safar yana 5 marta taxmin qila olmasin: amaldagi kod muddati
+        ichida xato urinishlar soni saqlanadi (Telegramdagi «Ruxsat berish» tugmasi baribir ishlaydi)."""
+        self.assertEqual(self.pin(self.rahbar, '1111').status_code, 202)
+        for _ in range(5):
+            self.assertEqual(self.pin(self.rahbar, '1111', telegram_kod='000000').status_code, 401)
+        self.assertEqual(self.pin(self.rahbar, '1111').status_code, 202)  # yangi kod so'raldi
+        self.assertEqual(self.pin(self.rahbar, '1111', telegram_kod=self.kod()).status_code, 401)  # urinish tugagan
+
     def test_faol_rahbar_3_kun_telegramsiz_kiradi(self):
         """Telegram bilan kirgan rahbar shu qurilmada 3 kun faol bo'lmaguncha qayta so'ralmaydi; har kirish muddatni suradi."""
         from datetime import timedelta
@@ -471,7 +480,7 @@ class QurilmaTelegramTasdiqTests(Base):
 
     def test_muddati_otgan_salonda_bot_yozmaydi_holat_yangilanmagan_bolsa_ham(self):
         # rahbar faqat botda ishlasa, salon yozuvidagi holat «faol» bo'lib qolardi (u faqat ilovaga kirganda yangilanadi):
-        # obuna va 7 kunlik imtiyoz o'tgan bo'lsa ham bot qaror qabul qilardi
+        # obuna o'tgan bo'lsa ham bot qaror qabul qilardi
         from datetime import timedelta
         from django.utils import timezone
         from apps.tenants.models import Salon
@@ -480,8 +489,10 @@ class QurilmaTelegramTasdiqTests(Base):
                                                       obuna_tugaydi=timezone.localdate() - timedelta(days=30))
         self.assertFalse(salon_yoza_oladimi(Salon.objects.get(id=self.salon.id)))
         self.assertIn("faqat ko'rish", self.tugma(111, f'qr:{self.q.id}:t'))
-        Salon.objects.filter(id=self.salon.id).update(obuna_tugaydi=timezone.localdate() - timedelta(days=3))
-        self.assertTrue(salon_yoza_oladimi(Salon.objects.get(id=self.salon.id)))  # imtiyoz davri: hali ishlaydi
+        Salon.objects.filter(id=self.salon.id).update(obuna_tugaydi=timezone.localdate())
+        self.assertTrue(salon_yoza_oladimi(Salon.objects.get(id=self.salon.id)))  # tugash kuni — hali ishlaydi
+        Salon.objects.filter(id=self.salon.id).update(obuna_tugaydi=timezone.localdate() - timedelta(days=1))
+        self.assertFalse(salon_yoza_oladimi(Salon.objects.get(id=self.salon.id)))  # 2026-12-24: imtiyoz davri yo'q
 
     def test_pin_login_model_faqat_toliq_kirishda_yangilanadi(self):
         IshonchliQurilma.objects.filter(id=self.q.id).update(tasdiqlangan=True, modeli='')
@@ -572,6 +583,32 @@ class BuyruqlarTests(Base):
         soz.kunlik_hisobot = True
         soz.save()
         self.assertEqual(kunlik_hisobotlarni_yoz(hozir=time(18, 30)), 1)
+
+    def test_kech_tanlangan_hisobot_vaqti_oxirgi_cron_bilan_ketadi(self):
+        """Cron har 15 daqiqada (oxirgisi 23:45): 23:50 tanlansa hisobot hech qachon ketmasdi — oxirgi ishga tushishda ketadi."""
+        from datetime import time
+        from apps.tenants.models import sozlama
+        soz = sozlama(self.salon)
+        soz.kunlik_hisobot_vaqti = time(23, 50)
+        soz.save()
+        self.assertEqual(kunlik_hisobotlarni_yoz(hozir=time(23, 30)), 0)
+        self.assertEqual(kunlik_hisobotlarni_yoz(hozir=time(23, 45, 2)), 1)
+
+    def test_tunda_tanlangan_hisobot_vaqti_otgan_kun_haqida(self):
+        """(717) 00:30 (salon yopilgandan keyin) tanlansa hisobot yangi boshlangan bo'sh kun haqida kelardi, o'tgan kuniki —
+        hech qachon. Tushgacha bo'lgan vaqt kun yopish soati kabi o'tgan kunni hisobotlaydi."""
+        from datetime import time
+        from apps.tenants.models import sozlama
+        soz = sozlama(self.salon)
+        soz.kunlik_hisobot_vaqti = time(0, 30)
+        soz.save()
+        bugun = timezone.localdate()
+        self.assertEqual(kunlik_hisobotlarni_yoz(bugun=bugun, hozir=time(0, 15)), 0)
+        self.assertEqual(kunlik_hisobotlarni_yoz(bugun=bugun, hozir=time(0, 30)), 1)
+        self.assertEqual(kunlik_hisobotlarni_yoz(bugun=bugun, hozir=time(21, 0)), 0)  # shu kuni boshqa hisobot yo'q
+        matn = Xabar.objects.get(tur='kunlik_hisobot').matn
+        self.assertIn(f"{bugun - timedelta(days=1):%d.%m.%Y}", matn.splitlines()[0])
+        self.assertIn('Kassa: shu kuni smena ochilmagan', matn)
 
     def test_xabarlar_jurnali_faqat_rahbarga(self):
         services.xabar_yoz(self.rahbar, 'sinov', 'Salom')

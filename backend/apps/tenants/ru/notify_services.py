@@ -1,6 +1,8 @@
 """notify/services.py — ruscha tarjima (apps/tenants/tarjima.py). Kalit — o'zbekcha satr."""
 
 RU = {
+    "Mijoz bilan bog'lanildi (Telegram)":
+        'Связались с клиентом (Telegram)',
     'Salon bloklangan: amal bajarilmaydi.':
         'Салон заблокирован: действие не выполняется.',
     "Kunlik eslatmalar (kimga qo'ng'iroq qilish)":
@@ -33,8 +35,11 @@ RU = {
         'Код неверный или устарел. В приложении снова нажмите «Подключить Telegram».',
     '{u.xodim.ism}, Telegram ulandi. Endi Libosa xabarlari shu yerga keladi.':
         '{u.xodim.ism}, Telegram подключён. Теперь сообщения Libosa будут приходить сюда.',
-    "Chegirma so'rovi\nZakaz #{z.raqam}, jami {som(z.jami)}\n{sorov.sotuvchi.ism if sorov.sotuvchi else 'Sotuvchi'} {miqdor} chegirma so'radi.\nSabab: {sorov.get_sabab_display()}{'. ' + sorov.izoh if sorov.izoh else ''}":
-        "Запрос скидки\nЗаказ #{z.raqam}, итого {som(z.jami)}\n{sorov.sotuvchi.ism if sorov.sotuvchi else 'Sotuvchi'} просит скидку {miqdor}.\nПричина: {sorov.get_sabab_display()}{'. ' + sorov.izoh if sorov.izoh else ''}",
+    "Chegirma so'rovi\nZakaz #{z.raqam}, jami {som(z.jami)}": "Запрос скидки\nЗаказ #{z.raqam}, итого {som(z.jami)}",
+    "{sorov.sotuvchi.ism if sorov.sotuvchi else 'Sotuvchi'} {miqdor} chegirma so'radi.":
+        "{sorov.sotuvchi.ism if sorov.sotuvchi else 'Sotuvchi'} просит скидку {miqdor}.",
+    'Sabab: {nomi}. {sorov.izoh}': 'Причина: {nomi}. {sorov.izoh}',
+    'Sabab: {nomi}': 'Причина: {nomi}',
     'Yangi zakaz\n':
         'Новый заказ\n',
     "Noma'lum buyruq.":

@@ -51,6 +51,8 @@ class ZalogTekshiruviTests(Base):
         self.assertEqual(self.m.get('/api/kassa/smena/').data['zalog_tekshirilmagan'], 2)
         # kanvas: qaytarish sharti (libos mijozda — qaytarilganda) va seyfdagi pul garovlar jami
         self.assertEqual(d['zaloglar'][0]['shart'], 'Libos A qaytarilganda')
+        # (676) ruscha xodim uchun shart frontendda yig'iladi: matn emas, tuzilgan qismlar ham keladi
+        self.assertEqual((d['zaloglar'][0]['shart_qarz'], d['zaloglar'][0]['shart_liboslar']), (0, ['Libos A']))
         self.assertEqual(d['pul'], {'soni': 1, 'jami': 300_000})
 
     def test_smena_harakatlari(self):
@@ -89,6 +91,58 @@ class ZalogTekshiruviTests(Base):
         self.assertEqual(self.m.post('/api/kassa/zaloglar/', {'zalog': pul.id, 'joyida': True}, format='json').status_code, 409)
         _, x2, _ = salon_yarat('boshqa')
         self.assertEqual(self.api(x2).post('/api/kassa/zaloglar/', {'zalog': z['id'], 'joyida': True}, format='json').status_code, 404)
+
+
+class YagonaFilialGarovTests(Base):
+    """(708) Salonda bitta faol filial: kassa tanlanmagan qurilmada ham shu filial kassasi (`yagona_faol_filial`), zakaz esa
+    filialsiz yoziladi — avval sotuvchi o'zi bergan garovni kassada ko'rmasdi va «joyida» deb belgilay olmasdi. Bitta filialli
+    salonda filialsiz yozuv salonniki (`filial_sharti`); ikki va undan ko'p filialda — filial kassasiga kirmaydi."""
+
+    def setUp(self):
+        super().setUp()
+        from apps.tenants.models import Filial
+        self.f = Filial.objects.create(salon=self.salon, nomi='Chilonzor')
+        self.smena = smena_ochish(salon=self.salon, xodim=self.malika, boshlangich_qoldiq=0, filial=self.f)
+        bugun = timezone.localdate()
+        for artikul, tel, zalog in (('A', '+998901', {'turi': 'hujjat', 'hujjat_turi': 'pasport', 'hujjat_raqami': 'AA1'}),
+                                    ('C', '+998903', {'turi': 'pul', 'summa': 300_000})):
+            l = libos_yarat(self.salon, self.kat, artikul, ijara_narxi=1_000_000)
+            z = zakaz_yaratish(salon=self.salon, xodim=self.malika, telefon=tel, olib_ketish=bugun, qaytarish=bugun, libos_idlari=[l.id])
+            tolov_qabul(salon=self.salon, xodim=self.malika, tur=Tolov.Tur.AVANS, summa=1_000_000, zakaz=z)
+            libos_berish(salon=self.salon, xodim=self.malika, zakaz=z, zaloglar=[zalog])
+
+    def test_yagona_filial_kassasida_filialsiz_zakaz_garovi_korinadi(self):
+        from apps.orders.models import Zakaz
+
+        from .tekshiruv import pul_zaloglar, zalog_royxati
+        self.assertFalse(Zakaz.objects.filter(filial__isnull=False).exists())  # holat: zakazlar filialsiz
+        self.assertEqual([z['turi'] for z in zalog_royxati(self.smena)], ['hujjat'])
+        self.assertEqual(pul_zaloglar(self.smena), {'soni': 1, 'jami': 300_000})
+        d = self.m.get('/api/kassa/zaloglar/').data
+        self.assertEqual(len(d['zaloglar']), 1)
+        j = self.m.post('/api/kassa/zaloglar/', {'zalog': d['zaloglar'][0]['id'], 'joyida': True}, format='json')
+        self.assertEqual((j.status_code, j.data['zaloglar'][0]['joyida']), (200, True))
+
+    def test_bir_nechta_filialda_filialsiz_garov_filial_kassasiga_kirmaydi(self):
+        from apps.tenants.models import Filial
+
+        from .tekshiruv import pul_zaloglar, zalog_royxati
+        Filial.objects.create(salon=self.salon, nomi='Yunusobod')
+        self.assertEqual((zalog_royxati(self.smena), pul_zaloglar(self.smena)), ([], {'soni': 0, 'jami': 0}))
+
+    def test_749_boshqa_kassa_garovini_belgilab_bolmaydi(self):
+        """(749) Garov ro'yxati smena kassasi bo'yicha (`_filial_kassasi`), belgilash esa faqat salonni tekshirardi: rahbar
+        (hamma filialni ko'radi) filial smenasida boshqa kassa garovini «yo'q» deb belgilasa, shu smenaning «garov yo'q» soni
+        oshib, rahbarlarga yolg'on xabar ketardi."""
+        from apps.orders.models import Zalog
+        from apps.tenants.models import Filial
+
+        from .services import KassaXatosi
+        from .tekshiruv import zalogni_belgilash
+        Filial.objects.create(salon=self.salon, nomi='Yunusobod')
+        zalog = Zalog.objects.get(turi='hujjat')  # filialsiz zakaz garovi: ikki filialda Chilonzor kassasiga kirmaydi
+        with self.assertRaises(KassaXatosi):
+            zalogni_belgilash(salon=self.salon, xodim=self.malika, smena=self.smena, zalog=zalog, joyida=False, izoh='yo\'q')
 
 
 class SmenaTuzatishTests(Base):

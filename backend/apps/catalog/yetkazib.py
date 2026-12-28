@@ -99,6 +99,9 @@ def tolov_qilish(*, salon, rahbar, yb, summa, sana=None, izoh=''):
     sana = sana or timezone.localdate()
     if sana > timezone.localdate():
         raise YetkazibXatosi("To'lov sanasi kelajakda bo'lishi mumkin emas.")
+    from apps.finance.services import juda_eski_sana
+    if juda_eski_sana(sana):  # (736) hech bir hisobotda ko'rinmaydigan oyga tushardi
+        raise YetkazibXatosi("To'lov sanasi bir yildan eski bo'lishi mumkin emas.")
     _oy_ochiqmi(salon, sana)
     t = YetkazibBeruvchiTolov.objects.create(salon=salon, yetkazib_beruvchi=yb, sana=sana, summa=summa,
                                              izoh=izoh.strip()[:300], kiritgan=rahbar)

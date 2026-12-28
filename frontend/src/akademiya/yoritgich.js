@@ -27,7 +27,7 @@ const QISM_RU = {
   "Filial qo'shildi": 'добавлен', "Qoida qo'shildi": 'добавлен', "katalogga qo'shildi": 'добавлено в каталог',
   "qo'shildi": 'добавлен', 'katalogga chiqdi': 'добавлено в каталог', "topshirish so'rovini yuborish": 'Отправить запрос на сдачу',
   'Inkassatsiya yozildi': 'Инкассация записана', 'Xarajat kassadan yozildi': 'Расход записан из кассы',
-  'xarajatni yozish': 'Записать расход', 'chiqarildi': 'удалено', 'ruxsat berildi': 'разрешено', 'saqlandi': 'сохран',
+  'chiqarildi': 'удалено', 'ruxsat berildi': 'разрешено', 'saqlandi': 'сохран',
   'qabul qilish': 'Принять', 'rekvizit': 'реквизит', 'Kunlik jarima': 'Штраф в день', "To'y mavsumi": 'Свадебный сезон',
   Chilonzor: 'Чиланзар', 'Oq atlas': 'Белый атлас', masalan: 'например',
 }

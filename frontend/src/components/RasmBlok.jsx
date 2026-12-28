@@ -28,7 +28,7 @@ export default function RasmBlok({ libosId, rahbar, onOzgardi, izohsiz = false }
   const manekinga = async (rasmId) => {
     setXato('')
     setTayyorlanmoqda(rasmId)
-    try { await rasmFonsiz(rasmId); await yukla(); setManekinOyna(true) } catch (err) { setXato(xatoMatni(err)) }
+    try { await rasmFonsiz(rasmId); await yukla().catch(() => {}); setManekinOyna(true) } catch (err) { setXato(xatoMatni(err)) }
     setTayyorlanmoqda(null)
   }
   useEffect(() => { yukla().catch((e) => setXato(xatoMatni(e))) }, [yukla])
@@ -42,13 +42,15 @@ export default function RasmBlok({ libosId, rahbar, onOzgardi, izohsiz = false }
     }
     setYuklanmoqda(false)
     if (xatolar.length) setXato(xatolar.join(' '))
-    await yukla()
+    // (751) rasmlar yuklandi: ro'yxatni yangilash xatosi ota sahifa xabarini to'xtatmasin — rasm ko'rinmay qolsa, xodim
+    // uni qayta yuklab libosda ikki nusxa qilardi (10 talik chegaraga ham tezroq yetadi)
+    await yukla().catch(() => {})
     onOzgardi?.()
   }
 
   const ochir = async (id) => {
     setXato('')
-    try { await rasmOchir(id); await yukla(); onOzgardi?.() } catch (err) { setXato(xatoMatni(err)) }
+    try { await rasmOchir(id); await yukla().catch(() => {}); onOzgardi?.() } catch (err) { setXato(xatoMatni(err)) }
   }
 
   return (

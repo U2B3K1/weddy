@@ -1,5 +1,6 @@
 """Obuna to'lovlari tarixi (apps/tenants/obuna.py) va platforma paneli API."""
 from datetime import date, timedelta
+from unittest.mock import patch
 
 from django.test import TestCase
 from django.utils import timezone
@@ -77,6 +78,46 @@ class XizmatTests(ObunaBase):
         self.assertEqual(obuna.keyingi_muddat(self.salon, 12, date(2026, 1, 10)), date(2027, 1, 31))
         self.assertEqual(obuna.keyingi_muddat(self.salon, 1, date(2026, 3, 15)), date(2026, 4, 15))   # tugagan — bugundan
 
+    def test_oyma_oy_uzaytirishda_asl_kun_saqlanadi(self):
+        # egasi (2026-12-24): 31.01 → 28.02 → 31.03 (oldin 28.03 ga «siljib» salon 3 kun yo'qotardi)
+        from apps.tenants.models import Salon
+        Salon.objects.filter(id=self.salon.id).update(obuna_tugaydi=date(2026, 1, 31), sinov_tugaydi=None)
+        with patch('apps.tenants.obuna.timezone.localdate', return_value=date(2026, 1, 20)):
+            obuna.tolov_qabul(self.salon.id, 1, 'egasi')
+        s = Salon.objects.get(id=self.salon.id)
+        self.assertEqual((s.obuna_tugaydi, s.obuna_kuni), (date(2026, 2, 28), 31))
+        with patch('apps.tenants.obuna.timezone.localdate', return_value=date(2026, 2, 20)):
+            self.assertEqual(obuna.keyingi_muddat(s, 1), date(2026, 3, 31))
+            obuna.tolov_qabul(self.salon.id, 1, 'egasi')
+        s = Salon.objects.get(id=self.salon.id)
+        self.assertEqual(s.obuna_tugaydi, date(2026, 3, 31))
+        # egasi sanani qo'lda o'zgartirsa — saqlangan kun emas, yangi sana kuni
+        s.obuna_tugaydi = date(2026, 4, 15)
+        self.assertEqual(obuna.keyingi_muddat(s, 1, date(2026, 4, 1)), date(2026, 5, 15))
+        # tugagan bo'lsa — to'lov kunidan, kun ham yangidan
+        # platforma egasi sanani 30.04 qilsa — keyingisi 30.05 (eslab qolingan 31 emas)
+        r = self.c.patch(f'/api/platforma/salonlar/{self.salon.id}/', {'obuna_tugaydi': '2026-04-30'}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        s2 = Salon.objects.get(id=self.salon.id)
+        self.assertIsNone(s2.obuna_kuni)
+        self.assertEqual(obuna.keyingi_muddat(s2, 1, date(2026, 4, 1)), date(2026, 5, 30))
+        self.assertEqual(obuna.keyingi_muddat(s, 1, date(2026, 5, 31)), date(2026, 6, 30))
+
+    def test_bekor_qilinsa_asl_kun_ham_qaytadi(self):
+        # 31-kunli salon, obuna 28.02 gacha; 20.02 da yangi tarifga o'tib to'ladi (muddat bugundan, kun 20) — bekor
+        # qilinsa 28.02 bilan birga asl kun 31 ham qaytadi: keyingisi 31.03 (oldin 28.03 — 3 kun yo'qolardi)
+        yangi = Tarif.objects.create(nomi='Premium-kun', oylik_narx=500_000)
+        Salon.objects.filter(id=self.salon.id).update(obuna_tugaydi=date(2026, 2, 28), obuna_kuni=31, sinov_tugaydi=None)
+        sorov = obuna.tolov_sorovi(Salon.objects.get(id=self.salon.id), self.rahbar, 'CHEK', 'photo', tarif=yangi)
+        with patch('apps.tenants.obuna.timezone.localdate', return_value=date(2026, 2, 20)):
+            t = obuna.tolov_qabul(self.salon.id, 1, 'egasi', tolov_id=sorov.id)
+        s = Salon.objects.get(id=self.salon.id)
+        self.assertEqual((s.obuna_tugaydi, s.obuna_kuni), (date(2026, 3, 20), 20))
+        obuna.tolov_bekor(t.id, 'egasi')
+        s = Salon.objects.get(id=self.salon.id)
+        self.assertEqual((s.obuna_tugaydi, s.obuna_kuni), (date(2026, 2, 28), 31))
+        self.assertEqual(obuna.keyingi_muddat(s, 1, date(2026, 2, 21)), date(2026, 3, 31))
+
     def test_qabul_tarixga_yozadi_va_rahbarga_xabar_beradi(self):
         eski = self.muddat()
         with self.captureOnCommitCallbacks(execute=True):
@@ -147,6 +188,29 @@ class PanelTests(ObunaBase):
                          ('qabul', 1, 300_000, 'panel', 'egasi'))
         r = self.c.post(f'/api/platforma/salonlar/{self.salon.id}/tolov/', {'oylar': 3, 'summa': 750_000}, format='json')
         self.assertEqual(self.tarix()[0]['summa'], 750_000)  # kelishilgan boshqa summa
+
+    def test_tolov_tugmasi_ikki_marta_bosilsa_bir_marta_yoziladi(self):
+        """(739) Panelda «To'lov: 1 oy» ikki marta bosilsa obuna 2 oyga uzayardi va tarixda ikkita to'lov qolardi (botdagi
+        tasdiq muddat kodi bilan buni to'sadi). Tugma bosilgan paytda ko'ringan muddat yuboriladi — o'zgargan bo'lsa 409."""
+        joriy = Salon.objects.get(id=self.salon.id).obuna_tugaydi
+        u = f'/api/platforma/salonlar/{self.salon.id}/tolov/'
+        r = self.c.post(u, {'oylar': 1, 'joriy': str(joriy) if joriy else None}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        yangi = Salon.objects.get(id=self.salon.id).obuna_tugaydi
+        r = self.c.post(u, {'oylar': 1, 'joriy': str(joriy) if joriy else None}, format='json')  # ikkinchi bosish
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertIn("o'zgargan", r.data['detail'])
+        self.assertEqual(Salon.objects.get(id=self.salon.id).obuna_tugaydi, yangi)
+        self.assertEqual(len([q for q in self.tarix() if q['holat'] == 'qabul']), 1)
+        # yangilangan sahifadan — yana kiritiladi
+        self.assertEqual(self.c.post(u, {'oylar': 1, 'joriy': str(yangi)}, format='json').status_code, 200)
+
+    def test_sinovdagi_salonga_ikki_bosish(self):
+        Salon.objects.filter(id=self.salon.id).update(obuna_tugaydi=None, sinov_tugaydi=timezone.localdate() + timedelta(days=2))
+        u = f'/api/platforma/salonlar/{self.salon.id}/tolov/'
+        self.assertEqual(self.c.post(u, {'oylar': 1, 'joriy': None}, format='json').status_code, 200)
+        self.assertEqual(self.c.post(u, {'oylar': 1, 'joriy': None}, format='json').status_code, 409)
+        self.assertEqual(self.c.post(u, {'oylar': 1, 'joriy': 'sana-emas'}, format='json').status_code, 400)
 
     def test_sorov_ustida_amallar(self):
         t = obuna.tolov_sorovi(self.salon, self.rahbar, 'FAYL', 'photo')

@@ -66,7 +66,7 @@ def _satr(s):
             return tarjimasi.replace('\\1', m.group(1))
     bosh, ochiq = tarjima._andozalar()
     nomzod = sorted(bosh.get(s[:2], []) + ochiq, key=lambda x: x[0])
-    return yadro.satr_tarjima(s, ru, [x[1:] for x in nomzod], _qator)
+    return yadro.satr_tarjima(s, ru, [x[1:] for x in nomzod], _qator, erkin=tarjima._erkin, bolinmas=' → ')
 
 
 _SUMMA = re.compile(r"(\d) so'm\b")
@@ -112,12 +112,31 @@ def _qator(q):
         t = _qator(m.group(2))
         if t != m.group(2):
             return m.group(1) + t
+    for ajratgich in ('; ', ' → '):  # (730) «A; B», «eski → yangi» (zakaz tarixi) — har bo'lak alohida
+        if ajratgich in q:
+            t = ajratgich.join(_qator(b) for b in q.split(ajratgich))
+            if t != q:
+                return t
     for ajratgich in (': ', ' · '):  # «Nom: qiymat», «Kunlik hisobot · 06.12.2026»
         if ajratgich in q:
             bosh, qolgan = q.split(ajratgich, 1)
-            t = f'{_qator(bosh)}{ajratgich}{_qator(qolgan)}'
+            # (672) kalit ajratgich bilan boshlanishi mumkin: « · zakaz #{raqam} ({mijoz})» — avval shunday sinaladi
+            qism = _satr(ajratgich + qolgan)
+            t = (_qator(bosh) + qism if qism != ajratgich + qolgan
+                 else f'{_qator(bosh)}{ajratgich}{_qator(qolgan)}')
             if t != q:
                 return t
+    # (672) yonma-yon ikki qiymat bitta bo'lakda: «500 000 so'm (zakaz #12)», «… (inkassatsiya)». Har chegarada faqat `_satr`
+    # (rekursiyasiz) sinaladi, o'girilgan bo'lakdan keyin rekursiya faqat qolgan qismga — ko'p qavsli ro'yxatda (libos «Nomi (L-001)»,
+    # 9 ta) har bo'linishni ikki tomonlama aylanib chiqish 16 soniya olardi. Ko'p qavsli qator (ro'yxat) — avvalgidek `_somli` ga
+    for m in re.finditer(r' \(', q) if q.count(' (') <= 2 else ():
+        if not m.start():
+            continue
+        bosh, dum = q[:m.start()], q[m.start():]
+        if (t := _satr(bosh)) != bosh:
+            return t + _qator(dum)
+        if (t := _satr(dum)) != dum:
+            return _somli(bosh) + t
     return _somli(q)
 
 
@@ -139,7 +158,7 @@ def _butun(s):
     from apps.tenants import tarjima
     if '\n' not in s.strip('\n'):
         return _satr(s)
-    return yadro.satr_tarjima(s, tarjima.lugat(), _kop_qatorli(), lambda q: matn(q, 'ru'))
+    return yadro.satr_tarjima(s, tarjima.lugat(), _kop_qatorli(), lambda q: matn(q, 'ru'), erkin=tarjima._erkin)
 
 
 def matn(s, til):

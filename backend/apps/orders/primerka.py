@@ -5,7 +5,7 @@ from django.utils import timezone
 
 from apps.tenants.models import sozlama
 
-from .changes import OZGARTIRILADI, _log, _qayta_hisobla
+from .changes import OZGARTIRILADI, _log, _narxni_hisobla, _ortiqchani_qaytar, _qayta_hisobla
 from .models import Primerka, Zakaz
 
 
@@ -28,15 +28,21 @@ def _vaqtni_tekshir(zakaz, vaqt):
         raise PrimerkaXatosi("Primerka olib ketish kunidan kech bo'lishi mumkin emas.")
 
 
-def _narxni_yangila(zakaz, xodim, eski):
-    """Moslash narxi asosiy narxga qo'shiladi (FT-4.3: liboslar + aksessuarlar + qo'shimcha xizmatlar)."""
+def _narxni_yangila(zakaz, xodim, eski, usul=None):
+    """Moslash narxi asosiy narxga qo'shiladi (FT-4.3: liboslar + aksessuarlar + qo'shimcha xizmatlar).
+    (713) Narx kamayib to'langan summadan pastga tushsa — farq mijozga qaytariladi (C-07, `usul` bilan; xizmat olib
+    tashlashdagidek): avval rad etilardi va to'langan primerkani bekor qilishning iloji yo'q edi. Qaytarilgan summa."""
     zakaz.xizmatlar = (zakaz.primerkalar.exclude(holat=Primerka.Holat.BEKOR)
                        .aggregate(s=Sum('moslash_narxi'))['s'] or 0)
     if zakaz.xizmatlar == eski:
-        return
-    _qayta_hisobla(zakaz, PrimerkaXatosi)  # 6.1: qoldiq / to'liq to'langan / ortiqcha to'lov
+        return 0
+    _narxni_hisobla(zakaz)
+    qaytdi = _ortiqchani_qaytar(zakaz, xodim, usul)
+    _qayta_hisobla(zakaz, PrimerkaXatosi)  # 6.1: qoldiq / to'liq to'langan
     zakaz.save()
-    _log(zakaz, xodim, 'moslash_narxi', eski, zakaz.xizmatlar)
+    _log(zakaz, xodim, 'moslash_narxi', eski,
+         f'{zakaz.xizmatlar}' + (f', mijozga qaytarildi {qaytdi}' if qaytdi else ''))
+    return qaytdi
 
 
 @transaction.atomic
@@ -49,7 +55,7 @@ def primerka_belgilash(*, salon, xodim, zakaz, vaqt):
 
 
 @transaction.atomic
-def primerka_ozgartirish(*, salon, xodim, primerka, vaqt=None, natija=None, moslash_narxi=None, holat=None):
+def primerka_ozgartirish(*, salon, xodim, primerka, vaqt=None, natija=None, moslash_narxi=None, holat=None, usul=None):
     """Vaqtni ko'chirish, natijani yozish, moslash narxini qo'shish yoki primerkani bekor qilish."""
     p = Primerka.objects.select_for_update().get(id=primerka.id, salon=salon)
     zakaz = _zakaz(salon, p.zakaz)
@@ -66,7 +72,7 @@ def primerka_ozgartirish(*, salon, xodim, primerka, vaqt=None, natija=None, mosl
             raise PrimerkaXatosi("Holat noto'g'ri.")
         p.holat = holat
     p.save()
-    _narxni_yangila(zakaz, xodim, eski)
+    p.qaytarildi = _narxni_yangila(zakaz, xodim, eski, usul)
     return p
 
 

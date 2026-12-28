@@ -39,7 +39,7 @@ export default function Xaridlar() {
   useEffect(() => { yukla().catch((e) => setXabar({ turi: 'xato', matn: xatoMatni(e) })) }, [yukla])
   const bajar = async (fn, ok) => {
     setXabar({ turi: '', matn: '' })
-    try { await fn(); setXabar({ turi: 'ok', matn: ok }); await yukla(); return true } catch (e) {
+    try { await fn(); setXabar({ turi: 'ok', matn: ok }); await yukla().catch(() => {}); return true } catch (e) {
       setXabar({ turi: 'xato', matn: xatoMatni(e) }); return false
     }
   }
@@ -100,7 +100,7 @@ function Tafsilot({ id, bajar, xabar, onYop }) {
   const [tartib, setTartib] = useState('foiz')
   const yukla = useCallback(() => xaridOl(id).then((r) => { setD(r); setF({ nomi: r.nomli ? r.nomi : '', izoh: r.izoh || '' }) }), [id])
   useEffect(() => { yukla().catch((e) => setXato(xatoMatni(e))) }, [yukla])
-  const amal = async (fn, ok) => { const r = await bajar(fn, ok); if (r) await yukla(); return r }
+  const amal = async (fn, ok) => { const r = await bajar(fn, ok); if (r) await yukla().catch(() => {}); return r }
   if (!d) return <section className="blok yb-tafsilot">{xato ? <p className="xato">{xato}</p> : <p className="malumot">{t('Yuklanmoqda…')}</p>}</section>
   const liboslar = [...d.liboslar].sort((a, b) => (tartib === 'foiz' ? (b.foiz ?? -1) - (a.foiz ?? -1)
     : tartib === 'tushum' ? b.tushum - a.tushum : a.artikul.localeCompare(b.artikul)))

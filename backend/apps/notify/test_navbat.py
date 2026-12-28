@@ -101,6 +101,47 @@ class NavbatTests(Base):
         self.assertEqual({c for c, _ in ozgarish}, {RAHBAR_CHAT, SOTUVCHI_CHAT})  # rahbar va sotuvchi
         self.assertTrue(all(kw.get('jim') for _, kw in ozgarish))
 
+    def test_zakaz_ozgarishi_xabari_tarixdagidek_oqiladi(self):
+        """(719) rahbarga «zakaz o'zgardi» xabarida summalar xom edi: «R3-QIMMAT (jami 2000000) → … qaytarildi 1000000».
+        Endi ilovadagi zakaz tarixi bilan bir xil matn (tarix_matni)."""
+        from apps.orders.changes import _log
+        z = self.zakaz()
+        _log(z, None, 'libos_almashtirildi', 'A-1 (jami 2000000)', 'A-2 (jami 1000000), mijozga qaytarildi 1000000')
+        matn = Xabar.objects.filter(tur='zakaz_ozgardi').latest('id').matn
+        self.assertIn("A-1 → A-2; jami 2 000 000 so'm → 1 000 000 so'm; mijozga qaytarildi 1 000 000 so'm", matn)
+        self.assertNotIn('2000000', matn)
+
+
+class UzunXabarTests(TestCase):
+    def test_4096_dan_uzun_matn_qisqartiriladi(self):
+        """(728) Telegram 4096 belgidan uzun matnni rad etadi (400) — xabar umuman yetmasdi. Endi oxiri «…» bilan kesiladi."""
+        def yuborilgan(metod, **params):
+            with mock.patch.object(telegram, 'token_ol', return_value='x'), \
+                    mock.patch.object(telegram, '_chaqir') as chaqir:
+                telegram.api(metod, **params)
+            return json.loads(chaqir.call_args.args[0].data)
+        matn = yuborilgan('sendMessage', chat_id=123, text='a' * 5000)['text']
+        self.assertLessEqual(len(matn), 4096)
+        self.assertTrue(matn.endswith('…'))
+        self.assertEqual(yuborilgan('editMessageText', chat_id=1, message_id=2, text='qisqa')['text'], 'qisqa')
+        self.assertLessEqual(len(yuborilgan('editMessageText', chat_id=1, message_id=2, text='b' * 4100)['text']), 4096)
+        self.assertLessEqual(len(yuborilgan('sendPhoto', chat_id=1, photo='p', caption='c' * 2000)['caption']), 1024)
+        self.assertLessEqual(len(yuborilgan('answerCallbackQuery', callback_query_id='q', text='d' * 300)['text']), 200)
+
+    def test_754_emoji_utf16_da_sanaladi(self):
+        """(754) Telegram uzunlikni UTF-16 birligida sanaydi (emoji — 2): emojili 4000 belgilik hisobot (har qator 📌 bilan)
+        Python sanog'ida 4096 dan qisqa, Telegramda esa uzun — kesilmay ketib, 400 bilan umuman yetmasdi."""
+        def yuborilgan(**params):
+            with mock.patch.object(telegram, 'token_ol', return_value='x'), \
+                    mock.patch.object(telegram, '_chaqir') as chaqir:
+                telegram.api('sendMessage', chat_id=123, **params)
+            return json.loads(chaqir.call_args.args[0].data)['text']
+        matn = ('📌 ' + 'x' * 17 + '\n') * 200  # 4000 belgi, 4200 UTF-16 birlik
+        yetgan = yuborilgan(text=matn)
+        self.assertLessEqual(len(yetgan.encode('utf-16-le')) // 2, 4096)
+        self.assertTrue(yetgan.endswith('…'))
+        self.assertEqual(yuborilgan(text='📌 qisqa'), '📌 qisqa')
+
 
 class TugmaQoidalariTests(Base):
     """Telegram tugmalari ilovadagi «faqat ko'rish» / «bloklangan» qoidalarini chetlab o'tmaydi."""

@@ -66,10 +66,13 @@ def _ogohlantir(salon, soz, oylar, bugun):
     if eskilar:
         kun = max(oxirgi_kun(soz, *o) for o in eskilar)
         nomlar = ', '.join(f'{m:02d}.{y}' for y, m in eskilar[-12:])
-        boshqa = f' va yana {len(eskilar) - 12} ta' if len(eskilar) > 12 else ''
-        matn = (f"📅 Yopilmagan eski oylar: {nomlar}{boshqa}.\n"
-                f"{kun:%d.%m.%Y} kuni oxirida ular o'zi yopiladi va raqamlari boshqa o'zgarmaydi.\n"
-                f"Xato bo'lsa, shu kungacha tuzating.")
+        # (672) ikki xil to'liq f-satr: «{nomlar}{boshqa}» yonma-yon qiymat umumiy «{n} ta» andozasiga tushib «3 шт..» berardi
+        ortiq = len(eskilar) - 12
+        # har qator — alohida to'liq f-satr (qatorma-qator o'giriladi)
+        matn = '\n'.join([f"📅 Yopilmagan eski oylar: {nomlar} va yana {ortiq} ta." if ortiq > 0
+                          else f"📅 Yopilmagan eski oylar: {nomlar}.",
+                          f"{kun:%d.%m.%Y} kuni oxirida ular o'zi yopiladi va raqamlari boshqa o'zgarmaydi.",
+                          "Xato bo'lsa, shu kungacha tuzating."])
         soni += len([x for x in rahbarlarga(salon, 'oy_yopilishi', matn, kalit=f'eski_oylar:{kun}') if x])
     if otgan in oylar:
         h = reports.foyda_zarar(salon, *otgan)

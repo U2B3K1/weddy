@@ -76,6 +76,9 @@ class YetkazibBeruvchiTests(TestCase):
         self.assertTrue(Jurnal.objects.filter(harakat='yetkazib_beruvchi_tolovi_bekor').exists())
         self.c.patch(f"/api/liboslar/{l['id']}/", {'yetkazib_beruvchi': None}, format='json')
         self.assertIsNone(Libos.objects.get(id=l['id']).yetkazib_beruvchi_id)
+        # (621) jurnalda ichki raqam emas, nomi: rahbar «12 → —» dan hech narsa tushunmasdi
+        j = Jurnal.objects.filter(harakat='libos_yetkazib_beruvchisi').order_by('id')
+        self.assertEqual([(x.eski, x.yangi) for x in j], [('', self.yb['nomi']), (self.yb['nomi'], '')])
 
     def test_yopilgan_oy_tolovi_bekor_qilinsa_farq_ochiq_oyga(self):
         """(332, 335) Yopilgan oyga to'lov yozilmaydi. Undagi xato to'lov bekor qilinadi: oy raqami qoladi, farq ochiq oyga o'tadi."""

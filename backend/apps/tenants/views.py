@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 from django.conf import settings
@@ -40,6 +41,12 @@ class ArizaView(OchiqView):
             salon_nomi = serializers.CharField(max_length=200, required=False, allow_blank=True, default='')
             xabar = serializers.CharField(max_length=1000, required=False, allow_blank=True, default='')
             sayt = serializers.CharField(required=False, allow_blank=True, default='')  # odamga ko'rinmaydigan tuzoq maydon
+
+            def validate_telefon(self, v):
+                # (735) qolip faqat belgilarni tekshiradi: «(((((((((» o'tib, bo'sh telefon bilan saqlanardi
+                if len(re.sub(r'\D', '', v)) < 7:
+                    raise serializers.ValidationError("Telefon raqami noto'g'ri.")
+                return v
 
         ser = S(data=request.data)
         ser.is_valid(raise_exception=True)
@@ -281,14 +288,12 @@ class MeView(APIView):
     faqat_korishda_ruxsat = True  # til tanlash obuna tugaganda ham ishlaydi (PATCH faqat `til`)
 
     def get(self, request):
-        holat, qolgan = request.salon.obuna_holati()
+        holat, _ = request.salon.obuna_holati()
         return Response({'id': request.user.id, 'ism': request.user.ism, 'rasm': rasm_url(request.user, request),
                          'rol': request.user.rol, 'til': request.user.til, 'salon': request.salon.nomi,
                          'kassa_rejimi': sozlama(request.salon).kassa_rejimi,
                          'salon_holati': holat,
-                         # muddat o'tgan: shuncha kundan keyin «faqat ko'rish» (FT-22.8)
-                         'obuna_ogohlantirish_kun': qolgan if holat != Salon.Holat.FAQAT_KORISH else None,
-                         # muddat yaqin (3 kun va kam): rahbarga oldindan banner; muddat o'tgach yuqoridagi maydon ishlaydi
+                         # muddat yaqin (3 kun va kam): rahbarga oldindan banner; muddat o'tgach — «faqat ko'rish» (2026-12-24)
                          'obuna_qolgan_kun': _obuna_qolgan_kun(request.salon),
                          # o'z brendi (premium): ilova ichidagi logolar va dastur nomi (apps/tenants/brend.py)
                          'brend': brend_json(request.salon, request)})

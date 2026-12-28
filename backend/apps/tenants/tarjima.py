@@ -94,8 +94,9 @@ def _orqa_havolali():
     return natija
 
 
-def satr(s):
-    """Bitta satr ruschaga: lug'atda — tarjimasi, andozaga tushsa — qiymatlari bilan, aks holda o'zgarmaydi."""
+def satr(s, tor=False):
+    """Bitta satr ruschaga: lug'atda — tarjimasi, andozaga tushsa — qiymatlari bilan, aks holda o'zgarmaydi.
+    `tor` — keng andozalarsiz (bitta so'z + erkin joy): xodim yozgan sabab/izoh qiymati uchun (723)."""
     if not s or not isinstance(s, str):
         return s
     ru = lugat()
@@ -107,7 +108,13 @@ def satr(s):
             return tarjimasi.replace('\\1', m.group(1))
     bosh, ochiq = _andozalar()
     nomzod = sorted(bosh.get(s[:2], []) + ochiq, key=lambda x: x[0])  # uzunroq andoza oldin (asl tartib)
-    return yadro.satr_tarjima(s, ru, [x[1:] for x in nomzod], satr)
+    if tor:
+        nomzod = [x for x in nomzod if not yadro.keng(x[2])]
+    return yadro.satr_tarjima(s, ru, [x[1:] for x in nomzod], satr, erkin=_erkin)
+
+
+def _erkin(q):
+    return satr(q, tor=True)
 
 
 def qil(data, til, hammasi=True, tegilmaydi=frozenset()):

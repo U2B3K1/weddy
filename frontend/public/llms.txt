@@ -1,10 +1,10 @@
 # Libosa
 
 > Libosa — kelin liboslari salonlari uchun ijara tizimi: bron, zakaz, zalog, kassa va oylik foyda bitta joyda.
-> Shiori: «Nafislik tartibdan boshlanadi». Bosh sahifa o'zbek va rus tilida (ruschasi — https://libosa.uz/ru/), ilovaning o'zi o'zbek tilida.
+> Shiori: «Nafislik tartibdan boshlanadi». Bosh sahifa o'zbek va rus tilida (ruschasi — https://libosa.uz/ru/), ilova ham o'zbek va rus tilida (har bir xodim o'z tilini tanlaydi).
 
 Libosa (libosa.uz) is a rental management system for bridal dress salons in Uzbekistan. Salon staff use it on a tablet,
-phone or computer to see which dress is where, who has it and when it comes back. The interface is in Uzbek.
+phone or computer to see which dress is where, who has it and when it comes back. The interface is in Uzbek and Russian (each staff member picks a language).
 
 ## Nima qiladi
 

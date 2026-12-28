@@ -28,13 +28,28 @@ def _som(n):
 
 
 def _chegirma_matni(c):
-    nima = 'promokod' if c.promokod_ishlatilishi_id else 'chegirma'
+    # (671) har holat — to'liq f-satr: «{nima}» kabi so'z yoki «: 200 000 so'm» kabi bo'lak alohida qiymat bo'lsa, tarjima andozasi
+    # uni o'girmaydi (ruscha xodim «chegirma: одобрено: 200 000 so'm» ko'rardi)
     kim = f'#{c.zakaz.raqam} {c.zakaz.mijoz.fio or c.zakaz.mijoz.telefon}'
+    promo = bool(c.promokod_ishlatilishi_id)
     if c.holat == ChegirmaSorovi.Holat.TASDIQLANDI:
-        miqdor = f': {_som(c.tasdiqlangan_summa)}' if c.tasdiqlangan_summa else ''
-        return f'{kim} — {nima} tasdiqlandi{miqdor}'
-    sabab = f': «{c.rahbar_izohi}»' if c.rahbar_izohi else ''  # ichma-ich f-satr tarjima andozasiga tushmaydi
-    return f'{kim} — {nima} rad etildi{sabab}'
+        if c.tasdiqlangan_summa:
+            s = _som(c.tasdiqlangan_summa)
+            return f'{kim} — promokod tasdiqlandi: {s}' if promo else f'{kim} — chegirma tasdiqlandi: {s}'
+        return f'{kim} — promokod tasdiqlandi' if promo else f'{kim} — chegirma tasdiqlandi'
+    if c.rahbar_izohi:
+        izoh = c.rahbar_izohi
+        return f'{kim} — promokod rad etildi: «{izoh}»' if promo else f'{kim} — chegirma rad etildi: «{izoh}»'
+    return f'{kim} — promokod rad etildi' if promo else f'{kim} — chegirma rad etildi'
+
+
+def _kelmadi_matni(t):
+    """(671) Zakaz va summa alohida joyda: yonma-yon ikki qiymat («{kim}{summa}») andozada bo'linmaydi — «so'm» o'girilmasdi."""
+    s = _som(t.summa)
+    if t.zakaz_id:
+        mijoz = t.zakaz.mijoz.fio or t.zakaz.mijoz.telefon
+        return f"#{t.zakaz.raqam} {mijoz} — {s} o'tkazma kelmadi: pulni mijozdan qayta oling"
+    return f"{s} o'tkazma kelmadi: pulni mijozdan qayta oling"
 
 
 def bildirishnomalar(salon, xodim, hozir=None, filial=False):
@@ -57,10 +72,8 @@ def bildirishnomalar(salon, xodim, hozir=None, filial=False):
     for t in (Tolov.objects.filter(salon=salon, xodim=xodim, tasdiq=Tolov.Tasdiq.KELMADI,
                                    tasdiq_vaqti__gte=hozir - timedelta(days=OGOH_KUN))
               .select_related('zakaz__mijoz').order_by('-tasdiq_vaqti')[:10]):
-        kim = f'#{t.zakaz.raqam} {t.zakaz.mijoz.fio or t.zakaz.mijoz.telefon} — ' if t.zakaz_id else ''
         xabarlar.append({'kalit': f'kelmadi-{t.id}', 'tur': 'otkazma_kelmadi', 'soni': 1, 'zakaz_id': t.zakaz_id,
-                         'summa': t.summa, 'vaqt': t.tasdiq_vaqti,
-                         'matn': f"{kim}{_som(t.summa)} o'tkazma kelmadi: pulni mijozdan qayta oling"})
+                         'summa': t.summa, 'vaqt': t.tasdiq_vaqti, 'matn': _kelmadi_matni(t)})
     # muddat qaror vaqtidan: rahbar eski xarajatni kech rad etsa ham sotuvchi ko'radi (332); eski yozuvlarda — xarajat sanasidan
     yaqinda = (Q(qaror_vaqti__gte=hozir - timedelta(days=OGOH_KUN))
                | Q(qaror_vaqti__isnull=True, sana__gte=timezone.localdate() - timedelta(days=OGOH_KUN)))

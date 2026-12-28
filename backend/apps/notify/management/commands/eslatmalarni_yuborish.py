@@ -60,12 +60,12 @@ def _salon_eslatmalari(salon, bugun, soat):
 
 def primerka_eslatmalari(hozir=None):
     """Primerkaga bir soat qolganda — botda shu eslatmani yoqqan xodimlarga (bot jarayonida daqiqada bir)."""
-    from apps.orders.models import Primerka
+    from apps.orders.models import PRIMERKA_HOLATLARI, Primerka
     hozir = hozir or timezone.now()
     soni = 0
     for p in (Primerka.objects.filter(holat=Primerka.Holat.REJALASHTIRILGAN, vaqt__gt=hozir,
                                       vaqt__lte=hozir + timedelta(hours=1),
-                                      zakaz__holat__in=[Zakaz.Holat.BRON, Zakaz.Holat.VAQTINCHALIK])
+                                      zakaz__holat__in=PRIMERKA_HOLATLARI, salon__oquv=False)  # o'quv saloni — mashq
               .exclude(salon__holat=Salon.Holat.BLOKLANGAN).select_related('zakaz__mijoz')):
         vaqt = timezone.localtime(p.vaqt)
         matn = (f"⏰ Zakaz #{p.zakaz.raqam} · {p.zakaz.mijoz.fio or 'mijoz'} ({p.zakaz.mijoz.telefon})\n"
@@ -78,6 +78,15 @@ def primerka_eslatmalari(hozir=None):
     return soni
 
 
+def _qadam(fn, *args, **kwargs):
+    """Cron qadami: xato logga yoziladi va keyingi qadamlar ishlayveradi. Natija (xatoda — «xato»)."""
+    try:
+        return fn(*args, **kwargs)
+    except Exception:  # noqa: BLE001 — bitta qadam qolganlarini to'xtatmasin
+        logging.getLogger(__name__).exception('Soatlik cron qadamida xato: %s', getattr(fn, '__name__', fn))
+        return 'xato'
+
+
 class Command(BaseCommand):
     help = ("Sotuvchilarga bugungi eslatmalarni va nazorat eslatmalarini (tasdiqlanmagan topshiriq va o'tkazma, "
             "qaytarilmagan libos) Telegram orqali yuboradi. Cron: har soatda.")
@@ -87,16 +96,18 @@ class Command(BaseCommand):
         from apps.notify.bot_menyu import obuna_ogohlantirishi
         from apps.notify import sms, yurak
         from apps.notify.haftalik import haftalik_xulosalarni_yoz
-        yurak.ur('eslatma')
-        yurak.nazorat('eslatma')  # bot jarayoni to'xtab qolgan bo'lsa — egaga
-        obuna_ogohlantirishi()  # obuna muddati: salon rahbarlariga eslatma, egaga kunlik xulosa
-        haftalik_xulosalarni_yoz()  # dushanba kuni soat 9 dan keyin, har salonga bir marta
         from apps.cash.avtomatik import smenalarni_yop
         from apps.finance.avtomatik import oylarni_yop
-        smenalarni_yop()  # kun va oy o'zi yopiladi (335); smenalar bot jarayonida ham, daqiqada bir
-        oylarni_yop()
         from apps.notify.agent import tozala
-        tozala()  # agent takliflari (yashirilgan savol matni) 30 kundan keyin o'chiriladi
-        self.stdout.write(f'Yozilgan eslatmalar: {eslatmalarni_yoz(soat=timezone.localtime().hour)}; '
-                          f'nazorat: {nazorat_eslatmalari()}; '
-                          f'yuborilgan: {kutayotganlarni_yubor()}; SMS: {sms.qayta_urin()}')
+        yurak.ur('eslatma')
+        # (737) har qadam alohida: avval biri xato bersa (masalan, obuna eslatmasi), shu soatda kun/oy yopilmas, eslatma va
+        # navbatdagi xabarlar yuborilmasdi — xato takrorlansa, har soatda. Xato logga yoziladi, qolgan qadamlar davom etadi
+        _qadam(yurak.nazorat, 'eslatma')  # bot jarayoni to'xtab qolgan bo'lsa — egaga
+        _qadam(obuna_ogohlantirishi)  # obuna muddati: salon rahbarlariga eslatma, egaga kunlik xulosa
+        _qadam(haftalik_xulosalarni_yoz)  # dushanba kuni soat 9 dan keyin, har salonga bir marta
+        _qadam(smenalarni_yop)  # kun va oy o'zi yopiladi (335); smenalar bot jarayonida ham, daqiqada bir
+        _qadam(oylarni_yop)
+        _qadam(tozala)  # agent takliflari (yashirilgan savol matni) 30 kundan keyin o'chiriladi
+        self.stdout.write(f'Yozilgan eslatmalar: {_qadam(eslatmalarni_yoz, soat=timezone.localtime().hour)}; '
+                          f'nazorat: {_qadam(nazorat_eslatmalari)}; '
+                          f'yuborilgan: {_qadam(kutayotganlarni_yubor)}; SMS: {_qadam(sms.qayta_urin)}')

@@ -1,6 +1,7 @@
 """Salonchilar bazasi (4.6, ekran 15)."""
 import re
 
+from django.db import transaction
 from django.db.models import Count, Q
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
@@ -8,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.finance.reports import tan_olingan
-from apps.tenants.models import Xodim
+from apps.tenants.models import Salon, Xodim
 from apps.tenants.permissions import IsStaff, SalonYozishRuxsati, yozish_taqiqi
 from apps.tenants.views_filial import filial_sharti
 
@@ -38,6 +39,13 @@ def _takror_salonchi(salon, ism, telefon, istisno_id=None):
         return next((x for x in qs.exclude(telefon='') if telefon_normal(x.telefon) == raqam), None)
     ism = (ism or '').strip().casefold()
     return next((x for x in qs.filter(telefon='') if x.ism.strip().casefold() == ism), None)
+
+
+def _salonni_qulfla(salon):
+    """Salonchi qo'shish/nomini o'zgartirish navbat bilan (609): takror tekshiruvi bilan yozuv orasida ikkinchi so'rov
+    o'sha tekshiruvdan o'tib, bitta salonchi ikki marta yozilardi (DB da noyoblik yo'q — raqam normallashtirib solishtiriladi).
+    Tranzaksiya ichida chaqiriladi."""
+    Salon.objects.select_for_update(no_key=True).filter(id=salon.id).first()
 
 
 def _takror_xabari(x):
@@ -93,10 +101,12 @@ class SalonchilarView(APIView):
         ser.is_valid(raise_exception=True)
         d = ser.validated_data
         d.pop('faol', None)
-        bor = _takror_salonchi(request.salon, d['ism'], d.get('telefon', ''))
-        if bor:
-            return _takror_xabari(bor)
-        s = Salonchi.objects.create(salon=request.salon, **d)
+        with transaction.atomic():
+            _salonni_qulfla(request.salon)  # (609) tekshiruv va yozish navbat bilan: ikki bosish ikkala tekshiruvdan o'tmasin
+            bor = _takror_salonchi(request.salon, d['ism'], d.get('telefon', ''))
+            if bor:
+                return _takror_xabari(bor)
+            s = Salonchi.objects.create(salon=request.salon, **d)
         return Response(salonchi_json(s, False), status=201)
 
 
@@ -132,13 +142,15 @@ class SalonchiView(APIView):
         # Faqat ism yoki raqam haqiqatan o'zgarsa tekshiriladi: forma butun yozuvni qayta yuboradi, eski takroriy
         # yozuvning (masalan, Instagram'ini) tahrirlash bloklanmasin
         ism, telefon = d.get('ism', s.ism), d.get('telefon', s.telefon)
-        if ism.strip().casefold() != s.ism.strip().casefold() or telefon_normal(telefon) != telefon_normal(s.telefon):
-            bor = _takror_salonchi(request.salon, ism, telefon, istisno_id=s.id)
-            if bor:
-                return _takror_xabari(bor)
-        for nom, qiymat in ser.validated_data.items():
-            setattr(s, nom, qiymat)
-        s.save()
+        with transaction.atomic():
+            if ism.strip().casefold() != s.ism.strip().casefold() or telefon_normal(telefon) != telefon_normal(s.telefon):
+                _salonni_qulfla(request.salon)  # (609) qo'shish bilan bir navbatda
+                bor = _takror_salonchi(request.salon, ism, telefon, istisno_id=s.id)
+                if bor:
+                    return _takror_xabari(bor)
+            for nom, qiymat in ser.validated_data.items():
+                setattr(s, nom, qiymat)
+            s.save()
         return Response(salonchi_json(s, False))
 
 

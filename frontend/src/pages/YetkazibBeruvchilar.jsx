@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import SummaInput from '../components/SummaInput'
+import useBand from '../components/useBand'
 import Tasdiq from '../components/Tasdiq'
 import Oyna from '../components/Oyna'
 import NavIkona from '../components/NavIkona'
@@ -40,7 +41,7 @@ export default function YetkazibBeruvchilar() {
 
   const bajar = async (fn, ok) => {
     setXabar({ turi: '', matn: '' })
-    try { await fn(); setXabar({ turi: 'ok', matn: ok }); await yukla(); return true } catch (e) {
+    try { await fn(); setXabar({ turi: 'ok', matn: ok }); await yukla().catch(() => {}); return true } catch (e) {
       setXabar({ turi: 'xato', matn: xatoMatni(e) }); return false
     }
   }
@@ -101,6 +102,7 @@ export default function YetkazibBeruvchilar() {
 }
 
 function Tafsilot({ id, bajar, xabar, onYop }) {
+  const [tolovBand, tolovIshla] = useBand()  // (613) ikki bosish ikkita to'lov yozmasin — ortig'i avans bo'lib qabul qilinadi
   const [d, setD] = useState(null)
   const [f, setF] = useState({ summa: '', izoh: '' })
   const [xato, setXato] = useState('')
@@ -111,7 +113,7 @@ function Tafsilot({ id, bajar, xabar, onYop }) {
   const yukla = useCallback(() => yetkazibBeruvchi(id).then(setD), [id])
   // Xato jimgina yutilmasin: aks holda «Yuklanmoqda…» abadiy turardi (B-35)
   useEffect(() => { yukla().catch((e) => setXato(xatoMatni(e))) }, [yukla])
-  const amal = async (fn, ok) => { const r = await bajar(fn, ok); if (r) await yukla(); return r }
+  const amal = async (fn, ok) => { const r = await bajar(fn, ok); if (r) await yukla().catch(() => {}); return r }
   if (!d) return <section className="blok yb-tafsilot">{xato ? <p className="xato">{xato}</p> : <p className="malumot">{t('Yuklanmoqda…')}</p>}</section>
   const liboslar = toliq.libos ? d.liboslar : d.liboslar.slice(0, SONI.libos)
   const qolganLibos = d.liboslar.slice(SONI.libos)
@@ -139,9 +141,9 @@ function Tafsilot({ id, bajar, xabar, onYop }) {
           <label>{t("To'lov summasi")}<SummaInput placeholder={d.qarz > 0 ? t('qarz: {s}', { s: guruhla(d.qarz) }) : ''} value={f.summa}
             onChange={(e) => setF({ ...f, summa: e.target.value })} /></label>
           <label>{t('Izoh')}<input maxLength={300} value={f.izoh} placeholder={t("masalan: Oq ko'ylak — 3-qism")} onChange={(e) => setF({ ...f, izoh: e.target.value })} /></label>
-          <button type="button" className="ikkinchi" disabled={!(Number(f.summa) > 0)}
-            onClick={() => amal(() => yetkazibTolov(id, { summa: Number(f.summa), izoh: f.izoh }).then(() => setF({ summa: '', izoh: '' })), t("To'lov yozildi."))}>
-            {t("To'lov yozish")}
+          <button type="button" className="ikkinchi" disabled={!(Number(f.summa) > 0) || tolovBand}
+            onClick={() => tolovIshla(() => amal(() => yetkazibTolov(id, { summa: Number(f.summa), izoh: f.izoh }).then(() => setF({ summa: '', izoh: '' })), t("To'lov yozildi.")))}>
+            {tolovBand ? t('Saqlanmoqda…') : t("To'lov yozish")}
           </button>
         </div>
         {d.qarz > 0 && (
@@ -199,7 +201,7 @@ function Tafsilot({ id, bajar, xabar, onYop }) {
               <tr key={x.id} className={x.bekor ? 'yb-bekor' : undefined}>
                 <td className="soz-mute">{sanaQisqa(x.sana)}</td><td className="ong"><b>{guruhla(x.summa)}</b></td>
                 <td>{x.bekor ? <small>{t('Bekor qilingan')}: {x.bekor.sabab}{x.bekor.kim ? ` · ${x.bekor.kim}` : ''}</small> : x.izoh || '—'}</td>
-                <td className="ong">{!x.bekor && <button type="button" className="havola soz-mute-havola" onClick={() => { setBekorSabab(''); setOchirSurov(x) }}>{t('Bekor qilish')}</button>}</td>
+                <td className="ong">{!x.bekor && <button type="button" className="havola soz-mute-havola" onClick={() => { setBekorSabab(''); setOchirSurov(x) }}>{t("To'lovni bekor qilish")}</button>}</td>
               </tr>
             ))}
           </tbody>

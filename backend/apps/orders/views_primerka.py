@@ -4,11 +4,14 @@ from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.cash.services import KassaXatosi, xato_tanasi
 from apps.tenants.permissions import IsStaff, SalonYozishRuxsati
 from apps.tenants.views_filial import filial_sharti
 
+from .changes import OzgartirishXatosi
 from .models import Primerka, Zakaz
 from .primerka import PrimerkaXatosi, primerka_belgilash, primerka_json, primerka_ozgartirish
+from .views import USULLAR
 
 
 class PrimerkaSerializer(serializers.Serializer):
@@ -16,6 +19,8 @@ class PrimerkaSerializer(serializers.Serializer):
     natija = serializers.CharField(max_length=300, required=False, allow_blank=True)
     moslash_narxi = serializers.IntegerField(min_value=0, max_value=100_000_000, required=False)
     holat = serializers.ChoiceField(choices=Primerka.Holat.choices, required=False)
+    # (713) moslash narxi kamayib ortiqcha to'lov chiqsa — farq qaysi usulda qaytariladi (bo'lmasa naqd)
+    usul = serializers.ChoiceField(choices=USULLAR, required=False)
 
 
 class ZakazPrimerkaView(APIView):
@@ -52,6 +57,6 @@ class PrimerkaView(APIView):
         ser.is_valid(raise_exception=True)
         try:
             p = primerka_ozgartirish(salon=request.salon, xodim=request.user, primerka=p, **ser.validated_data)
-        except PrimerkaXatosi as e:
-            return Response({'detail': str(e)}, status=409)
-        return Response(primerka_json(p))
+        except (PrimerkaXatosi, OzgartirishXatosi, KassaXatosi) as e:  # qaytarish: smena yo'q, kassada pul yetmaydi…
+            return Response(xato_tanasi(e), status=409)
+        return Response({**primerka_json(p), 'qaytariladi': p.qaytarildi})

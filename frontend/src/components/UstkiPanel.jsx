@@ -20,7 +20,7 @@ const bugunMatn = () => { const d = new Date(); return `${d.getDate()} ${t(OYLAR
 // `shapkaJoy` — Shapka'dagi joy: telefonda (≤699) lupa va qo'ng'iroqcha logo qatorida chiziladi (egasining maketi, 2026-12-03),
 // qidiruv maydoni esa shu panelda ochiladi; keng ekranda hammasi shu panelda
 const TOR = '(max-width: 699px)'
-export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, xulosaRef, amal, asbob, xodim, rahbar, xabarlar, sozlash, qarorSoni, onQarorOzgardi, onQidir, onBolim, onChiqish, onRasm, onRasmOchir, onKassa, onFilialOzgardi, shapkaJoy = null, dashbord = false, onOrqaga = null, qidirJoy = null }) {
+export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, xulosaRef, amal, asbob, xodim, rahbar, xabarlar, sozlash, qarorSoni, onQarorOzgardi, onQidir, onBolim, onChiqish, onRasm, onRasmOchir, onIsm, onKassa, onFilialOzgardi, shapkaJoy = null, dashbord = false, onOrqaga = null, qidirJoy = null }) {
   const [q, setQ] = useState('')
   const [ochiq, setOchiq] = useState(null) // 'xabar' | null
   const [qidirOchiq, setQidirOchiq] = useState(false)  // telefon: qidiruv maydoni lupa bosilganda ochiladi (maket)
@@ -187,7 +187,7 @@ export default function UstkiPanel({ ikon, telefonNomi, sarlavha, izoh, xulosa, 
       {!dashbord && <span className="ustki-pill"><NavIkona nom="kalendar" />{bugunMatn()}</span>}
       {asbob}
       {/* onKassa — smenada naqd puli bor xodim «Chiqish»ni bossa ogohlantirishdagi «Kassaga o'tish» (A-19, D3) */}
-      <XodimMenyu xodim={xodim} rol={rol} onChiqish={onChiqish} onRasm={onRasm} onRasmOchir={onRasmOchir} onKassa={onKassa}
+      <XodimMenyu xodim={xodim} rol={rol} onChiqish={onChiqish} onRasm={onRasm} onRasmOchir={onRasmOchir} onIsm={onIsm} onKassa={onKassa}
         filialBolimi={dashbord && rahbar} onFilialOzgardi={onFilialOzgardi} />
     </header>
   )

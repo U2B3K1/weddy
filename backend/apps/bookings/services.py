@@ -354,9 +354,11 @@ def aksessuar_bron_qilish(*, salon, aksessuar, soni, olib_ketish, qaytarish, ava
     donalar = [d for d in hammasi if d.id in avvalgi] + [d for d in _filial_tartibi(hammasi, zakaz) if d.id not in avvalgi]
     holatlar = QAYTA_BRONLANADI_DONA if qayta else (AksessuarDona.Holat.BOSH,)
     for dona in donalar:
-        # libosdagi kabi: shu lahzada ta'mirga berilgan yoki yo'qolgan dona olinmaydi
-        if (AksessuarDona.objects.select_for_update(no_key=True).filter(id=dona.id).values_list('holat', flat=True).first()
-                not in holatlar):
+        # libosdagi kabi: shu lahzada ta'mirga berilgan yoki yo'qolgan dona olinmaydi; (755) boshqa filialga ko'chirilgani ham —
+        # filial tanlovi qulfsiz o'qilgan, ko'chirilgan dona zakaz bilan eski filialda band bo'lib qolardi
+        holat, filial_id = (AksessuarDona.objects.select_for_update(no_key=True).filter(id=dona.id)
+                            .values_list('holat', 'filial_id').first() or (None, None))
+        if holat not in holatlar or (filial_id != dona.filial_id and dona.id not in avvalgi):
             continue
         try:
             with transaction.atomic():

@@ -19,13 +19,25 @@ class ObunaXatosi(Exception):
     pass
 
 
-def keyingi_muddat(salon, oylar, bugun=None, yangidan=False):
-    """Muddat hali tugamagan bo'lsa undan, tugagan bo'lsa bugundan boshlab `oylar` oyga uzaytirilgan sana.
-    `yangidan` — yangi tarifga o'tish: muddat bugundan boshlanadi (eski tarifning qolgan kunlari kuyadi)."""
+def keyingi_muddat_va_kun(salon, oylar, bugun=None, yangidan=False):
+    """(yangi muddat, asl kun). Muddat hali tugamagan bo'lsa undan, tugagan bo'lsa bugundan boshlab `oylar` oyga.
+    `yangidan` — yangi tarifga o'tish: muddat bugundan boshlanadi (eski tarifning qolgan kunlari kuyadi).
+    Asl kun (egasi, 2026-12-24): 31.01 → 28.02 → 31.03 — `salon.obuna_kuni` qisqa oyda kesilgan sanani tiklaydi; muddat
+    qo'lda o'zgartirilgan bo'lsa (sana saqlangan kunga mos emas) — sananing o'z kuni."""
     bugun = bugun or timezone.localdate()
-    asos = bugun if yangidan else max(salon.obuna_muddati() or bugun, bugun)
+    muddat = salon.obuna_muddati()
+    if yangidan or not muddat or muddat < bugun:
+        asos, kun = bugun, bugun.day
+    else:
+        asos, kun = muddat, salon.obuna_kuni or muddat.day
+        if muddat.day != min(kun, calendar.monthrange(muddat.year, muddat.month)[1]):
+            kun = muddat.day
     yil, oy = asos.year + (asos.month - 1 + oylar) // 12, (asos.month - 1 + oylar) % 12 + 1
-    return asos.replace(year=yil, month=oy, day=min(asos.day, calendar.monthrange(yil, oy)[1]))
+    return asos.replace(year=yil, month=oy, day=min(kun, calendar.monthrange(yil, oy)[1])), kun
+
+
+def keyingi_muddat(salon, oylar, bugun=None, yangidan=False):
+    return keyingi_muddat_va_kun(salon, oylar, bugun, yangidan)[0]
 
 
 def kuyadigan_kun(salon, bugun=None):
@@ -91,7 +103,8 @@ def brend_maslahati(eski_tarif, yangi_tarif):
 
 def brending_ozgardi(tarif):
     """Platforma egasi tarifdagi «O'z brendi» belgisini almashtirdi — shu tarifdagi har bir salon rahbariga xabar."""
-    for salon in tarif.salonlar.all():
+    # (630) platformadan chiqqan va o'quv (akademiya) salonlariga emas — boshqa salon tsikllari kabi
+    for salon in tarif.salonlar.filter(chiqish_sanasi__isnull=True, oquv=False):
         if tarif.brending:
             matn = '\n'.join([f"👑 {salon.nomi}: tarifingizga «O'z brendi» qo'shildi.",
                               "Endi o'z logongiz va dastur ikonkangizni qo'yishingiz mumkin: Sozlama → «Dastur ko'rinishi»."])
@@ -187,15 +200,24 @@ def tolov_sorovi(salon, xodim=None, chek_fayl='', chek_tur='', izoh='', tarif=No
     return t
 
 
+BERILMAGAN = object()
+
+
 @transaction.atomic
-def tolov_qabul(salon_id, oylar, kim, tolov_id=None, summa=None, manba=ObunaTolovi.Manba.PANEL, tarif_id=None):
+def tolov_qabul(salon_id, oylar, kim, tolov_id=None, summa=None, manba=ObunaTolovi.Manba.PANEL, tarif_id=None,
+                kutilgan_obuna=BERILMAGAN):
     """To'lovni qabul qiladi: tarixga yoziladi va obuna `oylar` oyga uzayadi. `tolov_id` — kutayotgan so'rov.
-    `tarif_id` — egasi bosgan tugmadagi so'ralgan tarif (0 — tarifsiz): so'rov keyin o'zgargan bo'lsa qabul qilinmaydi."""
+    `tarif_id` — egasi bosgan tugmadagi so'ralgan tarif (0 — tarifsiz): so'rov keyin o'zgargan bo'lsa qabul qilinmaydi.
+    `kutilgan_obuna` — tugma bosilgan paytda ko'ringan muddat (panel): qulf ostida boshqacha bo'lsa (ikkinchi bosish yoki
+    eski sahifa) to'lov yozilmaydi — aks holda obuna ikki marta uzayardi (739; botdagi muddat kodi kabi)."""
     if not 1 <= oylar <= MAKS_OY:
         raise ObunaXatosi(f"Oy soni 1 dan {MAKS_OY} gacha bo'lishi kerak.")
     s = Salon.objects.select_for_update(of=('self',), no_key=True).select_related('tarif').filter(id=salon_id).first()
     if not s:
         raise ObunaXatosi('Salon topilmadi.')
+    if kutilgan_obuna is not BERILMAGAN and s.obuna_tugaydi != kutilgan_obuna:
+        raise ObunaXatosi("Obuna shu orada o'zgargan" + (f" (endi {s.obuna_tugaydi:%d.%m.%Y} gacha)" if s.obuna_tugaydi else '')
+                          + " — to'lov yozilmadi. Sahifani yangilab, kerak bo'lsa qaytadan kiriting.")
     if tolov_id is None:
         # Rahbarning ochiq so'rovi bo'lsa — to'lov o'shanga yoziladi (cheki va kim bildirgani saqlanadi); aks holda
         # so'rov egada «tekshirilishi kerak» bo'lib qolib ketardi va keyin ikkinchi marta qabul qilinishi mumkin edi
@@ -223,15 +245,16 @@ def tolov_qabul(salon_id, oylar, kim, tolov_id=None, summa=None, manba=ObunaTolo
         raise ObunaXatosi("Summa noto'g'ri.")
     eski_tarif = s.tarif
     t.holat, t.oylar, t.summa = H.QABUL, oylar, summa
-    t.eski_obuna, t.yangi_obuna = s.obuna_tugaydi, keyingi_muddat(s, oylar, yangidan=bool(yangi))
+    t.yangi_obuna, kun = keyingi_muddat_va_kun(s, oylar, yangidan=bool(yangi))
+    t.eski_obuna, t.eski_kun = s.obuna_tugaydi, s.obuna_kuni
     t.qaror_vaqt, t.qaror_kim = timezone.now(), kim[:64]
     if yangi:
         t.tarif_almashdi, t.eski_tarif = True, eski_tarif
     t.save()
-    s.obuna_tugaydi = t.yangi_obuna
+    s.obuna_tugaydi, s.obuna_kuni = t.yangi_obuna, kun
     if yangi:
         s.tarif = yangi
-    s.save(update_fields=['obuna_tugaydi', 'tarif'])
+    s.save(update_fields=['obuna_tugaydi', 'obuna_kuni', 'tarif'])
     s.obunani_yangila()
     from apps.notify.services import som
     # Rahbarga to'lov cheki: pul qabul qilingani, qaysi davr uchun va obuna qachongacha
@@ -283,11 +306,11 @@ def tolov_bekor(tolov_id, kim):
         raise ObunaXatosi("Obuna sanasi shu to'lovdan keyin qo'lda o'zgartirilgan — sanani o'zingiz tuzating.")
     t.holat, t.bekor_vaqt, t.bekor_kim = H.BEKOR, timezone.now(), kim[:64]
     t.save(update_fields=['holat', 'bekor_vaqt', 'bekor_kim'])
-    s.obuna_tugaydi = t.eski_obuna
+    s.obuna_tugaydi, s.obuna_kuni = t.eski_obuna, t.eski_kun
     tarif_qaytdi = t.tarif_almashdi and s.tarif_id == t.tarif_id   # shu to'lov bilan o'tgan tarif — eskisiga qaytadi
     if tarif_qaytdi:
         yangi_tarif, s.tarif = s.tarif, t.eski_tarif
-    s.save(update_fields=['obuna_tugaydi', 'tarif'])
+    s.save(update_fields=['obuna_tugaydi', 'obuna_kuni', 'tarif'])
     if tarif_qaytdi:
         jurnal_tarif(s, yangi_tarif, f"to'lov № {t.id} bekor qilindi")
     s.obunani_yangila()

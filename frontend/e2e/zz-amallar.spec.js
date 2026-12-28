@@ -1,7 +1,7 @@
 // Brauzerda hali sinalmagan tahrirlash/qo'shish/o'chirish amallari (PROGRESS: 33–41-qismlar).
 // Fayl nomi «zz-» bilan — eng oxirida ishlaydi: filial qo'shadi, sozlamalarni o'zgartiradi, boshqa testlarga xalaqit bermasin.
 import { expect, test } from '@playwright/test'
-import { asosiyMenyuga, QURILMA_HOLATI, kirish, sozlamaga, xatolarniKuzat } from './yordam.js'
+import { asosiyMenyuga, QURILMA_HOLATI, kirish, salon, sozlamaga, xatolarniKuzat } from './yordam.js'
 
 const nav = (page) => page.getByRole('navigation', { name: "Bo'limlar" })
 const iso = (kun) => { const t = new Date(); t.setDate(t.getDate() + kun); return t.toLocaleDateString('sv-SE') }
@@ -33,13 +33,22 @@ test('sozlama: filial, mavsumiy narx, tayyor chegirma, SMS shabloni', async ({ p
 
   await test.step('filial: qo\'shish, tahrirlash, nofaol/faol', async () => {
     await sozlama(page, 'Salon va xodimlar', 'Filiallar')
-    // yangi filial formasi — panel tepasidagi «Filial qo'shish» bilan ochiladi (kanvas), ko'rinadigan yorliqlar bilan (B-23)
-    await page.getByRole('button', { name: "Filial qo'shish" }).click()
-    const yangiFilial = page.locator('.stack', { has: page.locator('h4', { hasText: 'Yangi filial' }) }).last()
-    await yangiFilial.getByLabel('Filial nomi').fill('Chilonzor')
-    await yangiFilial.getByLabel('Manzil').fill('Bunyodkor 1')
-    await page.getByRole('button', { name: "Qo'shish", exact: true }).click()
-    await expect(page.getByText("Filial qo'shildi.")).toBeVisible()
+    // (708) haqiqiy salonda filialni platforma egasi qo'shadi va login-parolini beradi (2026-12-21): rahbarda qo'shish tugmasi yo'q
+    await expect(page.getByText("Yangi filialni platforma egasi qo'shadi")).toBeVisible()
+    await expect(page.getByRole('button', { name: "Filial qo'shish" })).toHaveCount(0)
+    const s = salon()
+    const qoshildi = await page.evaluate(async (s) => {
+      const api = (yol, tana, token) => fetch(`http://127.0.0.1:8001/api/platforma${yol}`, {
+        method: 'POST', body: JSON.stringify(tana),
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      }).then((r) => r.json())
+      const { token } = await api('/login/', { login: s.ega_login, parol: s.ega_parol })
+      return api(`/salonlar/${s.id}/filiallar/`, { nomi: 'Chilonzor', manzil: 'Bunyodkor 1', login: `${s.login}-chilonzor`,
+                                                   parol: 'chilonzor-parol' }, token)
+    }, s)
+    expect(qoshildi.nomi, JSON.stringify(qoshildi)).toBe('Chilonzor')
+    await page.reload()
+    await sozlama(page, 'Salon va xodimlar', 'Filiallar')
     const qator = page.locator('.tasdiq', { hasText: 'Chilonzor' })
     await expect(qator).toContainText('Bunyodkor 1')
     await qator.getByText('Tahrirlash').click()
@@ -49,9 +58,16 @@ test('sozlama: filial, mavsumiy narx, tayyor chegirma, SMS shabloni', async ({ p
     const yangi = page.locator('.tasdiq', { hasText: 'Chilonzor filiali' })
     await yangi.getByText('Tahrirlash').click()  // faol/nofaol — tahrir ichida (qatorda faqat holat yorlig'i)
     await yangi.getByRole('button', { name: 'Nofaol qilish' }).click()
-    await expect(yangi.locator('.soz-holat')).toHaveText('Nofaol')
-    await yangi.getByRole('button', { name: 'Faollashtirish' }).click()
-    await expect(yangi.locator('.soz-holat')).toHaveText('Faol')
+    // (708) birinchi filial qo'shilganda eski umumiy kassa shu filialga o'tadi (`yagona_kassaga_ol`): oldingi testlar seyfda
+    // pul qoldirgan bo'lsa filial o'chirilmaydi — bu to'g'ri, rad xabari tekshiriladi; kassa bo'sh bo'lsa — nofaol/faol
+    const rad = page.getByText("«Chilonzor filiali» kassasida pul qolgan.", { exact: false })
+    await expect(rad.or(yangi.locator('.soz-holat', { hasText: 'Nofaol' }))).toBeVisible()
+    if (await rad.isVisible()) {
+      await expect(yangi.locator('.soz-holat')).toHaveText('Faol')
+    } else {
+      await yangi.getByRole('button', { name: 'Faollashtirish' }).click()
+      await expect(yangi.locator('.soz-holat')).toHaveText('Faol')
+    }
   })
 
   await test.step('mavsumiy narx: qoida qo\'shish, tahrirlash, o\'chirish, olib tashlash', async () => {
@@ -72,7 +88,7 @@ test('sozlama: filial, mavsumiy narx, tayyor chegirma, SMS shabloni', async ({ p
     await qoida.getByRole('button', { name: 'Saqlash' }).click()
     await expect(page.getByText('Qoida saqlandi.')).toBeVisible()
     await expect(qoida).toContainText('+15%')
-    await qoida.getByRole('button', { name: "O'chirish" }).click()
+    await qoida.getByRole('button', { name: "O'chirib qo'yish" }).click()
     await expect(qoida).toContainText("o'chirilgan")
     await qoida.getByRole('button', { name: 'Olib tashlash' }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Ha, olib tashlash' }).click()  // tasdiq (B-07)
@@ -234,7 +250,7 @@ test('hisobot → xarajatlar: xarajat turi, kiritish, tuzatish, bekor qilish, do
     await expect(page.getByText('Xarajat tuzatildi.')).toBeVisible()
     await expect(qator).toContainText('200 000')
     await qator.getByRole('button', { name: 'Tuzatish' }).click()
-    await tuzatish.getByRole('button', { name: 'Bekor qilish' }).click()
+    await tuzatish.getByRole('button', { name: 'Xarajatni bekor qilish' }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Ha, bekor qilish' }).click()  // tasdiq (B-07)
     await expect(page.getByText('Xarajat bekor qilindi.')).toBeVisible()
     await expect(qator).toContainText('Rad etilgan')
@@ -404,8 +420,8 @@ test("kassa: garov tekshiruvi, inkassatsiya; rahbar: smena tuzatish, dashboard f
   })
   await test.step("dashboard: filial tanlovi", async () => {
     await bolim(rahbar, 'Dashboard')
-    // ko'rsatkichlar filiali (qurilma filiali emas — u xodim menyusida); 2026-12-02 dan yorlig'i shunday
-    const filial = rahbar.getByLabel("Ko'rsatkichlar filiali", { exact: true })
+    // sahifaning filial tanlovi (52d5882 dan yorlig'i «Filial» — butun ilovada shu filial ko'rinadi)
+    const filial = rahbar.getByLabel('Filial', { exact: true })
     await filial.selectOption({ label: 'Chilonzor filiali' })
     await rahbar.waitForLoadState('networkidle')
     await expect(filial).not.toHaveValue('')

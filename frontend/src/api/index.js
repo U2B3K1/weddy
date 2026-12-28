@@ -66,8 +66,15 @@ api.interceptors.response.use(
 
 // Oflayn kesh: bugungi/ertangi bronlar, telefonlar va saqlanayotgan garovlar. Qurilma salondan chiqarilsa o'chadi.
 export const oflaynKesh = {
-  saqla: (d) => { try { localStorage.setItem(OFLAYN, JSON.stringify(d)) } catch { /* joy yo'q bo'lsa keshsiz ishlaydi */ } },
-  oqi: () => { try { return JSON.parse(localStorage.getItem(OFLAYN)) } catch { return null } },
+  // Kesh qaysi xodimniki ekani bilan saqlanadi: tab «Chiqish»siz yopilsa kesh qoladi — shu qurilmaga keyin kirgan
+  // boshqa filial sotuvchisi oflaynda avvalgi xodimning (rahbarning — barcha filiallar) mijozlarini ko'rmasin
+  saqla: (d) => { try { localStorage.setItem(OFLAYN, JSON.stringify({ ...d, egasi: saqlangan.xodim()?.id ?? null })) } catch { /* joy yo'q bo'lsa keshsiz ishlaydi */ } },
+  oqi: () => {
+    try {
+      const d = JSON.parse(localStorage.getItem(OFLAYN))
+      return d && d.egasi != null && d.egasi === saqlangan.xodim()?.id ? d : null
+    } catch { return null }
+  },
 }
 export const oflaynToplam = () => api.get('/oflayn-toplam/').then((r) => r.data)
 
@@ -325,8 +332,19 @@ export const donaHolati = (id, holat) => patch(`/donalar/${id}/`, { holat })
 export const tamirlar = (libosId) => get(`/liboslar/${libosId}/tamir/`)
 export const tamirBer = (libosId, body) => post(`/liboslar/${libosId}/tamir/`, body)
 export const tamirTugat = (id, body) => post(`/tamir/${id}/tugatish/`, body)
-export const sozlamalar = () => get('/sozlamalar/')
-export const sozlamaSaqla = (body) => patch('/sozlamalar/', body)
+// (703) bonus_foiz serverdan Decimal matn («5.00») bo'lib keladi, Qadam tugmalari esa son yozadi: «+» keyin «−» bosilsa 5 ≠ «5.00»
+// bo'lib, hech narsa o'zgarmasa ham «saqlanmagan o'zgarish» paneli ochilardi, menyuda «5.00%» ko'rinardi — son qilib olinadi.
+// (704) Vaqt maydonlari ham shunday: server «21:00:00», <input type="time"> esa «21:00» yozadi — «SS:DD» qilib olinadi
+const SOZLAMA_VAQTLARI = ['kunlik_hisobot_vaqti', 'qaytarish_tekshiruv_vaqti', 'kun_yopish_vaqti']
+const sozlamaSon = (s) => {
+  if (!s || typeof s !== 'object') return s
+  const d = { ...s }
+  if (d.bonus_foiz != null) d.bonus_foiz = Number(d.bonus_foiz)
+  SOZLAMA_VAQTLARI.forEach((k) => { if (typeof d[k] === 'string') d[k] = d[k].slice(0, 5) })
+  return d
+}
+export const sozlamalar = () => get('/sozlamalar/').then(sozlamaSon)
+export const sozlamaSaqla = (body) => patch('/sozlamalar/', body).then(sozlamaSon)
 export const xodimlarBoshqaruv = () => get('/xodimlar-boshqaruv/')
 export const xodimQosh = (body) => post('/xodimlar-boshqaruv/', body)
 // O'z PIN ini almashtirgan rahbarga server yangi token beradi (eski PIN bilan ochilgan sessiyalar yopiladi)
@@ -458,6 +476,8 @@ export const bildirishnomalar = () => get('/bildirishnomalar/')
 export const sanoqBekor = (sanoq) => api.delete('/sanoq/', { params: { sanoq } }).then((r) => r.data)
 // R2 (D2): libos pasporti — hozir kimda, kelgusi bronlar, rahbarga samaradorlik
 export const libosPasport = (id) => get(`/liboslar/${id}/pasport/`)
+// Libos tarixi (rahbar): kimlar kiygan, ta'mirlar, libos jurnali (egasi, 2026-12-28)
+export const libosTarix = (id) => get(`/liboslar/${id}/tarix/`)
 // R3 (D2, C-25): rahbar tasdiq kutayotgan libosni rad etadi (arxivga, jurnalga)
 export const libosRad = (id, sabab = '') => post(`/liboslar/${id}/rad/`, { sabab })
 

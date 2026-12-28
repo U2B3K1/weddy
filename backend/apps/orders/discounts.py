@@ -177,7 +177,7 @@ def chegirma_qarori(*, salon, rahbar, sorov, tasdiqlash, foiz=None, summa=None, 
         zakaz.holat = Zakaz.Holat.VAQTINCHALIK
     _tolovga_mosla(zakaz)
     zakaz.save(update_fields=['holat', 'chegirma', 'jami', 'promokod', 'promokod_chegirma', 'tolangan_sana'])
-    sorov.rahbar, sorov.rahbar_izohi, sorov.qaror_vaqti = rahbar, izoh, timezone.now()
+    sorov.rahbar, sorov.rahbar_izohi, sorov.qaror_vaqti = rahbar, izoh[:300], timezone.now()  # (734) rahbar o'zi so'rasa — «Sabab: izoh»
     sorov.save()
     soralgan = f'{sorov.foiz}%' if sorov.foiz is not None else f'{sorov.summa}'
     _log(zakaz, rahbar, 'chegirma_qarori',

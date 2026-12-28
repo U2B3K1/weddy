@@ -82,9 +82,17 @@ class OzbekchaXatoTests(TestCase):
         r = self.c.post('/api/liboslar/', {'ijara_narxi': 'abc', 'zalog': -5}, format='json')
         self.assertEqual(r.status_code, 400)
         d = r.json()
-        self.assertEqual(d['nomi'], ["Ushbu maydon to'ldirilishi shart."])  # Django katalogidagi tarjima
+        # (725) Django katalogi «Ushbu maydon …» deb o'girardi — bu matnning ruschasi yo'q edi: ruscha xodimga o'zbekcha chiqardi
+        self.assertEqual(d['nomi'], ["Bu maydon to'ldirilishi shart."])
         self.assertEqual(d['ijara_narxi'], ['Butun son kiriting.'])
         self.assertEqual(d['zalog'], ["Qiymat 0 dan kichik bo'lmasligi kerak."])
+
+    def test_django_katalogi_xabarlari_ruscha_xodimga_ruscha(self):
+        """(725) bo'sh POST — majburiy va bo'sh maydon xabarlari ruscha xodimga ruscha (avval o'zbekcha qolardi)."""
+        Xodim.objects.filter(id=self.rahbar.id).update(til='ru')
+        d = self.c.post('/api/liboslar/', {'nomi': ''}, format='json').json()
+        self.assertEqual(d['kategoriya'], ['Это поле обязательно для заполнения.'])
+        self.assertNotRegex(str(d['nomi']), "[a-z]{4}")
 
     def test_umumiy_javoblar_ozbekcha(self):
         self.assertEqual(self.c.put('/api/liboslar/', {}, format='json').json()['detail'], 'Bu amal mavjud emas.')

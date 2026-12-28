@@ -6,6 +6,7 @@ import Integratsiyalar from '../components/Integratsiyalar'
 import DasturKorinishi from '../components/DasturKorinishi'
 import { brend } from '../brend'
 import MavsumiyNarx from '../components/MavsumiyNarx'
+import useBand from '../components/useBand'
 import TayyorChegirmalar from '../components/TayyorChegirmalar'
 import Promokodlar from './Promokodlar'
 import Jurnal from '../components/Jurnal'
@@ -17,7 +18,7 @@ import Tasdiq from '../components/Tasdiq'
 import { SozlamaYon } from '../components/BoshJoy'
 import { Almash, BelgiKarta, Qadam, RadioKarta, SPanel, SQator, Yorliq } from '../components/SozlamaUI'
 import { ESKI_BOLIM, GURUHLAR, SOZLAMA_BOLIMLAR, guruhNomi, sozlamaQidir } from './sozlamaBolimlari'
-import { bogin } from '../nomlar'
+import { bogin, serverNomi } from '../nomlar'
 import { t, tn } from '../lugat'
 import { filiallar, filialgaBiriktir, filialOzgartir, filialQosh, filialsizlar, guruhla, som, qurilmaFilial, qurilmalar, qurilmaOchirish, qurilmaTasdiq, salonParol, salonRekvizit, salonRekvizitSaqla, smsJurnali, sozlamalar, sozlamaSaqla, telefonMatni, xatoMatni, xodimlarBoshqaruv, xodimOzgartir, xodimQosh, xodimTelegramUlash } from '../api'
 
@@ -61,7 +62,7 @@ const foizRang = (f) => (Number(f) >= 100 ? 'yashil' : Number(f) <= 0 ? 'qizil' 
 // Pastdagi `panellar` dagi kalitlar shu ro'yxatdagi id lar bilan bir xil bo'lishi shart.
 
 // 4.16: admin panel. Keng ekranda bo'limlar sahifaning o'zida chapda; telefonda — sahifa tepasidagi ochiladigan menyu.
-export default function Sozlamalar({ menId, bolim, onBolim }) {
+export default function Sozlamalar({ menId, onMenIsm, bolim, onBolim }) {
   const [s, setS] = useState(null)
   const [xodimlar, setXodimlar] = useState([])
   const [rek, setRek] = useState(null)
@@ -74,6 +75,7 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
   const [sms, setSms] = useState(null)
   useEffect(() => { smsJurnali().then(setSms).catch(() => {}) }, [])
   const [yangiFilial, setYangiFilial] = useState({ nomi: '', manzil: '' })
+  const [filialBand, filialIshla] = useBand()  // (612) ikki bosish ikkita bir xil filial yaratmasin
   const [filialForma, setFilialForma] = useState(false)
   const [xabar, setXabar] = useState({ turi: '', matn: '' })
   // Serverdagi holat — o'zgarish bor-yo'qligini bilish uchun (saqlash paneli faqat o'zgarishda chiqadi)
@@ -118,7 +120,7 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
 
   const bajar = async (fn, ok) => {
     setXabar({ turi: '', matn: '' })
-    try { await fn(); setXabar({ turi: 'ok', matn: ok }); await yukla(); return true } catch (e) {
+    try { await fn(); setXabar({ turi: 'ok', matn: ok }); await yukla().catch(() => {}); return true } catch (e) {
       setXabar({ turi: 'xato', matn: xatoMatni(e) }); return false
     }
   }
@@ -195,7 +197,7 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
             qadam={10000} max={100_000_000} birlik={t("so'm")} disabled={!s.kechikish_jarimasi} />
         </SQator>
         <SQator nomi={t('Qaytmagan libos eslatmasi')}
-          izoh={t('Qaytish kuni kelgan, lekin «Qaytarildi» qilinmagan libos haqida sotuvchi va rahbarga Telegramda — har kuni bir marta, libos qabul qilinguncha.')}>
+          izoh={t("Qaytish kuni kelgan, lekin «Qaytarildi» qilinmagan libos haqida sotuvchi va rahbarga Telegramda — har kuni bir marta, libos qabul qilinguncha. Tunda yoki ertalab (soat 12:00 gacha) tanlansa, o'tgan kun tekshiriladi.")}>
           <input type="time" className="soz-tanlov" aria-label={t('Qaytmagan libos eslatmasi vaqti')} value={vaqt('qaytarish_tekshiruv_vaqti')}
             onChange={(e) => e.target.value && set('qaytarish_tekshiruv_vaqti', e.target.value)} />
         </SQator>
@@ -323,7 +325,9 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
         ong={<button type="button" className="ikkinchi kichik" onClick={() => setXodimOyna(true)}>{t("Xodim qo'shish")}</button>}>
         <div className="soz-xq bosh" aria-hidden="true"><span>{t('Xodim')}</span><span>{t('Rol')}</span><span>{t('PIN')}</span><span>{t('Telegram')}</span><span /></div>
         {xodimlar.map((x) => (
-          <Xodim key={x.id} x={x} men={x.id === menId} filiallar={fil} onOzgartir={(b, ok) => bajar(() => xodimOzgartir(x.id, b), ok)} />
+          <Xodim key={x.id} x={x} men={x.id === menId} filiallar={fil} onOzgartir={(b, ok) => bajar(() => xodimOzgartir(x.id, b)
+            // o'z ismini o'zgartirgan rahbar — shapka va profil ham yangi ism bilan (ilovaga qayta kirmasdan)
+            .then((r) => { if (x.id === menId && b.ism) onMenIsm?.(r?.ism || b.ism) }), ok)} />
         ))}
         {xodimlar.some((x) => x.faol && !x.telegram_ulangan) && (
           <p className="soz-izoh">{t("Telegram ulanmagan xodimga pul topshirish tasdig'i va eslatmalar bormaydi — xodim menyusidan ulang.")}</p>
@@ -341,7 +345,7 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
           <RadioKarta name="kassa_rejimi" checked={s.kassa_rejimi === 'sotuvchi'} onChange={() => set('kassa_rejimi', 'sotuvchi')} nomi={t("Sotuvchining o'zi kassir")}
             izoh={t("Har sotuvchi o'z mijozidan pul oladi va o'z naqdiga javob beradi. Ketishda pulni topshiradi — qabul qiluvchi Telegramda tasdiqlaydi.")} />
           <RadioKarta name="kassa_rejimi" checked={s.kassa_rejimi === 'kassir'} onChange={() => set('kassa_rejimi', 'kassir')} nomi={t('Alohida kassir')}
-            izoh={t("Sotuvchi faqat zakaz oladi; pulni kassir qabul qiladi. Kassada sotuvchining zakazi «To'lov kutayotganlar» da chiqadi. Kamida bitta xodimga «Kassir» roli kerak.")} />
+            izoh={t("Sotuvchi faqat zakaz oladi; pulni kassir qabul qiladi. Kassada sotuvchining zakazi «To'lov kutayotgan zakazlar» da chiqadi. Kamida bitta xodimga «Kassir» roli kerak.")} />
         </div>
         {almashQator('otkazma_tasdigi', t("O'tkazmani rahbar tasdiqlaydi"), t("Telegramda «Hisobingizga tushdimi?» — Keldi / Kelmadi. «Kelmadi» bo'lsa, to'lov hisobdan chiqadi va qoldiq qayta chiqadi. Tasdiqlanmaguncha libos berilmaydi — rahbar aloqada bo'lmasa mijoz kutib qoladi."))}
         {almashQator('terminal_sverkasi', t('Smena yopishda terminal hisobotini solishtirish'), t("Terminal chiqargan kunlik summa kiritiladi; farq bo'lsa rahbarga xabar."))}
@@ -391,8 +395,8 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
             <label>{t('Filial nomi *')}<input placeholder={t('masalan: Chilonzor')} value={yangiFilial.nomi} maxLength={100} onChange={(e) => setYangiFilial({ ...yangiFilial, nomi: e.target.value })} /></label>
             <label>{t('Manzil')}<input value={yangiFilial.manzil} maxLength={300} onChange={(e) => setYangiFilial({ ...yangiFilial, manzil: e.target.value })} /></label>
             <div className="soz-tugmalar">
-              <button type="button" className="kichik" disabled={!yangiFilial.nomi.trim()}
-                onClick={() => bajar(() => filialQosh(yangiFilial), t("Filial qo'shildi.")).then((ok) => { if (ok) { setYangiFilial({ nomi: '', manzil: '' }); setFilialForma(false) } })}>{t("Qo'shish")}</button>
+              <button type="button" className="kichik" disabled={!yangiFilial.nomi.trim() || filialBand}
+                onClick={() => filialIshla(() => bajar(() => filialQosh(yangiFilial), t("Filial qo'shildi.")).then((ok) => { if (ok) { setYangiFilial({ nomi: '', manzil: '' }); setFilialForma(false) } }))}>{filialBand ? t('Saqlanmoqda…') : t("Qo'shish")}</button>
             </div>
           </div>
         )}
@@ -433,7 +437,7 @@ export default function Sozlamalar({ menId, bolim, onBolim }) {
         {almashQator('kunlik_hisobot', t('Rahbarga kunlik hisobot Telegramda'),
           s.kunlik_hisobot ? t('Kassa, zakazlar, qarz — bir xabarda. Yuborish vaqti: {v}.', { v: vaqt('kunlik_hisobot_vaqti') }) : t("O'chiq: kunlik hisobot yuborilmaydi."))}
         {s.kunlik_hisobot && (
-          <SQator nomi={t('Yuborish vaqti')} izoh={t("Salon yopilishiga yaqin vaqtni qo'ying.")}>
+          <SQator nomi={t('Yuborish vaqti')} izoh={t("Salon yopilishiga yaqin vaqtni qo'ying. Tunda yoki ertalab (soat 12:00 gacha) tanlansa, hisobot o'tgan kun haqida keladi.")}>
             <input type="time" className="soz-tanlov" aria-label={t('Kunlik hisobot yuborish vaqti')} value={vaqt('kunlik_hisobot_vaqti')}
               onChange={(e) => e.target.value && set('kunlik_hisobot_vaqti', e.target.value)} />
           </SQator>
@@ -752,7 +756,7 @@ function FilialTaqsimi() {
   const guruhlar = [
     ['libos', t('Liboslar'), d.liboslar, (l) => `${l.artikul} · ${l.nomi} · ${l.kategoriya}`, null],
     ['dona', t('Aksessuar donalari'), d.donalar, (x) => `${x.yorliq} · ${x.aksessuar}`, null],
-    ['zakaz', t('Faol zakazlar'), d.zakazlar, (z) => `#${z.raqam} · ${z.mijoz} · ${z.holat_nomi}`,
+    ['zakaz', t('Faol zakazlar'), d.zakazlar, (z) => `#${z.raqam} · ${z.mijoz} · ${serverNomi(z.holat_nomi)}`,
       t("Zakaz biriktirilsa, u o'sha filial hisobotiga qo'shiladi; salonning umumiy hisobi o'zgarmaydi.")],
   ].filter((g) => g[2].length > 0)
   if (!guruhlar.length && !d.xodimlar.length) return null
@@ -964,6 +968,7 @@ function XodimTelegram({ x }) {
 }
 
 function XodimForma({ filiallar, onYuborish }) {
+  const [band, ishla] = useBand()  // (612) ikki bosish ikkinchi xodimni yozmasin
   const [f, setF] = useState({ rol: 'sotuvchi' })
   const faollar = filiallar.filter((v) => v.faol)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
@@ -990,10 +995,10 @@ function XodimForma({ filiallar, onYuborish }) {
         <label>{t('PIN (4–6 raqam) *')}
           <input type="password" inputMode="numeric" maxLength={6} value={f.pin || ''} onChange={set('pin')} />
         </label>
-        <button disabled={yetishmaydi.length > 0}
-          onClick={() => onYuborish({ ism: f.ism, telefon: f.telefon || '', rol: f.rol, pin: f.pin, filial: filialKerak && f.filial ? Number(f.filial) : null })
-            .then((ok) => ok && setF({ rol: 'sotuvchi' }))}>
-          {t("Qo'shish")}
+        <button disabled={yetishmaydi.length > 0 || band}
+          onClick={() => ishla(() => onYuborish({ ism: f.ism, telefon: f.telefon || '', rol: f.rol, pin: f.pin, filial: filialKerak && f.filial ? Number(f.filial) : null })
+            .then((ok) => ok && setF({ rol: 'sotuvchi' })))}>
+          {band ? t('Saqlanmoqda…') : t("Qo'shish")}
         </button>
         {yetishmaydi.length > 0 && (
           <p className="malumot r2-sabab">{t("To'ldiring")}: {yetishmaydi.join(', ')}</p>

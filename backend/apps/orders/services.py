@@ -96,7 +96,12 @@ def zakaz_yaratish(*, salon, xodim, telefon, olib_ketish, qaytarish, libos_idlar
         qaytarish_qoidasi=soz.qaytarish_qoidasi, qaytarish_asosi=soz.qaytarish_asosi, avans_foizi=soz.avans_foizi,
         hujjat_tili=hujjat_tili if hujjat_tili in ('uz', 'ru') else 'uz', garov_summa=max(0, int(garov_summa or 0)))
     # bir xil tartibda qulflanadi: ikki zakazda bir necha umumiy libos bo'lsa, bir-birini kutib qolmasin
-    list(Libos.objects.select_for_update(no_key=True).filter(id__in=libos_idlari).order_by('id').values_list('id'))
+    qulflangan = list(Libos.objects.select_for_update(no_key=True).filter(id__in=libos_idlari).order_by('id')
+                      .values_list('filial_id', flat=True))
+    # (755) filial qulfdan keyin qayta o'qiladi: zakaz filiali qulfsiz o'qilgan libosdan olingan — shu payt rahbar libosni
+    # boshqa filialga ko'chirgan bo'lsa, zakaz eski filialda, libos yangisida qolib, zakaz filiali sotuvchisi libosni ko'rmasdi
+    if filial is not None and any(f is not None and f != filial.id for f in qulflangan):
+        raise BandlikXatosi("Libos shu payt boshqa filialga ko'chirildi. Sahifani yangilang.")
     for l in liboslar:
         ZakazPozitsiya.objects.create(salon=salon, zakaz=zakaz, libos=l, narx=l.ijara_narxi)  # garov — zakazning o'zida
         bron_qilish(salon=salon, libos=l, olib_ketish=olib_ketish, qaytarish=qaytarish,

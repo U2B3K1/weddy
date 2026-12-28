@@ -42,6 +42,21 @@ class NazoratTests(TestCase):
         self.assertIn('15 daqiqadan beri', Xabar.objects.get(xodim=self.rahbar, kalit=f'kt_rahbar:{ish.topshirish.id}').matn)
         KassaTopshirish.objects.update(holat=KassaTopshirish.Holat.QABUL)
 
+    def test_rahbar_qabul_qiluvchi_bolsa_ozi_haqida_rahbar_xabari_yoq(self):
+        # (742) rahbar kassada ishlaydi, hamkasb pulni unga beradi: 15 daqiqadan keyingi «X tasdiqlamayapti» xabari
+        # rahbarning o'ziga borardi (o'zi haqida) — unga 3 daqiqalik eslatma yetadi, boshqa rahbar esa oladi
+        from .services import hamkasbga_berish
+        ikkinchi = Xodim.objects.create(salon=self.salon, ism='Ikkinchi', rol=Xodim.Rol.RAHBAR, telegram_id=333)
+        smenaga_qoshilish(salon=self.salon, xodim=self.rahbar)
+        tolov_qabul(salon=self.salon, xodim=self.malika, tur=T.ZALOG, summa=500_000)
+        t = hamkasbga_berish(salon=self.salon, xodim=self.malika, kimga=self.rahbar, summa=200_000)
+        tezkor_eslatmalar(self.keyin(0.5))
+        self.assertTrue(Xabar.objects.filter(xodim=self.rahbar, kalit=f'kt_eslatma:{t.id}').exists())
+        self.assertFalse(Xabar.objects.filter(xodim=self.rahbar, kalit=f'kt_rahbar:{t.id}').exists())
+        self.assertTrue(Xabar.objects.filter(xodim=ikkinchi, kalit=f'kt_rahbar:{t.id}').exists())
+        self.assertEqual(tezkor_eslatmalar(self.keyin(1)), 0)  # takrorlanmaydi
+        KassaTopshirish.objects.update(holat=KassaTopshirish.Holat.QABUL)
+
     def test_tasdiqlanmagan_otkazma_eslatmasi(self):
         z = zakaz_yaratish(salon=self.salon, xodim=self.malika, telefon='+998901', olib_ketish=date(2026, 12, 20),
                            qaytarish=date(2026, 12, 22), libos_idlari=[self.libos.id])
@@ -138,6 +153,26 @@ class QaytmaganLibosTests(TestCase):
         SalonSozlamalari.objects.filter(salon=self.salon).update(qaytarish_tekshiruv_vaqti=time(20, 30))
         self.assertEqual(nazorat_eslatmalari(self.soat(19)), 0)
         self.assertEqual(nazorat_eslatmalari(self.soat(21)), 2)
+
+    def test_kech_tanlangan_vaqt_oxirgi_cron_bilan_ketadi(self):
+        """Cron har soat boshida (oxirgisi 23:00): 23:30 tanlansa eslatma hech qachon ketmasdi — oxirgi ishga tushishda ketadi."""
+        from datetime import time
+        from apps.tenants.models import SalonSozlamalari
+        SalonSozlamalari.objects.filter(salon=self.salon).update(qaytarish_tekshiruv_vaqti=time(23, 30))
+        self.assertEqual(nazorat_eslatmalari(self.soat(22)), 0)
+        self.assertEqual(nazorat_eslatmalari(self.soat(23)), 2)
+
+    def test_tunda_tanlangan_vaqt_otgan_kunni_tekshiradi(self):
+        """(717) 01:00 tanlansa shu kuni qaytishi kerak (hali vaqti bor) libos «bugun qaytarilishi kerak edi» deb chiqardi.
+        Tushgacha bo'lgan vaqt o'tgan kunni tekshiradi: ertasi kechasi «kecha qaytarilishi kerak edi»."""
+        from datetime import time
+        from apps.tenants.models import SalonSozlamalari
+        SalonSozlamalari.objects.filter(salon=self.salon).update(qaytarish_tekshiruv_vaqti=time(1, 0))
+        self.assertEqual(nazorat_eslatmalari(self.soat(1)), 0)  # qaytarish kuni endi boshlandi
+        self.assertEqual(nazorat_eslatmalari(self.soat(1, kun=1)), 2)
+        self.assertIn('kecha qaytarilishi kerak edi', Xabar.objects.get(xodim=self.malika, tur='libos_qaytmadi').matn)
+        self.assertEqual(nazorat_eslatmalari(self.soat(1, kun=2)), 2)
+        self.assertIn('1 kun kechikmoqda', Xabar.objects.filter(xodim=self.rahbar, tur='libos_qaytmadi').order_by('-id').first().matn)
 
     def test_qaytarilgan_libosga_eslatma_yoq(self):
         from apps.orders.models import Zakaz
